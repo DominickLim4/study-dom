@@ -6,9 +6,11 @@ import {
   RUN_LIMITS,
   workerKind,
   type FrameMessage,
+  type FrameOutcome,
   type PageMessage,
   type PythonFiles,
   type WireCase,
+  type WireScript,
   type WorkerKind,
 } from './protocol'
 import type {
@@ -16,10 +18,12 @@ import type {
   CodeError,
   RunLang,
   RunOptions,
-  RunOutcome,
   RunProgress,
   RunRequest,
   RunResult,
+  ScriptOptions,
+  ScriptRequest,
+  ScriptResult,
 } from './types'
 import { matchesExpected, toReturned } from './value'
 
@@ -58,6 +62,8 @@ export interface RunnerOptions {
 
 export interface Runner {
   run(request: RunRequest, options?: RunOptions): Promise<RunResult>
+  /** Runs a code block once, top to bottom, and returns what it printed. */
+  runScript(request: ScriptRequest, options?: ScriptOptions): Promise<ScriptResult>
   /** Loads a language ahead of the first run (Python takes a while). */
   prepare(lang: RunLang, options?: Pick<RunOptions, 'onProgress'>): Promise<void>
   /** Removes the frame and stops everything running in it. */
@@ -198,10 +204,15 @@ function judge(blank: CaseResult, reported: WireCase): CaseResult {
   return result
 }
 
-const SUMMARIES: Partial<Record<RunOutcome, string>> = {
+const SUMMARIES: Partial<Record<FrameOutcome, string>> = {
   timeout: 'The run went past its time limit and was stopped.',
   cancelled: 'The run was stopped.',
   'entry-not-found': 'The solution does not define the entry function.',
+}
+
+function summaryOf(outcome: FrameOutcome): CodeError | undefined {
+  const message = SUMMARIES[outcome]
+  return message === undefined ? undefined : { name: outcome, message }
 }
 
 function checkRequest(request: RunRequest): string | null {
@@ -330,32 +341,29 @@ export function createRunner(options: RunnerOptions = {}): Runner {
     post(target, { kind: 'prepare', worker: kind })
   }
 
-  async function run(request: RunRequest, runOptions: RunOptions = {}): Promise<RunResult> {
-    const { signal, onProgress } = runOptions
-    const cases = request.cases.map(blankCase)
-    let durationMs = 0
-    const result = (outcome: RunOutcome, error?: CodeError): RunResult => {
-      const value: RunResult = {
-        outcome,
-        cases,
-        passed: cases.filter((testCase) => testCase.status === 'passed').length,
-        total: cases.length,
-        durationMs,
-      }
-      const summary =
-        error ??
-        (SUMMARIES[outcome] === undefined
-          ? undefined
-          : { name: outcome, message: SUMMARIES[outcome] })
-      if (summary !== undefined) value.error = summary
-      return value
-    }
-    const aborted = () => signal?.aborted === true
-    const problem = checkRequest(request)
-    if (problem !== null) return result('crashed', { name: 'RunnerError', message: problem })
-    if (aborted()) return result('cancelled')
+  /** How a run ended, as the frame reported it (or the page decided, for a dead frame). */
+  interface Ending {
+    outcome: FrameOutcome
+    error?: CodeError
+    /** From the code's start to the end, without loading. */
+    durationMs: number
+  }
 
-    const kind = workerKind(request.lang)
+  /**
+   * Hands one run to the frame and follows it to its end. `report` receives each case or script
+   * result and returns false when it is one the run did not ask for.
+   */
+  async function execute(
+    lang: RunLang,
+    timeoutMs: number | undefined,
+    work: (id: number, timeoutMs: number) => PageMessage,
+    runOptions: RunOptions,
+    report: (message: FrameMessage & { kind: 'case' | 'script-result' }) => boolean,
+  ): Promise<Ending> {
+    const { signal, onProgress } = runOptions
+    const aborted = () => signal?.aborted === true
+    if (aborted()) return { outcome: 'cancelled', durationMs: 0 }
+    const kind = workerKind(lang)
     let target: Connection
     try {
       // Loading (Python's download above all) is not covered by the time limit, but the caller can
@@ -375,24 +383,31 @@ export function createRunner(options: RunnerOptions = {}): Runner {
         )
       })
       const loaded = await Promise.race([loading, stopped])
-      if (loaded === null) return result('cancelled')
-      if (loaded.closed)
-        return result('crashed', { name: 'RunnerError', message: 'the sandbox closed' })
+      if (loaded === null) return { outcome: 'cancelled', durationMs: 0 }
+      if (loaded.closed) {
+        return {
+          outcome: 'crashed',
+          error: { name: 'RunnerError', message: 'the sandbox closed' },
+          durationMs: 0,
+        }
+      }
       target = loaded
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      return result('crashed', { name: 'RunnerError', message: clip(message, 2000) })
+      return {
+        outcome: 'crashed',
+        error: { name: 'RunnerError', message: clip(message, 2000) },
+        durationMs: 0,
+      }
     }
-    if (aborted()) return result('cancelled')
+    if (aborted()) return { outcome: 'cancelled', durationMs: 0 }
 
     const id = nextId++
-    const timeoutMs = Math.min(
-      Math.max(1, Math.round(request.timeoutMs ?? RUN_LIMITS.defaultTimeoutMs)),
+    const limit = Math.min(
+      Math.max(1, Math.round(timeoutMs ?? RUN_LIMITS.defaultTimeoutMs)),
       RUN_LIMITS.maxTimeoutMs,
     )
-    const indexById = new Map(request.cases.map((testCase, index) => [testCase.id, index]))
-
-    return new Promise<RunResult>((resolve) => {
+    return new Promise<Ending>((resolve) => {
       let startedAt: number | null = null
       // The frame enforces the time limit and watches its workers; the page only checks that the
       // frame itself is alive. Slowness is not silence: the frame keeps speaking while it waits.
@@ -400,12 +415,16 @@ export function createRunner(options: RunnerOptions = {}): Runner {
         settle('crashed', { name: 'RunnerError', message: 'the sandbox stopped answering' })
         discard(target, 'the sandbox stopped answering')
       })
-      const settle = (outcome: RunOutcome, error?: CodeError) => {
+      const settle = (outcome: FrameOutcome, error?: CodeError) => {
         watchdog.stop()
         target.listeners.delete(id)
         signal?.removeEventListener('abort', onAbort)
-        if (startedAt !== null) durationMs = performance.now() - startedAt
-        resolve(result(outcome, error))
+        const ending: Ending = {
+          outcome,
+          durationMs: startedAt === null ? 0 : performance.now() - startedAt,
+        }
+        if (error !== undefined) ending.error = error
+        resolve(ending)
       }
       const onAbort = () => {
         if (!target.closed) post(target, { kind: 'cancel', id })
@@ -416,6 +435,7 @@ export function createRunner(options: RunnerOptions = {}): Runner {
         watchdog.heard()
         switch (message.kind) {
           case 'alive':
+          case 'ready':
             return
           case 'loading-python':
             onProgress?.({ type: 'loading-python', phase: 'start' })
@@ -424,27 +444,49 @@ export function createRunner(options: RunnerOptions = {}): Runner {
             startedAt = performance.now()
             onProgress?.({ type: 'started' })
             return
-          case 'case': {
-            const index = indexById.get(message.result.id)
-            const blank = index === undefined ? undefined : cases[index]
-            if (index === undefined || blank?.status !== 'not-run') {
-              discard(target, 'the sandbox reported a case twice or one that was not asked for')
-              return
+          case 'case':
+          case 'script-result':
+            if (!report(message)) {
+              discard(target, 'the sandbox reported a result that was not asked for')
             }
-            const judged = judge(blank, message.result)
-            cases[index] = judged
-            onProgress?.({ type: 'case', result: judged })
             return
-          }
           case 'done':
             settle(message.outcome, message.error)
             return
-          case 'ready':
-            return
         }
       })
-      const { lang, code, entry } = request
-      post(target, {
+      post(target, work(id, limit))
+    })
+  }
+
+  async function run(request: RunRequest, runOptions: RunOptions = {}): Promise<RunResult> {
+    const cases = request.cases.map(blankCase)
+    const result = (ending: Ending): RunResult => {
+      const value: RunResult = {
+        outcome: ending.outcome,
+        cases,
+        passed: cases.filter((testCase) => testCase.status === 'passed').length,
+        total: cases.length,
+        durationMs: ending.durationMs,
+      }
+      const summary = ending.error ?? summaryOf(ending.outcome)
+      if (summary !== undefined) value.error = summary
+      return value
+    }
+    const problem = checkRequest(request)
+    if (problem !== null) {
+      return result({
+        outcome: 'crashed',
+        error: { name: 'RunnerError', message: problem },
+        durationMs: 0,
+      })
+    }
+    const indexById = new Map(request.cases.map((testCase, index) => [testCase.id, index]))
+    const { lang, code, entry } = request
+    const ending = await execute(
+      lang,
+      request.timeoutMs,
+      (id, timeoutMs) => ({
         kind: 'run',
         id,
         timeoutMs,
@@ -452,12 +494,80 @@ export function createRunner(options: RunnerOptions = {}): Runner {
         code,
         entry,
         cases: request.cases.map(({ id: caseId, args }) => ({ id: caseId, args })),
+      }),
+      runOptions,
+      (message) => {
+        if (message.kind !== 'case') return false
+        const index = indexById.get(message.result.id)
+        const blank = index === undefined ? undefined : cases[index]
+        if (index === undefined || blank?.status !== 'not-run') return false
+        const judged = judge(blank, message.result)
+        cases[index] = judged
+        runOptions.onProgress?.({ type: 'case', result: judged })
+        return true
+      },
+    )
+    return result(ending)
+  }
+
+  async function runScript(
+    request: ScriptRequest,
+    runOptions: ScriptOptions = {},
+  ): Promise<ScriptResult> {
+    let reported: WireScript | null = null
+    const result = (ending: Ending): ScriptResult => {
+      const value: ScriptResult = {
+        outcome: ending.outcome === 'entry-not-found' ? 'crashed' : ending.outcome,
+        output: reported?.output ?? [],
+        outputTruncated: reported?.outputTruncated ?? false,
+        durationMs: reported?.durationMs ?? ending.durationMs,
+      }
+      if (value.outcome === 'completed' && reported?.error !== undefined) value.outcome = 'error'
+      if (reported?.value !== undefined) value.value = toReturned(reported.value)
+      const error = reported?.error ?? ending.error ?? summaryOf(ending.outcome)
+      if (error !== undefined) value.error = error
+      return value
+    }
+    if (!['js', 'ts', 'py'].includes(request.lang)) {
+      return result({
+        outcome: 'crashed',
+        error: { name: 'RunnerError', message: 'unknown language' },
+        durationMs: 0,
       })
-    })
+    }
+    if (request.code.length > RUN_LIMITS.maxCodeLength) {
+      return result({
+        outcome: 'crashed',
+        error: { name: 'RunnerError', message: 'the code is too long' },
+        durationMs: 0,
+      })
+    }
+    const { lang, code } = request
+    const options: RunOptions = {}
+    if (runOptions.signal !== undefined) options.signal = runOptions.signal
+    const onProgress = runOptions.onProgress
+    if (onProgress !== undefined) {
+      options.onProgress = (event) => {
+        if (event.type !== 'case') onProgress(event)
+      }
+    }
+    const ending = await execute(
+      lang,
+      request.timeoutMs,
+      (id, timeoutMs) => ({ kind: 'run-script', id, timeoutMs, lang, code }),
+      options,
+      (message) => {
+        if (message.kind !== 'script-result' || reported !== null) return false
+        reported = message.result
+        return true
+      },
+    )
+    return result(ending)
   }
 
   return {
     run,
+    runScript,
     prepare,
     dispose() {
       const current = connection

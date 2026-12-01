@@ -5,7 +5,9 @@ import {
   parseWorkerRequest,
   RUN_LIMITS,
   type WireCase,
+  type WireScript,
   type WorkerRunRequest,
+  type WorkerScriptRequest,
 } from './protocol'
 import type { CodeError } from './types'
 import { formatValue } from './value'
@@ -15,6 +17,8 @@ import { errorMessage, now, OutputBuffer, send, swallowStrayErrors } from './wor
 // TypeScript is stripped of its types by Sucrase (which keeps line numbers); type errors are not
 // checked. The solution's top level is evaluated again for every case, so state kept in its own
 // variables does not leak between cases (globals it writes on purpose do).
+// A script (a code block run once) is wrapped in an async function, so top-level `await` works;
+// a top-level `return` is accepted there too, and ends the script.
 
 const SOURCE_NAME = 'solution.js'
 /** The solution is wrapped in a function that starts on the line before it. */
@@ -105,27 +109,40 @@ function syntaxError(thrown: unknown): CodeError {
 
 type Factory = () => unknown
 
-/** Parses (and for TypeScript strips) the code, then turns it into a factory of the entry. */
-function compile(request: WorkerRunRequest): { factory: Factory } | { error: CodeError } {
-  let code = request.code
+/** Parses (and for TypeScript strips) the code: the code to run, or its syntax error. */
+function prepare(request: {
+  lang: WorkerRunRequest['lang']
+  code: string
+}): { code: string } | { error: CodeError } {
   try {
-    const stripped = transform(code, {
+    const stripped = transform(request.code, {
       transforms: request.lang === 'ts' ? ['typescript'] : [],
       disableESTransforms: true,
     }).code
-    if (request.lang === 'ts') code = stripped
+    return { code: request.lang === 'ts' ? stripped : request.code }
   } catch (thrown) {
     return { error: syntaxError(thrown) }
   }
-  const entry = request.entry
-  const source =
-    `(function () {\n${code}\n;return typeof ${entry} === 'function' ? ${entry} : undefined\n})` +
-    `\n//# sourceURL=${SOURCE_NAME}`
+}
+
+/** Evaluates `wrapped` (whose first line is the wrapper's) as the solution file. */
+function evaluateWrapped(wrapped: string): { value: unknown } | { error: CodeError } {
   try {
-    return { factory: evaluate(source) as Factory }
+    return { value: evaluate(`${wrapped}\n//# sourceURL=${SOURCE_NAME}`) }
   } catch (thrown) {
     return { error: syntaxError(thrown) }
   }
+}
+
+/** The code as a factory of the entry function, evaluated again each time it is called. */
+function compile(request: WorkerRunRequest): { value: Factory } | { error: CodeError } {
+  const prepared = prepare(request)
+  if ('error' in prepared) return { error: prepared.error }
+  const entry = request.entry
+  const evaluated = evaluateWrapped(
+    `(function () {\n${prepared.code}\n;return typeof ${entry} === 'function' ? ${entry} : undefined\n})`,
+  )
+  return 'error' in evaluated ? evaluated : { value: evaluated.value as Factory }
 }
 
 function captureConsole(output: OutputBuffer): void {
@@ -135,8 +152,9 @@ function captureConsole(output: OutputBuffer): void {
       : formatValue(encodeJs(value, { maxNodes: 2000, maxChars: 20_000 }), 5000)
   const target = console as unknown as Record<string, unknown>
   for (const method of ['log', 'info', 'debug', 'warn', 'error', 'trace', 'dir', 'table']) {
+    const stream = method === 'warn' || method === 'error' ? 'stderr' : 'stdout'
     target[method] = (...args: unknown[]) => {
-      output.write(`${args.map(format).join(' ')}\n`)
+      output.write(`${args.map(format).join(' ')}\n`, stream)
     }
   }
 }
@@ -164,7 +182,7 @@ async function runCases(request: WorkerRunRequest): Promise<void> {
     const started = now()
     let result: WireCase
     try {
-      const entry = compiled.factory()
+      const entry = compiled.value()
       if (typeof entry !== 'function') {
         if (index === 0) {
           send({ kind: 'done', outcome: 'entry-not-found' })
@@ -185,15 +203,43 @@ async function runCases(request: WorkerRunRequest): Promise<void> {
   send({ kind: 'done', outcome: 'completed' })
 }
 
+async function runScript(request: WorkerScriptRequest): Promise<void> {
+  send({ kind: 'started' })
+  const prepared = prepare(request)
+  const compiled =
+    'error' in prepared
+      ? { error: prepared.error }
+      : evaluateWrapped(`(async function () {\n${prepared.code}\n})`)
+  if ('error' in compiled) {
+    send({ kind: 'done', outcome: 'syntax-error', error: compiled.error })
+    return
+  }
+  const output = new OutputBuffer(RUN_LIMITS.maxOutputPerRun, RUN_LIMITS.maxOutputPerRun)
+  captureConsole(output)
+  const started = now()
+  let error: CodeError | undefined
+  try {
+    // Output printed after the script's own end (a timer it left behind) is not captured.
+    await (compiled.value as () => Promise<unknown>)()
+  } catch (thrown) {
+    error = codeError(thrown)
+  }
+  const result: WireScript = { ...output.takeChunks(), durationMs: now() - started }
+  if (error !== undefined) result.error = error
+  send({ kind: 'script-result', result })
+  send({ kind: 'done', outcome: 'completed' })
+}
+
 swallowStrayErrors()
 globalThis.onmessage = (event: MessageEvent) => {
   globalThis.onmessage = null
   const request = parseWorkerRequest(event.data)
-  if (request?.kind !== 'run') {
+  if (request?.kind !== 'run' && request?.kind !== 'run-script') {
     send({ kind: 'done', outcome: 'crashed', error: { name: 'Error', message: 'bad request' } })
     return
   }
-  runCases(request).catch((error: unknown) => {
+  const running = request.kind === 'run' ? runCases(request) : runScript(request)
+  running.catch((error: unknown) => {
     send({
       kind: 'done',
       outcome: 'crashed',

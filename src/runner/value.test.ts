@@ -247,3 +247,44 @@ describe('message guards', () => {
     ).toBeNull()
   })
 })
+
+describe('script result guards', () => {
+  const script = {
+    output: [
+      { stream: 'stdout', text: 'a\n' },
+      { stream: 'stderr', text: 'b\n' },
+    ],
+    outputTruncated: false,
+    durationMs: 3,
+  }
+
+  it('accepts a script result and a script run', () => {
+    expect(parseFrameMessage({ kind: 'script-result', id: 2, result: script })).not.toBeNull()
+    expect(
+      parseFrameMessage({ kind: 'script-result', id: 2, result: { ...script, value: num(1) } }),
+    ).not.toBeNull()
+    expect(
+      parsePageMessage({ kind: 'run-script', id: 1, timeoutMs: 100, lang: 'ts', code: 'x' }),
+    ).not.toBeNull()
+  })
+
+  it.each<[string, unknown]>([
+    ['an unknown stream', { ...script, output: [{ stream: 'stdin', text: 'x' }] }],
+    [
+      'output past the cap',
+      { ...script, output: [{ stream: 'stdout', text: 'x'.repeat(200_001) }] },
+    ],
+    [
+      'too many pieces',
+      { ...script, output: new Array(5001).fill({ stream: 'stdout', text: 'x' }) },
+    ],
+    ['a value and an error', { ...script, value: num(1), error: { name: 'E', message: '' } }],
+    ['an extra key', { ...script, html: '<b>' }],
+  ])('the page refuses %s', (_name, result) => {
+    expect(parseFrameMessage({ kind: 'script-result', id: 1, result })).toBeNull()
+  })
+
+  it('the worker refuses a script result in place of a case', () => {
+    expect(parseWorkerMessage({ kind: 'case', result: script })).toBeNull()
+  })
+})

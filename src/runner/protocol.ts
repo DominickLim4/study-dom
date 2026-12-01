@@ -1,4 +1,4 @@
-import type { CodeError, JsonValue, RunLang } from './types'
+import type { CodeError, JsonValue, OutputChunk, RunLang } from './types'
 import { isRunValue, type RunValue } from './value'
 
 // Messages between the page, the sandbox frame and its workers. Every side checks what it receives
@@ -14,6 +14,8 @@ export const RUN_LIMITS = {
   maxOutputPerRun: 200_000,
   maxMessage: 2000,
   maxTrace: 6000,
+  /** Separate pieces of a script's output (a switch between stdout and stderr starts one). */
+  maxOutputChunks: 5000,
 } as const
 
 export type WorkerKind = 'js' | 'py'
@@ -40,6 +42,15 @@ export interface WireCase {
   durationMs: number
 }
 
+/** A script run as the sandbox reports it. */
+export interface WireScript {
+  output: OutputChunk[]
+  outputTruncated: boolean
+  value?: RunValue
+  error?: CodeError
+  durationMs: number
+}
+
 export type WorkerOutcome = 'completed' | 'syntax-error' | 'entry-not-found' | 'crashed'
 export type FrameOutcome = WorkerOutcome | 'timeout' | 'cancelled'
 
@@ -60,8 +71,16 @@ export interface WorkerRunRequest {
   cases: WireCaseInput[]
 }
 
+/** A script: the code runs once, top to bottom. */
+export interface WorkerScriptRequest {
+  kind: 'run-script'
+  lang: RunLang
+  code: string
+}
+
 /** Frame → worker. */
-export type WorkerRequest = ({ kind: 'init-py' } & PythonFiles) | WorkerRunRequest
+export type WorkerRequest =
+  ({ kind: 'init-py' } & PythonFiles) | WorkerRunRequest | WorkerScriptRequest
 
 /** Worker → frame. */
 /** Steps of loading Python, reported as they end: progress, so slowness is not taken for death. */
@@ -74,6 +93,7 @@ export type WorkerMessage =
   | { kind: 'load-failed'; message: string }
   | { kind: 'started' }
   | { kind: 'case'; result: WireCase }
+  | { kind: 'script-result'; result: WireScript }
   | { kind: 'done'; outcome: WorkerOutcome; error?: CodeError }
 
 /** Page → frame. */
@@ -82,6 +102,7 @@ export type PageMessage =
   | ({ kind: 'python' } & PythonFiles)
   | { kind: 'prepare'; worker: WorkerKind }
   | ({ id: number; timeoutMs: number } & WorkerRunRequest)
+  | ({ id: number; timeoutMs: number } & WorkerScriptRequest)
   | { kind: 'cancel'; id: number }
 
 /** Frame → page. */
@@ -92,6 +113,7 @@ export type FrameMessage =
   | { kind: 'alive'; id: number }
   | { kind: 'started'; id: number }
   | { kind: 'case'; id: number; result: WireCase }
+  | { kind: 'script-result'; id: number; result: WireScript }
   | { kind: 'done'; id: number; outcome: FrameOutcome; error?: CodeError }
 
 // ---- guards ----------------------------------------------------------------------------------
@@ -166,6 +188,53 @@ export function isWireCase(value: unknown): value is WireCase {
   )
 }
 
+const STREAMS: readonly string[] = ['stdout', 'stderr']
+
+export function isWireScript(value: unknown): value is WireScript {
+  const result = record(value)
+  if (
+    result === null ||
+    !hasKeys(result, ['output', 'outputTruncated', 'durationMs'], ['value', 'error'])
+  ) {
+    return false
+  }
+  const output = result['output']
+  if (!Array.isArray(output) || output.length > RUN_LIMITS.maxOutputChunks) return false
+  let length = 0
+  for (const item of output as unknown[]) {
+    const chunk = record(item)
+    if (
+      chunk === null ||
+      !hasKeys(chunk, ['stream', 'text']) ||
+      typeof chunk['stream'] !== 'string' ||
+      !STREAMS.includes(chunk['stream']) ||
+      typeof chunk['text'] !== 'string'
+    ) {
+      return false
+    }
+    length += chunk['text'].length
+  }
+  const duration = result['durationMs']
+  return (
+    length <= RUN_LIMITS.maxOutputPerRun &&
+    typeof result['outputTruncated'] === 'boolean' &&
+    typeof duration === 'number' &&
+    Number.isFinite(duration) &&
+    duration >= 0 &&
+    !(result['value'] !== undefined && result['error'] !== undefined) &&
+    (result['value'] === undefined || isRunValue(result['value'])) &&
+    (result['error'] === undefined || isCodeError(result['error']))
+  )
+}
+
+function isScriptRequest(message: Shape): boolean {
+  return (
+    typeof message['lang'] === 'string' &&
+    LANGS.includes(message['lang']) &&
+    isText(message['code'], RUN_LIMITS.maxCodeLength)
+  )
+}
+
 function isCaseInputs(value: unknown): value is WireCaseInput[] {
   if (!Array.isArray(value) || value.length > RUN_LIMITS.maxCases) return false
   return (value as unknown[]).every((item) => {
@@ -214,6 +283,10 @@ export function parseWorkerRequest(data: unknown): WorkerRequest | null {
       return hasKeys(message, ['kind', 'lang', 'code', 'entry', 'cases']) && isRunRequest(message)
         ? (message as unknown as WorkerRequest)
         : null
+    case 'run-script':
+      return hasKeys(message, ['kind', 'lang', 'code']) && isScriptRequest(message)
+        ? (message as unknown as WorkerRequest)
+        : null
     default:
       return null
   }
@@ -240,6 +313,9 @@ export function parseWorkerMessage(data: unknown): WorkerMessage | null {
       break
     case 'case':
       valid = hasKeys(message, ['kind', 'result']) && isWireCase(message['result'])
+      break
+    case 'script-result':
+      valid = hasKeys(message, ['kind', 'result']) && isWireScript(message['result'])
       break
     case 'done':
       valid =
@@ -280,6 +356,13 @@ export function parsePageMessage(data: unknown): PageMessage | null {
         isCount(message['timeoutMs'], RUN_LIMITS.maxTimeoutMs) &&
         isRunRequest(message)
       break
+    case 'run-script':
+      valid =
+        hasKeys(message, ['kind', 'id', 'timeoutMs', 'lang', 'code']) &&
+        isCount(message['id'], Number.MAX_SAFE_INTEGER) &&
+        isCount(message['timeoutMs'], RUN_LIMITS.maxTimeoutMs) &&
+        isScriptRequest(message)
+      break
     case 'cancel':
       valid = hasKeys(message, ['kind', 'id']) && isCount(message['id'], Number.MAX_SAFE_INTEGER)
       break
@@ -301,6 +384,9 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
       break
     case 'case':
       valid = hasKeys(message, ['kind', 'id', 'result']) && isWireCase(message['result'])
+      break
+    case 'script-result':
+      valid = hasKeys(message, ['kind', 'id', 'result']) && isWireScript(message['result'])
       break
     case 'done':
       valid =

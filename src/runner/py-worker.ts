@@ -5,9 +5,12 @@ import {
   RUN_LIMITS,
   type PythonFiles,
   type WireCase,
+  type WireScript,
   type WorkerRunRequest,
+  type WorkerScriptRequest,
 } from './protocol'
 import runtimeSource from './runtime.py?raw'
+import type { CodeError } from './types'
 import type { RunValue } from './value'
 import { errorMessage, now, OutputBuffer, send, swallowStrayErrors } from './worker-common'
 
@@ -30,6 +33,7 @@ interface Runtime {
   pyodide: PyodideAPI
   compile: (source: string) => string
   runCase: (entry: string, argsJson: string) => string
+  runScript: (source: string) => string
 }
 
 /** Pyodide fetches its wasm and standard library by URL; those two are served from memory. */
@@ -88,6 +92,7 @@ async function loadRuntime(files: PythonFiles): Promise<Runtime> {
     pyodide,
     compile: namespace.get('compile_solution') as Runtime['compile'],
     runCase: namespace.get('run_case') as Runtime['runCase'],
+    runScript: namespace.get('run_script') as Runtime['runScript'],
   }
 }
 
@@ -109,15 +114,17 @@ function parseEncoded(json: string): unknown {
 }
 
 function attachOutput(pyodide: PyodideAPI, output: OutputBuffer): void {
-  const decoder = new TextDecoder()
-  const writer = {
-    write(buffer: Uint8Array) {
-      output.write(decoder.decode(buffer, { stream: true }))
-      return buffer.length
-    },
+  const writer = (stream: 'stdout' | 'stderr') => {
+    const decoder = new TextDecoder()
+    return {
+      write(buffer: Uint8Array) {
+        output.write(decoder.decode(buffer, { stream: true }), stream)
+        return buffer.length
+      },
+    }
   }
-  pyodide.setStdout(writer)
-  pyodide.setStderr(writer)
+  pyodide.setStdout(writer('stdout'))
+  pyodide.setStderr(writer('stderr'))
 }
 
 /** Pyodide cannot continue after a fatal error (a stack overflow in wasm, out of memory). */
@@ -196,6 +203,51 @@ function runCases(runtime: Runtime, request: WorkerRunRequest): void {
   send({ kind: 'done', outcome: 'completed' })
 }
 
+function runScript(runtime: Runtime, request: WorkerScriptRequest): void {
+  send({ kind: 'started' })
+  const output = new OutputBuffer(RUN_LIMITS.maxOutputPerRun, RUN_LIMITS.maxOutputPerRun)
+  attachOutput(runtime.pyodide, output)
+  const started = now()
+  let reply: string
+  try {
+    reply = runtime.runScript(request.code)
+  } catch (error) {
+    const message = clip(errorMessage(error), RUN_LIMITS.maxMessage)
+    send({
+      kind: 'script-result',
+      result: {
+        ...output.takeChunks(),
+        error: { name: 'PythonCrash', message },
+        durationMs: now() - started,
+      },
+    })
+    send({
+      kind: 'done',
+      outcome: 'crashed',
+      error: {
+        name: 'PythonCrash',
+        message: isFatal(error) ? `Python stopped: ${message}` : message,
+      },
+    })
+    return
+  }
+  const durationMs = now() - started
+  const parsed = parseEncoded(reply) as {
+    syntax?: CodeError
+    error?: CodeError
+    value?: RunValue
+  }
+  if (parsed.syntax !== undefined) {
+    send({ kind: 'done', outcome: 'syntax-error', error: parsed.syntax })
+    return
+  }
+  const result: WireScript = { ...output.takeChunks(), durationMs }
+  if (parsed.error !== undefined) result.error = parsed.error
+  else if (parsed.value !== undefined) result.value = parsed.value
+  send({ kind: 'script-result', result })
+  send({ kind: 'done', outcome: 'completed' })
+}
+
 let runtime: Promise<Runtime> | null = null
 
 swallowStrayErrors()
@@ -214,13 +266,14 @@ globalThis.onmessage = (event: MessageEvent) => {
     return
   }
   globalThis.onmessage = null
-  if (request?.kind !== 'run' || runtime === null) {
+  if ((request?.kind !== 'run' && request?.kind !== 'run-script') || runtime === null) {
     send({ kind: 'done', outcome: 'crashed', error: { name: 'Error', message: 'bad request' } })
     return
   }
   runtime
     .then((loaded) => {
-      runCases(loaded, request)
+      if (request.kind === 'run') runCases(loaded, request)
+      else runScript(loaded, request)
     })
     .catch((error: unknown) => {
       send({

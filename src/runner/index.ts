@@ -1,5 +1,13 @@
 import { createRunner, type Runner } from './client'
-import type { RunLang, RunOptions, RunRequest, RunResult } from './types'
+import type {
+  RunLang,
+  RunOptions,
+  RunRequest,
+  RunResult,
+  ScriptOptions,
+  ScriptRequest,
+  ScriptResult,
+} from './types'
 
 // The code runner: solutions run in a sandboxed frame (opaque origin, no network) inside workers,
 // never on the app's page. One shared runner serves the app; tests create their own.
@@ -19,6 +27,11 @@ function runner(): Runner {
 
 export function run(request: RunRequest, options?: RunOptions): Promise<RunResult> {
   return runner().run(request, options)
+}
+
+/** Runs a code block (from a note or a lesson) once, in the same sandbox as solutions. */
+export function runScript(request: ScriptRequest, options?: ScriptOptions): Promise<ScriptResult> {
+  return runner().runScript(request, options)
 }
 
 /** Loads a language before its first run, for instance when a Python solution is opened. */

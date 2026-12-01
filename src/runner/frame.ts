@@ -11,6 +11,7 @@ import {
   type WorkerMessage,
   type WorkerRequest,
   type WorkerRunRequest,
+  type WorkerScriptRequest,
 } from './protocol'
 
 // The sandbox frame: an iframe with an opaque origin and a Content-Security-Policy that allows no
@@ -57,6 +58,8 @@ interface ActiveRun {
   /** Messages this run may still receive; a worker that sends more is stopped. */
   budget: number
   caseIds: Set<string>
+  /** A script run expects one 'script-result'; a case run never accepts one. */
+  awaitsScript: boolean
   /** From handing the run to a worker until it says 'started'. */
   starting: SilenceWatch | null
 }
@@ -200,7 +203,7 @@ function crash(run: ActiveRun, reason: string): void {
   })
 }
 
-function startRun(request: PageMessage & { kind: 'run' }): void {
+function startRun(request: PageMessage & { kind: 'run' | 'run-script' }): void {
   const kind: WorkerKind = request.lang === 'py' ? 'py' : 'js'
   if (runs.has(request.id)) return
   const first = takeSlot(kind)
@@ -219,8 +222,10 @@ function startRun(request: PageMessage & { kind: 'run' }): void {
     slot: first,
     timer: null,
     started: false,
-    budget: request.cases.length + 2,
-    caseIds: new Set(request.cases.map((testCase) => testCase.id)),
+    // started, each case or the script's result, done.
+    budget: (request.kind === 'run' ? request.cases.length : 1) + 2,
+    caseIds: new Set(request.kind === 'run' ? request.cases.map((testCase) => testCase.id) : []),
+    awaitsScript: request.kind === 'run-script',
     starting: null,
   }
   runs.set(run.id, run)
@@ -252,6 +257,14 @@ function startRun(request: PageMessage & { kind: 'run' }): void {
         }
         toPage({ kind: 'case', id: run.id, result: message.result })
         return
+      case 'script-result':
+        if (!run.awaitsScript) {
+          crash(run, 'the worker reported a script result that was not asked for')
+          return
+        }
+        run.awaitsScript = false
+        toPage({ kind: 'script-result', id: run.id, result: message.result })
+        return
       case 'done': {
         const done: FrameMessage & { kind: 'done' } = {
           kind: 'done',
@@ -266,13 +279,16 @@ function startRun(request: PageMessage & { kind: 'run' }): void {
         crash(run, 'the worker spoke out of turn')
     }
   }
-  const work: WorkerRunRequest = {
-    kind: 'run',
-    lang: request.lang,
-    code: request.code,
-    entry: request.entry,
-    cases: request.cases,
-  }
+  const work: WorkerRunRequest | WorkerScriptRequest =
+    request.kind === 'run'
+      ? {
+          kind: 'run',
+          lang: request.lang,
+          code: request.code,
+          entry: request.entry,
+          cases: request.cases,
+        }
+      : { kind: 'run-script', lang: request.lang, code: request.code }
   let attempts = 1
   const assign = (slot: Slot) => {
     run.slot = slot
@@ -331,6 +347,7 @@ function handle(message: PageMessage): void {
       refillSpare(message.worker)
       return
     case 'run':
+    case 'run-script':
       startRun(message)
       return
     case 'cancel': {

@@ -255,3 +255,44 @@ describe("the sandbox cannot reach the app's data or page", () => {
     expect(frame?.contentDocument).toBeNull()
   })
 })
+
+/** The same probes as a script: called at top level, their findings printed as JSON. */
+async function probeScript(lang: RunLang, code: string): Promise<Record<string, string>> {
+  const result = await runner.runScript({ lang, code, timeoutMs: 30_000 })
+  expect(result.outcome).toBe('completed')
+  const printed = result.output.map((chunk) => chunk.text).join('')
+  return JSON.parse(printed) as Record<string, string>
+}
+
+describe('script mode is isolated the same way', () => {
+  it('refuses every way JavaScript has to make a request', { timeout: 60_000 }, async () => {
+    const seen = await probeScript(
+      'js',
+      `${JS_NETWORK}\nconsole.log(JSON.stringify(await probe(${JSON.stringify(`${base}/script`)})))\n`,
+    )
+    expect(Object.keys(seen)).toHaveLength(10)
+    expect(Object.values(seen).every((value) => value === 'refused')).toBe(true)
+    expect(await arrived()).toEqual([])
+  })
+
+  it('refuses Python network access', { timeout: 120_000 }, async () => {
+    const url = new URL(location.href)
+    const call = `probe(${JSON.stringify(`${base}/script`)}, ${JSON.stringify(url.hostname)}, ${url.port})`
+    const seen = await probeScript('py', `${PY_NETWORK}\nimport json\nprint(json.dumps(${call}))\n`)
+    expect(Object.keys(seen)).toHaveLength(5)
+    expect(Object.values(seen).every((value) => value === 'refused')).toBe(true)
+    expect(await arrived()).toEqual([])
+  })
+
+  it('sees none of the storage the app wrote', { timeout: 60_000 }, async () => {
+    const seen = await probeScript(
+      'js',
+      `${JS_STORAGE}\nconsole.log(JSON.stringify(await probe()))\n`,
+    )
+    expect(JSON.stringify(seen)).not.toContain(SECRET)
+    expect(seen['localStorage']).toBe('refused')
+    expect(seen['globals']).toBe('undefined,undefined,undefined,undefined')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(broadcasts).toEqual([])
+  })
+})

@@ -94,3 +94,50 @@ export interface RunOptions {
   signal?: AbortSignal
   onProgress?: (event: RunProgress) => void
 }
+
+// ---- script mode: a code block run once, top to bottom ----------------------------------------
+
+export interface ScriptRequest {
+  lang: RunLang
+  /**
+   * Run as written. JavaScript and TypeScript may use top-level `await`; Python's last statement,
+   * when it is an expression, gives the result's `value`, as in its interactive prompt.
+   */
+  code: string
+  /** As for RunRequest: from the moment the code starts, without loading Python. */
+  timeoutMs?: number
+}
+
+export type ScriptOutcome =
+  /** The code ran to its end. */
+  | 'completed'
+  /** The code threw; `error` has the message and the line in the code. */
+  | 'error'
+  | 'syntax-error'
+  | 'timeout'
+  | 'cancelled'
+  | 'crashed'
+
+/** Printed text in the order it was written: console.log/info/debug and stdout, or console.warn/error and stderr. */
+export interface OutputChunk {
+  stream: 'stdout' | 'stderr'
+  text: string
+}
+
+export interface ScriptResult {
+  outcome: ScriptOutcome
+  output: OutputChunk[]
+  /** True when output was cut at RUN_LIMITS.maxOutputPerRun characters. */
+  outputTruncated: boolean
+  /** Python only: the value of a final expression, unless it is None. */
+  value?: Returned
+  error?: CodeError
+  /** From the code's start to its end, without loading Python. */
+  durationMs: number
+}
+
+export interface ScriptOptions {
+  signal?: AbortSignal
+  /** Loading Python and the start of the code; a script has no cases. */
+  onProgress?: (event: Exclude<RunProgress, { type: 'case' }>) => void
+}

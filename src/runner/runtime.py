@@ -2,6 +2,7 @@
 # entry function for one case, and describes the returned value in the runner's value format
 # (src/runner/value.ts) as JSON text. The comparison with the expected value happens on the page.
 
+import ast
 import json
 import linecache
 import math
@@ -170,6 +171,43 @@ def run_case(entry, args_json):
     finally:
         sys.stdout.flush()
         sys.stderr.flush()
+    try:
+        return json.dumps({"value": encode(value)})
+    except BaseException as exc:  # noqa: BLE001
+        return json.dumps({"error": _error(exc)})
+
+
+def run_script(source):
+    """Runs the code once as the main module. A final expression gives the value, as at the
+    interactive prompt (None gives none). JSON {"syntax": {...}}, {"error": {...}} or {"value"?}."""
+    linecache.cache[_FILE] = (len(source), None, source.splitlines(True), _FILE)
+    try:
+        tree = ast.parse(source, _FILE)
+        last = None
+        if tree.body and isinstance(tree.body[-1], ast.Expr):
+            last = ast.Expression(tree.body.pop().value)
+        body = compile(tree, _FILE, "exec", dont_inherit=True)
+        final = None if last is None else compile(last, _FILE, "eval", dont_inherit=True)
+    except SyntaxError as exc:
+        error = {"name": type(exc).__name__, "message": _clip(str(exc.msg), _MAX_MESSAGE)}
+        if exc.lineno:
+            error["line"] = exc.lineno
+        if exc.offset:
+            error["column"] = exc.offset
+        return json.dumps({"syntax": error})
+    except (ValueError, MemoryError, RecursionError) as exc:
+        return json.dumps({"syntax": {"name": type(exc).__name__, "message": str(exc)}})
+    namespace = {"__name__": "__main__"}
+    try:
+        exec(body, namespace)
+        value = None if final is None else eval(final, namespace)
+    except BaseException as exc:  # noqa: BLE001 — SystemExit and KeyboardInterrupt are the code's too
+        return json.dumps({"error": _error(exc)})
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    if value is None:
+        return json.dumps({})
     try:
         return json.dumps({"value": encode(value)})
     except BaseException as exc:  # noqa: BLE001
