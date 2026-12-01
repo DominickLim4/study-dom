@@ -6,16 +6,19 @@ Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de alg
 
 ## O que já funciona
 
-- O aplicativo abre no navegador, cria um vault (a pasta dos seus arquivos) e o mantém entre visitas.
-- Exportar o vault como `.zip` e importar de volta.
-- Tema claro e escuro, paleta de comandos (`Ctrl/⌘ K`) e atalhos de teclado.
+- **Vault no navegador:** o aplicativo cria um vault (a pasta dos seus arquivos) e o mantém entre visitas; exporta como `.zip` e importa de volta.
+- **Notas:** editor de blocos que grava Markdown, com tabelas, blocos de código com realce, listas de tarefas e imagens coladas; links entre notas (`[[nota]]`) com autocompletar e painel de backlinks; abas; salvamento automático que nunca sobrescreve uma mudança feita em outra aba.
+- **Organização:** árvore de arquivos com renomear (atualizando os links), mover, excluir para a lixeira e desfazer; busca por título e por texto na paleta de comandos (`Ctrl/⌘ K`); nota diária.
+- **Tarefas:** qualquer linha `- [ ]` de qualquer nota, com `@due(2026-12-05)` e `@priority(high)`; visões Hoje, Próximas e Por nota; marcar na lista reescreve só aquela linha; captura rápida para a nota diária.
+- **Início:** o que há para hoje, as tarefas do dia e as notas recentes.
+- Tema claro e escuro; tudo operável pelo teclado.
 
 ## O que está previsto
 
-- **Notas** em blocos, gravadas como Markdown, com links entre notas.
-- **Problemas** de algoritmos com editor, casos de teste e execução de JavaScript, TypeScript e Python no próprio app.
+- **Painéis lado a lado:** até quatro, com arranjo automático.
 - **Diagramas** com Excalidraw, embutidos nas notas.
-- **Tarefas** escritas dentro das notas e reunidas numa visão do dia.
+- **Problemas** de algoritmos com editor, casos de teste e execução de JavaScript, TypeScript e Python no próprio app.
+- **Cursos:** aulas curtas com exemplos que rodam e atividades.
 - **Revisão espaçada** de cartões e de problemas já resolvidos.
 - **Foco**: timer e acompanhamento do que foi estudado.
 
