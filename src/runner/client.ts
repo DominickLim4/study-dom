@@ -1,4 +1,5 @@
 import frameSource from './frame.ts?sandbox-script'
+import { watchSilence } from './liveness'
 import {
   clip,
   parseFrameMessage,
@@ -48,8 +49,11 @@ export const FRAME_SANDBOX = 'allow-scripts'
 export interface RunnerOptions {
   /** Where the hidden frame is attached; document.body by default. */
   container?: HTMLElement
-  /** Silence from the frame after which it counts as broken, on top of a run's own limit. */
-  graceMs?: number
+  /**
+   * Silence from the frame after which it counts as dead. The frame speaks at least every
+   * FRAME_HEARTBEAT_MS while a run is open, however slow the run or its loading is.
+   */
+  silenceMs?: number
 }
 
 export interface Runner {
@@ -68,9 +72,9 @@ interface Connection {
   closed: boolean
 }
 
-/** How long the page waits for the frame to start and for each language to load. */
-const CONNECT_DEADLINE_MS = 15_000
-const LOAD_DEADLINE_MS: Record<WorkerKind, number> = { js: 20_000, py: 120_000 }
+/** How long the page waits for a new frame to say it is ready (time this page was running). */
+const CONNECT_SILENCE_MS = 30_000
+const DEFAULT_SILENCE_MS = 15_000
 
 function randomNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
@@ -211,7 +215,7 @@ function checkRequest(request: RunRequest): string | null {
 }
 
 export function createRunner(options: RunnerOptions = {}): Runner {
-  const graceMs = options.graceMs ?? 5000
+  const silenceMs = options.silenceMs ?? DEFAULT_SILENCE_MS
   let connection: Promise<Connection> | null = null
   /** The frame `connection` resolved to, once it did. */
   let connected: Connection | null = null
@@ -257,10 +261,10 @@ export function createRunner(options: RunnerOptions = {}): Runner {
         listeners: new Map(),
         closed: false,
       }
-      const deadline = setTimeout(() => {
+      const deadline = watchSilence(CONNECT_SILENCE_MS, () => {
         close(target, 'the sandbox did not start')
         reject(new RunnerError('the sandbox did not start'))
-      }, CONNECT_DEADLINE_MS)
+      })
       channel.port1.onmessage = (event: MessageEvent) => {
         const message = parseFrameMessage(event.data)
         if (message === null) {
@@ -268,7 +272,7 @@ export function createRunner(options: RunnerOptions = {}): Runner {
           return
         }
         if (message.kind === 'ready') {
-          clearTimeout(deadline)
+          deadline.stop()
           connected = target
           resolve(target)
           return
@@ -390,17 +394,14 @@ export function createRunner(options: RunnerOptions = {}): Runner {
 
     return new Promise<RunResult>((resolve) => {
       let startedAt: number | null = null
-      let watchdog: ReturnType<typeof setTimeout> | null = null
-      const arm = (ms: number) => {
-        if (watchdog !== null) clearTimeout(watchdog)
-        watchdog = setTimeout(() => {
-          // The frame stopped answering: this run ends as a crash and the frame is replaced.
-          settle('crashed', { name: 'RunnerError', message: 'the sandbox stopped answering' })
-          discard(target, 'the sandbox stopped answering')
-        }, ms)
-      }
+      // The frame enforces the time limit and watches its workers; the page only checks that the
+      // frame itself is alive. Slowness is not silence: the frame keeps speaking while it waits.
+      const watchdog = watchSilence(silenceMs, () => {
+        settle('crashed', { name: 'RunnerError', message: 'the sandbox stopped answering' })
+        discard(target, 'the sandbox stopped answering')
+      })
       const settle = (outcome: RunOutcome, error?: CodeError) => {
-        if (watchdog !== null) clearTimeout(watchdog)
+        watchdog.stop()
         target.listeners.delete(id)
         signal?.removeEventListener('abort', onAbort)
         if (startedAt !== null) durationMs = performance.now() - startedAt
@@ -412,13 +413,15 @@ export function createRunner(options: RunnerOptions = {}): Runner {
       }
       signal?.addEventListener('abort', onAbort, { once: true })
       target.listeners.set(id, (message) => {
+        watchdog.heard()
         switch (message.kind) {
+          case 'alive':
+            return
           case 'loading-python':
             onProgress?.({ type: 'loading-python', phase: 'start' })
             return
           case 'started':
             startedAt = performance.now()
-            arm(timeoutMs + graceMs)
             onProgress?.({ type: 'started' })
             return
           case 'case': {
@@ -440,7 +443,6 @@ export function createRunner(options: RunnerOptions = {}): Runner {
             return
         }
       })
-      arm(LOAD_DEADLINE_MS[kind] + timeoutMs + graceMs)
       const { lang, code, entry } = request
       post(target, {
         kind: 'run',

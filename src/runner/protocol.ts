@@ -18,6 +18,9 @@ export const RUN_LIMITS = {
 
 export type WorkerKind = 'js' | 'py'
 
+/** How often the frame tells the page it is alive while a run is open. */
+export const FRAME_HEARTBEAT_MS = 2000
+
 export function workerKind(lang: RunLang): WorkerKind {
   return lang === 'py' ? 'py' : 'js'
 }
@@ -61,7 +64,12 @@ export interface WorkerRunRequest {
 export type WorkerRequest = ({ kind: 'init-py' } & PythonFiles) | WorkerRunRequest
 
 /** Worker → frame. */
+/** Steps of loading Python, reported as they end: progress, so slowness is not taken for death. */
+export const LOAD_STEPS = ['module', 'runtime', 'python'] as const
+export type LoadStep = (typeof LOAD_STEPS)[number]
+
 export type WorkerMessage =
+  | { kind: 'loading'; step: LoadStep }
   | { kind: 'ready' }
   | { kind: 'load-failed'; message: string }
   | { kind: 'started' }
@@ -80,6 +88,8 @@ export type PageMessage =
 export type FrameMessage =
   | { kind: 'ready' }
   | { kind: 'loading-python'; id: number }
+  /** Sent every FRAME_HEARTBEAT_MS while a run is open: the frame is alive, whatever the worker does. */
+  | { kind: 'alive'; id: number }
   | { kind: 'started'; id: number }
   | { kind: 'case'; id: number; result: WireCase }
   | { kind: 'done'; id: number; outcome: FrameOutcome; error?: CodeError }
@@ -218,6 +228,12 @@ export function parseWorkerMessage(data: unknown): WorkerMessage | null {
     case 'started':
       valid = hasKeys(message, ['kind'])
       break
+    case 'loading':
+      valid =
+        hasKeys(message, ['kind', 'step']) &&
+        typeof message['step'] === 'string' &&
+        (LOAD_STEPS as readonly string[]).includes(message['step'])
+      break
     case 'load-failed':
       valid =
         hasKeys(message, ['kind', 'message']) && isText(message['message'], RUN_LIMITS.maxMessage)
@@ -279,6 +295,7 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
   let valid = false
   switch (message['kind']) {
     case 'loading-python':
+    case 'alive':
     case 'started':
       valid = hasKeys(message, ['kind', 'id'])
       break

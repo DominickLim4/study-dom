@@ -158,7 +158,7 @@ describe('the page side', () => {
   it('replaces a sandbox that stops answering', { timeout: 60_000 }, async () => {
     const container = document.createElement('div')
     document.body.append(container)
-    const fragile = createRunner({ container, graceMs: 300 })
+    const fragile = createRunner({ container, silenceMs: 3000 })
     try {
       const running = fragile.run(
         {
@@ -166,7 +166,8 @@ describe('the page side', () => {
           code: 'function solve() { for (;;) {} }',
           entry: 'solve',
           cases: [{ id: 'one', args: [], expected: 1 }],
-          timeoutMs: 300,
+          // Far longer than the silence: a dead frame is found by silence, not by the time limit.
+          timeoutMs: 60_000,
         },
         {
           // The frame disappears as soon as the solution starts: no answer will ever come.
@@ -208,6 +209,39 @@ describe('a solution that speaks the protocol itself', () => {
     const result = await solve('js', code, 10_000)
     expect(result.outcome).toBe('crashed')
     await expectUsable('js')
+  })
+})
+
+describe('slowness is not death', () => {
+  it('keeps a long run alive past the silence limit', { timeout: 60_000 }, async () => {
+    const patient = createRunner({ silenceMs: 5000 })
+    try {
+      const result = await patient.run({
+        lang: 'js',
+        code: 'function solve() {\n  const end = Date.now() + 12000\n  while (Date.now() < end) {}\n  return 1\n}',
+        entry: 'solve',
+        cases: [{ id: 'one', args: [], expected: 1 }],
+        timeoutMs: 30_000,
+      })
+      expect(result.outcome).toBe('completed')
+    } finally {
+      patient.dispose()
+    }
+  })
+
+  it('keeps loading Python alive past the silence limit', { timeout: 120_000 }, async () => {
+    const patient = createRunner({ silenceMs: 5000 })
+    try {
+      const result = await patient.run({
+        lang: 'py',
+        code: ONE.py,
+        entry: 'solve',
+        cases: [{ id: 'one', args: [], expected: 1 }],
+      })
+      expect(result.outcome).toBe('completed')
+    } finally {
+      patient.dispose()
+    }
   })
 })
 

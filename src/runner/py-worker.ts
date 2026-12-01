@@ -59,6 +59,7 @@ async function loadRuntime(files: PythonFiles): Promise<Runtime> {
   let pyodide: PyodideAPI
   try {
     const asm = (await import(/* @vite-ignore */ asmUrl)) as { default: CreatePyodideModule }
+    send({ kind: 'loading', step: 'module' })
     pyodide = await withFilesInMemory(files, () =>
       loadPyodide({
         indexURL: INDEX_URL,
@@ -67,8 +68,14 @@ async function loadRuntime(files: PythonFiles): Promise<Runtime> {
         env: {},
         stdout: () => undefined,
         stderr: () => undefined,
+        // Called once the wasm runtime is instantiated, before Python itself starts.
+        fsInit: () => {
+          send({ kind: 'loading', step: 'runtime' })
+          return Promise.resolve()
+        },
       }),
     )
+    send({ kind: 'loading', step: 'python' })
   } finally {
     URL.revokeObjectURL(asmUrl)
   }
