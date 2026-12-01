@@ -127,6 +127,51 @@ export default defineConfig(
       },
     ],
   ),
+  // The code runner is bundled into its sandbox: it may only borrow types from the vault, never
+  // code. The rest of the app reaches it through its entry point.
+  {
+    files: ['src/runner/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            parentRelative,
+            {
+              regex: '^@/(?!runner(/|$)|vault$)',
+              message: 'src/runner imports nothing from the app except types from @/vault.',
+            },
+            {
+              regex: '^@/vault$',
+              allowTypeImports: true,
+              message: 'src/runner may import types from @/vault, never code.',
+            },
+            {
+              regex: '^react(-dom)?(/|$)',
+              message: 'src/runner has no UI and must not depend on React.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}', 'e2e/**/*.ts', 'dev/**/*.{ts,tsx}'],
+    ignores: ['src/runner/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@/runner/',
+              message: "Use the code runner through '@/runner' only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // The development page of primitives shows src/ui and nothing else of the app.
   restrictImports(
     ['dev/primitives/**/*.tsx'],

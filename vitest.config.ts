@@ -1,8 +1,39 @@
 import { playwright } from '@vitest/browser-playwright'
+import type { Plugin } from 'vite'
 import { defineConfig, mergeConfig } from 'vitest/config'
 import viteConfig from './vite.config.ts'
 
 const browserTests = 'src/**/*.browser.test.{ts,tsx}'
+
+// A witness for the runner's isolation tests: any request (HTTP or WebSocket upgrade) that reaches
+// the test server under /__probe/ is recorded, and the tests ask for the list. The answer allows
+// every origin, so a request that leaves the sandbox would also succeed in the sandbox.
+const probeHits: string[] = []
+const probePlugin: Plugin = {
+  name: 'runner-network-probe',
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      if (request.url?.startsWith('/__probe/') !== true) {
+        next()
+        return
+      }
+      probeHits.push(request.url)
+      response.setHeader('access-control-allow-origin', '*')
+      response.setHeader('content-type', 'text/javascript')
+      response.end('/* probe */')
+    })
+    // Sockets opened by Python (emulated over WebSocket) ask for the 'binary' subprotocol.
+    server.httpServer?.on(
+      'upgrade',
+      (request: { url?: string; headers: Record<string, string | string[] | undefined> }) => {
+        const protocol = String(request.headers['sec-websocket-protocol'] ?? '')
+        if (request.url?.startsWith('/__probe/') === true || protocol.includes('binary')) {
+          probeHits.push(`ws:${request.url ?? ''}`)
+        }
+      },
+    )
+  },
+}
 
 export default mergeConfig(
   viteConfig,
@@ -48,6 +79,7 @@ export default mergeConfig(
         },
         {
           extends: true,
+          plugins: [probePlugin],
           // Found up front: discovering them mid-run reloads the page under the tests.
           optimizeDeps: {
             include: [
@@ -75,6 +107,10 @@ export default mergeConfig(
               enabled: true,
               headless: true,
               provider: playwright(),
+              commands: {
+                probeHits: (_context, prefix: string) =>
+                  probeHits.filter((url) => url.startsWith(prefix)),
+              },
               instances: [
                 { browser: 'chromium' },
                 { browser: 'firefox' },

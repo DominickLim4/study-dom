@@ -3,6 +3,7 @@
 import { strToU8, zipSync } from 'fflate'
 import { createIndexClient } from '@/app/workers/index-client'
 import { createOpfsPlatform } from '@/platform/opfs/opfs'
+import { run, type RunRequest } from '@/runner'
 import { isVaultFsError, type StagedVault, type VaultFS, type VaultPath } from '@/platform/types'
 import {
   ArchiveError,
@@ -192,6 +193,8 @@ const api: HarnessApi = {
     index = null
     return Promise.resolve()
   },
+  // The spec sends JSON values; the harness API only types them loosely.
+  runCode: (request) => run(request as RunRequest),
 }
 
 window.studyDomHarness = api

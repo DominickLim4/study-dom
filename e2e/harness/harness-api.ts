@@ -65,6 +65,23 @@ export interface HarnessApi {
   /** Paths reported changed by the index so far. */
   indexChanges: () => Promise<string[]>
   indexStop: () => Promise<void>
+  /** Runs a solution in the code runner, as the built app would. */
+  runCode: (request: HarnessRunRequest) => Promise<HarnessRunResult>
+}
+
+/** The parts of the code runner's request and result the specs use (see src/runner/types.ts). */
+export interface HarnessRunRequest {
+  lang: 'js' | 'ts' | 'py'
+  code: string
+  entry: string
+  cases: { id: string; args: unknown[]; expected: unknown }[]
+}
+
+export interface HarnessRunResult {
+  outcome: string
+  passed: number
+  total: number
+  cases: { id: string; status: string; returned?: unknown; output: string }[]
 }
 
 declare global {
