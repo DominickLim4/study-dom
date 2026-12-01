@@ -53,7 +53,7 @@ function forEachLine(
 }
 
 /** Fenced code blocks, from the opening line to the end of the closing one (or of the text). */
-function fencedBlocks(body: string): Range[] {
+export function fencedBlocks(body: string): Range[] {
   const blocks: Range[] = []
   let open: { marker: string; length: number; start: number } | null = null
   forEachLine(body, (start, end, next) => {

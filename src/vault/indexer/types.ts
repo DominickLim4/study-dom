@@ -1,0 +1,142 @@
+import type { VaultFsErrorCode, VaultPath } from '@/platform/types'
+
+/** A file or folder of the vault as listed; `.studydom/` and folder placeholders are left out. */
+export interface TreeEntry {
+  path: VaultPath
+  kind: 'file' | 'dir'
+  size: number
+  mtime: number
+}
+
+/** A span of a string: `text.slice(start, end)`. */
+export interface TextRange {
+  start: number
+  end: number
+}
+
+/**
+ * Why a note's content is missing from the index, or only partly there. A note with an issue still
+ * appears in the tree and in `notes()`.
+ * - unreadable: reading failed (not UTF-8 text, storage error); tried again at every open;
+ * - too-large: above MAX_INDEXED_BYTES, so it was not read: no tags, headings, links or text;
+ * - frontmatter: the frontmatter is not a valid YAML mapping; the body is indexed anyway.
+ */
+export interface NoteIssue {
+  code: 'unreadable' | 'too-large' | 'frontmatter'
+  message: string
+}
+
+export interface NoteHeading {
+  level: number
+  text: string
+}
+
+export interface NoteLink {
+  target: string
+  heading?: string
+  embed: boolean
+  /** The file the link points to now, by the vault's link rule; null when nothing matches. */
+  resolved: VaultPath | null
+  /** More than one file matches; `resolved` is the one the rule picks. */
+  ambiguous: boolean
+}
+
+export interface NoteMeta {
+  path: VaultPath
+  /** The file name without '.md'. */
+  title: string
+  id?: string
+  created?: string
+  mtime: number
+  size: number
+  /** Frontmatter tags, then inline #tags, without '#', first spelling of each kept. */
+  tags: string[]
+  headings: NoteHeading[]
+  links: NoteLink[]
+  issue?: NoteIssue
+}
+
+/** One mention of a note in another note. */
+export interface Backlink {
+  from: VaultPath
+  title: string
+  /** The line, or the sentence, around the link as plain text, at most CONTEXT_MAX_LENGTH long. */
+  context: string
+  /** Where the link's text sits in `context`. */
+  mention: TextRange
+}
+
+export interface SearchHit {
+  path: VaultPath
+  title: string
+  /** An excerpt of the body as plain text, around the first match when the body matched. */
+  snippet: string
+  score: number
+  /** The matched words in `snippet`. */
+  highlights: TextRange[]
+  /** The matched words in `title`. */
+  titleHighlights: TextRange[]
+}
+
+/** A storage error code, or a failure of the index itself or of the worker it runs in. */
+export type IndexErrorCode = VaultFsErrorCode | 'internal' | 'worker'
+
+export interface IndexStatus {
+  /**
+   * idle: not started; scanning: listing and reading the vault (first open, rebuild, or after the
+   * whole vault changed); ready: answering from an up-to-date picture; error: see `error`.
+   */
+  phase: 'idle' | 'scanning' | 'ready' | 'error'
+  /** Notes done so far in the current scan, out of `total`. */
+  indexed: number
+  total: number
+  error?: string
+  errorCode?: IndexErrorCode
+}
+
+export interface IndexEvent {
+  /**
+   * Paths whose entry, note data, outgoing link resolution or backlinks changed. [''] means
+   * anything may have changed (a scan finished or the index failed).
+   */
+  changed: VaultPath[]
+  status: IndexStatus
+}
+
+export interface VaultIndex {
+  status(): Promise<IndexStatus>
+  /** Available as soon as the vault is listed, before the notes are read. */
+  tree(): Promise<TreeEntry[]>
+  note(path: VaultPath): Promise<NoteMeta | null>
+  notes(): Promise<NoteMeta[]>
+  /** Every note that shares this frontmatter `id`; conflict copies keep the id of the original. */
+  byId(id: string): Promise<NoteMeta[]>
+  /** Every mention of the note at `path` in other notes, by source path then position. */
+  backlinks(path: VaultPath): Promise<Backlink[]>
+  resolveLink(target: string, from: VaultPath): Promise<VaultPath | null>
+  /** Words in title, headings, tags and body; accents and case ignored; the last word may be partial. */
+  search(query: string, limit?: number): Promise<SearchHit[]>
+  /** Forgets the cache and reads the whole vault again. */
+  rebuild(): Promise<void>
+  subscribe(listener: (event: IndexEvent) => void): () => void
+}
+
+/** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */
+export interface VaultIndexHandle extends VaultIndex {
+  dispose(): void
+}
+
+export interface StoredIndex {
+  version: number
+  /** One record per note path. */
+  entries: Record<string, unknown>
+  /** The search index built from exactly these records; only an accelerator, checked on load. */
+  search?: unknown
+}
+
+/** Device-local storage of derived data, keyed by vault id; never inside the vault. */
+export interface IndexCache {
+  load(vaultId: string): Promise<StoredIndex | null>
+  save(vaultId: string, data: StoredIndex): Promise<void>
+  clear(vaultId: string): Promise<void>
+}

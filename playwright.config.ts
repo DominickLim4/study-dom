@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { harnessPort, harnessURL } from './e2e/harness/harness-api.ts'
+import { harnessBase, harnessPort, harnessURL } from './e2e/harness/harness-api.ts'
 
 const port = 4173
 // Served under a subpath, like GitHub Pages, to prove the build only uses relative URLs.
@@ -28,7 +28,7 @@ export default defineConfig({
     },
     {
       // A test-only page that drives the storage modules; built apart from the app, see e2e/harness.
-      command: `npx vite build --config e2e/harness/vite.config.ts && npx vite preview --config e2e/harness/vite.config.ts --port ${String(harnessPort)} --strictPort`,
+      command: `npx vite build --config e2e/harness/vite.config.ts && npx vite preview --config e2e/harness/vite.config.ts --base ${harnessBase} --port ${String(harnessPort)} --strictPort`,
       url: harnessURL,
       reuseExistingServer: false,
     },

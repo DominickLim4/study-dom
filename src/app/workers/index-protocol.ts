@@ -1,0 +1,138 @@
+import { z } from 'zod'
+import { VaultFsError, type VaultFsErrorCode } from '@/platform/types'
+import type { IndexEvent, IndexStatus, VaultIndex } from '@/vault'
+
+// Messages between the vault index client (page) and the index worker. Both sides validate what
+// they receive: a message that does not fit is a bug or a version mismatch, never trusted.
+
+export const INDEX_METHODS = [
+  'tree',
+  'note',
+  'notes',
+  'byId',
+  'backlinks',
+  'resolveLink',
+  'search',
+  'rebuild',
+] as const
+
+export type IndexMethod = (typeof INDEX_METHODS)[number]
+export type MethodArgs<M extends IndexMethod> = Parameters<VaultIndex[M]>
+export type MethodResult<M extends IndexMethod> = Awaited<ReturnType<VaultIndex[M]>>
+
+const VAULT_FS_ERROR_CODES = [
+  'not-found',
+  'exists',
+  'changed',
+  'invalid-path',
+  'unavailable',
+  'quota',
+  'io',
+] as const satisfies readonly VaultFsErrorCode[]
+
+const path = z.string().max(4096)
+
+export const argsSchemas = {
+  tree: z.tuple([]),
+  note: z.tuple([path]),
+  notes: z.tuple([]),
+  byId: z.tuple([z.string().max(1024)]),
+  backlinks: z.tuple([path]),
+  resolveLink: z.tuple([z.string().max(4096), path]),
+  search: z.tuple([z.string().max(10_000), z.number().int().min(0).max(100_000).optional()]),
+  rebuild: z.tuple([]),
+} satisfies Record<IndexMethod, z.ZodType>
+
+const withPath = z.looseObject({ path: z.string() })
+
+/** Results are checked for shape, not field by field: they come from this app's own worker. */
+export const resultSchemas = {
+  tree: z.array(withPath),
+  note: withPath.nullable(),
+  notes: z.array(withPath),
+  byId: z.array(withPath),
+  backlinks: z.array(z.looseObject({ from: z.string(), context: z.string() })),
+  resolveLink: z.string().nullable(),
+  search: z.array(z.looseObject({ path: z.string(), snippet: z.string() })),
+  rebuild: z.undefined(),
+} satisfies Record<IndexMethod, z.ZodType>
+
+const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u
+
+export const requestSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('init'),
+    vaultId: z.string().regex(ulid),
+    namespace: z.string().min(1).max(200).optional(),
+  }),
+  z.object({
+    kind: z.literal('call'),
+    id: z.number().int().min(0),
+    method: z.enum(INDEX_METHODS),
+    args: z.array(z.unknown()).max(4),
+  }),
+  z.object({ kind: z.literal('ping'), id: z.number().int().min(0) }),
+])
+
+export type IndexRequest = z.infer<typeof requestSchema>
+
+export const statusSchema = z.object({
+  phase: z.enum(['idle', 'scanning', 'ready', 'error']),
+  indexed: z.number().int().min(0),
+  total: z.number().int().min(0),
+  error: z.string().optional(),
+  errorCode: z.enum([...VAULT_FS_ERROR_CODES, 'internal', 'worker']).optional(),
+})
+
+export const wireErrorSchema = z.object({
+  name: z.string(),
+  message: z.string(),
+  code: z.enum(VAULT_FS_ERROR_CODES).optional(),
+  path: z.string().optional(),
+})
+
+export type WireError = z.infer<typeof wireErrorSchema>
+
+export const replySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('result'), id: z.number().int(), value: z.unknown() }),
+  z.object({ kind: z.literal('failure'), id: z.number().int(), error: wireErrorSchema }),
+  z.object({ kind: z.literal('event'), changed: z.array(z.string()), status: statusSchema }),
+  z.object({ kind: z.literal('pong'), id: z.number().int() }),
+])
+
+export type IndexReply = z.infer<typeof replySchema>
+
+/** Optional fields left out rather than set to undefined (exact optional property types). */
+export function toStatus(status: z.infer<typeof statusSchema>): IndexStatus {
+  const { error, errorCode, ...rest } = status
+  const result: IndexStatus = { ...rest }
+  if (error !== undefined) result.error = error
+  if (errorCode !== undefined) result.errorCode = errorCode
+  return result
+}
+
+export function eventReply(event: IndexEvent): IndexReply {
+  return { kind: 'event', changed: event.changed, status: event.status }
+}
+
+/** An error as data: VaultFsError keeps its code and path across the boundary. */
+export function toWireError(error: unknown): WireError {
+  if (error instanceof VaultFsError) {
+    const wire: WireError = { name: error.name, message: error.message, code: error.code }
+    if (error.path !== undefined) wire.path = error.path
+    return wire
+  }
+  if (error instanceof Error) return { name: error.name, message: error.message }
+  return { name: 'Error', message: String(error) }
+}
+
+export function fromWireError(wire: WireError): Error {
+  if (wire.code !== undefined) {
+    const error = new VaultFsError(wire.code, wire.path)
+    error.message = wire.message
+    return error
+  }
+  const error = new Error(wire.message)
+  error.name = wire.name
+  return error
+}

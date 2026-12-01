@@ -1,6 +1,7 @@
 // Test-only page: drives the real browser adapter and vault modules for the end-to-end specs.
 // Built from its own Vite config into dist-e2e/; nothing here reaches the production build.
 import { strToU8, zipSync } from 'fflate'
+import { createIndexClient } from '@/app/workers/index-client'
 import { createOpfsPlatform } from '@/platform/opfs/opfs'
 import { isVaultFsError, type StagedVault, type VaultFS, type VaultPath } from '@/platform/types'
 import {
@@ -10,6 +11,7 @@ import {
   importVault,
   openVault,
   replaceVault,
+  type VaultIndexHandle,
 } from '@/vault'
 import type { HarnessApi, HarnessFailure, HarnessResult, SampleArchive } from './harness-api'
 
@@ -19,6 +21,8 @@ const platform = createOpfsPlatform(namespace === null ? {} : { namespace })
 let fs: VaultFS | null = null
 let staged: StagedVault | null = null
 const changes: VaultPath[][] = []
+let index: VaultIndexHandle | null = null
+const indexChanges: VaultPath[] = []
 
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error)
@@ -149,6 +153,45 @@ const api: HarnessApi = {
       return {}
     }),
   sampleArchive: (kind) => Promise.resolve(toBase64(sampleArchive(kind))),
+  indexStart: () =>
+    attempt(async () => {
+      const opened = await openVault(await vault())
+      if (opened.status !== 'ok') throw new Error(`no vault to index: ${opened.status}`)
+      index?.dispose()
+      index = createIndexClient({
+        vaultId: opened.vault.info.vaultId,
+        ...(namespace === null ? {} : { namespace }),
+      })
+      index.subscribe((event) => indexChanges.push(...event.changed))
+      return {}
+    }),
+  indexStatus: async () => {
+    if (index === null) return null
+    const { phase, indexed, total, errorCode } = await index.status()
+    return errorCode === undefined
+      ? { phase, indexed, total }
+      : { phase, indexed, total, errorCode }
+  },
+  indexQuery: (method, arg) =>
+    attempt(async () => {
+      if (index === null) throw new Error('the index was not started')
+      switch (method) {
+        case 'tree':
+          return { value: await index.tree() }
+        case 'notes':
+          return { value: await index.notes() }
+        case 'search':
+          return { value: await index.search(arg ?? '') }
+        case 'backlinks':
+          return { value: await index.backlinks(arg ?? '') }
+      }
+    }),
+  indexChanges: () => Promise.resolve([...indexChanges]),
+  indexStop: () => {
+    index?.dispose()
+    index = null
+    return Promise.resolve()
+  },
 }
 
 window.studyDomHarness = api

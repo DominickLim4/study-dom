@@ -1,0 +1,257 @@
+import { VaultFsError } from '@/platform/types'
+import type {
+  Backlink,
+  IndexEvent,
+  IndexStatus,
+  NoteMeta,
+  SearchHit,
+  TreeEntry,
+  VaultIndexHandle,
+} from '@/vault'
+import {
+  fromWireError,
+  replySchema,
+  resultSchemas,
+  toStatus,
+  type IndexMethod,
+  type IndexRequest,
+  type MethodArgs,
+  type MethodResult,
+} from './index-protocol'
+
+/** What the client needs of a Worker; tests pass an in-process stand-in. */
+export interface WorkerLike {
+  postMessage(message: unknown): void
+  terminate(): void
+  addEventListener(
+    type: 'message' | 'error' | 'messageerror',
+    listener: (event: Event) => void,
+  ): void
+}
+
+export interface IndexClientOptions {
+  /** The id in the vault's vault.json; the worker refuses to index another vault. */
+  vaultId: string
+  /** The OPFS namespace the page's platform uses (tests use their own). */
+  namespace?: string
+  createWorker?: () => WorkerLike
+  /** How often the worker is asked to show it is alive. */
+  pingIntervalMs?: number
+  /** Silence after which the worker counts as hung: it is stopped and the index fails. */
+  unresponsiveAfterMs?: number
+}
+
+/** The worker crashed, failed to load, sent something unreadable or stopped answering. */
+export class IndexWorkerError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'IndexWorkerError'
+  }
+}
+
+function defaultWorker(): WorkerLike {
+  return new Worker(new URL('./index.worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'study-dom-index',
+  })
+}
+
+interface Pending {
+  method: IndexMethod
+  resolve: (value: unknown) => void
+  reject: (error: Error) => void
+}
+
+class IndexClient implements VaultIndexHandle {
+  private readonly worker: WorkerLike
+  private readonly pending = new Map<number, Pending>()
+  private readonly listeners = new Set<(event: IndexEvent) => void>()
+  private readonly pingTimer: ReturnType<typeof setInterval>
+  private readonly unresponsiveAfterMs: number
+  private current: IndexStatus = { phase: 'idle', indexed: 0, total: 0 }
+  private nextId = 1
+  private lastHeard = Date.now()
+  private failure: Error | null = null
+  private closed: Error | null = null
+
+  constructor(options: IndexClientOptions) {
+    this.unresponsiveAfterMs = options.unresponsiveAfterMs ?? 20_000
+    this.worker = (options.createWorker ?? defaultWorker)()
+    this.worker.addEventListener('message', (event) => {
+      this.receive((event as MessageEvent).data)
+    })
+    this.worker.addEventListener('error', (event) => {
+      // An ErrorEvent for an uncaught error; a plain Event when the script failed to load.
+      const message = (event as { message?: unknown }).message
+      const detail = typeof message === 'string' && message !== '' ? `: ${message}` : ''
+      this.crash(`the index worker failed${detail}`)
+    })
+    this.worker.addEventListener('messageerror', () => {
+      this.crash('a message from the index worker could not be read')
+    })
+    const init: IndexRequest = { kind: 'init', vaultId: options.vaultId }
+    if (options.namespace !== undefined) init.namespace = options.namespace
+    this.worker.postMessage(init)
+    this.pingTimer = setInterval(() => {
+      this.ping()
+    }, options.pingIntervalMs ?? 5000)
+  }
+
+  // ---- VaultIndex -------------------------------------------------------------------------
+
+  status(): Promise<IndexStatus> {
+    return Promise.resolve({ ...this.current })
+  }
+
+  tree(): Promise<TreeEntry[]> {
+    return this.call('tree')
+  }
+
+  note(path: string): Promise<NoteMeta | null> {
+    return this.call('note', path)
+  }
+
+  notes(): Promise<NoteMeta[]> {
+    return this.call('notes')
+  }
+
+  byId(id: string): Promise<NoteMeta[]> {
+    return this.call('byId', id)
+  }
+
+  backlinks(path: string): Promise<Backlink[]> {
+    return this.call('backlinks', path)
+  }
+
+  resolveLink(target: string, from: string): Promise<string | null> {
+    return this.call('resolveLink', target, from)
+  }
+
+  search(query: string, limit?: number): Promise<SearchHit[]> {
+    return limit === undefined ? this.call('search', query) : this.call('search', query, limit)
+  }
+
+  rebuild(): Promise<void> {
+    return this.call('rebuild')
+  }
+
+  subscribe(listener: (event: IndexEvent) => void): () => void {
+    const subscription = (event: IndexEvent) => {
+      listener(event)
+    }
+    if (this.closed === null) this.listeners.add(subscription)
+    return () => {
+      this.listeners.delete(subscription)
+    }
+  }
+
+  dispose(): void {
+    if (this.closed !== null) return
+    this.closed = new VaultFsError('unavailable', undefined, { detail: 'the index was closed' })
+    clearInterval(this.pingTimer)
+    this.worker.terminate()
+    this.rejectAll(this.closed)
+    this.listeners.clear()
+  }
+
+  // ---- plumbing ---------------------------------------------------------------------------
+
+  private call<M extends IndexMethod>(method: M, ...args: MethodArgs<M>): Promise<MethodResult<M>> {
+    if (this.closed !== null) return Promise.reject(this.closed)
+    if (this.failure !== null) return Promise.reject(this.failure)
+    const id = this.nextId++
+    return new Promise<MethodResult<M>>((resolve, reject) => {
+      this.pending.set(id, {
+        method,
+        resolve: (value) => {
+          resolve(value as MethodResult<M>)
+        },
+        reject,
+      })
+      this.worker.postMessage({ kind: 'call', id, method, args } satisfies IndexRequest)
+    })
+  }
+
+  private ping(): void {
+    if (Date.now() - this.lastHeard > this.unresponsiveAfterMs) {
+      this.crash('the index worker stopped answering')
+      return
+    }
+    this.worker.postMessage({ kind: 'ping', id: this.nextId++ } satisfies IndexRequest)
+  }
+
+  private receive(data: unknown): void {
+    if (this.closed !== null || this.failure !== null) return
+    this.lastHeard = Date.now()
+    const parsed = replySchema.safeParse(data)
+    if (!parsed.success) {
+      this.crash('the index worker sent a message this page does not understand')
+      return
+    }
+    const reply = parsed.data
+    switch (reply.kind) {
+      case 'pong':
+        return
+      case 'event':
+        this.current = toStatus(reply.status)
+        this.emit({ changed: reply.changed, status: this.current })
+        return
+      case 'failure': {
+        const pending = this.pending.get(reply.id)
+        this.pending.delete(reply.id)
+        pending?.reject(fromWireError(reply.error))
+        return
+      }
+      case 'result': {
+        const pending = this.pending.get(reply.id)
+        if (pending === undefined) return
+        this.pending.delete(reply.id)
+        const checked = resultSchemas[pending.method].safeParse(reply.value)
+        if (checked.success) pending.resolve(reply.value)
+        else pending.reject(new IndexWorkerError(`malformed ${pending.method} result`))
+      }
+    }
+  }
+
+  private emit(event: IndexEvent): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener({ changed: [...event.changed], status: { ...event.status } })
+      } catch (error) {
+        ;(globalThis as { reportError?: (error: unknown) => void }).reportError?.(error)
+      }
+    }
+  }
+
+  private rejectAll(error: Error): void {
+    const pending = [...this.pending.values()]
+    this.pending.clear()
+    for (const call of pending) call.reject(error)
+  }
+
+  private crash(message: string): void {
+    if (this.closed !== null || this.failure !== null) return
+    this.failure = new IndexWorkerError(message)
+    clearInterval(this.pingTimer)
+    this.worker.terminate()
+    this.current = {
+      phase: 'error',
+      indexed: this.current.indexed,
+      total: this.current.total,
+      error: message,
+      errorCode: 'worker',
+    }
+    this.rejectAll(this.failure)
+    this.emit({ changed: [''], status: this.current })
+  }
+}
+
+/**
+ * A vault index running in a dedicated worker, for the vault with `vaultId` in this browser.
+ * Lifecycle: create one per opened vault; when the vault is replaced (its watch reports ['']) or
+ * the status turns to an error with code 'unavailable' or 'worker', dispose it and create a new
+ * one for the vault now open. dispose() stops the worker and rejects every pending call.
+ */
+export function createIndexClient(options: IndexClientOptions): VaultIndexHandle {
+  return new IndexClient(options)
+}

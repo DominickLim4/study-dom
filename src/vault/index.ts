@@ -68,3 +68,32 @@ export {
   type ArchiveProblem,
   type ArchiveReport,
 } from './archive'
+export {
+  MAX_INDEXED_BYTES,
+  READ_CONCURRENCY,
+  createIndex,
+  whenIdle,
+  type IndexOptions,
+} from './indexer/core'
+export { CONTEXT_MAX_LENGTH } from './indexer/markdown'
+export { createMemoryIndexCache } from './indexer/memory-cache'
+export { INDEX_VERSION } from './indexer/record'
+export { foldText } from './indexer/search'
+export { matchTitles, type TitleMatch } from './indexer/titles'
+export type {
+  Backlink,
+  IndexCache,
+  IndexErrorCode,
+  IndexEvent,
+  IndexStatus,
+  NoteHeading,
+  NoteIssue,
+  NoteLink,
+  NoteMeta,
+  SearchHit,
+  StoredIndex,
+  TextRange,
+  TreeEntry,
+  VaultIndex,
+  VaultIndexHandle,
+} from './indexer/types'

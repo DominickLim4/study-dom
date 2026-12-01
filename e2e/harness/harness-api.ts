@@ -2,7 +2,9 @@
 // real storage modules, the specs call it through page.evaluate.
 
 export const harnessPort = 4174
-export const harnessURL = `http://localhost:${String(harnessPort)}/`
+/** Served under a subpath, like the app on GitHub Pages, so its worker URLs are checked too. */
+export const harnessBase = '/harness/'
+export const harnessURL = `http://localhost:${String(harnessPort)}${harnessBase}`
 
 export interface HarnessStat {
   size: number
@@ -21,6 +23,15 @@ export interface HarnessFailure {
 export type HarnessResult<T extends object = object> = ({ ok: true } & T) | HarnessFailure
 
 export type SampleArchive = 'not-a-zip' | 'zip-slip' | 'no-vault' | 'newer-schema' | 'large'
+
+export type HarnessIndexQuery = 'tree' | 'notes' | 'search' | 'backlinks'
+
+export interface HarnessIndexStatus {
+  phase: string
+  indexed: number
+  total: number
+  errorCode?: string
+}
 
 export interface HarnessApi {
   /** restoreVault + openVault. */
@@ -44,6 +55,16 @@ export interface HarnessApi {
   stageImport: (base64: string) => Promise<HarnessResult>
   commitStaged: () => Promise<HarnessResult>
   sampleArchive: (kind: SampleArchive) => Promise<string>
+  /** Starts the vault index worker for the open vault. */
+  indexStart: () => Promise<HarnessResult>
+  indexStatus: () => Promise<HarnessIndexStatus | null>
+  indexQuery: (
+    method: HarnessIndexQuery,
+    arg?: string,
+  ) => Promise<HarnessResult<{ value: unknown }>>
+  /** Paths reported changed by the index so far. */
+  indexChanges: () => Promise<string[]>
+  indexStop: () => Promise<void>
 }
 
 declare global {

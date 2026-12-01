@@ -1,0 +1,322 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { createMemoryVaultFS } from '@/platform/memory/memory'
+import { expectVaultFsError, rejectionOf } from '@/platform/testing/vaultfs-contract'
+import { VaultFsError, type VaultFS } from '@/platform/types'
+import {
+  createIndex,
+  createMemoryIndexCache,
+  whenIdle,
+  type IndexEvent,
+  type VaultIndexHandle,
+} from '@/vault'
+import { indexSnapshot } from '@/vault/testing/index-helpers'
+import { IndexWorkerError, createIndexClient, type WorkerLike } from './index-client'
+import { serveIndex, type OpenIndex } from './index-host'
+
+const VAULT_ID = '01JE5Z1AXRQ2N4V6B8D0F2H4K6'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const step of cleanup.splice(0)) step()
+})
+
+interface FakeWorker extends WorkerLike {
+  terminated: boolean
+  fire(type: 'error' | 'messageerror', event: Event): void
+}
+
+/** A worker stand-in: `respond` sees what the page posts and can answer through `send`. */
+function scriptedWorker(
+  respond: (message: unknown, send: (reply: unknown) => void) => void,
+): FakeWorker {
+  const listeners = new Map<string, ((event: Event) => void)[]>()
+  const deliver = (type: string, event: Event) => {
+    for (const listener of listeners.get(type) ?? []) listener(event)
+  }
+  const fake: FakeWorker = {
+    terminated: false,
+    postMessage: (message) => {
+      queueMicrotask(() => {
+        if (fake.terminated) return
+        respond(structuredClone(message), (reply) => {
+          queueMicrotask(() => {
+            if (!fake.terminated) deliver('message', new MessageEvent('message', { data: reply }))
+          })
+        })
+      })
+    },
+    terminate: () => {
+      fake.terminated = true
+    },
+    addEventListener: (type, listener) => {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener])
+    },
+    fire: deliver,
+  }
+  return fake
+}
+
+/** The real host behind a real MessageChannel, in this thread. */
+function inProcessWorker(open: OpenIndex): FakeWorker {
+  const channel = new MessageChannel()
+  const stop = serveIndex(channel.port2, open)
+  channel.port1.start()
+  channel.port2.start()
+  const fake: FakeWorker = {
+    terminated: false,
+    postMessage: (message) => {
+      channel.port1.postMessage(message)
+    },
+    terminate: () => {
+      fake.terminated = true
+      stop()
+      channel.port1.close()
+      channel.port2.close()
+    },
+    addEventListener: (type, listener) => {
+      if (type === 'message') channel.port1.addEventListener('message', listener)
+    },
+    fire: () => undefined,
+  }
+  return fake
+}
+
+function client(
+  createWorker: () => WorkerLike,
+  options: { pingIntervalMs?: number; unresponsiveAfterMs?: number } = {},
+): VaultIndexHandle {
+  const index = createIndexClient({ vaultId: VAULT_ID, createWorker, ...options })
+  cleanup.push(() => {
+    index.dispose()
+  })
+  return index
+}
+
+async function sampleFs(): Promise<VaultFS> {
+  const fs = createMemoryVaultFS()
+  await fs.write('notes/Grafos.md', '# Grafos\n\nBusca em largura e [[Árvores]]. #estudo\n')
+  await fs.write('notes/Árvores.md', 'Ver [[Grafos]].\n')
+  await fs.write('anexos/x.png', Uint8Array.of(1, 2, 3))
+  return fs
+}
+
+function coreOn(fs: VaultFS): VaultIndexHandle {
+  const index = createIndex(fs, VAULT_ID, createMemoryIndexCache(), { settleMs: 0, maxSettleMs: 0 })
+  cleanup.push(() => {
+    index.dispose()
+  })
+  return index
+}
+
+async function readyOf(index: VaultIndexHandle): Promise<void> {
+  await expect.poll(async () => (await index.status()).phase).toBe('ready')
+}
+
+describe('index client and worker host', () => {
+  it('answers like the index itself and forwards its events', async () => {
+    const fs = await sampleFs()
+    const direct = coreOn(fs)
+    await whenIdle(direct)
+    const remote = client(() => inProcessWorker(() => Promise.resolve(coreOn(fs))))
+    const events: IndexEvent[] = []
+    remote.subscribe((event) => events.push(event))
+    await readyOf(remote)
+
+    expect(await indexSnapshot(remote)).toEqual(await indexSnapshot(direct))
+
+    await fs.write('notes/Filas.md', 'Filas e [[Grafos]].')
+    await expect
+      .poll(() => events.some((event) => event.changed.includes('notes/Filas.md')))
+      .toBe(true)
+    expect((await remote.backlinks('notes/Grafos.md')).map((link) => link.from)).toEqual([
+      'notes/Filas.md',
+      'notes/Árvores.md',
+    ])
+  })
+
+  it('keeps the code, path and message of a storage error across the boundary', async () => {
+    const base = coreOn(createMemoryVaultFS())
+    const failing: VaultIndexHandle = {
+      status: () => base.status(),
+      tree: () => base.tree(),
+      note: () => Promise.reject(new VaultFsError('io', 'notes/a.md', { detail: 'disco' })),
+      notes: () => base.notes(),
+      byId: (id) => base.byId(id),
+      backlinks: (path) => base.backlinks(path),
+      resolveLink: (target, from) => base.resolveLink(target, from),
+      search: () => Promise.reject(new TypeError('consulta inválida')),
+      rebuild: () => base.rebuild(),
+      subscribe: (listener) => base.subscribe(listener),
+      dispose: () => {
+        base.dispose()
+      },
+    }
+    const remote = client(() => inProcessWorker(() => Promise.resolve(failing)))
+
+    const error = await rejectionOf(remote.note('notes/a.md'))
+    expect(error).toBeInstanceOf(VaultFsError)
+    expect(error).toMatchObject({
+      code: 'io',
+      path: 'notes/a.md',
+      message: 'io (notes/a.md): disco',
+    })
+    expect(await rejectionOf(remote.search('x'))).toMatchObject({
+      name: 'TypeError',
+      message: 'consulta inválida',
+    })
+  })
+
+  it('reports an index that could not open, and fails calls with its error', async () => {
+    const remote = client(() =>
+      inProcessWorker(() =>
+        Promise.reject(new VaultFsError('unavailable', undefined, { detail: 'outro vault' })),
+      ),
+    )
+
+    await expect.poll(async () => (await remote.status()).errorCode).toBe('unavailable')
+    expect(await remote.status()).toMatchObject({ phase: 'error' })
+    await expectVaultFsError(remote.notes(), 'unavailable')
+  })
+
+  it('refuses malformed requests at the worker', async () => {
+    const channel = new MessageChannel()
+    serveIndex(channel.port2, () => Promise.resolve(coreOn(createMemoryVaultFS())))
+    const replies: unknown[] = []
+    channel.port1.addEventListener('message', (event) => replies.push(event.data))
+    channel.port1.start()
+    channel.port2.start()
+    cleanup.push(() => {
+      channel.port1.close()
+      channel.port2.close()
+    })
+
+    channel.port1.postMessage({ kind: 'call', id: 1, method: 'notes', args: [] })
+    channel.port1.postMessage({ kind: 'init', vaultId: 'não é um ulid' })
+    channel.port1.postMessage({ kind: 'init', vaultId: VAULT_ID })
+    channel.port1.postMessage({ kind: 'call', id: 2, method: 'note', args: [42] })
+    channel.port1.postMessage({ kind: 'call', id: 3, method: 'apagarTudo', args: [] })
+    channel.port1.postMessage({ algo: 'estranho' })
+    channel.port1.postMessage({ kind: 'call', id: 4, method: 'search', args: ['x', -1] })
+    channel.port1.postMessage({ kind: 'call', id: 5, method: 'tree', args: [] })
+
+    await expect.poll(() => replies.length).toBeGreaterThanOrEqual(5)
+    const byId = new Map(
+      replies.map((reply) => [(reply as { id?: number }).id, reply as { kind: string }]),
+    )
+    expect(byId.get(1)).toMatchObject({
+      kind: 'failure',
+      error: { message: expect.stringContaining('not initialized') as unknown },
+    })
+    expect(byId.get(2)).toMatchObject({ kind: 'failure' })
+    expect(byId.get(3)).toMatchObject({
+      kind: 'failure',
+      error: { message: 'malformed request to the index worker' },
+    })
+    expect(byId.get(4)).toMatchObject({ kind: 'failure' })
+    expect(byId.get(5)).toMatchObject({ kind: 'result', value: [] })
+  })
+
+  it('treats an unreadable message from the worker as a crash', async () => {
+    let fake: FakeWorker | undefined
+    const remote = client(() => {
+      fake = scriptedWorker((message, send) => {
+        const request = message as { kind: string; id?: number; method?: string }
+        if (request.method === 'notes') send({ kind: 'result', id: request.id, value: 'texto' })
+        if (request.method === 'tree') send({ estranho: true })
+      })
+      return fake
+    })
+    const events: IndexEvent[] = []
+    remote.subscribe((event) => events.push(event))
+
+    expect(await rejectionOf(remote.notes())).toBeInstanceOf(IndexWorkerError)
+    expect((await remote.status()).phase).toBe('idle')
+    const pending = remote.backlinks('a.md')
+    expect(await rejectionOf(remote.tree())).toBeInstanceOf(IndexWorkerError)
+    expect(await rejectionOf(pending)).toBeInstanceOf(IndexWorkerError)
+    expect(await remote.status()).toMatchObject({ phase: 'error', errorCode: 'worker' })
+    expect(events.at(-1)).toMatchObject({ changed: [''], status: { phase: 'error' } })
+    expect(fake?.terminated).toBe(true)
+    expect(await rejectionOf(remote.notes())).toBeInstanceOf(IndexWorkerError)
+  })
+
+  it('surfaces a failing or unloadable worker as an error status', async () => {
+    let fake: FakeWorker | undefined
+    const remote = client(() => {
+      fake = scriptedWorker(() => undefined)
+      return fake
+    })
+    const pending = remote.notes()
+    await Promise.resolve()
+
+    fake?.fire('error', Object.assign(new Event('error'), { message: 'Uncaught SyntaxError' }))
+
+    const error = await rejectionOf(pending)
+    expect(error).toBeInstanceOf(IndexWorkerError)
+    expect((error as Error).message).toContain('Uncaught SyntaxError')
+    expect(await remote.status()).toMatchObject({ phase: 'error', errorCode: 'worker' })
+    expect(fake?.terminated).toBe(true)
+  })
+
+  it('stops waiting for a worker that does not answer', async () => {
+    let fake: FakeWorker | undefined
+    const remote = client(
+      () => {
+        fake = scriptedWorker(() => undefined)
+        return fake
+      },
+      { pingIntervalMs: 5, unresponsiveAfterMs: 30 },
+    )
+
+    const error = await rejectionOf(remote.notes())
+
+    expect(error).toBeInstanceOf(IndexWorkerError)
+    expect((error as Error).message).toContain('stopped answering')
+    expect(await remote.status()).toMatchObject({ phase: 'error', errorCode: 'worker' })
+    expect(fake?.terminated).toBe(true)
+  })
+
+  it('keeps a slow but living worker', async () => {
+    const remote = client(
+      () =>
+        scriptedWorker((message, send) => {
+          const request = message as { kind: string; id: number }
+          if (request.kind === 'ping') send({ kind: 'pong', id: request.id })
+          if (request.kind === 'call') {
+            setTimeout(() => {
+              send({ kind: 'result', id: request.id, value: [] })
+            }, 80)
+          }
+        }),
+      { pingIntervalMs: 5, unresponsiveAfterMs: 30 },
+    )
+
+    expect(await remote.notes()).toEqual([])
+    expect((await remote.status()).phase).toBe('idle')
+  })
+
+  it('rejects pending calls on dispose, stops the worker and goes quiet', async () => {
+    let fake: FakeWorker | undefined
+    let send: ((reply: unknown) => void) | undefined
+    const remote = client(() => {
+      fake = scriptedWorker((_message, reply) => {
+        send = reply
+      })
+      return fake
+    })
+    const events: IndexEvent[] = []
+    remote.subscribe((event) => events.push(event))
+    const pending = remote.search('grafos')
+    await expect.poll(() => send).toBeDefined()
+
+    remote.dispose()
+
+    await expectVaultFsError(pending, 'unavailable')
+    await expectVaultFsError(remote.tree(), 'unavailable')
+    expect(fake?.terminated).toBe(true)
+    send?.({ kind: 'event', changed: ['a.md'], status: { phase: 'ready', indexed: 1, total: 1 } })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(events).toEqual([])
+    remote.dispose()
+  })
+})
