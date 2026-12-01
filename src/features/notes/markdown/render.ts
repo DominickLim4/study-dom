@@ -216,7 +216,46 @@ export function fitsTightItem(item: JSONContent): boolean {
   })
 }
 
+function rawText(node: JSONContent): string {
+  return (node.content ?? []).map((child) => child.text ?? '').join('')
+}
+
+/** An Obsidian `%%` comment block kept verbatim. */
+export function isCommentBlock(node: JSONContent): boolean {
+  return node.type === 'rawBlock' && /^ {0,3}%%/.test(rawText(node))
+}
+
+// Blocks that end before a following comment block line in the codec's reading, so a comment
+// written with no blank line before it reads back as its own block.
+const ENDS_BEFORE_COMMENT = new Set([
+  'paragraph',
+  'heading',
+  'bulletList',
+  'orderedList',
+  'taskList',
+  'blockquote',
+  'horizontalRule',
+  'codeBlock',
+  'table',
+  'rawBlock',
+])
+
 export function separator(previous: JSONContent, next: JSONContent, tight: boolean): string {
+  // A %% comment block keeps the spacing it had: a CommonMark reader groups the lines around it
+  // differently with and without a blank line, and Obsidian shows the same text either way.
+  if (previous.type === 'rawBlock' && previous.attrs?.['joinedAfter'] === true) {
+    // Any block may follow a comment directly. After a definition only a paragraph that cannot
+    // read as the definition's title, which may sit on the next line.
+    if (isCommentBlock(previous)) return '\n'
+    if (next.type === 'paragraph' && !/^["'(]/.test(next.content?.[0]?.text ?? '')) return '\n'
+  }
+  if (
+    next.type === 'rawBlock' &&
+    next.attrs?.['joinedBefore'] === true &&
+    ENDS_BEFORE_COMMENT.has(previous.type ?? '')
+  ) {
+    return '\n'
+  }
   if (continuesList(previous, next)) return previous.attrs?.['tight'] === false ? '\n\n' : '\n'
   if (!tight) return '\n\n'
   if ((previous.type === 'paragraph' || isList(previous)) && interruptsParagraph(next)) return '\n'

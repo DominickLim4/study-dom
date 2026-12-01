@@ -89,6 +89,10 @@ export function parseMarkdown(body: string): JSONContent {
 
 /** Serializes an editor document into a note body: LF line breaks and one final line break. */
 export function serializeMarkdown(doc: JSONContent): string {
+  return withoutFrontmatterLookalike(serializeDocument(doc))
+}
+
+function serializeDocument(doc: JSONContent): string {
   const prepared = prepareForSerialize(doc)
   const render = (style: EmphasisStyle) =>
     withEmphasisStyle(style, () => {
@@ -111,6 +115,30 @@ export function serializeMarkdown(doc: JSONContent): string {
     if (semanticKey(parseMarkdown(alternative)) === target) return alternative
   }
   return markdown
+}
+
+const FRONTMATTER_OPENING = /^(\uFEFF?)---\n/
+const FRONTMATTER_CLOSING = /(?:^|\n)---\r?(?:\n|$)/
+
+/**
+ * A body never starts like a frontmatter block. A first line '---' with a later line '---' is
+ * read as frontmatter by the vault (and by Obsidian) when the file has none, which would turn the
+ * text between them into metadata. The first line is then written so it reads the same without
+ * looking like a delimiter: a thematic break as '***', text (after a byte order mark) escaped as
+ * '\---'. Bodies that do not start that way are returned unchanged.
+ *
+ * Applied to every body, whether or not its note has frontmatter: the codec only sees the body,
+ * the cost is one line in a rare case, and a body that could be misread stays a hazard for any
+ * reader that sees it alone (a note whose frontmatter is later removed, a copy of the body).
+ */
+export function withoutFrontmatterLookalike(markdown: string): string {
+  const opening = FRONTMATTER_OPENING.exec(markdown)
+  if (!opening) return markdown
+  const rest = markdown.slice(opening[0].length)
+  if (!FRONTMATTER_CLOSING.test(rest)) return markdown
+  const bom = opening[1] ?? ''
+  const rule = lexTopLevel(markdown)[0]?.type === 'hr'
+  return `${bom}${rule ? '***' : '\\---'}\n${rest}`
 }
 
 function hasNestedEmphasis(node: JSONContent): boolean {
@@ -284,7 +312,7 @@ export function codeSpan(content: string): string {
 function upgradeTypedVerbatim(node: JSONContent): JSONContent[] {
   const text = node.text ?? ''
   const marks = node.marks ?? []
-  if (node.type !== 'text' || !/[$[]/.test(text)) return [node]
+  if (node.type !== 'text' || !/[$[%]/.test(text)) return [node]
   if (
     marks.some((mark) => mark.type === 'code' || mark.type === 'rawText' || mark.type === 'link')
   ) {

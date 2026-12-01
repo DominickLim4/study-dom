@@ -76,6 +76,13 @@ export const RawBlock = Node.create({
   marks: '',
   code: true,
   defining: true,
+  addAttributes() {
+    // A %% comment block or a link definition written with no blank line around it in the source.
+    return {
+      joinedBefore: { default: false, rendered: false },
+      joinedAfter: { default: false, rendered: false },
+    }
+  },
   parseHTML() {
     return [{ tag: 'pre[data-raw]', preserveWhitespace: 'full' }]
   },
@@ -89,7 +96,12 @@ export const RawBlock = Node.create({
 
 function rawBlockNode(token: MarkdownToken, h: MarkdownParseHelpers): JSONContent {
   const text = (token.raw ?? '').replace(/\n+$/, '')
-  return h.createNode('rawBlock', undefined, text === '' ? [] : [h.createTextNode(text)])
+  const kind: unknown = token['kind']
+  const attrs =
+    kind === 'comment' || kind === 'definition'
+      ? { joinedBefore: token['joinedBefore'] === true, joinedAfter: token['joinedAfter'] === true }
+      : undefined
+  return h.createNode('rawBlock', attrs, text === '' ? [] : [h.createTextNode(text)])
 }
 
 /** HTML blocks become raw blocks instead of being reinterpreted. */
@@ -286,7 +298,12 @@ function canIndent(text: string, ctx: RenderContext): boolean {
   if (blank(lines[0]) || blank(lines[lines.length - 1])) return false
   if (ctx.parentType !== 'doc' && ctx.parentType !== 'blockquote') return false
   const previous = ctx.previousNode
-  return !isList(previous) && previous?.type !== 'rawBlock'
+  // A list or a footnote definition would take an indented line in as its continuation.
+  return !isList(previous) && !isFootnoteDefinition(previous)
+}
+
+function isFootnoteDefinition(node: JSONContent | null | undefined): boolean {
+  return node?.type === 'rawBlock' && /^ {0,3}\[\^[^\]\s]+\]:/.test(textOf(node))
 }
 
 export const NoteHorizontalRule = HorizontalRule.extend({

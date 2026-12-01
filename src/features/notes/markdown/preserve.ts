@@ -1,5 +1,11 @@
 import type { JSONContent } from '@tiptap/core'
-import { lexTopLevel, parseMarkdown, prepareSiblings, serializeMarkdown } from './codec'
+import {
+  lexTopLevel,
+  parseMarkdown,
+  prepareSiblings,
+  serializeMarkdown,
+  withoutFrontmatterLookalike,
+} from './codec'
 import { isEmptyParagraph, separator } from './render'
 import { noteSchema, semanticKey, withoutEmptyParagraphs } from './semantic'
 
@@ -106,7 +112,8 @@ export function saveWithReport(doc: JSONContent, snapshot: NoteSnapshot): SaveRe
     previous = { node: last, block }
     index += width
   }
-  const markdown = out.replace(/\n*$/, '') === '' ? '' : `${out.replace(/\n*$/, '')}\n`
+  const joined = out.replace(/\n*$/, '')
+  const markdown = withoutFrontmatterLookalike(joined === '' ? '' : `${joined}\n`)
 
   // Accept the result only if it reads back as the edited document.
   if (markdown !== canonical && semanticKey(parseMarkdown(markdown)) !== semanticKey(doc)) {
@@ -258,13 +265,19 @@ function longestCommonSubsequence(a: string[], b: string[]): [number, number][] 
 
 /**
  * Comparison key of a top-level node, as the editor schema normalizes it (default attributes
- * filled in), without the per-document link serial numbers.
+ * filled in), without the per-document link serial numbers and without the spacing a comment
+ * block had next to its neighbours (a block parsed alone has no neighbours).
  */
 function nodeKey(node: JSONContent): string {
   return JSON.stringify(withoutSerials(noteSchema().nodeFromJSON(node).toJSON() as JSONContent))
 }
 
 function withoutSerials(node: JSONContent): JSONContent {
+  const attrs = node.attrs && 'joinedBefore' in node.attrs ? { ...node.attrs } : node.attrs
+  if (attrs && attrs !== node.attrs) {
+    delete attrs['joinedBefore']
+    delete attrs['joinedAfter']
+  }
   const marks = node.marks?.map((mark) => {
     if (!mark.attrs || !('serial' in mark.attrs)) return mark
     const attrs = { ...mark.attrs }
@@ -273,6 +286,7 @@ function withoutSerials(node: JSONContent): JSONContent {
   })
   return {
     ...node,
+    ...(attrs ? { attrs } : {}),
     ...(marks ? { marks } : {}),
     ...(node.content ? { content: node.content.map(withoutSerials) } : {}),
   }

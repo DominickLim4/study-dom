@@ -59,6 +59,8 @@ const PRESENTATION_ATTRIBUTES = new Set([
   'autolink',
   'reference',
   'serial',
+  'joinedBefore',
+  'joinedAfter',
 ])
 
 const ENTITY_CHARACTERS: Record<string, string> = {

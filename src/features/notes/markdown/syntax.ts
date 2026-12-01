@@ -53,6 +53,7 @@ export function formatWikiLink(parts: WikiLinkParts): string {
  * editor stay literal text.
  */
 export const TYPED_VERBATIM_KINDS = new Set([
+  'obsidianComment',
   'footnoteRef',
   'calloutMarker',
   'bracketField',
@@ -69,6 +70,8 @@ interface RawPattern {
 
 // Order matters only between patterns sharing a first character; each is anchored.
 const RAW_INLINE_PATTERNS: RawPattern[] = [
+  // Obsidian comment: %%…%%, which may span lines inside a paragraph.
+  { name: 'obsidianComment', starts: ['%%'], pattern: /^%%[\s\S]*?%%/ },
   { name: 'footnoteRef', starts: ['[^'], pattern: /^\[\^[^\]\s]+\]/ },
   { name: 'calloutMarker', starts: ['[!'], pattern: /^\[![A-Za-z][\w-]*\][+-]?/ },
   // Dataview-style inline field: [key:: value]
@@ -136,6 +139,8 @@ function footnoteDefinitionLength(src: string): number {
   let offset = 0 // offset of the start of line `i`
   let i = 0
   while (i < lines.length) {
+    // A comment block after a definition is its own block, as after a paragraph.
+    if (i > 0 && commentBlockLength(src.slice(offset)) > 0) break
     if (!isBlank(i)) {
       const line = lines[i] ?? ''
       end = offset + line.length
@@ -182,6 +187,68 @@ const footnoteDefinitionExtension: TokenizerExtension = {
   },
 }
 
+// Obsidian comment blocks: a line that opens `%%` without closing it on the same line, through the
+// line holding the next `%%`, whatever lies between (lists, code, blank lines, wikilinks). Kept
+// verbatim. Obsidian hides the whole span, so the block also ends a paragraph, a list, a quote or
+// a table that a CommonMark reader would continue into it.
+const COMMENT_OPENER = /^ {0,3}%%/
+
+/** Length of the comment block at the start of `src` (without its last line break), or 0. */
+function commentBlockLength(src: string): number {
+  if (!COMMENT_OPENER.test(src)) return 0
+  const firstLineEnd = src.indexOf('\n')
+  if (firstLineEnd === -1) return 0
+  const opening = src.indexOf('%%')
+  // Closed on its own line: an inline comment in a paragraph.
+  if (src.slice(opening + 2, firstLineEnd).includes('%%')) return 0
+  const closing = src.indexOf('%%', firstLineEnd + 1)
+  if (closing === -1) return 0
+  const lineEnd = src.indexOf('\n', closing)
+  return lineEnd === -1 ? src.length : lineEnd
+}
+
+/** Offset of the first line after the first that opens a comment block, or -1. */
+function nextCommentOpener(src: string, maxIndent: number): number {
+  for (const match of src.matchAll(new RegExp(`\\n {0,${String(maxIndent)}}%%`, 'g'))) {
+    const at = match.index + 1
+    if (commentBlockLength(src.slice(at)) > 0) return at
+  }
+  return -1
+}
+
+/** `src` up to a comment block that a list, quote or table would otherwise take in lazily. */
+function beforeCommentBlock(src: string, maxIndent: number): string {
+  const at = nextCommentOpener(src, maxIndent)
+  return at === -1 ? src : src.slice(0, at)
+}
+
+const commentBlockExtension: TokenizerExtension = {
+  name: 'obsidianCommentBlock',
+  level: 'block',
+  // Lets the block end a paragraph, as Obsidian reads it.
+  start: (src) => {
+    const at = nextCommentOpener(src, 3)
+    return at === -1 ? undefined : at
+  },
+  tokenizer(src, tokens) {
+    const length = commentBlockLength(src)
+    if (length === 0) return undefined
+    const raw = src.slice(0, length) + (src[length] === '\n' ? '\n' : '')
+    const rest = src.slice(raw.length)
+    const previous = tokens[tokens.length - 1]
+    return {
+      type: TOKEN.rawBlock,
+      raw,
+      text: src.slice(0, length),
+      kind: 'comment',
+      // Whether the source had no blank line before or after the block; written back the same.
+      joinedBefore:
+        previous !== undefined && previous.type !== 'space' && !/\n[ \t]*\n$/.test(previous.raw),
+      joinedAfter: rest !== '' && !/^[ \t]*(?:\n|$)/.test(rest),
+    }
+  },
+}
+
 /** Tags that open a CommonMark HTML block of kind 6, which may interrupt a paragraph. */
 export const HTML_BLOCK_TAGS =
   'address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul'
@@ -198,6 +265,8 @@ const INTERRUPTING_START = [
   '|<(?:!--|\\?|![A-Za-z]|!\\[CDATA\\[|(?:script|pre|style|textarea)(?:[\\s>]|$)',
   `|/?(?:${HTML_BLOCK_TAGS})(?:[\\s/>]|$))`,
   '|(?:[*_][ \\t]*){3,}(?:\\n|$)',
+  // An Obsidian comment block: an unclosed %% line with a %% later.
+  '|%%(?![^\\n]*%%)[^\\n]*\\n[\\s\\S]*%%',
   // A GFM table: a row with a pipe, then a delimiter row.
   '|[^\\n]*\\|[^\\n]*\\n[ \\t]*\\|?[ \\t]*:?-+:?[ \\t]*(?:\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*(?:\\n|$)',
   ')',
@@ -234,11 +303,15 @@ const definitionExtension: TokenizerExtension = {
     if (!definition) return undefined
     const links = this.lexer.tokens.links
     links[definition.tag] ??= { href: definition.href, title: definition.title }
+    const rest = src.slice(definition.raw.length)
     return {
       type: TOKEN.rawBlock,
       raw: definition.raw,
       text: definition.raw.replace(/\n+$/, ''),
       kind: 'definition',
+      // marked includes the blank lines after a definition in its text.
+      joinedAfter:
+        !/\n[ \t]*\n$/.test(definition.raw) && rest !== '' && !/^[ \t]*(?:\n|$)/.test(rest),
     }
   },
 }
@@ -261,20 +334,39 @@ export function createNoteMarked(): Marked {
       // GFM ignores cells beyond the header's count, so the text in them would vanish on save.
       // Such a table is kept verbatim instead.
       table(this: Tokenizer, src: string) {
-        const token = base.table.call(this, src)
+        const token = base.table.call(this, beforeCommentBlock(src, 3))
         if (!token) return false
         if (!hasCellsBeyondHeader(token)) return token
         const block = { type: TOKEN.rawBlock, raw: token.raw, text: token.raw.replace(/\n+$/, '') }
         return block as unknown as Tokens.Table
       },
+      // A bare URL ends where a %% comment starts; GFM would otherwise take the comment's opening
+      // into the address, and Obsidian hides the comment first.
+      url(this: Tokenizer, src: string) {
+        const comment = src.indexOf('%%')
+        return base.url.call(this, comment > 0 ? src.slice(0, comment) : src) ?? false
+      },
+      // HTML blocks of kinds 6 and 7 run to a blank line; they stop at a comment block too. Kinds 1
+      // to 5 run to their own closing marker, which may enclose a %% line.
+      html(this: Tokenizer, src: string) {
+        const enclosing =
+          /^ {0,3}<(?:!--|\?|![A-Za-z]|!\[CDATA\[|(?:script|pre|style|textarea)(?:[\s>]|$))/i
+        const limited = enclosing.test(src) ? src : beforeCommentBlock(src, 3)
+        return base.html.call(this, limited) ?? false
+      },
+      // A comment block right after a quote stays a block of its own (see the comment block).
+      blockquote(this: Tokenizer, src: string) {
+        return base.blockquote.call(this, beforeCommentBlock(src, 3)) ?? false
+      },
       // Lists are parsed by CommonMark rules and handed to the codec's own list handler.
       list(this: Tokenizer, src: string) {
-        const token = base.list.call(this, src)
+        const token = base.list.call(this, beforeCommentBlock(src, 1))
         if (token) (token as { type: string }).type = TOKEN.noteList
         return token ?? false
       },
     },
     extensions: [
+      commentBlockExtension,
       footnoteDefinitionExtension,
       definitionExtension,
       mathBlockExtension,

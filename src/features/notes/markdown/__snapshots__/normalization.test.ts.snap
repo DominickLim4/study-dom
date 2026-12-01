@@ -89,8 +89,13 @@ exports[`documents what the serializer rewrites in each corpus file 1`] = `
 ## 13-codigo-com-wikilinks.md
 (identical)
 
-## 14-comentarios-html.md
-(identical)
+## 14-comentarios.md
+- | col | outra |
+- | --- | --- |
+- | célula %%oculta [[Nota]]%% | x |
++ | col                        | outra |
++ | -------------------------- | ----- |
++ | célula %%oculta [[Nota]]%% | x     |
 
 ## 15-html.md
 (identical)
@@ -155,14 +160,14 @@ exports[`documents what the serializer rewrites in each corpus file 1`] = `
 ~
 - | col | outra |
 - | --- | --- |
-- | [[Nota]] <!-- c --> | <kbd>K</kbd> nota[^1] |
+- | [[Nota]] <!-- c --> %%o [[c]]%% | <kbd>K</kbd> nota[^1] |
 - | $x_1$ #tag | [due:: 2026-12-05] @due(2026-12-05) |
 - | \\*lit\\* | \`[[cod]]\` |
-+ | col                 | outra                               |
-+ | ------------------- | ----------------------------------- |
-+ | [[Nota]] <!-- c --> | <kbd>K</kbd> nota[^1]               |
-+ | $x_1$ #tag          | [due:: 2026-12-05] @due(2026-12-05) |
-+ | \\*lit\\*             | \`[[cod]]\`                           |
++ | col                             | outra                               |
++ | ------------------------------- | ----------------------------------- |
++ | [[Nota]] <!-- c --> %%o [[c]]%% | <kbd>K</kbd> nota[^1]               |
++ | $x_1$ #tag                      | [due:: 2026-12-05] @due(2026-12-05) |
++ | \\*lit\\*                         | \`[[cod]]\`                           |
 
 ## 29-espacos.md
 - Linha com espaço no fim 

@@ -92,6 +92,7 @@ function collapseNestedEmphasis(html: string): string {
 export const PASSTHROUGH_PATTERNS: Record<string, RegExp> = {
   wikilink: /!?\[\[[^[\]\n]+?\]\]/g,
   htmlComment: /<!--[\s\S]*?-->/g,
+  obsidianComment: /%%[\s\S]*?%%/g,
   htmlTag: /<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>\n]*)?\/?>/g,
   footnote: /\[\^[^\]\n]+\]:?/g,
   mathBlock: /\$\$(?:(?!\n[ \t]*\n)[\s\S])+?\$\$/g,

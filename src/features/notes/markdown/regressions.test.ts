@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/core'
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown, serializeMarkdown } from './codec'
 import { roundTripProblems } from './testing/check'
@@ -65,5 +66,60 @@ describe('stock defects, fixed', () => {
   it.each(NORMALIZED)('%s', (_name, input, output) => {
     expect(serializeMarkdown(parseMarkdown(input))).toBe(output)
     expect(roundTripProblems(input)).toEqual([])
+  })
+})
+
+// Obsidian %% comments: verbatim inline and as blocks. The first two inputs are the failures the
+// codec had before it knew the syntax: escapes added inside an inline comment, and a comment block
+// holding a list rewritten as a paragraph and a list.
+const COMMENTS: [string, string][] = [
+  ['inline comment content gets no escapes', 'Texto %%comentário com *ênfase* e [x]%% fim.\n'],
+  ['a comment block holding a list stays one block', '%%\nbloco de comentário\n- item\n%%\n'],
+  [
+    'a comment block right after a paragraph line, followed by text',
+    'Parágrafo.\n%%\ncom [[Nota]]\n- item\n\n```js\nx\n```\n%%\nDepois, colado.\n',
+  ],
+  ['a comment block right after a list', '- um\n- dois\n%%\nc\n- item\n%%\n'],
+  ['a comment block right after a quote', '> citação\n%%\nc\n%%\n'],
+  ['a comment block right after an HTML block', '<div>\nx\n</div>\n%%\nc\n\nd\n%%\n'],
+  ['a link definition right after a comment block', '%%\nc\n%%\n[ref]: https://example.com\nfim\n'],
+  ['a comment block inside a list item', '- item\n  %%\n  c com [[Nota]]\n  %%\n- outro\n'],
+  ['a comment block inside a quote', '> %%\n> c com [[Nota]]\n> %%\n'],
+  ['an inline comment spanning lines', 'Texto %%linha um\nlinha dois%% fim.\n'],
+  [
+    'inline comments in a table cell and a heading',
+    '## T %%c%%\n\n| a %%[[b]]%% | c   |\n| ----------- | --- |\n',
+  ],
+]
+
+function hasWikiLinkNode(node: JSONContent): boolean {
+  return node.type === 'wikiLink' || (node.content ?? []).some(hasWikiLinkNode)
+}
+
+describe('Obsidian %% comments', () => {
+  it.each(COMMENTS)('%s', (_name, input) => {
+    expect(serializeMarkdown(parseMarkdown(input))).toBe(input)
+    expect(roundTripProblems(input)).toEqual([])
+  })
+
+  it('does not read links inside a comment as links', () => {
+    expect(hasWikiLinkNode(parseMarkdown('a %%[[Oculta]] e ![[x.png]]%% b\n'))).toBe(false)
+    expect(hasWikiLinkNode(parseMarkdown('%%\n- [[Oculta]]\n%%\n'))).toBe(false)
+    expect(hasWikiLinkNode(parseMarkdown('[[Visível]]%%[[Oculta]]%%\n'))).toBe(true)
+  })
+
+  it('keeps an unclosed %% as ordinary text', () => {
+    expect(serializeMarkdown(parseMarkdown('%%sem fechamento\n\n- lista\n'))).toBe(
+      '%%sem fechamento\n\n- lista\n',
+    )
+    expect(roundTripProblems('%%sem fechamento\n- lista\n')).toEqual([])
+  })
+
+  it('writes a typed %% comment as typed', () => {
+    const doc: JSONContent = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a %%[x] *y*%% b' }] }],
+    }
+    expect(serializeMarkdown(doc)).toBe('a %%[x] *y*%% b\n')
   })
 })
