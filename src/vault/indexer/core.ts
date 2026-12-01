@@ -6,7 +6,10 @@ import {
   type VaultFS,
   type VaultPath,
 } from '@/platform/types'
+import { summarizeStudy } from '@/vault/activity-summary'
 import { courseDirOf, isCoursePath, resolveOutline } from '@/vault/course-format'
+import { DRAWING_EXTENSION } from '@/vault/drawings'
+import { isTrackPath } from '@/vault/tracks'
 import { courseProgress, type CourseProgress } from '@/vault/log/course-progress'
 import { logEventSchema, type LogEvent } from '@/vault/log/events'
 import { reviewKey, type CardSource, type ReviewKey, type ReviewQueue } from '@/vault/review-format'
@@ -43,6 +46,9 @@ import type {
   IndexedLesson,
   IndexedProblem,
   IndexedTask,
+  IndexedTrack,
+  IndexedTrackItem,
+  StudyActivity,
   NoteMeta,
   SearchHit,
   TaskIndex,
@@ -584,6 +590,122 @@ class Index implements VaultIndexHandle, TaskIndex {
     return lesson
   }
 
+  async tracks(): Promise<IndexedTrack[]> {
+    const picture = await this.ready()
+    const courses = new Map((await this.courses()).map((course) => [course.path, course]))
+    const folders = new Map<string, VaultPath>()
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      if (!isProblemPath(path) && !isCoursePath(path)) continue
+      const dir = dirname(path)
+      for (const key of [pathKey(dir), pathKey(basename(dir))])
+        if (!folders.has(key)) folders.set(key, path)
+    }
+    const studied = new Set<string>()
+    for (const event of picture.events) if (event.type === 'studied') studied.add(event.note)
+    const tracks: IndexedTrack[] = []
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      const note = picture.notes.get(path)
+      if (note === undefined || !isTrackPath(path)) continue
+      const facts = note.record?.track
+      const issues: IndexedTrack['issues'] = (facts?.issues ?? []).map((issue) => ({ ...issue }))
+      if (note.issue !== undefined) issues.unshift({ field: 'file', message: note.issue.message })
+      const items: IndexedTrackItem[] = []
+      const repeated: IndexedTrack['repeated'] = []
+      const seen = new Set<string>()
+      for (const entry of facts?.items ?? []) {
+        const resolved =
+          picture.links.resolve(entry.target, path)?.path ??
+          folders.get(pathKey(entry.target)) ??
+          null
+        const key = resolved === null ? `?${pathKey(entry.target)}` : pathKey(resolved)
+        if (seen.has(key)) {
+          repeated.push({ target: entry.target, line: entry.line })
+          continue
+        }
+        seen.add(key)
+        items.push(this.trackItem(picture, entry, resolved, courses, studied))
+      }
+      const counted = items.filter((item) => item.status !== 'none')
+      const next = counted.find((item) => item.status === 'open')
+      const track: IndexedTrack = {
+        path,
+        title: facts?.title ?? titleOf(path),
+        items,
+        repeated,
+        done: counted.length - counted.filter((item) => item.status === 'open').length,
+        total: counted.length,
+        next: next === undefined ? null : { target: next.target, path: next.path, kind: next.kind },
+        size: note.size,
+        mtime: note.mtime,
+        issues,
+      }
+      if (note.record?.id !== undefined) track.id = note.record.id
+      tracks.push(track)
+    }
+    return tracks
+  }
+
+  /** One item of a track: what it points to and its state from the log. */
+  private trackItem(
+    picture: Picture,
+    entry: { target: string; alias?: string; text: string; line: number },
+    path: VaultPath | null,
+    courses: ReadonlyMap<VaultPath, IndexedCourse>,
+    studied: ReadonlySet<string>,
+  ): IndexedTrackItem {
+    const base = { target: entry.target, text: entry.text, line: entry.line, path }
+    const item: IndexedTrackItem = {
+      ...base,
+      ...(entry.alias === undefined ? {} : { alias: entry.alias }),
+      kind: 'unresolved',
+      title: entry.alias ?? entry.target,
+      status: 'none',
+    }
+    if (path === null) return item
+    const note = picture.notes.get(path)
+    const record = note?.record
+    if (note === undefined) {
+      item.kind = path.toLowerCase().endsWith(DRAWING_EXTENSION) ? 'drawing' : 'file'
+      item.title = titleOf(path)
+      return item
+    }
+    const id = record?.problem?.id ?? record?.lesson?.id ?? record?.id
+    if (id !== undefined) item.id = id
+    if (isProblemPath(path)) {
+      item.kind = 'problem'
+      item.title = record?.problem?.title ?? basename(dirname(path))
+      if (id === undefined) item.issue = 'the problem has no id'
+      else item.status = picture.progress.get(id)?.status === 'solved' ? 'done' : 'open'
+    } else if (isCoursePath(path)) {
+      const course = courses.get(path)
+      item.kind = 'course'
+      item.title = course?.title ?? basename(dirname(path))
+      // A course is done when every lesson of its outline is; one without lessons never is.
+      item.status =
+        course !== undefined && course.total > 0 && course.done === course.total ? 'done' : 'open'
+    } else if (record?.lesson !== undefined) {
+      item.kind = 'lesson'
+      item.title = record.lesson.title ?? titleOf(path)
+      if (id === undefined) item.issue = 'the lesson has no id, so it cannot be marked done'
+      else item.status = picture.courseProgress.lessonsDone.has(id) ? 'done' : 'open'
+    } else {
+      item.kind = 'note'
+      item.title = titleOf(path)
+      if (id === undefined) item.issue = 'the note has no id, so it cannot be marked as studied'
+      else item.status = studied.has(id) ? 'done' : 'open'
+    }
+    return item
+  }
+
+  async activity(now: string, timeZone?: string): Promise<StudyActivity> {
+    const queue = await this.reviewQueue(now, timeZone)
+    const picture = await this.ready()
+    return {
+      ...summarizeStudy(picture.events, new Date(now), timeZone === undefined ? {} : { timeZone }),
+      forecast: queue.forecast,
+    }
+  }
+
   async reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue> {
     const time = new Date(now)
     if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
@@ -1041,10 +1163,17 @@ class Index implements VaultIndexHandle, TaskIndex {
     picture.logs = logs
     const progress = progressOf(logs)
     const beforeReviews = picture.reviewDigest
+    const eventsChanged =
+      picture.events.length !== progress.events.length ||
+      picture.events.some((event, index) => event.id !== progress.events[index]?.id)
     picture.events = progress.events
     picture.reviewDigest = progress.reviews
     picture.progress = progress.problems
     picture.courseProgress = progress.courses
+    // A track's state comes from the whole log: any new event may change it.
+    if (eventsChanged) {
+      for (const path of picture.notes.keys()) if (isTrackPath(path)) picture.changed.add(path)
+    }
     const touched = courseChanges(beforeCourses, progress.courses)
     const reviewed = new Set<ReviewKey>()
     for (const [key, digest] of progress.reviews) {
@@ -1130,6 +1259,7 @@ class Index implements VaultIndexHandle, TaskIndex {
         record: analyzeNote(read.text, read.stat, {
           problem: isProblemPath(path),
           course: isCoursePath(path),
+          track: isTrackPath(path),
         }),
       }
     } catch (error) {
@@ -1359,6 +1489,7 @@ class Index implements VaultIndexHandle, TaskIndex {
     }
 
     const save = contentChanged.size > 0 || picture.filesChanged || logsTouched
+    const filesWereChanged = picture.filesChanged
     if (picture.filesChanged) {
       picture.links.reset(picture.files(), picture.notes, contentChanged, changed)
     } else {
@@ -1379,6 +1510,21 @@ class Index implements VaultIndexHandle, TaskIndex {
         for (const source of picture.links.sources(path)) {
           if (isCoursePath(source)) changed.add(source)
         }
+      }
+    }
+    // A track's items are links to notes, problems, lessons and courses: a change to any of them,
+    // or a file appearing or going away, may change it.
+    const tracks = [...picture.notes.keys()].filter(isTrackPath)
+    if (tracks.length > 0 && changed.size > 0) {
+      const everything =
+        filesWereChanged ||
+        [...changed].some((path) => courseDirOf(path) !== null || problemDirOf(path) !== null)
+      for (const track of tracks) {
+        if (everything) changed.add(track)
+      }
+      for (const path of [...changed]) {
+        for (const source of picture.links.sources(path))
+          if (isTrackPath(source)) changed.add(source)
       }
     }
     const report = [...changed].sort(byPath)

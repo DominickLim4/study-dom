@@ -2,8 +2,10 @@ import type { VaultFS, VaultPath } from '@/platform/types'
 import type {
   CourseIndex,
   ProblemIndex,
+  ActivityIndex,
   ReviewIndex,
   TaskIndex,
+  TrackIndex,
   VaultIndex,
 } from '@/vault/indexer/types'
 
@@ -90,9 +92,18 @@ export async function indexSnapshot(index: VaultIndex, queries: string[] = QUERI
 /** A fixed moment and zone for the review queue in snapshots. */
 export const SNAPSHOT_NOW = '2026-12-03T12:00:00.000Z'
 
-/** indexSnapshot plus every task, problem and course, and the review queue at SNAPSHOT_NOW. */
+/**
+ * indexSnapshot plus every task, problem, course and track, and the review queue and the study
+ * activity at SNAPSHOT_NOW.
+ */
 export async function fullSnapshot(
-  index: VaultIndex & TaskIndex & ProblemIndex & CourseIndex & ReviewIndex,
+  index: VaultIndex &
+    TaskIndex &
+    ProblemIndex &
+    CourseIndex &
+    ReviewIndex &
+    TrackIndex &
+    ActivityIndex,
   queries: string[] = QUERIES,
 ) {
   return {
@@ -101,5 +112,7 @@ export async function fullSnapshot(
     problems: await index.problems(),
     courses: await index.courses(),
     reviews: await index.reviewQueue(SNAPSHOT_NOW, 'UTC'),
+    tracks: await index.tracks(),
+    activity: await index.activity(SNAPSHOT_NOW, 'UTC'),
   }
 }

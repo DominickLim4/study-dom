@@ -178,6 +178,8 @@ describe('index client and worker host', () => {
       problems: () => base.problems(),
       courses: () => base.courses(),
       reviewQueue: (now, timeZone) => base.reviewQueue(now, timeZone),
+      tracks: () => base.tracks(),
+      activity: (now, timeZone) => base.activity(now, timeZone),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

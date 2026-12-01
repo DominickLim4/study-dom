@@ -102,18 +102,67 @@ export const reviewEventSchema = z.object({
   rating: z.union(REVIEW_RATINGS.map((rating) => z.literal(rating))),
 })
 
+/** A note marked as studied (for tracks), by the `id` in its frontmatter. */
+export const studiedEventSchema = z.object({
+  ...envelope,
+  type: z.literal('studied'),
+  note: fileId,
+})
+
+export const FOCUS_SUBJECT_KINDS = ['note', 'problem', 'lesson', 'course', 'drawing'] as const
+
+/** Bounds on a focus session, in milliseconds of focused (not paused) time. */
+export const FOCUS_LIMITS = {
+  /** Shorter sessions are discarded, not recorded. */
+  minDurationMs: 60_000,
+  /** Longer sessions are refused as invalid input. */
+  maxDurationMs: 4 * 60 * 60_000,
+} as const
+
+/**
+ * What a focus session was about: its kind and the `id` written in it when it has one (ids
+ * survive renames), else its vault path at that moment.
+ */
+export const focusSubjectSchema = z
+  .object({
+    kind: z.enum(FOCUS_SUBJECT_KINDS),
+    id: fileId.optional(),
+    path: z.string().min(1).max(4096).optional(),
+  })
+  .refine((subject) => subject.id !== undefined || subject.path !== undefined, {
+    error: 'a subject needs an id or a path',
+  })
+
+/** A focus session that ended at `at`: `durationMs` of focused time from `startedAt`, pauses left out. */
+export const focusEventSchema = z
+  .object({
+    ...envelope,
+    type: z.literal('focus'),
+    startedAt: z.string().refine(isIsoUtc, { error: 'not an ISO UTC time' }),
+    durationMs: z.number().int().min(1).max(FOCUS_LIMITS.maxDurationMs),
+    subject: focusSubjectSchema.optional(),
+  })
+  .refine((event) => Date.parse(event.startedAt) + event.durationMs <= Date.parse(event.at), {
+    error: 'more focused time than between the start and the end',
+  })
+
 /** Every kind of event; later phases add theirs to this union. */
 export const logEventSchema = z.discriminatedUnion('type', [
   attemptEventSchema,
   lessonDoneEventSchema,
   activityEventSchema,
   reviewEventSchema,
+  studiedEventSchema,
+  focusEventSchema,
 ])
 
 export type AttemptEvent = z.infer<typeof attemptEventSchema>
 export type LessonDoneEvent = z.infer<typeof lessonDoneEventSchema>
 export type ActivityEvent = z.infer<typeof activityEventSchema>
 export type ReviewEvent = z.infer<typeof reviewEventSchema>
+export type StudiedEvent = z.infer<typeof studiedEventSchema>
+export type FocusEvent = z.infer<typeof focusEventSchema>
+export type FocusSubject = z.infer<typeof focusSubjectSchema>
 export type ReviewKind = (typeof REVIEW_KINDS)[number]
 export type ReviewRating = (typeof REVIEW_RATINGS)[number]
 export type LogEvent = z.infer<typeof logEventSchema>
@@ -200,4 +249,13 @@ export function newReviewEvent(
   now: Date = new Date(),
 ): ReviewEvent {
   return newEvent<ReviewEvent>('review', input, device, now)
+}
+
+/** A new studied event of `device` for the note whose id is `note`. */
+export function newStudiedEvent(
+  input: { note: string },
+  device: string,
+  now: Date = new Date(),
+): StudiedEvent {
+  return newEvent<StudiedEvent>('studied', input, device, now)
 }

@@ -43,6 +43,8 @@ function fakeIndexes() {
       problems: () => Promise.resolve([]),
       courses: () => Promise.resolve([]),
       reviewQueue: () => Promise.reject(new Error('not used')),
+      tracks: () => Promise.resolve([]),
+      activity: () => Promise.reject(new Error('not used')),
       subscribe(listener) {
         listeners.add(listener)
         return () => {

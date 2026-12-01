@@ -11,6 +11,7 @@ import {
   type OutlineEntry,
 } from '@/vault/course-format'
 import { readCourseFrontmatter, readLessonFrontmatter } from '@/vault/courses'
+import { MAX_TRACK_ITEMS, TRACK_TYPE, readTrackItems, type TrackEntry } from '@/vault/tracks'
 import { isCalendarDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
@@ -36,8 +37,9 @@ import type { NoteHeading, NoteIssue } from './types'
  * 4: course facts and outline of courses/<folder>/course.md; lesson facts and activities of notes
  *    with `type: lesson`; log events lesson-done and activity.
  * 5: the card blocks of every note (valid ones and the broken ones' problems); review events.
+ * 6: tracks (Markdown files under tracks/): title, type issue and items; events studied and focus.
  */
-export const INDEX_VERSION = 5
+export const INDEX_VERSION = 6
 /** Beyond this count a note's extra cards are left out of the index. */
 export const MAX_CARDS = ACTIVITY_LIMITS.maxBlocks
 /** Beyond this count a note's extra tasks are left out of the index. */
@@ -86,6 +88,15 @@ export interface NoteRecord {
   cards?: CardRecord[]
   /** Card blocks that cannot be reviewed, with the first reason; absent when none. */
   cardIssues?: { line: number; message: string }[]
+  /** For a note under tracks/ (see isTrackPath). */
+  track?: TrackRecord
+}
+
+/** What a track says: its title, its items as written, and what is wrong with its frontmatter. */
+export interface TrackRecord {
+  title?: string
+  items: TrackEntry[]
+  issues: { field: 'frontmatter' | 'type'; message: string }[]
 }
 
 /** A card of a note: its id, text and the 0-based line of its block in the body. */
@@ -104,7 +115,7 @@ export interface CardRecord {
 export function analyzeNote(
   text: string,
   stat: Stat,
-  options: { problem?: boolean; course?: boolean } = {},
+  options: { problem?: boolean; course?: boolean; track?: boolean } = {},
 ): NoteRecord {
   const { frontmatterRaw, body } = splitFrontmatter(text)
   const front = readFrontmatter(frontmatterRaw)
@@ -133,6 +144,13 @@ export function analyzeNote(
       modules: outline.modules,
       lessons: outline.lessons,
     }
+  }
+  if (options.track === true) {
+    const issues: TrackRecord['issues'] = []
+    if (front.problem !== undefined) issues.push({ field: 'frontmatter', message: front.problem })
+    else if (front.type !== TRACK_TYPE) issues.push({ field: 'type', message: 'no "type: track"' })
+    record.track = { items: readTrackItems(body), issues }
+    if (front.title !== undefined) record.track.title = front.title
   }
   const isLesson = front.type === LESSON_TYPE
   // Only a body that names a card or is a lesson can hold blocks worth reading.
@@ -337,14 +355,42 @@ const recordSchema = z.object({
     .min(1)
     .max(MAX_CARDS)
     .optional(),
+  track: z
+    .object({
+      title: shortText(200).optional(),
+      items: z
+        .array(
+          z.object({
+            target: z.string().min(1),
+            alias: z.string().min(1).optional(),
+            text: z.string(),
+            line: z.number().int().min(0),
+          }),
+        )
+        .max(MAX_TRACK_ITEMS),
+      issues: issueList(['frontmatter', 'type']),
+    })
+    .optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
 export function parseRecord(value: unknown): NoteRecord | null {
   const parsed = recordSchema.safeParse(value)
   if (!parsed.success) return null
-  const { id, created, issue, links, tasks, problem, course, lesson, cards, cardIssues, ...rest } =
-    parsed.data
+  const {
+    id,
+    created,
+    issue,
+    links,
+    tasks,
+    problem,
+    course,
+    lesson,
+    cards,
+    cardIssues,
+    track,
+    ...rest
+  } = parsed.data
   const record: NoteRecord = {
     ...rest,
     links: links.map(({ heading, ...link }) =>
@@ -366,5 +412,12 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (lesson !== undefined) record.lesson = defined(lesson) as LessonRecord
   if (cards !== undefined) record.cards = cards
   if (cardIssues !== undefined) record.cardIssues = cardIssues
+  if (track !== undefined) {
+    // The schema checked every field; only undefined values are dropped here.
+    record.track = {
+      ...defined(track),
+      items: track.items.map((item) => defined(item) as TrackEntry),
+    } as TrackRecord
+  }
   return record
 }

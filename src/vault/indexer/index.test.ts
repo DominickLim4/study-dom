@@ -573,7 +573,7 @@ describe('index G4: never writes to the vault', () => {
 // ---- property test --------------------------------------------------------------------------
 
 const NAMES = ['Grafos', 'Árvores', 'Filas', 'Heaps', 'grafos', 'Revisão', 'Busca', 'A']
-const FOLDERS = ['', 'notes', 'notes/algoritmos', 'daily', 'Notes', 'arquivo']
+const FOLDERS = ['', 'notes', 'notes/algoritmos', 'daily', 'Notes', 'arquivo', 'tracks']
 const FRAGMENTS = [
   '# Título\n',
   '## Busca em largura\n',
@@ -600,12 +600,16 @@ const FRAGMENTS = [
   '```card\nid: c-2\nfront: Outra\nback: Verso\n```\n',
   '```card\nid: c-3\nfront: Sem verso\n```\n',
   '- ```card\n  id: c-2\n  front: a\n  back: b\n  ```\n',
+  '- [[Grafos]] primeiro\n',
+  '  - [[Dois|o problema]]\n',
+  '- [[Heaps]]\n',
 ]
 const FRONTMATTER = [
   '',
   '---\nid: 01JE5Z1AXRQ2N4V6B8D0F2H4K6\ntags: [revisao]\n---\n',
   '---\nid: [quebrado\n---\n',
   '---\ncreated: 2026-12-01\n---\n',
+  '---\ntype: track\nid: 01JE5Z1AXRQ2N4V6B8D0F2H4T1\ntitle: Trilha\n---\n',
 ]
 
 const PROBLEM_IDS = ['01JE5Z1AXRQ2N4V6B8D0F2H4KA', '01JE5Z1AXRQ2N4V6B8D0F2H4KB']
@@ -668,7 +672,18 @@ async function randomProblemOperation(fs: VaultFS, random: () => number): Promis
       ]),
       at: `2026-12-0${String(1 + Math.floor(random() * 3))}T1${String(Math.floor(random() * 3))}:00:00.000Z`,
       device: 'mac',
-      ...(random() < 0.5 ? review : attempt),
+      ...pick(random, [
+        review,
+        review,
+        attempt,
+        attempt,
+        { type: 'studied', note: '01JE5Z1AXRQ2N4V6B8D0F2H4K6' },
+        {
+          type: 'focus',
+          startedAt: '2026-12-01T09:00:00.000Z',
+          durationMs: pick(random, [25 * 60_000, 0, 5 * 3_600_000]),
+        },
+      ]),
     }
     const line = random() < 0.85 ? JSON.stringify(event) : '{"v":1,'
     await fs.write(path, `${before}${line}\n`)
@@ -730,7 +745,7 @@ async function randomOperation(fs: VaultFS, random: () => number): Promise<void>
 describe('index G4: incremental updates equal a fresh index (property)', () => {
   it('stays equal to a fresh index through random sequences of vault operations', async () => {
     // The sequences must reach the review schedule, not only empty queues.
-    const reached = { scheduled: 0, fresh: 0, skipped: 0, broken: 0 }
+    const reached = { scheduled: 0, fresh: 0, skipped: 0, broken: 0, tracks: 0, studied: 0 }
     for (let seed = 1; seed <= 40; seed++) {
       const random = seededRandom(seed)
       const fs = createMemoryVaultFS()
@@ -753,6 +768,8 @@ describe('index G4: incremental updates equal a fresh index (property)', () => {
       reached.fresh += expected.reviews.fresh.length
       reached.skipped += expected.reviews.skipped.length
       reached.broken += expected.reviews.broken.length
+      reached.tracks += expected.tracks.reduce((sum, track) => sum + track.items.length, 0)
+      reached.studied += expected.activity.days.filter((day) => day.studied).length
       index.dispose()
 
       // And what it left in the cache gives the same answers after a reopen.

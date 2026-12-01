@@ -18,6 +18,8 @@ export const INDEX_METHODS = [
   'problems',
   'courses',
   'reviewQueue',
+  'tracks',
+  'activity',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -49,6 +51,8 @@ export const argsSchemas = {
   problems: z.tuple([]),
   courses: z.tuple([]),
   reviewQueue: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
+  tracks: z.tuple([]),
+  activity: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -129,6 +133,41 @@ export const resultSchemas = {
       skipped: z.array(z.looseObject({ event: z.string(), reason: z.string() })),
     })
   })(),
+  tracks: z.array(
+    z.looseObject({
+      path: z.string(),
+      title: z.string(),
+      items: z.array(
+        z.looseObject({
+          target: z.string(),
+          kind: z.string(),
+          path: z.string().nullable(),
+          title: z.string(),
+          status: z.enum(['done', 'open', 'none']),
+        }),
+      ),
+      repeated: z.array(z.looseObject({ target: z.string(), line: z.number() })),
+      done: z.number(),
+      total: z.number(),
+      next: z.looseObject({ target: z.string(), path: z.string().nullable() }).nullable(),
+      issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
+    }),
+  ),
+  activity: z.looseObject({
+    now: z.string(),
+    today: z.string(),
+    weekStart: z.string(),
+    days: z.array(
+      z.looseObject({ date: z.string(), studied: z.boolean(), focusMinutes: z.number() }),
+    ),
+    totals: z.looseObject({
+      today: z.looseObject({}),
+      week: z.looseObject({}),
+      all: z.looseObject({}),
+    }),
+    streak: z.looseObject({ current: z.number(), longest: z.number() }),
+    forecast: z.array(z.looseObject({ date: z.string(), due: z.number() })),
+  }),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u

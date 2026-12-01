@@ -7,6 +7,7 @@ export const MAX_FRONTMATTER_LENGTH = 64 * 1024
 const MAX_ID_LENGTH = 128
 const MAX_CREATED_LENGTH = 64
 const MAX_TYPE_LENGTH = 64
+const MAX_TITLE_LENGTH = 200
 const MAX_TAGS = 200
 /** Aliases a document may expand; far above what a person writes, far below a resource attack. */
 const MAX_ALIAS_COUNT = 100
@@ -16,6 +17,8 @@ export interface FrontmatterFacts {
   created?: string
   /** What the note is, as `type: lesson`; short text, compared exactly. */
   type?: string
+  /** A `title` to show instead of the file name (typed notes: tracks, lessons…). */
+  title?: string
   tags: string[]
   /** Why the frontmatter could not be read; nothing was taken from it then. */
   problem?: string
@@ -93,6 +96,8 @@ export function readFrontmatter(raw: string | null): FrontmatterFacts {
   if (created !== undefined) facts.created = created
   const type = shortString(ownField(data, 'type'), MAX_TYPE_LENGTH)
   if (type !== undefined) facts.type = type
+  const title = shortString(ownField(data, 'title'), MAX_TITLE_LENGTH)
+  if (title !== undefined) facts.title = title.replace(/\s+/gu, ' ')
   addTags(facts.tags, new Set(), [
     ...tagValues(ownField(data, 'tags')),
     ...tagValues(ownField(data, 'tag')),

@@ -1,6 +1,7 @@
 import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
 import type { ActivityKind } from '@/vault/activity-format'
 import type { CourseIssue, LessonIssue } from '@/vault/course-format'
+import type { StudySummary } from '@/vault/activity-summary'
 import type { ReviewQueue } from '@/vault/review-format'
 import type { ProblemProgress } from '@/vault/log/progress'
 import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
@@ -109,7 +110,8 @@ export interface IndexEvent {
   status: IndexStatus
 }
 
-export interface VaultIndex extends TaskIndex, ProblemIndex, CourseIndex, ReviewIndex {
+export interface VaultIndex
+  extends TaskIndex, ProblemIndex, CourseIndex, ReviewIndex, TrackIndex, ActivityIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -253,6 +255,65 @@ export interface ReviewIndex {
    * the local zone when absent. See buildReviewQueue.
    */
   reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue>
+}
+
+/** An item of a track, resolved and with its state from the log. */
+export interface IndexedTrackItem {
+  target: string
+  alias?: string
+  /** The rest of the item's line. */
+  text: string
+  /** 0-based line in the track's body. */
+  line: number
+  /**
+   * What the link points to: a problem's problem.md, a lesson, a course's course.md, another note,
+   * a drawing, another file, or nothing (unresolved).
+   */
+  kind: 'problem' | 'lesson' | 'course' | 'note' | 'drawing' | 'file' | 'unresolved'
+  path: VaultPath | null
+  /** The frontmatter title, else the file or folder name, else the alias or target. */
+  title: string
+  id?: string
+  /** done or open from the log; none: this item has no state (a file, an unresolved link, a note without id). */
+  status: 'done' | 'open' | 'none'
+  /** Why an item that could count does not. */
+  issue?: string
+}
+
+export interface IndexedTrack {
+  path: VaultPath
+  /** The frontmatter title, or the file name. */
+  title: string
+  id?: string
+  /** Every item once, in order (unresolved ones included). */
+  items: IndexedTrackItem[]
+  /** Items that name something an earlier item already names; not counted. */
+  repeated: { target: string; line: number }[]
+  /** Items with a state that are done, out of the items with a state. */
+  done: number
+  total: number
+  /** The first item with a state that is not done, or null. */
+  next: { target: string; path: VaultPath | null; kind: IndexedTrackItem['kind'] } | null
+  size: number
+  mtime: number
+  issues: { field: string; message: string }[]
+}
+
+/** Track queries of the index. */
+export interface TrackIndex {
+  /** Every Markdown file under tracks/, by path. */
+  tracks(): Promise<IndexedTrack[]>
+}
+
+/** Days with study, focus minutes, totals and the review forecast, for the progress screens. */
+export interface StudyActivity extends StudySummary {
+  /** The review forecast from today (see ReviewQueue.forecast). */
+  forecast: { date: string; due: number }[]
+}
+
+export interface ActivityIndex {
+  /** What the log says about studying at `now` (ISO), in the calendar of `timeZone` (IANA). */
+  activity(now: string, timeZone?: string): Promise<StudyActivity>
 }
 
 /** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */
