@@ -28,6 +28,7 @@ study-dom-export*.zip
 # Dependências e saídas de build
 node_modules/
 dist/
+dist-e2e/
 dist-ssr/
 coverage/
 playwright-report/

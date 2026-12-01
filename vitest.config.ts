@@ -8,6 +8,14 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
+      // `npm test -- --coverage`: the storage domain and the memory adapter must stay covered.
+      coverage: {
+        provider: 'v8',
+        include: ['src/vault/**/*.ts', 'src/platform/memory/**/*.ts'],
+        exclude: ['**/*.test.ts', 'src/vault/testing/**'],
+        reporter: ['text'],
+        thresholds: { lines: 90 },
+      },
       projects: [
         {
           extends: true,
@@ -23,11 +31,24 @@ export default mergeConfig(
           test: {
             name: 'browser',
             include: [browserTests],
+            // WebKit refuses the origin private file system in ephemeral contexts (like a private
+            // window), so it runs in a persistent profile. A persistent profile serves one page at a
+            // time, hence a single worker per browser.
+            maxWorkers: 1,
             browser: {
               enabled: true,
               headless: true,
               provider: playwright(),
-              instances: [{ browser: 'chromium' }, { browser: 'firefox' }, { browser: 'webkit' }],
+              instances: [
+                { browser: 'chromium' },
+                { browser: 'firefox' },
+                {
+                  browser: 'webkit',
+                  provider: playwright({
+                    persistentContext: 'node_modules/.cache/vitest-playwright-user-data/webkit',
+                  }),
+                },
+              ],
             },
           },
         },

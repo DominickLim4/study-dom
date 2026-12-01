@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { harnessPort, harnessURL } from './e2e/harness/harness-api.ts'
 
 const port = 4173
 // Served under a subpath, like GitHub Pages, to prove the build only uses relative URLs.
@@ -19,9 +20,17 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
-  webServer: {
-    command: `npm run build && npm run preview -- --base ${basePath} --port ${String(port)} --strictPort`,
-    url: baseURL,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: `npm run build && npm run preview -- --base ${basePath} --port ${String(port)} --strictPort`,
+      url: baseURL,
+      reuseExistingServer: false,
+    },
+    {
+      // A test-only page that drives the storage modules; built apart from the app, see e2e/harness.
+      command: `npx vite build --config e2e/harness/vite.config.ts && npx vite preview --config e2e/harness/vite.config.ts --port ${String(harnessPort)} --strictPort`,
+      url: harnessURL,
+      reuseExistingServer: false,
+    },
+  ],
 })

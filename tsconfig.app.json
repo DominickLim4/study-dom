@@ -26,5 +26,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src", "e2e/harness/main.ts", "e2e/harness/harness-api.ts"]
 }

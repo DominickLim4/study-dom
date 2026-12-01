@@ -105,6 +105,22 @@ export default defineConfig(
       },
     ],
   ),
+  // Tests of the domain run against the in-memory adapter and the shared contract helpers;
+  // production code in src/vault still sees only the port.
+  restrictImports(
+    ['src/vault/**/*.test.{ts,tsx}'],
+    [
+      {
+        regex: '^@/(?!vault(/|$)|platform/(types|memory/memory|testing/[^/]+)$)',
+        message:
+          'Tests in src/vault may also use the memory adapter and @/platform/testing, nothing else.',
+      },
+      {
+        regex: '^react(-dom)?(/|$)',
+        message: 'src/vault is pure domain code and must not depend on React.',
+      },
+    ],
+  ),
   {
     files: ['src/vault/**/*.{ts,tsx}'],
     rules: {
