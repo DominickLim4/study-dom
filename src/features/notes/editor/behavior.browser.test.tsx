@@ -26,6 +26,33 @@ function caretAfter(editor: Editor, text: string): void {
   editor.commands.setTextSelection(at)
 }
 
+/** Puts the cursor at the start of the paragraph whose text starts with `text`. */
+function caretBefore(editor: Editor, text: string): void {
+  let at = -1
+  editor.state.doc.descendants((node, pos) => {
+    if (at === -1 && node.type.name === 'paragraph' && node.textContent.startsWith(text)) {
+      at = pos + 1
+    }
+    return at === -1
+  })
+  if (at === -1) throw new Error(`no paragraph starting with ${text}`)
+  editor.view.focus()
+  editor.commands.setTextSelection(at)
+}
+
+/** Names of the block nodes of the document, outermost first, as a compact outline. */
+function outline(editor: Editor): string[] {
+  const names: string[] = []
+  editor.state.doc.descendants((node) => {
+    if (node.isTextblock) return false
+    names.push(
+      node.type.name === 'taskItem' ? `taskItem(${String(node.attrs['checked'])})` : node.type.name,
+    )
+    return true
+  })
+  return names
+}
+
 /** Selects `text` inside the document. */
 function select(editor: Editor, text: string): void {
   let from = -1
@@ -159,6 +186,103 @@ describe('task lists', () => {
     expect(await savedText(fs)).toBe(
       '- [x] estudar heaps @due(2026-12-05)\n- [x] refazer o labirinto\n',
     )
+  })
+
+  // userEvent.keyboard reads `[[` as a literal `[`.
+  it('turns a typed - [ ] into a task item', async () => {
+    const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), '')
+    editor.view.focus()
+
+    await userEvent.keyboard('- [[ ] comprar')
+    await settle(buffer)
+
+    expect(outline(editor)).toEqual(['taskList', 'taskItem(false)'])
+    expect(editor.state.doc.textContent).toBe('comprar')
+    expect(await savedText(fs)).toBe('- [ ] comprar\n')
+  })
+
+  it('turns a typed - [x] or - [X] into a checked task item', async () => {
+    const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), '')
+    editor.view.focus()
+
+    // Enter twice leaves the task list; the next bullet, made a task, joins it again.
+    await userEvent.keyboard('- [[x] feito{Enter}{Enter}- [[X] também')
+    await settle(buffer)
+
+    expect(outline(editor)).toEqual(['taskList', 'taskItem(true)', 'taskItem(true)'])
+    expect(await savedText(fs)).toBe('- [x] feito\n- [x] também\n')
+  })
+
+  it('converts an existing bullet item in the middle of a list, keeping the cursor', async () => {
+    const { editor, buffer, fs } = await mountEditor(
+      createMemoryVaultFS(),
+      '* um\n* dois\n* três\n',
+    )
+    caretBefore(editor, 'dois')
+
+    await userEvent.keyboard('[[ ] ')
+    await userEvent.keyboard('mais ')
+    await settle(buffer)
+
+    expect(outline(editor)).toEqual([
+      'bulletList',
+      'listItem',
+      'taskList',
+      'taskItem(false)',
+      'bulletList',
+      'listItem',
+    ])
+    expect(await savedText(fs)).toBe('* um\n* [ ] mais dois\n* três\n')
+  })
+
+  it('joins the new task item to the task list right before it', async () => {
+    const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), '- [ ] a\n- b\n')
+    caretBefore(editor, 'b')
+
+    await userEvent.keyboard('[[x] ')
+    await settle(buffer)
+
+    expect(outline(editor)).toEqual(['taskList', 'taskItem(false)', 'taskItem(true)'])
+    expect(await savedText(fs)).toBe('- [ ] a\n- [x] b\n')
+  })
+
+  it('converts a bullet item of a nested list', async () => {
+    const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), '- pai\n  - filho\n')
+    caretBefore(editor, 'filho')
+
+    await userEvent.keyboard('[[ ] ')
+    await settle(buffer)
+
+    expect(outline(editor)).toEqual(['bulletList', 'listItem', 'taskList', 'taskItem(false)'])
+    expect(await savedText(fs)).toBe('- pai\n  - [ ] filho\n')
+  })
+
+  it('leaves a box typed in an ordered item as text', async () => {
+    const { editor, buffer } = await mountEditor(createMemoryVaultFS(), '1. um\n')
+    caretBefore(editor, 'um')
+
+    await userEvent.keyboard('[[ ] ')
+    await settle(buffer)
+
+    expect(outline(editor)).toEqual(['orderedList', 'listItem'])
+    expect(editor.state.doc.textContent).toBe('[ ] um')
+  })
+
+  it('undoes the conversion with Mod+Z, back to the typed text', async () => {
+    const { editor, buffer } = await mountEditor(createMemoryVaultFS(), '')
+    editor.view.focus()
+
+    await userEvent.keyboard('- [[ ] ')
+    expect(outline(editor)).toEqual(['taskList', 'taskItem(false)'])
+    await userEvent.keyboard('{Control>}z{/Control}')
+    if (outline(editor)[0] === 'taskList') {
+      // On Apple platforms Mod is the Command key.
+      await userEvent.keyboard('{Meta>}z{/Meta}')
+    }
+    await settle(buffer)
+
+    expect(outline(editor)).toEqual(['bulletList', 'listItem'])
+    expect(editor.state.doc.textContent).toBe('[ ] ')
   })
 })
 

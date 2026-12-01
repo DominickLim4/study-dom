@@ -5,7 +5,7 @@ import { noteSchemaExtensions } from '@/features/notes/markdown/extensions'
 import { NoteCodeBlock, NoteImage, NoteTaskItem, WikiLink } from '@/features/notes/markdown/nodes'
 import { notesStrings } from '@/features/notes/strings'
 import { attachmentDrops } from './attachments'
-import { TableCellRules, TaskToggle } from './blocks'
+import { BulletTaskRule, TableCellRules, TaskToggle } from './blocks'
 import { CodeBlockView } from './CodeBlockView'
 import type { NoteEditorContext } from './context'
 import { CodeHighlight } from './highlight'
@@ -69,6 +69,7 @@ export function noteEditorExtensions(context: NoteEditorContext): AnyExtension[]
     wikiLinkRules(context),
     TableCellRules,
     TaskToggle,
+    BulletTaskRule,
     CodeHighlight,
     attachmentDrops(context),
     slashMenu(context),

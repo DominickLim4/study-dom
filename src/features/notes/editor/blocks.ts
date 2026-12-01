@@ -1,4 +1,4 @@
-import { Extension } from '@tiptap/core'
+import { Extension, InputRule } from '@tiptap/core'
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model'
 import {
   Plugin,
@@ -134,6 +134,94 @@ export const TableCellRules = Extension.create({
             tr.replaceWith(pos + 1, pos + cell.nodeSize - 1, flattened(cell, newState))
           }
           return tr
+        },
+      }),
+    ]
+  },
+})
+
+/** `[ ] `, `[x] ` or `[X] ` typed at the start of a bullet item's first line. */
+const TASK_MARKER = /^\[([ xX])\]\s$/
+
+/**
+ * Converts the bullet item at `range` into a task item, as `- [ ] ` is how a task is written in
+ * Markdown and `- ` has already made the line a bullet by the time the box is typed. The schema
+ * keeps bullet and task items in separate lists, so the list is split around the item, the way
+ * the codec reads a mixed Markdown list, and the new task list joins a task list right next to
+ * it when both use the same bullet. Returns false when the range is not at the start of the
+ * first paragraph of a bullet item (an ordered item, a paragraph, a later paragraph of an item).
+ */
+function bulletToTask(tr: Transaction, from: number, to: number, checked: boolean): boolean {
+  const { schema } = tr.doc.type
+  const taskList = schema.nodes['taskList']
+  const taskItem = schema.nodes['taskItem']
+  const bulletList = schema.nodes['bulletList']
+  if (!taskList || !taskItem || !bulletList) return false
+  const $from = tr.doc.resolve(from)
+  const depth = $from.depth
+  if (depth < 3 || $from.parentOffset !== 0 || $from.parent.type.name !== 'paragraph') return false
+  const item = $from.node(depth - 1)
+  const list = $from.node(depth - 2)
+  if (item.type.name !== 'listItem' || list.type !== bulletList || $from.index(depth - 1) !== 0) {
+    return false
+  }
+  const listPos = $from.before(depth - 2)
+  const index = $from.index(depth - 2)
+  const container = $from.node(depth - 3)
+  const listIndex = $from.index(depth - 3)
+
+  tr.delete(from, to)
+  const edited = tr.doc.nodeAt(listPos)
+  const editedItem = edited?.maybeChild(index)
+  if (!edited || !editedItem || !taskItem.validContent(editedItem.content)) return false
+
+  const items = (start: number, end: number): ProseMirrorNode[] => {
+    const nodes: ProseMirrorNode[] = []
+    for (let i = start; i < end; i++) nodes.push(edited.child(i))
+    return nodes
+  }
+  const sameBullet = (node: ProseMirrorNode | null): node is ProseMirrorNode =>
+    node?.type === taskList && node.attrs['bullet'] === list.attrs['bullet']
+  const before = items(0, index)
+  const after = items(index + 1, edited.childCount)
+  const previous = before.length === 0 ? container.maybeChild(listIndex - 1) : null
+  const next = after.length === 0 ? container.maybeChild(listIndex + 1) : null
+  const joinPrevious = sameBullet(previous)
+  const joinNext = sameBullet(next)
+
+  const tasks: ProseMirrorNode[] = []
+  if (joinPrevious) previous.forEach((child) => tasks.push(child))
+  const caretOffset = tasks.reduce((size, child) => size + child.nodeSize, 0)
+  tasks.push(taskItem.create({ checked }, editedItem.content))
+  if (joinNext) next.forEach((child) => tasks.push(child))
+
+  const pieces: ProseMirrorNode[] = []
+  if (before.length > 0) pieces.push(bulletList.create(list.attrs, before))
+  pieces.push(taskList.create(joinPrevious ? previous.attrs : list.attrs, tasks))
+  if (after.length > 0) pieces.push(bulletList.create(list.attrs, after))
+
+  const replaceFrom = joinPrevious ? listPos - previous.nodeSize : listPos
+  const replaceTo = listPos + edited.nodeSize + (joinNext ? next.nodeSize : 0)
+  tr.replaceWith(replaceFrom, replaceTo, pieces)
+  // Into the task list, past the items before this one, into the item and its paragraph.
+  const caret = replaceFrom + (before.length > 0 ? (pieces[0]?.nodeSize ?? 0) : 0) + caretOffset + 3
+  tr.setSelection(TextSelection.create(tr.doc, caret))
+  return true
+}
+
+/** Typing a task box at the start of a bullet item makes it a task item. */
+export const BulletTaskRule = Extension.create({
+  name: 'noteBulletTask',
+  // Checked before the task item's own rule, which only wraps paragraphs outside lists.
+  priority: 200,
+  addInputRules() {
+    return [
+      new InputRule({
+        find: TASK_MARKER,
+        handler: ({ state, range, match }) => {
+          const box = match[1]
+          if (box === undefined) return null
+          return bulletToTask(state.tr, range.from, range.to, box !== ' ') ? undefined : null
         },
       }),
     ]
