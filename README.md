@@ -11,11 +11,11 @@ Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de alg
 - **Organização:** árvore de arquivos com renomear (atualizando os links), mover, excluir para a lixeira e desfazer; busca por título e por texto na paleta de comandos (`Ctrl/⌘ K`); nota diária.
 - **Tarefas:** qualquer linha `- [ ]` de qualquer nota, com `@due(2026-12-05)` e `@priority(high)`; visões Hoje, Próximas e Por nota; marcar na lista reescreve só aquela linha; captura rápida para a nota diária.
 - **Início:** o que há para hoje, as tarefas do dia e as notas recentes.
+- **Painéis lado a lado:** até quatro telas ao mesmo tempo, com arranjo automático, redimensionar e maximizar.
 - Tema claro e escuro; tudo operável pelo teclado.
 
 ## O que está previsto
 
-- **Painéis lado a lado:** até quatro, com arranjo automático.
 - **Diagramas** com Excalidraw, embutidos nas notas.
 - **Problemas** de algoritmos com editor, casos de teste e execução de JavaScript, TypeScript e Python no próprio app.
 - **Cursos:** aulas curtas com exemplos que rodam e atividades.
