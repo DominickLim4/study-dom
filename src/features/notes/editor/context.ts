@@ -2,6 +2,18 @@ import type { VaultPath } from '@/platform/types'
 import type { ResolvedLink } from '@/vault'
 import type { LinkSuggestion } from '@/features/notes/workspace/link-directory'
 
+/** A view of a vault file drawn inside the note (a drawing's preview), made by the app. */
+export interface EmbedPreview {
+  element: HTMLElement
+  destroy(): void
+}
+
+/** Previews of embedded files the notes feature does not draw itself; given by the app. */
+export interface EmbedPreviews {
+  /** A preview of the file at `path`, or null when files of its kind have none. */
+  create(path: VaultPath, label: string): EmbedPreview | null
+}
+
 /** What the editor needs from the app around it; one per open note. */
 export interface NoteEditorContext {
   /** The path of the note being edited (it changes when the note is followed to a new place). */
@@ -31,4 +43,8 @@ export interface NoteEditorContext {
   announce(message: string, tone?: 'positive' | 'negative'): void
   /** ⌘ instead of Ctrl in shortcut hints. */
   apple: boolean
+  /** Previews of embeds such as drawings; without it they are labelled chips. */
+  embeds?: EmbedPreviews
+  /** Creates an empty drawing and returns its path; without it the / menu offers none. */
+  createDrawing?: () => Promise<VaultPath>
 }

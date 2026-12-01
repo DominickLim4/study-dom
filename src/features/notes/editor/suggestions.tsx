@@ -21,6 +21,7 @@ import {
   ListChecks,
   ListOrdered,
   Minus,
+  PenTool,
   Plus,
   Quote,
   Table,
@@ -120,6 +121,8 @@ interface SlashItem {
   keywords: string
   /** Offered inside a table cell, which holds only a line of text. */
   inline: boolean
+  /** Offered only when the app provides what it needs. */
+  available?: (context: NoteEditorContext) => boolean
   run: (editor: Editor, range: Range, context: NoteEditorContext) => void
 }
 
@@ -230,6 +233,37 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     },
   },
   {
+    id: 'drawing',
+    icon: PenTool,
+    keywords: 'desenho diagrama excalidraw esboco figura',
+    inline: true,
+    available: (context) => context.createDrawing !== undefined,
+    run: (editor, range, context) => {
+      editor.chain().focus().deleteRange(range).run()
+      const create = context.createDrawing
+      if (create === undefined) return
+      const at = editor.state.selection.from
+      create().then(
+        (path) => {
+          const type = editor.state.schema.nodes['wikiLink']
+          if (editor.isDestroyed || type === undefined) return
+          const target = context.linkTextFor(path, context.path())
+          const position = Math.min(at, editor.state.doc.content.size)
+          editor.view.dispatch(
+            editor.state.tr.insert(
+              position,
+              type.create({ target, heading: null, alias: null, embed: true }),
+            ),
+          )
+          context.openNote(path, { beside: true })
+        },
+        () => {
+          context.announce(notesStrings.notices.drawingFailed, 'negative')
+        },
+      )
+    },
+  },
+  {
     id: 'link',
     icon: Link2,
     keywords: 'link nota wikilink referencia',
@@ -260,7 +294,10 @@ export function slashMenu(context: NoteEditorContext) {
           items: ({ query, editor }) => {
             const table = insideTable(editor)
             return SLASH_ITEMS.filter(
-              (item) => (!table || item.inline) && matchesQuery(item, query),
+              (item) =>
+                (!table || item.inline) &&
+                (item.available?.(context) ?? true) &&
+                matchesQuery(item, query),
             )
           },
           command: ({ editor, range, props }) => {

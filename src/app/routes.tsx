@@ -11,11 +11,14 @@ import {
 } from '@/features/tasks'
 import type { VaultPath } from '@/platform/types'
 import { Button, Spinner } from '@/ui'
+import { getCommands, isAvailable } from './commands/registry'
+import { findByShortcut } from './commands/shortcuts'
+import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
-import { usePaneScope } from './panes/panes-host'
-import { routeHref, type Route } from './router'
+import { usePaneScope, usePanes } from './panes/panes-host'
+import { routeForFile, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 import { useTasksHost } from './tasks-host'
@@ -48,6 +51,15 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
     case 'file':
       return (
         <NotesRoute route={route} headingRef={headingRef} apple={apple} paneChrome={paneChrome} />
+      )
+    case 'drawing':
+      return (
+        <DrawingRoute
+          path={route.path}
+          headingRef={headingRef}
+          apple={apple}
+          paneChrome={paneChrome}
+        />
       )
     case 'settings':
       return (
@@ -143,9 +155,12 @@ function NotesRoute({
   const { navigate } = pane
   const goTo = useCallback(
     (path: VaultPath | null, options?: { replace?: boolean }) => {
-      navigate(path === null ? { name: 'notes', resume: false } : { name: 'note', path }, options)
+      const route: Route = path === null ? { name: 'notes', resume: false } : routeForFile(path)
+      // A drawing reached from a note (its embed, a link) opens beside the note.
+      if (route.name === 'drawing') void panes.openBeside(route)
+      else navigate(route, options)
     },
-    [navigate],
+    [navigate, panes],
   )
   const onElsewhere = useCallback(
     (path: VaultPath, group: string) => {
@@ -236,7 +251,7 @@ function NotesRoute({
       group={pane.id}
       onElsewhere={onElsewhere}
       openBeside={(path) => {
-        void panes.openBeside({ name: 'note', path })
+        void panes.openBeside(routeForFile(path))
       }}
       {...(paneChrome === null || paneChrome === undefined ? {} : { tabbarEnd: paneChrome })}
       files={actions}
@@ -246,6 +261,131 @@ function NotesRoute({
       headingRef={headingRef}
       apple={apple}
       announce={announceNotes}
+    />
+  )
+}
+
+type DrawingsLoading =
+  { status: 'loading' } | { status: 'ready'; loaded: LoadedDrawings } | { status: 'error' }
+
+/** A drawing, with the drawings feature loaded on first use. */
+function DrawingRoute({
+  path,
+  headingRef,
+  apple,
+  paneChrome,
+}: {
+  path: VaultPath
+  headingRef: Ref<HTMLHeadingElement>
+  apple: boolean
+  paneChrome: ReactNode
+}) {
+  const { ensure, loaded } = useDrawingsHost()
+  const { resolved } = useTheme()
+  const pane = usePaneScope()
+  const panes = usePanes()
+  const announce = useAnnounce()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    ensure().catch(() => {
+      if (current) setFailed(true)
+    })
+    return () => {
+      current = false
+    }
+  }, [ensure, attempt])
+
+  // Keys pressed in the canvas reach the app's commands first (the palette, saving, the sidebar):
+  // the same shortcuts as everywhere else, and nothing Excalidraw would do with them instead.
+  const onAppShortcut = useCallback(
+    (event: KeyboardEvent) => {
+      const command = findByShortcut(event, getCommands().filter(isAvailable), apple)
+      if (command === undefined) return false
+      void command.run()
+      return true
+    },
+    [apple],
+  )
+  const onShowElsewhere = useCallback(
+    (shown: VaultPath) => {
+      const other = panes.store
+        .getSnapshot()
+        .panes.find(
+          (candidate) =>
+            candidate.id !== pane.id &&
+            candidate.route.name === 'drawing' &&
+            candidate.route.path === shown,
+        )
+      if (other === undefined) return false
+      panes.focus(other.id)
+      return true
+    },
+    [pane.id, panes],
+  )
+  const announceDrawing = useCallback(
+    (message: string, tone: 'positive' | 'negative' = 'positive') => {
+      announce(message, tone)
+    },
+    [announce],
+  )
+
+  const state: DrawingsLoading =
+    loaded !== null
+      ? { status: 'ready', loaded }
+      : failed
+        ? { status: 'error' }
+        : { status: 'loading' }
+
+  if (state.status !== 'ready') {
+    return (
+      <div className="notes-loading" aria-busy={state.status === 'loading'}>
+        <div className="notes-loading-tabs">{paneChrome}</div>
+        <div className="notes-loading-body">
+          <h1 ref={headingRef} tabIndex={-1}>
+            {path.slice(path.lastIndexOf('/') + 1).replace(/\.excalidraw$/i, '')}
+          </h1>
+          {state.status === 'loading' ? (
+            <p className="notes-loading-status" role="status">
+              <Spinner size={14} label={null} />
+              {strings.drawings.loading}
+            </p>
+          ) : (
+            <div className="notes-loading-status" role="alert">
+              <p>{strings.drawings.loadFailed}</p>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setFailed(false)
+                  setAttempt((value) => value + 1)
+                }}
+              >
+                {strings.notes.retry}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  const { module, runtime } = state.loaded
+  const DrawingScreen = module.DrawingScreen
+  return (
+    <DrawingScreen
+      runtime={runtime}
+      path={path}
+      theme={resolved}
+      headingRef={headingRef}
+      {...(paneChrome === null || paneChrome === undefined ? {} : { chrome: paneChrome })}
+      onAppShortcut={onAppShortcut}
+      announce={announceDrawing}
+      onFollow={(next) => {
+        pane.navigate({ name: 'drawing', path: next }, { replace: true })
+      }}
+      onShowElsewhere={onShowElsewhere}
     />
   )
 }

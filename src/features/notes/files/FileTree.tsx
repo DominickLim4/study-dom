@@ -13,6 +13,7 @@ import {
   FolderInput,
   FolderOpen,
   FolderPlus,
+  PenTool,
   Pencil,
   Trash2,
 } from 'lucide-react'
@@ -66,6 +67,7 @@ const OPEN_ON_HOVER_MS = 700
 /** Where a note made from the tree goes when no folder is chosen: the app's notes folder. */
 export const DEFAULT_NOTE_DIR = 'notes'
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
+const DRAWING = /\.excalidraw$/i
 
 export interface FileTreeProps {
   vaultId: string
@@ -90,6 +92,11 @@ export interface FileTreeProps {
   variant?: 'sidebar' | 'sheet'
   /** Called after a note or file was opened from the tree. */
   onNavigate?: () => void
+  /**
+   * Creates a drawing in a folder (null: wherever the app keeps new drawings) and opens it;
+   * without it the tree offers no drawing.
+   */
+  onCreateDrawing?: (dir: VaultPath | null) => void
 }
 
 type Editing =
@@ -111,6 +118,7 @@ function NodeIcon({ node, expanded }: { node: TreeNode; expanded: boolean }) {
     )
   }
   if (node.kind === 'note') return <FileText className="files-icon" aria-hidden="true" />
+  if (DRAWING.test(node.path)) return <PenTool className="files-icon" aria-hidden="true" />
   return IMAGE.test(node.path) ? (
     <FileImage className="files-icon" aria-hidden="true" />
   ) : (
@@ -227,6 +235,7 @@ export function FileTree({
   formatShortcut,
   variant = 'sidebar',
   onNavigate,
+  onCreateDrawing,
 }: FileTreeProps) {
   const data = useTreeData()
   const index = useVaultIndex()
@@ -739,6 +748,17 @@ export function FileTree({
                 startCreate(kind, node)
               }
             }}
+            {...(onCreateDrawing === undefined
+              ? {}
+              : {
+                  onCreateDrawing: () => {
+                    const node = menuFor
+                    afterMenu.current = () => {
+                      onCreateDrawing(node === null ? null : folderFor(node))
+                      onNavigate?.()
+                    }
+                  },
+                })}
             onRename={() => {
               const node = menuFor
               if (node === null) return
@@ -789,6 +809,19 @@ export function FileTree({
               startCreate('dir', focusPath === null ? null : (focusedRow?.node ?? null))
             }}
           />
+          {onCreateDrawing === undefined ? null : (
+            <IconButton
+              label={text.createDrawing}
+              icon={<PenTool />}
+              ground="frame"
+              onClick={() => {
+                onCreateDrawing(
+                  focusPath === null || focusedRow === null ? null : folderFor(focusedRow.node),
+                )
+                onNavigate?.()
+              }}
+            />
+          )}
           <IconButton
             label={text.dailyNote}
             icon={<CalendarDays />}
@@ -834,6 +867,7 @@ function TreeMenu({
   onOpen,
   onOpenBeside,
   onCreate,
+  onCreateDrawing,
   onRename,
   onMove,
   onDelete,
@@ -844,6 +878,7 @@ function TreeMenu({
   onOpen: (background: boolean) => void
   onOpenBeside: () => void
   onCreate: (kind: 'note' | 'dir') => void
+  onCreateDrawing?: () => void
   onRename: () => void
   onMove: () => void
   onDelete: () => void
@@ -867,6 +902,11 @@ function TreeMenu({
       >
         {menu.newFolder}
       </ContextMenuItem>
+      {onCreateDrawing === undefined ? null : (
+        <ContextMenuItem icon={<PenTool aria-hidden="true" />} onSelect={onCreateDrawing}>
+          {menu.newDrawing}
+        </ContextMenuItem>
+      )}
     </>
   )
   if (node === null) return creating

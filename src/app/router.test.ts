@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseHash, routeHref, type Route } from './router'
+import { parseHash, routeForFile, routeHref, type Route } from './router'
 
 describe('hash routes', () => {
   it('reads Início and each settings section', () => {
@@ -71,6 +71,24 @@ describe('hash routes', () => {
     expect(parseHash('#/arquivos/')).toEqual({ name: 'notes', resume: true })
   })
 
+  it('reads drawings, through their own path or the files path', () => {
+    expect(parseHash('#/desenhos/drawings/Fluxo%20BFS.excalidraw')).toEqual({
+      name: 'drawing',
+      path: 'drawings/Fluxo BFS.excalidraw',
+    })
+    expect(parseHash('#/arquivos/drawings/a.EXCALIDRAW')).toEqual({
+      name: 'drawing',
+      path: 'drawings/a.EXCALIDRAW',
+    })
+    // Another file under the drawings path is shown as the file it is.
+    expect(parseHash('#/desenhos/attachments/a.png')).toEqual({
+      name: 'file',
+      path: 'attachments/a.png',
+    })
+    expect(parseHash('#/desenhos/..%2Fx.excalidraw')).toEqual({ name: 'notes', resume: true })
+    expect(routeForFile('notes/a.md')).toEqual({ name: 'note', path: 'notes/a.md' })
+  })
+
   it('writes the links it reads', () => {
     const routes: Route[] = [
       { name: 'home' },
@@ -86,6 +104,7 @@ describe('hash routes', () => {
       { name: 'trash' },
       { name: 'file', path: 'attachments/diagrama de camadas.png' },
       { name: 'file', path: 'anexos/Árvore.PDF' },
+      { name: 'drawing', path: 'drawings/Busca em largura.excalidraw' },
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')

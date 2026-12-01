@@ -1,0 +1,239 @@
+/*
+ * A drawing fills its pane: a 44px header (the drawing's name, its save state, the pane's
+ * controls), the banners that need the person, and Excalidraw below, which takes the rest and
+ * never makes the pane scroll.
+ */
+.drawing {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.drawing-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 8px 0 20px;
+  border-bottom: 1px solid var(--rule);
+  user-select: none;
+}
+
+.drawing-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.drawing-title:focus {
+  outline: none;
+}
+
+.drawing-title:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.drawing-chrome {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.drawing-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.drawing-status svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.drawing-status[data-tone='busy'] svg {
+  animation: drawing-spin 900ms linear infinite;
+}
+
+.drawing-status[data-tone='attention'] {
+  color: var(--text);
+}
+
+.drawing-status[data-tone='attention'] svg {
+  color: var(--negative);
+}
+
+.drawing-status-warning {
+  display: inline-flex;
+  color: var(--warning);
+}
+
+@keyframes drawing-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.drawing-banner {
+  flex: none;
+  padding: 10px 20px 0;
+  user-select: text;
+}
+
+.drawing-banner .ui-notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drawing-failure {
+  color: var(--negative);
+}
+
+.drawing-note {
+  flex: none;
+  padding: 8px 20px 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.drawing-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--pad);
+  color: var(--muted);
+}
+
+.drawing-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 36em;
+  padding: var(--pad);
+  user-select: text;
+}
+
+/* Excalidraw sizes itself by its container: the canvas takes what the header leaves. */
+.drawing-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+}
+
+.drawing-canvas > .excalidraw {
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * Excalidraw in the app's type and colours where it does not draw: its panels follow the sheet,
+ * its accent is the app's. The drawing itself keeps Excalidraw's own fonts and colours (they
+ * belong to the file).
+ */
+.drawing-canvas .excalidraw {
+  --ui-font: var(--font-sans);
+  --color-primary: var(--accent);
+  --color-primary-darker: var(--accent-hover);
+  --color-primary-darkest: var(--accent-pressed);
+  --focus-highlight-color: var(--focus);
+  --border-radius-lg: 12px;
+}
+
+/*
+ * What does not apply to a private vault on this device: the library (its browser and sharing
+ * are online), web embeds and diagram generation (they reach other sites), and the links of the
+ * help dialog's header to sites about Excalidraw.
+ */
+.drawing-canvas .default-sidebar-trigger,
+.drawing-canvas .sidebar-trigger,
+.drawing-canvas .library-menu-browse-button,
+.drawing-canvas [data-testid='toolbar-embeddable'],
+.drawing-canvas [data-testid='toolbar-magicframe'],
+.drawing-canvas .HelpDialog__header,
+.excalidraw .HelpDialog__header {
+  display: none !important;
+}
+
+/* The heading Excalidraw puts over its generators, left with nothing under it. */
+.drawing-canvas .App-toolbar .dropdown-menu-container > div[style*='font-weight'] {
+  display: none;
+}
+
+.drawing-embed-slot {
+  display: block;
+}
+
+/* Embedded in a note: a preview of the drawing, drawn on demand, clicked to open it beside. */
+.drawing-embed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 72px;
+  max-height: 420px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--sheet);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.drawing-embed svg {
+  display: block;
+  max-width: 100%;
+  max-height: 396px;
+  width: auto;
+  height: auto;
+}
+
+/* Dark: the same inversion Excalidraw applies to its canvas, so a preview matches the editor. */
+:root[data-theme='dark'] .drawing-embed svg {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+.drawing-embed[data-state='loading'],
+.drawing-embed[data-state='empty'],
+.drawing-embed[data-state='missing'],
+.drawing-embed[data-state='unreadable'] {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.drawing-embed[data-state='missing'],
+.drawing-embed[data-state='unreadable'] {
+  border-style: dashed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawing-status[data-tone='busy'] svg {
+    animation: none;
+  }
+}

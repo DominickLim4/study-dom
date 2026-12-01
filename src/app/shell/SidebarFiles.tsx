@@ -1,7 +1,10 @@
 import { FileTree } from '@/features/notes/files'
+import { useDrawingsHost } from '@/app/drawings-host'
 import { shownPath, useFilesHost } from '@/app/files-host'
 import { formatShortcut } from '@/app/commands/shortcuts'
-import type { Route } from '@/app/router'
+import { navigate, type Route } from '@/app/router'
+import { useAnnounce } from '@/app/shell/Announcer'
+import { strings } from '@/app/strings'
 
 export interface SidebarFilesProps {
   route: Route
@@ -13,6 +16,8 @@ export interface SidebarFilesProps {
 /** The vault's file tree, in the sidebar under the navigation or in the phone menu. */
 export function SidebarFiles({ route, apple, variant = 'sidebar', onNavigate }: SidebarFilesProps) {
   const { actions, local, vaultId, openEntry } = useFilesHost()
+  const { create } = useDrawingsHost()
+  const announce = useAnnounce()
   return (
     <FileTree
       vaultId={vaultId}
@@ -23,6 +28,16 @@ export function SidebarFiles({ route, apple, variant = 'sidebar', onNavigate }: 
       apple={apple}
       formatShortcut={(shortcut) => formatShortcut(shortcut, apple)}
       variant={variant}
+      onCreateDrawing={(dir) => {
+        create(dir ?? undefined).then(
+          (path) => {
+            navigate({ name: 'drawing', path })
+          },
+          () => {
+            announce(strings.drawings.createFailed, 'negative')
+          },
+        )
+      }}
       {...(onNavigate === undefined ? {} : { onNavigate })}
     />
   )

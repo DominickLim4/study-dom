@@ -80,6 +80,7 @@ export const strings = {
     goTasks: 'Ir para Tarefas',
     captureTask: 'Anotar tarefa',
     newNote: 'Nova nota',
+    newDrawing: 'Novo desenho',
     closeTab: 'Fechar aba',
     nextTab: 'Próxima aba',
     previousTab: 'Aba anterior',
@@ -92,6 +93,16 @@ export const strings = {
     toggleBacklinks: 'Mostrar/ocultar backlinks',
     openTrash: 'Abrir lixeira',
     rebuildIndex: 'Reconstruir índice',
+  },
+
+  drawings: {
+    loading: 'Carregando os desenhos…',
+    loadFailed: 'Não foi possível carregar os desenhos.',
+    createFailed: 'Não foi possível criar o desenho.',
+    previewFailed: 'Não foi possível mostrar o desenho.',
+    recovered: (name: string) => `Alterações recuperadas e salvas no desenho ${name}.`,
+    recoveryNeedsYou: (name: string) =>
+      `O desenho ${name} tem alterações recuperadas que precisam da sua escolha: abra-o.`,
   },
 
   panes: {

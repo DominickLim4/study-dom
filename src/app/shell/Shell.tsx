@@ -8,6 +8,7 @@ import { formatShortcut } from '@/app/commands/shortcuts'
 import { useGlobalShortcuts } from '@/app/commands/useShortcuts'
 import { useFileCommands, usePaletteNotes } from '@/app/files-host'
 import { useNotesCommands } from '@/app/notes-host'
+import { useDrawingCommands } from '@/app/drawings-host'
 import { usePaneCommands, usePaneNotes } from '@/app/panes/commands'
 import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
 import { navigate, useRoute } from '@/app/router'
@@ -159,6 +160,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
     void sidebar.setCollapsed(false)
   }, [sidebar])
   useFileCommands({ showSidebar })
+  useDrawingCommands()
   const paletteNotes = usePaletteNotes()
   const { actions } = useFilesHost()
   const { setCaptureOpen } = useTasksHost()

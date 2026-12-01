@@ -17,6 +17,8 @@ export type Route =
   | { name: 'trash' }
   /** A file of the vault that is not a note (an image, a PDF), shown in the notes area. */
   | { name: 'file'; path: VaultPath }
+  /** A drawing of the vault (`.excalidraw`), in Excalidraw. */
+  | { name: 'drawing'; path: VaultPath }
   /** Tarefas; without a view, the one used last on this device. */
   | { name: 'tasks'; view: TaskViewName | null }
 
@@ -25,6 +27,7 @@ const NOTES_PATH = '/notes'
 const RECENT_QUERY = '?recentes'
 const TRASH_QUERY = '?lixeira'
 const FILES_PATH = '/arquivos'
+const DRAWINGS_PATH = '/desenhos'
 const TASKS_PATH = '/tasks'
 
 function isSection(value: string): value is SettingsSection {
@@ -57,6 +60,15 @@ function notePath(encoded: string): VaultPath | null {
   return path !== null && /\.md$/i.test(path) ? path : null
 }
 
+const DRAWING = /\.excalidraw$/i
+
+/** The route that shows a file of the vault: a note, a drawing, or any other file. */
+export function routeForFile(path: VaultPath): Route {
+  if (/\.md$/i.test(path)) return { name: 'note', path }
+  if (DRAWING.test(path)) return { name: 'drawing', path }
+  return { name: 'file', path }
+}
+
 function encodePath(path: VaultPath): string {
   return path.split('/').map(encodeURIComponent).join('/')
 }
@@ -69,7 +81,12 @@ export function parseHash(hash: string): Route {
   if (raw.startsWith(`${FILES_PATH}/`)) {
     const path = filePath(raw.slice(FILES_PATH.length + 1))
     if (path === null) return { name: 'notes', resume: true }
-    return /\.md$/i.test(path) ? { name: 'note', path } : { name: 'file', path }
+    return routeForFile(path)
+  }
+  if (raw.startsWith(`${DRAWINGS_PATH}/`)) {
+    const path = filePath(raw.slice(DRAWINGS_PATH.length + 1))
+    if (path === null) return { name: 'notes', resume: true }
+    return routeForFile(path)
   }
   if (raw === NOTES_PATH || raw === `${NOTES_PATH}/`) return { name: 'notes', resume: true }
   if (raw.startsWith(`${NOTES_PATH}/`)) {
@@ -104,6 +121,8 @@ export function routeHref(route: Route): string {
       return `#${NOTES_PATH}${TRASH_QUERY}`
     case 'file':
       return `#${FILES_PATH}/${encodePath(route.path)}`
+    case 'drawing':
+      return `#${DRAWINGS_PATH}/${encodePath(route.path)}`
     case 'tasks':
       return route.view === null ? `#${TASKS_PATH}` : `#${TASKS_PATH}/${route.view}`
   }

@@ -6,6 +6,7 @@
 //   home-tasks | tasks-hoje | tasks-proximas | tasks-por-nota | tasks-none | tasks-indexing
 //   tasks-error
 //   panes-2 | panes-3 | panes-4 | panes-max (side by side; panes-max has one maximized)
+//   drawing | drawing-note (a note embedding it, beside it) | drawing-conflict
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
@@ -17,6 +18,7 @@ import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@
 import { syntheticVault } from '@/vault/testing/synthetic-vault'
 import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from './notes-seed'
 import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
+import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawings-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -93,6 +95,8 @@ const routes: Record<string, string> = {
   'tasks-none': '#/tasks/hoje',
   'tasks-indexing': '#/tasks/hoje',
   'tasks-error': '#/tasks/hoje',
+  drawing: `#/desenhos/${encode(BFS_DRAWING)}`,
+  'drawing-conflict': `#/desenhos/${encode(BFS_DRAWING)}`,
 }
 
 /** Panes as the device would remember them: each pane's route, and the notes' tab groups. */
@@ -118,6 +122,10 @@ const PANES: Record<string, { routes: string[]; tabs: Record<string, string[]>; 
     routes: [`#/notes/${encode(GRAPHS)}`, '#/tasks/hoje', '#/'],
     tabs: { p1: [GRAPHS] },
     max: true,
+  },
+  'drawing-note': {
+    routes: [`#/notes/${encode(BFS_NOTE)}`, `#/desenhos/${encode(BFS_DRAWING)}`],
+    tabs: { p1: [BFS_NOTE] },
   },
 }
 
@@ -186,6 +194,9 @@ if (state !== 'first-run') {
     })
     routes[state] = panes.routes[0] ?? '#/'
   }
+  if (state.startsWith('drawing')) await seedDrawings(fs)
+  if (state === 'drawing' || state === 'drawing-conflict') await seedNotes(fs)
+  if (state === 'drawing-conflict') await leaveDrawingDraft(device, vaultId, fs)
   if (state === 'tasks-indexing') {
     await seedTasks(fs)
     indexFs = (base) => slowReads(base, 1)

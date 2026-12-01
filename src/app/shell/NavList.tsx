@@ -68,7 +68,10 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
 
 /** The sidebar destination a route belongs to. */
 function areaOf(route: Route): Route['name'] {
-  return route.name === 'note' || route.name === 'trash' || route.name === 'file'
+  return route.name === 'note' ||
+    route.name === 'trash' ||
+    route.name === 'file' ||
+    route.name === 'drawing'
     ? 'notes'
     : route.name
 }

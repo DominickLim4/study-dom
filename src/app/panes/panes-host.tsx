@@ -166,8 +166,15 @@ export function PanesProvider({ local, children }: { local: LocalStore; children
         if (tagged !== null && tagged !== next.focused && paneById(next, tagged) !== undefined) {
           next = focusPane(next, tagged)
         }
-        // A note another pane has open is shown there, which takes the focus (one tab per note).
-        const holder = route.name === 'note' ? owner.find(route.path) : null
+        // A note another pane has open is shown there, which takes the focus (one tab per note);
+        // so is a drawing another pane shows (one editor per drawing).
+        const holder =
+          route.name === 'note'
+            ? owner.find(route.path)
+            : route.name === 'drawing'
+              ? (next.panes.find((pane) => pane.id !== next.focused && sameRoute(pane.route, route))
+                  ?.id ?? null)
+              : null
         if (holder !== null && holder !== next.focused && paneById(next, holder) !== undefined) {
           return setRoute(focusPane(next, holder), holder, route)
         }

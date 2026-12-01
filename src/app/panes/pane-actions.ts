@@ -18,7 +18,8 @@ import { addHistoryEntry, usePanes } from './panes-host'
 export interface PaneActions {
   /**
    * Opens `route` beside the focused pane. A note already open in another pane is shown there
-   * instead (one tab per note); a note open in the focused pane moves to the new pane.
+   * instead (one tab per note); a note open in the focused pane moves to the new pane. A drawing
+   * a pane already shows is focused there.
    */
   openBeside: (route: Route) => Promise<void>
   /**
@@ -48,6 +49,17 @@ export function usePaneActions(): PaneActions {
     }
     return {
       async openBeside(route) {
+        if (route.name === 'drawing') {
+          // One editor per drawing: a pane that shows it already takes the focus instead.
+          const layout = store.getSnapshot()
+          const shown = layout.panes.find(
+            (pane) => pane.route.name === 'drawing' && pane.route.path === route.path,
+          )
+          if (shown !== undefined) {
+            if (shown.id !== layout.focused) update((current) => focusPane(current, shown.id))
+            return
+          }
+        }
         if (route.name !== 'note') {
           addHistoryEntry()
           update((layout) => openBeside(layout, route))

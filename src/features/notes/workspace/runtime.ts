@@ -1,5 +1,6 @@
 import type { LocalStore, VaultFS, VaultPath } from '@/platform/types'
 import { addAttachment } from '@/vault'
+import type { EmbedPreviews } from '@/features/notes/editor/context'
 import { LinkDirectory } from './link-directory'
 import { createNotesWorkspace, type NotesWorkspace, type NotesWorkspaceOptions } from './workspace'
 
@@ -175,10 +176,20 @@ export interface NotesRuntime {
    */
   setCloseHandler(group: string, handler: (path: VaultPath) => void): () => void
   canClose(path: VaultPath): boolean
+  /** Previews the app draws for embeds the notes do not draw (drawings); null without them. */
+  embeds: EmbedPreviews | null
+  /** Creates an empty drawing, for the / menu; null when the app offers none. */
+  createDrawing: (() => Promise<VaultPath>) | null
   dispose(): void
 }
 
-export function createNotesRuntime(options: NotesWorkspaceOptions): NotesRuntime {
+/** What the app hands the notes area besides the workspace's needs. */
+export interface NotesRuntimeOptions extends NotesWorkspaceOptions {
+  embeds?: EmbedPreviews
+  createDrawing?: () => Promise<VaultPath>
+}
+
+export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
   const workspace = createNotesWorkspace(options)
   const links = new LinkDirectory({
     index: options.index,
@@ -219,6 +230,8 @@ export function createNotesRuntime(options: NotesWorkspaceOptions): NotesRuntime
       }
     },
     canClose: (path) => handlerFor(path) !== undefined,
+    embeds: options.embeds ?? null,
+    createDrawing: options.createDrawing ?? null,
     async storeAttachment(file) {
       const bytes = new Uint8Array(await file.arrayBuffer())
       return addAttachment(options.fs, bytes, attachmentName(file, now()))

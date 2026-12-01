@@ -254,6 +254,8 @@ function OpenNote({
       linkTextFor: (target, from) => runtime.links.linkTextFor(target, from),
       announce,
       apple,
+      ...(runtime.embeds === null ? {} : { embeds: runtime.embeds }),
+      ...(runtime.createDrawing === null ? {} : { createDrawing: runtime.createDrawing }),
     }),
     [announce, apple, buffer, open, runtime],
   )

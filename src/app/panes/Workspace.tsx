@@ -29,20 +29,23 @@ import './panes.css'
 
 /** The title of what a pane shows, for its header, its region label and the pane switcher. */
 export function paneTitle(route: Route): string {
-  if (route.name === 'note' || route.name === 'file') {
+  if (route.name === 'note' || route.name === 'file' || route.name === 'drawing') {
     const name = route.path.slice(route.path.lastIndexOf('/') + 1)
-    return route.name === 'note' ? name.replace(/\.md$/i, '') : name
+    if (route.name === 'note') return name.replace(/\.md$/i, '')
+    return route.name === 'drawing' ? name.replace(/\.excalidraw$/i, '') : name
   }
   if (route.name === 'trash') return strings.panes.trash
   return routeLabel(route)
 }
 
-function isNotesRoute(route: Route): boolean {
+/** Screens whose top strip is the pane's header: the pane's controls go at its end. */
+function ownsHeader(route: Route): boolean {
   return (
     route.name === 'notes' ||
     route.name === 'note' ||
     route.name === 'trash' ||
-    route.name === 'file'
+    route.name === 'file' ||
+    route.name === 'drawing'
   )
 }
 
@@ -274,7 +277,7 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
         take()
       }}
     >
-      {split && !isNotesRoute(pane.route) ? (
+      {split && !ownsHeader(pane.route) ? (
         <div className="app-pane-head">
           <p className="app-pane-title">{title}</p>
           {chrome}
@@ -293,7 +296,7 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
               route={pane.route}
               headingRef={heading}
               apple={apple}
-              paneChrome={isNotesRoute(pane.route) ? chrome : null}
+              paneChrome={ownsHeader(pane.route) ? chrome : null}
             />
           </PaneScopeContext>
         </ErrorBoundary>

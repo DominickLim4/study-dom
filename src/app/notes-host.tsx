@@ -12,6 +12,7 @@ import type { NotesRuntime } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { registerCommands } from './commands/registry'
+import { useDrawingsHost } from './drawings-host'
 import { usePanes } from './panes/panes-host'
 import { navigate, useRoute } from './router'
 import { useAnnounce } from './shell/Announcer'
@@ -57,6 +58,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const session = useSession()
   const vault = useOpenVault()
   const announce = useAnnounce()
+  const { previews: drawingPreviews, create: createDrawing } = useDrawingsHost()
   const [loaded, setLoaded] = useState<LoadedNotes | null>(null)
   const pending = useRef<{ vault: typeof vault; promise: Promise<LoadedNotes> } | null>(null)
 
@@ -72,6 +74,8 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
         index: session.index,
         subscribeIndex: session.subscribeIndex,
         registerPendingWrite: session.registerPendingWrite,
+        embeds: drawingPreviews,
+        createDrawing: () => createDrawing(),
       })
       runtime.workspace.onNotice((notice) => {
         if (notice.kind === 'recovered')
@@ -95,7 +99,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
       },
     )
     return promise
-  }, [announce, local, session, vault])
+  }, [announce, createDrawing, drawingPreviews, local, session, vault])
 
   // A new vault: the runtime of the previous one goes.
   useEffect(

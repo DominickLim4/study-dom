@@ -6,7 +6,7 @@ import type { VaultPath } from '@/platform/types'
 import { wikiLinkParts } from '@/features/notes/markdown/nodes'
 import { splitWikiLink } from '@/features/notes/markdown/syntax'
 import { notesStrings } from '@/features/notes/strings'
-import type { NoteEditorContext } from './context'
+import type { EmbedPreview, NoteEditorContext } from './context'
 import { embedChip } from './dom'
 
 const text = notesStrings.editor
@@ -105,6 +105,8 @@ export class WikiLinkView implements NodeView {
   /** The image this view shows; acquire and release are paired per path. */
   private image: { path: VaultPath; element: HTMLImageElement | null; failed: boolean } | null =
     null
+  /** The preview the app draws for this embed (a drawing), while the embed resolves to it. */
+  private preview: { path: VaultPath; view: EmbedPreview } | null = null
   private readonly stopLinks: () => void
   private destroyed = false
 
@@ -156,6 +158,7 @@ export class WikiLinkView implements NodeView {
     this.destroyed = true
     this.stopLinks()
     this.releaseImage()
+    this.releasePreview()
   }
 
   private render(): void {
@@ -166,6 +169,7 @@ export class WikiLinkView implements NodeView {
     this.dom.removeAttribute('title')
     if (!parts.embed) {
       this.releaseImage()
+      this.releasePreview()
       this.dom.className = 'note-wikilink'
       this.dom.dataset['state'] =
         resolved === null ? 'unresolved' : resolved.ambiguous ? 'ambiguous' : 'resolved'
@@ -182,10 +186,13 @@ export class WikiLinkView implements NodeView {
     this.dom.dataset['state'] = resolved === null ? 'unresolved' : 'resolved'
     this.dom.removeAttribute('role')
     if (kind === 'image' && resolved !== null) {
+      this.releasePreview()
       this.showImage(resolved.path, label)
       return
     }
     this.releaseImage()
+    if (resolved !== null && this.showPreview(resolved.path, label)) return
+    this.releasePreview()
     const name =
       resolved === null
         ? text.embed.missing
@@ -227,6 +234,25 @@ export class WikiLinkView implements NodeView {
         embedChip(image.failed ? text.embed.missing : text.embed.loading, label),
       )
     }
+  }
+
+  /** A preview drawn by the app (a drawing); false when the app has none for this file. */
+  private showPreview(path: VaultPath, label: string): boolean {
+    if (this.preview?.path !== path) {
+      this.releasePreview()
+      const view = this.context.embeds?.create(path, label) ?? null
+      if (view === null) return false
+      this.preview = { path, view }
+    }
+    if (this.dom.firstChild !== this.preview.view.element) {
+      this.dom.replaceChildren(this.preview.view.element)
+    }
+    return true
+  }
+
+  private releasePreview(): void {
+    this.preview?.view.destroy()
+    this.preview = null
   }
 
   private releaseImage(): void {
