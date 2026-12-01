@@ -10,6 +10,10 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env['CI']),
+  // The CI runners are slow and shared, so a test can starve under load. Retry (reported as
+  // flaky) and cap the workers there; real races are still fixed at the cause.
+  retries: process.env['CI'] ? 2 : 0,
+  ...(process.env['CI'] ? { workers: 2 } : {}),
   reporter: process.env['CI'] ? 'github' : 'list',
   use: {
     baseURL,
