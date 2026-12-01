@@ -1,4 +1,6 @@
 import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
+import type { ActivityKind } from '@/vault/activity-format'
+import type { CourseIssue, LessonIssue } from '@/vault/course-format'
 import type { ProblemProgress } from '@/vault/log/progress'
 import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
@@ -106,7 +108,7 @@ export interface IndexEvent {
   status: IndexStatus
 }
 
-export interface VaultIndex extends TaskIndex, ProblemIndex {
+export interface VaultIndex extends TaskIndex, ProblemIndex, CourseIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -171,6 +173,75 @@ export interface ProblemIndex {
    * device. Problems that share an id (a copied folder) share their progress.
    */
   problems(): Promise<IndexedProblem[]>
+}
+
+/** An activity of a lesson with what the log says about it. */
+export interface IndexedActivity {
+  id: string
+  kind: ActivityKind
+  /** Answers or runs recorded; a card has none (it is reviewed, not answered). */
+  attempts: number
+  /** The last answer or run was right; null before the first. */
+  correct: boolean | null
+  /** Some answer or run was right. */
+  everCorrect: boolean
+  lastAt?: string
+}
+
+/** A lesson of a course's outline. */
+export interface IndexedLesson {
+  /** The outline's link target: the lesson's file name without '.md'. */
+  target: string
+  /** The lesson's note, or null when it is not written yet (pending). */
+  path: VaultPath | null
+  /** The lesson's frontmatter `title`, else the outline link's alias, else the target. */
+  title: string
+  /** Index in the course's `modules`; -1 before the first module. */
+  module: number
+  id?: string
+  /** Marked done in the log (by the lesson's id); a lesson without id is never done. */
+  done: boolean
+  doneAt?: string
+  /** Its valid activities, in order, with their results. */
+  activities: IndexedActivity[]
+  /** Activity blocks that could not be read. */
+  brokenActivities: number
+  issues: LessonIssue[]
+}
+
+/**
+ * A course as the index knows it: its course.md, the lessons its outline names (resolved in the
+ * course's folder first, then by the vault's link rule) and the event log. A course whose
+ * course.md cannot be read, or is wrong, is still listed with what could be read and `issues`.
+ */
+export interface IndexedCourse {
+  /** 'courses/<folder>/course.md' */
+  path: VaultPath
+  /** 'courses/<folder>' */
+  dir: VaultPath
+  /** The frontmatter `title`, or the folder name. */
+  title: string
+  id?: string
+  level?: string
+  language?: string
+  origin?: { by?: string; at?: string }
+  modules: string[]
+  /** Every lesson of the outline, in order, written or not. */
+  lessons: IndexedLesson[]
+  /** Lessons done, out of every lesson of the outline (pending ones included). */
+  done: number
+  total: number
+  /** The first lesson of the outline not done yet (it may be pending), or null when all are. */
+  next: { target: string; path: VaultPath | null } | null
+  size: number
+  mtime: number
+  issues: CourseIssue[]
+}
+
+/** Course queries of the index. */
+export interface CourseIndex {
+  /** Every 'courses/<folder>/course.md', by path, with its lessons and progress from the log. */
+  courses(): Promise<IndexedCourse[]>
 }
 
 /** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */

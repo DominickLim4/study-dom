@@ -53,10 +53,52 @@ export const attemptEventSchema = z
   })
   .refine((event) => event.passed <= event.total, { error: 'more cases passed than exist' })
 
+/** An id written in a file (a lesson's, a course's, an activity's): short text. */
+const fileId = z.string().min(1).max(128)
+
+/** A lesson marked as done. */
+export const lessonDoneEventSchema = z.object({
+  ...envelope,
+  type: z.literal('lesson-done'),
+  /** The `id` in the lesson's frontmatter. */
+  lesson: fileId,
+  /** The `id` of the lesson's course. */
+  course: fileId,
+})
+
+export const ACTIVITY_EVENT_KINDS = ['quiz', 'exercise'] as const
+
+/** One answer to a quiz, or one run of an exercise against its cases. */
+export const activityEventSchema = z
+  .object({
+    ...envelope,
+    type: z.literal('activity'),
+    /** The `id` in the activity block. */
+    activity: fileId,
+    /** The `id` of the lesson (or note) the block is in, when it has one. */
+    lesson: fileId.optional(),
+    kind: z.enum(ACTIVITY_EVENT_KINDS),
+    correct: z.boolean(),
+    /** For an exercise: cases passed out of the total. */
+    passed: count.optional(),
+    total: count.optional(),
+  })
+  .refine(
+    (event) =>
+      event.passed === undefined || (event.total !== undefined && event.passed <= event.total),
+    { error: 'passed needs a total at least as large' },
+  )
+
 /** Every kind of event; later phases add theirs to this union. */
-export const logEventSchema = z.discriminatedUnion('type', [attemptEventSchema])
+export const logEventSchema = z.discriminatedUnion('type', [
+  attemptEventSchema,
+  lessonDoneEventSchema,
+  activityEventSchema,
+])
 
 export type AttemptEvent = z.infer<typeof attemptEventSchema>
+export type LessonDoneEvent = z.infer<typeof lessonDoneEventSchema>
+export type ActivityEvent = z.infer<typeof activityEventSchema>
 export type LogEvent = z.infer<typeof logEventSchema>
 export type AttemptRating = (typeof ATTEMPT_RATINGS)[number]
 
@@ -81,21 +123,50 @@ export function checkEvent(value: unknown): LogEvent {
 
 export type AttemptInput = Omit<AttemptEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
 
+export type LessonDoneInput = Omit<LessonDoneEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
+export type ActivityInput = Omit<ActivityEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
+
+function newEvent<T extends LogEvent>(
+  type: T['type'],
+  input: object,
+  device: string,
+  now: Date,
+): T {
+  return checkEvent({
+    ...input,
+    v: LOG_VERSION,
+    id: ulid(now.getTime()),
+    at: now.toISOString(),
+    device,
+    type,
+  }) as T
+}
+
 /** A new attempt event of `device`, with a new id and `now` as its time. */
 export function newAttemptEvent(
   input: AttemptInput,
   device: string,
   now: Date = new Date(),
 ): AttemptEvent {
-  const event = checkEvent({
-    ...input,
-    v: LOG_VERSION,
-    id: ulid(now.getTime()),
-    at: now.toISOString(),
-    device,
-    type: 'attempt',
-  })
-  return event
+  return newEvent<AttemptEvent>('attempt', input, device, now)
+}
+
+/** A new lesson-done event of `device`; throws InvalidEventError for unusable ids. */
+export function newLessonDoneEvent(
+  input: LessonDoneInput,
+  device: string,
+  now: Date = new Date(),
+): LessonDoneEvent {
+  return newEvent<LessonDoneEvent>('lesson-done', input, device, now)
+}
+
+/** A new activity event of `device`; throws InvalidEventError for unusable ids or counts. */
+export function newActivityEvent(
+  input: ActivityInput,
+  device: string,
+  now: Date = new Date(),
+): ActivityEvent {
+  return newEvent<ActivityEvent>('activity', input, device, now)
 }
 
 /** Order of the log: by time, then by id. */

@@ -6,6 +6,8 @@ import {
   type VaultFS,
   type VaultPath,
 } from '@/platform/types'
+import { courseDirOf, isCoursePath, resolveOutline } from '@/vault/course-format'
+import { courseProgress, type CourseProgress } from '@/vault/log/course-progress'
 import { logEventSchema } from '@/vault/log/events'
 import { LOG_DIR, listLogFiles, mergeEvents, parseLog } from '@/vault/log/log'
 import { UNTRIED, problemProgress, type ProblemProgress } from '@/vault/log/progress'
@@ -28,6 +30,8 @@ import type {
   IndexErrorCode,
   IndexEvent,
   IndexStatus,
+  IndexedCourse,
+  IndexedLesson,
   IndexedProblem,
   IndexedTask,
   NoteMeta,
@@ -176,10 +180,36 @@ function parseLogFile(value: unknown): LogFile | null {
   return parsed
 }
 
-/** The progress of every problem from every log file, taken in path order. */
-function progressOf(logs: ReadonlyMap<VaultPath, LogFile>): Map<string, ProblemProgress> {
+/** The progress of every problem, lesson and activity from every log file, taken in path order. */
+function progressOf(logs: ReadonlyMap<VaultPath, LogFile>): {
+  problems: Map<string, ProblemProgress>
+  courses: CourseProgress
+} {
   const files = [...logs].sort(([a], [b]) => byPath(a, b))
-  return problemProgress(mergeEvents(files.map(([, file]) => file.events)).events)
+  const { events } = mergeEvents(files.map(([, file]) => file.events))
+  return { problems: problemProgress(events), courses: courseProgress(events) }
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** The lesson ids and activity ids whose state differs between two readings of the log. */
+function courseChanges(before: CourseProgress, after: CourseProgress): Set<string> {
+  const ids = new Set<string>()
+  for (const [map, other] of [
+    [before.lessonsDone, after.lessonsDone],
+    [after.lessonsDone, before.lessonsDone],
+  ] as const) {
+    for (const [id, value] of map) if (other.get(id) !== value) ids.add(id)
+  }
+  for (const [map, other] of [
+    [before.activities, after.activities],
+    [after.activities, before.activities],
+  ] as const) {
+    for (const [id, value] of map) if (!sameValue(other.get(id), value)) ids.add(id)
+  }
+  return ids
 }
 
 function sameProgress(a: ProblemProgress | undefined, b: ProblemProgress | undefined): boolean {
@@ -386,6 +416,97 @@ class Index implements VaultIndexHandle, TaskIndex {
       problems.push(problem)
     }
     return problems
+  }
+
+  async courses(): Promise<IndexedCourse[]> {
+    const picture = await this.ready()
+    const courses: IndexedCourse[] = []
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      const note = picture.notes.get(path)
+      if (note === undefined || !isCoursePath(path)) continue
+      const facts = note.record?.course
+      const dir = dirname(path)
+      const issues = (facts?.issues ?? []).map((issue) => ({ ...issue }))
+      if (note.issue !== undefined) issues.unshift({ field: 'file', message: note.issue.message })
+      const resolved = resolveOutline(
+        path,
+        facts?.lessons ?? [],
+        (target, from) => picture.links.resolve(target, from)?.path ?? null,
+      )
+      issues.push(...resolved.issues)
+      const lessons = resolved.lessons.map((entry) => this.lesson(picture, entry, facts?.id))
+      const next = lessons.find((lesson) => !lesson.done)
+      const course: IndexedCourse = {
+        path,
+        dir,
+        title: facts?.title ?? basename(dir),
+        modules: [...(facts?.modules ?? [])],
+        lessons,
+        done: lessons.filter((lesson) => lesson.done).length,
+        total: lessons.length,
+        next: next === undefined ? null : { target: next.target, path: next.path },
+        size: note.size,
+        mtime: note.mtime,
+        issues,
+      }
+      if (facts?.id !== undefined) course.id = facts.id
+      if (facts?.level !== undefined) course.level = facts.level
+      if (facts?.language !== undefined) course.language = facts.language
+      if (facts?.origin !== undefined) course.origin = { ...facts.origin }
+      courses.push(course)
+    }
+    return courses
+  }
+
+  /** One lesson of an outline, from its note (if written) and the log. */
+  private lesson(
+    picture: Picture,
+    entry: { target: string; title?: string; module: number; path: VaultPath | null },
+    courseId: string | undefined,
+  ): IndexedLesson {
+    const note = entry.path === null ? undefined : picture.notes.get(entry.path)
+    const record = note?.record
+    const facts = record?.lesson
+    const issues = (facts?.issues ?? []).map((issue) => ({ ...issue }))
+    if (note?.issue !== undefined) issues.unshift({ field: 'file', message: note.issue.message })
+    if (entry.path !== null && note === undefined) {
+      issues.push({ field: 'file', message: 'the outline links to a file that is not a note' })
+    } else if (record !== undefined && facts === undefined) {
+      issues.push({ field: 'type', message: 'the note has no "type: lesson"' })
+    }
+    if (facts?.course !== undefined && courseId !== undefined && facts.course !== courseId) {
+      issues.push({
+        field: 'course',
+        message: `the lesson belongs to the course "${facts.course}"`,
+      })
+    }
+    const id = facts?.id ?? record?.id
+    const { lessonsDone, activities } = picture.courseProgress
+    const doneAt = id === undefined ? undefined : lessonsDone.get(id)
+    const lesson: IndexedLesson = {
+      target: entry.target,
+      path: entry.path,
+      title: facts?.title ?? entry.title ?? entry.target,
+      module: entry.module,
+      done: doneAt !== undefined,
+      activities: (facts?.activities ?? []).map((activity) => {
+        const progress = activities.get(activity.id)
+        const result: IndexedLesson['activities'][number] = {
+          id: activity.id,
+          kind: activity.kind,
+          attempts: progress?.attempts ?? 0,
+          correct: progress?.correct ?? null,
+          everCorrect: progress?.everCorrect ?? false,
+        }
+        if (progress !== undefined) result.lastAt = progress.lastAt
+        return result
+      }),
+      brokenActivities: facts?.broken ?? 0,
+      issues,
+    }
+    if (id !== undefined) lesson.id = id
+    if (doneAt !== undefined) lesson.doneAt = doneAt
+    return lesson
   }
 
   async search(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<SearchHit[]> {
@@ -763,7 +884,9 @@ class Index implements VaultIndexHandle, TaskIndex {
     })
     const logs = await this.readLogs(cached.logs)
     picture.logs = logs.logs
-    picture.progress = progressOf(logs.logs)
+    const progress = progressOf(logs.logs)
+    picture.progress = progress.problems
+    picture.courseProgress = progress.courses
     picture.search = this.searchFor(picture, known, cached.search)
     picture.links.reset(picture.files(), picture.notes, new Set(), new Set())
     return { picture, reused, cached, logsRead: logs.read }
@@ -807,9 +930,22 @@ class Index implements VaultIndexHandle, TaskIndex {
   private async refreshLogs(picture: Picture): Promise<void> {
     const { logs } = await this.readLogs(picture.logs)
     const before = picture.progress
+    const beforeCourses = picture.courseProgress
     picture.logs = logs
-    picture.progress = progressOf(logs)
+    const progress = progressOf(logs)
+    picture.progress = progress.problems
+    picture.courseProgress = progress.courses
+    const touched = courseChanges(beforeCourses, progress.courses)
     for (const [path, note] of picture.notes) {
+      const lesson = note.record?.lesson
+      if (
+        touched.size > 0 &&
+        (isCoursePath(path) ||
+          (lesson?.id !== undefined && touched.has(lesson.id)) ||
+          lesson?.activities.some((activity) => touched.has(activity.id)) === true)
+      ) {
+        picture.changed.add(path)
+      }
       const id = note.record?.problem?.id
       if (id === undefined || !isProblemPath(path)) continue
       if (!sameProgress(before.get(id), picture.progress.get(id))) picture.changed.add(path)
@@ -865,7 +1001,10 @@ class Index implements VaultIndexHandle, TaskIndex {
     try {
       return {
         kind: 'read',
-        record: analyzeNote(read.text, read.stat, { problem: isProblemPath(path) }),
+        record: analyzeNote(read.text, read.stat, {
+          problem: isProblemPath(path),
+          course: isCoursePath(path),
+        }),
       }
     } catch (error) {
       return { kind: 'unreadable', message: `could not be analyzed: ${describe(error)}` }
@@ -1100,6 +1239,20 @@ class Index implements VaultIndexHandle, TaskIndex {
       for (const path of contentChanged) {
         const note = picture.notes.get(path)
         if (note !== undefined) picture.links.set(path, note.record?.links ?? [], true, changed)
+      }
+    }
+    // A course's listing holds its lessons: a change in its folder, or to a lesson its outline
+    // links to, changes it.
+    const courses = [...picture.notes.keys()].filter(isCoursePath)
+    if (courses.length > 0) {
+      const byDir = new Map(courses.map((path) => [pathKey(dirname(path)), path]))
+      for (const path of [...changed]) {
+        const dir = courseDirOf(path)
+        const course = dir === null ? undefined : byDir.get(pathKey(dir))
+        if (course !== undefined) changed.add(course)
+        for (const source of picture.links.sources(path)) {
+          if (isCoursePath(source)) changed.add(source)
+        }
       }
     }
     const report = [...changed].sort(byPath)

@@ -1,6 +1,7 @@
 import type { VaultPath } from '@/platform/types'
 import { createLinkResolver, type LinkResolver, type ResolvedLink } from '@/vault/links'
 import type { LogEvent } from '@/vault/log/events'
+import type { CourseProgress } from '@/vault/log/course-progress'
 import type { ProblemProgress } from '@/vault/log/progress'
 import { basename } from '@/vault/paths'
 import type { AnalyzedLink } from './markdown'
@@ -131,6 +132,8 @@ export class Picture {
   logs = new Map<VaultPath, LogFile>()
   /** What the log says about each problem id. */
   progress = new Map<string, ProblemProgress>()
+  /** What the log says about lessons and activities. */
+  courseProgress: CourseProgress = { lessonsDone: new Map(), activities: new Map() }
   private sortedTree: TreeEntry[] | null = null
   /**
    * What a batch of changes still owes when it stops halfway (a storage error): links to

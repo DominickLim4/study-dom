@@ -120,3 +120,44 @@ describe('inlineSpans', () => {
     expect(inlineSpans('a `b` c', 4)).toEqual([])
   })
 })
+
+describe('fences', () => {
+  it('records depth, indentation, info string and content of each fenced block', () => {
+    const body =
+      '  ```quiz  extra \nid: 1\n  ```\n\n- item\n\n  ~~~\n  x\n> ```py\n> y\n\n````md\nz'
+    const fences = scanBody(body).fences
+    const read = fences.map((fence) => ({
+      block: body.slice(fence.start, fence.end),
+      content: body.slice(fence.contentStart, fence.contentEnd),
+      depth: fence.depth,
+      indent: fence.indent,
+      info: fence.info,
+      closed: fence.closed,
+    }))
+    expect(read).toEqual([
+      {
+        block: '  ```quiz  extra \nid: 1\n  ```\n',
+        content: 'id: 1\n',
+        depth: 0,
+        indent: 2,
+        info: 'quiz  extra',
+        closed: true,
+      },
+      { block: '  ~~~\n  x\n', content: '  x\n', depth: 1, indent: 0, info: '', closed: false },
+      { block: '> ```py\n> y\n', content: '> y\n', depth: 1, indent: 0, info: 'py', closed: false },
+      { block: '````md\nz', content: 'z', depth: 0, indent: 0, info: 'md', closed: false },
+    ])
+    expect(scanBody('```').fences).toEqual([
+      {
+        start: 0,
+        end: 3,
+        depth: 0,
+        indent: 0,
+        info: '',
+        contentStart: 3,
+        contentEnd: 3,
+        closed: false,
+      },
+    ])
+  })
+})

@@ -1,3 +1,8 @@
+// The vault's public API for page code. Everything exported here is safe to import from code the
+// page loads first: it does not pull the YAML parser into the first-load bundle (problems.ts
+// already brings the YAML writer, which createProblem uses). Modules that read YAML (activity
+// blocks, course and lesson files, content packages) are exported from '@/vault/lazy' instead:
+// import that only from code loaded on demand, or from the index worker.
 export { basename, dirname, isValidName, joinPath, normalizePath, pathKey } from './paths'
 export {
   META_DIR,
@@ -92,16 +97,23 @@ export {
   type TestsSaveResult,
 } from './problems'
 export {
+  ACTIVITY_EVENT_KINDS,
   ATTEMPT_RATINGS,
   InvalidEventError,
   LOG_VERSION,
   checkEvent,
   compareEvents,
   isDeviceId,
+  newActivityEvent,
   newAttemptEvent,
+  newLessonDoneEvent,
+  type ActivityEvent,
+  type ActivityInput,
   type AttemptEvent,
   type AttemptInput,
   type AttemptRating,
+  type LessonDoneEvent,
+  type LessonDoneInput,
   type LogEvent,
 } from './log/events'
 export {
@@ -133,6 +145,69 @@ export {
   type ProblemProgress,
   type ProblemStatus,
 } from './log/progress'
+export { courseProgress, type ActivityProgress, type CourseProgress } from './log/course-progress'
+export {
+  ACTIVITY_FIELDS,
+  ACTIVITY_ID_PREFIX,
+  ACTIVITY_KINDS,
+  ACTIVITY_LIMITS,
+  ActivityInputError,
+  activityBlock,
+  activityYaml,
+  isActivityId,
+  newActivityId,
+  type Activity,
+  type ActivityKind,
+  type ActivityProblem,
+  type CardActivity,
+  type ExerciseActivity,
+  type ExerciseCase,
+  type NewActivity,
+  type NewCard,
+  type NewExercise,
+  type NewQuiz,
+  type QuizActivity,
+} from './activity-format'
+export {
+  COURSES_DIR,
+  COURSE_ASSETS_DIR,
+  COURSE_FIELDS,
+  COURSE_FILE,
+  COURSE_LIMITS,
+  COURSE_TYPE,
+  LESSON_FIELDS,
+  LESSON_TYPE,
+  courseDirOf,
+  isCoursePath,
+  lessonTarget,
+  readOutline,
+  resolveOutline,
+  type CourseFacts,
+  type CourseIssue,
+  type CourseOutline,
+  type LessonFacts,
+  type LessonIssue,
+  type OutlineEntry,
+  type ResolvedOutlineEntry,
+} from './course-format'
+export {
+  BUNDLE_END,
+  PACKAGE_LIMITS,
+  bundleSeparator,
+  formatBundle,
+  parseBundle,
+  type BundleFile,
+  type BundleProblem,
+  type BundleRead,
+  type PackageLimits,
+} from './package-format'
+export {
+  courseFolder,
+  coursePrompt,
+  lessonPrompt,
+  type CoursePromptInput,
+  type LessonPromptInput,
+} from './prompts'
 export {
   createLinkResolver,
   extractWikiLinks,
@@ -212,10 +287,14 @@ export { foldText } from './indexer/search'
 export { matchTitles, type TitleMatch } from './indexer/titles'
 export type {
   Backlink,
+  CourseIndex,
   IndexCache,
   IndexErrorCode,
   IndexEvent,
   IndexStatus,
+  IndexedActivity,
+  IndexedCourse,
+  IndexedLesson,
   IndexedProblem,
   IndexedTask,
   NoteHeading,

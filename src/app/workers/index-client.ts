@@ -3,6 +3,7 @@ import type {
   Backlink,
   IndexEvent,
   IndexStatus,
+  IndexedCourse,
   IndexedProblem,
   IndexedTask,
   NoteMeta,
@@ -143,6 +144,10 @@ class IndexClient implements VaultIndexHandle {
 
   problems(): Promise<IndexedProblem[]> {
     return this.call('problems')
+  }
+
+  courses(): Promise<IndexedCourse[]> {
+    return this.call('courses')
   }
 
   subscribe(listener: (event: IndexEvent) => void): () => void {

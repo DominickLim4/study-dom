@@ -1,5 +1,16 @@
 import { z } from 'zod'
 import type { Stat } from '@/platform/types'
+import { extractActivities } from '@/vault/activities'
+import { ACTIVITY_KINDS, ACTIVITY_LIMITS, type ActivityKind } from '@/vault/activity-format'
+import {
+  COURSE_LIMITS,
+  LESSON_TYPE,
+  readOutline,
+  type CourseFacts,
+  type LessonFacts,
+  type OutlineEntry,
+} from '@/vault/course-format'
+import { readCourseFrontmatter, readLessonFrontmatter } from '@/vault/courses'
 import { isCalendarDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
@@ -22,10 +33,26 @@ import type { NoteHeading, NoteIssue } from './types'
  * extractor to analyzeNote and recordSchema, and bumping this number.
  * 2: tasks; links also skip Obsidian %% comments.
  * 3: problem facts of problems/<slug>/problem.md; log files (see StoredIndex.logs).
+ * 4: course facts and outline of courses/<folder>/course.md; lesson facts and activities of notes
+ *    with `type: lesson`; log events lesson-done and activity.
  */
-export const INDEX_VERSION = 3
+export const INDEX_VERSION = 4
 /** Beyond this count a note's extra tasks are left out of the index. */
 export const MAX_TASKS = 5000
+
+/** What a course.md says: its frontmatter facts (outline issues included) and its outline. */
+export interface CourseRecord extends CourseFacts {
+  modules: string[]
+  lessons: OutlineEntry[]
+}
+
+/** What a lesson says: its frontmatter facts and the activities of its body. */
+export interface LessonRecord extends LessonFacts {
+  /** The valid activities, in body order, each id once. */
+  activities: { id: string; kind: ActivityKind }[]
+  /** Activity blocks that could not be read (invalid, repeated id, inside a list…). */
+  broken: number
+}
 
 /**
  * Everything the index derives from one note's own text: facts that do not depend on any other
@@ -48,13 +75,21 @@ export interface NoteRecord {
   issue?: NoteIssue
   /** For a problem's problem.md: what its frontmatter says as a problem. */
   problem?: ProblemFacts
+  /** For a course's course.md (see isCoursePath). */
+  course?: CourseRecord
+  /** For a note with `type: lesson`. */
+  lesson?: LessonRecord
 }
 
-/** `problem`: the note is a problem's problem.md (see isProblemPath); its facts are taken too. */
+/**
+ * `problem`: the note is a problem's problem.md (see isProblemPath); `course`: a course's course.md
+ * (see isCoursePath); their facts are taken too. A note whose frontmatter says `type: lesson` gets
+ * its lesson facts and activities.
+ */
 export function analyzeNote(
   text: string,
   stat: Stat,
-  options: { problem?: boolean } = {},
+  options: { problem?: boolean; course?: boolean } = {},
 ): NoteRecord {
   const { frontmatterRaw, body } = splitFrontmatter(text)
   const front = readFrontmatter(frontmatterRaw)
@@ -74,6 +109,27 @@ export function analyzeNote(
   if (front.created !== undefined) record.created = front.created
   if (front.problem !== undefined) record.issue = { code: 'frontmatter', message: front.problem }
   if (options.problem === true) record.problem = readProblemFrontmatter(frontmatterRaw)
+  if (options.course === true) {
+    const facts = readCourseFrontmatter(frontmatterRaw)
+    const outline = readOutline(body)
+    record.course = {
+      ...facts,
+      issues: [...facts.issues, ...outline.issues],
+      modules: outline.modules,
+      lessons: outline.lessons,
+    }
+  }
+  if (front.type === LESSON_TYPE) {
+    const blocks = extractActivities(body)
+    const activities = blocks.flatMap((block) =>
+      block.activity === undefined ? [] : [{ id: block.activity.id, kind: block.activity.kind }],
+    )
+    record.lesson = {
+      ...readLessonFrontmatter(frontmatterRaw),
+      activities,
+      broken: blocks.length - activities.length,
+    }
+  }
   return record
 }
 
@@ -134,6 +190,72 @@ function toProblemFacts(value: z.infer<typeof problemSchema>): ProblemFacts {
   return facts
 }
 
+const shortText = (max: number) => z.string().min(1).max(max)
+const issueList = <T extends readonly [string, ...string[]]>(fields: T) =>
+  z.array(z.object({ field: z.enum(fields), message: z.string() })).max(1000)
+
+const courseSchema = z.object({
+  id: shortText(COURSE_LIMITS.maxIdLength).optional(),
+  title: shortText(COURSE_LIMITS.maxTitleLength).optional(),
+  level: shortText(COURSE_LIMITS.maxLevelLength).optional(),
+  language: shortText(64).optional(),
+  origin: z
+    .object({
+      by: shortText(COURSE_LIMITS.maxOriginLength).optional(),
+      at: shortText(64).optional(),
+    })
+    .optional(),
+  issues: issueList([
+    'file',
+    'frontmatter',
+    'type',
+    'id',
+    'title',
+    'level',
+    'language',
+    'origin',
+    'outline',
+  ]),
+  modules: z.array(z.string()).max(COURSE_LIMITS.maxModules),
+  lessons: z
+    .array(
+      z.object({
+        target: z.string().min(1),
+        title: z.string().min(1).optional(),
+        module: z.number().int().min(-1),
+        line: z.number().int().min(0),
+      }),
+    )
+    .max(COURSE_LIMITS.maxLessons),
+})
+
+const lessonSchema = z.object({
+  id: shortText(COURSE_LIMITS.maxIdLength).optional(),
+  title: shortText(COURSE_LIMITS.maxTitleLength).optional(),
+  course: shortText(COURSE_LIMITS.maxIdLength).optional(),
+  issues: issueList(['file', 'frontmatter', 'type', 'id', 'title', 'course']),
+  activities: z
+    .array(z.object({ id: shortText(ACTIVITY_LIMITS.maxIdLength), kind: z.enum(ACTIVITY_KINDS) }))
+    .max(ACTIVITY_LIMITS.maxBlocks),
+  broken: z.number().int().min(0),
+})
+
+/** Removes keys whose value is undefined (exact optional property types). */
+function defined<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T
+}
+
+function toCourseRecord(value: z.infer<typeof courseSchema>): CourseRecord {
+  const { origin, lessons, ...rest } = value
+  // The schema checked every field; only undefined values are dropped here.
+  const record = {
+    ...defined(rest),
+    lessons: lessons.map((entry) => defined(entry) as OutlineEntry),
+  } as CourseRecord
+  if (origin !== undefined) record.origin = defined(origin) as NonNullable<CourseRecord['origin']>
+  return record
+}
+
 const recordSchema = z.object({
   size: z.number().int().min(0),
   mtime: z.number(),
@@ -160,13 +282,15 @@ const recordSchema = z.object({
   tasks: z.array(taskSchema).max(MAX_TASKS),
   issue: z.object({ code: z.literal('frontmatter'), message: z.string() }).optional(),
   problem: problemSchema.optional(),
+  course: courseSchema.optional(),
+  lesson: lessonSchema.optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
 export function parseRecord(value: unknown): NoteRecord | null {
   const parsed = recordSchema.safeParse(value)
   if (!parsed.success) return null
-  const { id, created, issue, links, tasks, problem, ...rest } = parsed.data
+  const { id, created, issue, links, tasks, problem, course, lesson, ...rest } = parsed.data
   const record: NoteRecord = {
     ...rest,
     links: links.map(({ heading, ...link }) =>
@@ -184,5 +308,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (created !== undefined) record.created = created
   if (issue !== undefined) record.issue = issue
   if (problem !== undefined) record.problem = toProblemFacts(problem)
+  if (course !== undefined) record.course = toCourseRecord(course)
+  if (lesson !== undefined) record.lesson = defined(lesson) as LessonRecord
   return record
 }

@@ -117,6 +117,14 @@ function fitName(stem: string, suffix: string, ext: string): string {
 }
 
 /**
+ * The name createWithUniqueName tries at `number`: `stem+ext` for 1, `stem 2+ext` for 2…, the stem
+ * shortened when the name would be too long.
+ */
+export function numberedName(stem: string, number: number, ext: string): string {
+  return fitName(stem, number === 1 ? '' : ` ${String(number)}`, ext)
+}
+
+/**
  * Creates something under the first free name in `dir`: `stem+label+ext`, then `stem+label 2+ext`,
  * `stem+label 3+ext`… A name too long is shortened in `stem`, never in `label`. `attempt` must
  * refuse an existing destination with VaultFsError('exists') for that same path (a write with

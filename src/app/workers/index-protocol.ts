@@ -16,6 +16,7 @@ export const INDEX_METHODS = [
   'rebuild',
   'tasks',
   'problems',
+  'courses',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -45,6 +46,7 @@ export const argsSchemas = {
   rebuild: z.tuple([]),
   tasks: z.tuple([]),
   problems: z.tuple([]),
+  courses: z.tuple([]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -69,6 +71,31 @@ export const resultSchemas = {
       status: z.enum(['untried', 'attempted', 'solved']),
       attempts: z.number(),
       solutions: z.array(z.looseObject({ path: z.string(), lang: z.string() })),
+      issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
+    }),
+  ),
+  courses: z.array(
+    z.looseObject({
+      path: z.string(),
+      dir: z.string(),
+      title: z.string(),
+      modules: z.array(z.string()),
+      lessons: z.array(
+        z.looseObject({
+          target: z.string(),
+          path: z.string().nullable(),
+          title: z.string(),
+          module: z.number(),
+          done: z.boolean(),
+          activities: z.array(
+            z.looseObject({ id: z.string(), kind: z.string(), attempts: z.number() }),
+          ),
+          issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
+        }),
+      ),
+      done: z.number(),
+      total: z.number(),
+      next: z.looseObject({ target: z.string(), path: z.string().nullable() }).nullable(),
       issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
     }),
   ),

@@ -58,13 +58,29 @@ export interface TaskItem {
   depth: number
 }
 
+/** A fenced code block, from the start of the opening line to the start of the first line after. */
+export interface Fence extends Range {
+  /** Quotes and list items around the fence; 0 at the top level of the body. */
+  depth: number
+  /** Columns of spaces before the opening fence, inside its containers (0 to 3). */
+  indent: number
+  /** The info string after the opening fence, trimmed: '' for none, 'py', 'quiz'… */
+  info: string
+  /** Start of the line after the opening one (the end of the body when there is none). */
+  contentStart: number
+  /** Start of the closing line; where the block stopped when it was never closed. */
+  contentEnd: number
+  /** False when the block ran to the end of the body or of its container without a closing fence. */
+  closed: boolean
+}
+
 export interface BodyScan {
   links: ParsedLink[]
   /** In body order, never overlapping. */
   spans: Span[]
   tasks: TaskItem[]
-  /** Fenced code blocks, from the start of the opening line to the start of the first line after. */
-  fences: Range[]
+  /** Fenced code blocks, in body order. */
+  fences: Fence[]
 }
 
 /** Containers nested deeper than this are read as text, so hostile nesting stays linear. */
@@ -93,7 +109,16 @@ type Container =
 type Leaf =
   | { kind: 'none' }
   | { kind: 'paragraph'; depth: number; start: number; end: number }
-  | { kind: 'fence'; depth: number; start: number; char: string; length: number }
+  | {
+      kind: 'fence'
+      depth: number
+      start: number
+      char: string
+      length: number
+      indent: number
+      info: string
+      contentStart: number
+    }
   | { kind: 'indented'; depth: number; start: number; end: number }
   /** `until`: the text that ends it (lower case), or null when a blank line does. */
   | { kind: 'html'; depth: number; start: number; end: number; until: string | null }
@@ -206,7 +231,7 @@ class Scanner {
   private readonly links: ParsedLink[] = []
   private readonly spans: Span[] = []
   private readonly tasks: TaskItem[] = []
-  private readonly fences: Range[] = []
+  private readonly fences: Fence[] = []
   private readonly stack: Container[] = []
   private leaf: Leaf = NO_LEAF
   /** How many leading containers a blank line matches; null when the stack changed since. */
@@ -358,7 +383,7 @@ class Scanner {
     switch (leaf.kind) {
       case 'fence':
         if (indent.columns <= 3 && this.closesFence(indent.offset, leaf.char, leaf.length)) {
-          this.fences.push({ start: leaf.start, end: Math.min(this.next, this.body.length) })
+          this.fences.push(this.fence(leaf, Math.min(this.next, this.body.length), true))
           this.spans.push({ kind: 'fence', start: leaf.start, end: this.lineEnd })
           this.leaf = NO_LEAF
         }
@@ -466,7 +491,15 @@ class Scanner {
       if (char === '`' || char === '~') {
         const fence = this.fenceOpening(at)
         if (fence !== null) {
-          openLeaf({ kind: 'fence', depth: stack.length, start: this.lineStart, ...fence })
+          openLeaf({
+            kind: 'fence',
+            depth: stack.length,
+            start: this.lineStart,
+            ...fence,
+            indent: indent.columns,
+            info: body.slice(at + fence.length, this.lineEnd).trim(),
+            contentStart: Math.min(this.next, body.length),
+          })
           return
         }
       }
@@ -586,7 +619,7 @@ class Scanner {
         this.inlineBlock(leaf.start, leaf.end)
         return
       case 'fence':
-        this.fences.push({ start: leaf.start, end: this.lineStart })
+        this.fences.push(this.fence(leaf, this.lineStart, false))
         this.spans.push({ kind: 'fence', start: leaf.start, end: this.lineStart })
         return
       case 'html-comment':
@@ -595,6 +628,20 @@ class Scanner {
         return
       case 'none':
         return
+    }
+  }
+
+  /** The record of a fenced block that ends at `end`; its closing line, if any, is the current one. */
+  private fence(leaf: Extract<Leaf, { kind: 'fence' }>, end: number, closed: boolean): Fence {
+    return {
+      start: leaf.start,
+      end,
+      depth: leaf.depth,
+      indent: leaf.indent,
+      info: leaf.info,
+      contentStart: leaf.contentStart,
+      contentEnd: Math.max(leaf.contentStart, Math.min(this.lineStart, this.body.length)),
+      closed,
     }
   }
 

@@ -176,6 +176,7 @@ describe('index client and worker host', () => {
       rebuild: () => base.rebuild(),
       tasks: () => base.tasks(),
       problems: () => base.problems(),
+      courses: () => base.courses(),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

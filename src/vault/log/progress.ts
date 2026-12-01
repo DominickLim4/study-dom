@@ -41,8 +41,7 @@ function isBetter(a: AttemptEvent, b: AttemptResult): boolean {
 export function problemProgress(events: readonly LogEvent[]): Map<string, ProblemProgress> {
   const result = new Map<string, ProblemProgress>()
   for (const event of events) {
-    // Later phases add other event types; they say nothing about problems.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // Other event types say nothing about problems.
     if (event.type !== 'attempt') continue
     const before = result.get(event.problem) ?? UNTRIED
     const progress: ProblemProgress = {
