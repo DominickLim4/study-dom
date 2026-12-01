@@ -13,11 +13,11 @@ Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de alg
 - **Início:** o que há para hoje, as tarefas do dia e as notas recentes.
 - **Painéis lado a lado:** até quatro telas ao mesmo tempo, com arranjo automático, redimensionar e maximizar.
 - **Diagramas:** desenhos com Excalidraw guardados como arquivos do vault, com pré-visualização dentro das notas.
+- **Problemas:** enunciado próprio, editor de código, casos de teste e execução de JavaScript, TypeScript e Python no próprio navegador, isolada do resto do app; cada tentativa fica registrada.
 - Tema claro e escuro; tudo operável pelo teclado.
 
 ## O que está previsto
 
-- **Problemas** de algoritmos com editor, casos de teste e execução de JavaScript, TypeScript e Python no próprio app.
 - **Cursos:** aulas curtas com exemplos que rodam e atividades.
 - **Revisão espaçada** de cartões e de problemas já resolvidos.
 - **Foco**: timer e acompanhamento do que foi estudado.
