@@ -1,0 +1,48 @@
+# Instruções de agentes e documentos de planejamento: ficam só na máquina
+AGENTS.md
+CLAUDE.md
+DESIGN.md
+GEMINI.md
+docs/
+.claude/
+.codex/
+.cursor/
+.taste-skill/
+graphify-out/
+
+# Dados pessoais de uso: o vault nunca mora no repositório
+vault/
+vaults/
+.studydom/
+_studydom/
+*.vault.zip
+study-dom-export*.zip
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+*.local
+
+# Dependências e saídas de build
+node_modules/
+dist/
+dist-ssr/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.vite/
+*.tsbuildinfo
+
+# Desktop (fase de porte)
+src-tauri/target/
+src-tauri/gen/
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
