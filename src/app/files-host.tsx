@@ -22,6 +22,9 @@ import { pathKey } from '@/vault'
 import type { PaletteNotes } from './commands/CommandPalette'
 import { registerCommands } from './commands/registry'
 import { useNotesHost } from './notes-host'
+import { setRoute } from './panes/layout'
+import { usePaneActions } from './panes/pane-actions'
+import { usePanes } from './panes/panes-host'
 import { navigate, parseHash, useRoute, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
@@ -33,8 +36,6 @@ import { strings } from './strings'
 const RECENT_LIMIT = 20
 const recentKey = (vaultId: string) => `recent-notes:${vaultId}`
 const PHONE_QUERY = '(max-width: 640px)'
-/** Where the notes area shows the backlinks as a column (narrower, a sheet behind a button). */
-const NARROW_QUERY = '(max-width: 1099px)'
 
 interface FilesHost {
   actions: FileActions
@@ -42,8 +43,15 @@ interface FilesHost {
   vaultId: string
   /** Notes opened last on this device, newest first. */
   recent: readonly VaultPath[]
-  /** Shows a note or file; `background` only adds a note's tab. */
-  openEntry: (path: VaultPath, kind: TreeKind, options: { background: boolean }) => void
+  /**
+   * Shows a note or file in the focused pane; `background` only adds a note's tab there, and
+   * `beside` opens it in a pane beside.
+   */
+  openEntry: (
+    path: VaultPath,
+    kind: TreeKind,
+    options: { background: boolean; beside?: boolean },
+  ) => void
 }
 
 const FilesHostContext = createContext<FilesHost | null>(null)
@@ -58,6 +66,8 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
   const vault = useOpenVault()
   const announce = useAnnounce()
   const { ensure } = useNotesHost()
+  const { store } = usePanes()
+  const panes = usePaneActions()
   const vaultId = vault.info.vaultId
   const [recent, setRecent] = useState<{ vaultId: string; paths: VaultPath[] } | null>(null)
 
@@ -98,21 +108,33 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
         },
         isShown: (path) => shownPath(currentRoute()) === path,
         relocated: (from, to) => {
-          // A file shown without a tab follows its rename here; notes follow through their tab.
-          const current = currentRoute()
-          if (current.name !== 'file' || !isWithin(current.path, from)) return
-          const path =
-            pathKey(current.path) === pathKey(from) ? to : `${to}${current.path.slice(from.length)}`
-          navigate({ name: 'file', path }, { replace: true })
+          // A file shown without a tab follows its rename in every pane; notes follow through
+          // their tab.
+          store.update((layout) => {
+            let next = layout
+            for (const pane of layout.panes) {
+              const shown = pane.route
+              if (shown.name !== 'file' || !isWithin(shown.path, from)) continue
+              const path =
+                pathKey(shown.path) === pathKey(from) ? to : `${to}${shown.path.slice(from.length)}`
+              next = setRoute(next, pane.id, { name: 'file', path })
+            }
+            return next
+          })
         },
         removed: (path) => {
-          const current = currentRoute()
-          if (current.name === 'file' && isWithin(current.path, path)) {
-            navigate({ name: 'notes', resume: false }, { replace: true })
-          }
+          store.update((layout) => {
+            let next = layout
+            for (const pane of layout.panes) {
+              if (pane.route.name === 'file' && isWithin(pane.route.path, path)) {
+                next = setRoute(next, pane.id, { name: 'notes', resume: false })
+              }
+            }
+            return next
+          })
         },
       }),
-    [announce, ensure, openPath, session, vault],
+    [announce, ensure, openPath, session, store, vault],
   )
 
   // The notes opened last, remembered on the device per vault.
@@ -154,20 +176,29 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
   }, [local, vaultId])
 
   const openEntry = useCallback(
-    (path: VaultPath, kind: TreeKind, { background }: { background: boolean }) => {
+    (
+      path: VaultPath,
+      kind: TreeKind,
+      { background, beside = false }: { background: boolean; beside?: boolean },
+    ) => {
       if (kind === 'dir') return
+      const route: Route = kind === 'note' ? { name: 'note', path } : { name: 'file', path }
+      if (beside) {
+        void panes.openBeside(route)
+        return
+      }
       if (kind === 'note' && background) {
         ensure().then(
           ({ runtime }) => {
-            runtime.workspace.addTab(path)
+            runtime.workspace.addTab(path, store.getSnapshot().focused)
           },
           () => undefined,
         )
         return
       }
-      navigate(kind === 'note' ? { name: 'note', path } : { name: 'file', path })
+      navigate(route)
     },
-    [ensure],
+    [ensure, panes, store],
   )
 
   const host = useMemo(
@@ -276,7 +307,8 @@ export function useFileCommands({ showSidebar }: { showSidebar: () => void }): v
           const { runtime } = loaded ?? (await ensure())
           runtime.panels.toggleBacklinks()
         },
-        when: () => onNote() && !matchMedia(NARROW_QUERY).matches,
+        // Whether the column shows depends on the width of the note's pane; the choice is kept.
+        when: () => onNote() && desktop(),
       },
       {
         id: 'notes.trash',
@@ -332,6 +364,9 @@ export function usePaletteNotes(): PaletteNotes {
       recent,
       open: (path, background) => {
         openEntry(path, 'note', { background })
+      },
+      openBeside: (path) => {
+        openEntry(path, 'note', { background: false, beside: true })
       },
       create: (title) => {
         void actions.createNote(DEFAULT_NOTE_DIR, title)

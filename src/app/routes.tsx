@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type Ref } from 'react'
+import { useCallback, useEffect, useState, type ReactNode, type Ref } from 'react'
 import { HomeScreen } from '@/features/home'
 import { SettingsScreen } from '@/features/settings'
 import {
@@ -13,7 +13,9 @@ import type { VaultPath } from '@/platform/types'
 import { Button, Spinner } from '@/ui'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
-import { navigate, routeHref, type Route } from './router'
+import { usePaneActions } from './panes/pane-actions'
+import { usePaneScope } from './panes/panes-host'
+import { routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 import { useTasksHost } from './tasks-host'
@@ -23,10 +25,15 @@ export interface RouteViewProps {
   route: Route
   headingRef: Ref<HTMLHeadingElement>
   apple: boolean
+  /** The pane's own controls, for screens whose top strip is the pane's header (the notes). */
+  paneChrome?: ReactNode
 }
 
-/** The screen for each route. Screens get what they need from the app as props. */
-export function RouteView({ route, headingRef, apple }: RouteViewProps) {
+/**
+ * The screen for each route, in the pane it is drawn in. Screens get what they need from the app
+ * as props; their navigation stays in their pane.
+ */
+export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewProps) {
   const theme = useThemeController()
   const { preference, resolved } = useTheme()
 
@@ -39,7 +46,9 @@ export function RouteView({ route, headingRef, apple }: RouteViewProps) {
     case 'note':
     case 'trash':
     case 'file':
-      return <NotesRoute route={route} headingRef={headingRef} apple={apple} />
+      return (
+        <NotesRoute route={route} headingRef={headingRef} apple={apple} paneChrome={paneChrome} />
+      )
     case 'settings':
       return (
         <SettingsScreen
@@ -85,6 +94,7 @@ function TasksRoute({
   headingRef: Ref<HTMLHeadingElement>
 }) {
   const { actions, today, lastView, rememberView } = useTasksHost()
+  const { navigate } = usePaneScope()
 
   useEffect(() => {
     if (view !== null) {
@@ -93,7 +103,7 @@ function TasksRoute({
     }
     if (lastView === undefined) return
     navigate({ name: 'tasks', view: lastView ?? 'hoje' }, { replace: true })
-  }, [view, lastView, rememberView])
+  }, [view, lastView, rememberView, navigate])
 
   return (
     <TasksScreen
@@ -112,10 +122,6 @@ function noteHref(path: VaultPath): string {
   return routeHref({ name: 'note', path })
 }
 
-function goTo(path: VaultPath | null, options?: { replace?: boolean }): void {
-  navigate(path === null ? { name: 'notes', resume: false } : { name: 'note', path }, options)
-}
-
 type Loading =
   { status: 'loading' } | { status: 'ready'; loaded: LoadedNotes } | { status: 'error' }
 
@@ -124,12 +130,29 @@ function NotesRoute({
   route,
   headingRef,
   apple,
+  paneChrome,
 }: {
   route: Extract<Route, { name: 'notes' | 'note' | 'trash' | 'file' }>
   headingRef: Ref<HTMLHeadingElement>
   apple: boolean
+  paneChrome: ReactNode
 }) {
   const { ensure, loaded } = useNotesHost()
+  const pane = usePaneScope()
+  const panes = usePaneActions()
+  const { navigate } = pane
+  const goTo = useCallback(
+    (path: VaultPath | null, options?: { replace?: boolean }) => {
+      navigate(path === null ? { name: 'notes', resume: false } : { name: 'note', path }, options)
+    },
+    [navigate],
+  )
+  const onElsewhere = useCallback(
+    (path: VaultPath, group: string) => {
+      panes.reveal(pane.id, path, group)
+    },
+    [pane.id, panes],
+  )
   const { actions } = useFilesHost()
   const announce = useAnnounce()
   const [failed, setFailed] = useState(false)
@@ -162,7 +185,7 @@ function NotesRoute({
   if (state.status !== 'ready') {
     return (
       <div className="notes-loading" aria-busy={state.status === 'loading'}>
-        <div className="notes-loading-tabs" aria-hidden="true" />
+        <div className="notes-loading-tabs">{paneChrome}</div>
         <div className="notes-loading-body">
           <h1 ref={headingRef} tabIndex={-1}>
             {strings.notes.title}
@@ -210,6 +233,12 @@ function NotesRoute({
               ? { kind: 'file', path: route.path }
               : { kind: 'list', resume: route.resume }
       }
+      group={pane.id}
+      onElsewhere={onElsewhere}
+      openBeside={(path) => {
+        void panes.openBeside({ name: 'note', path })
+      }}
+      {...(paneChrome === null || paneChrome === undefined ? {} : { tabbarEnd: paneChrome })}
       files={actions}
       noteHref={noteHref}
       listHref={routeHref({ name: 'notes', resume: false })}

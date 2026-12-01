@@ -1,0 +1,243 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import type { LocalStore, VaultPath } from '@/platform/types'
+import { useOpenVault } from '@/session'
+import { navigate as navigateTo, parseHash, routeHref, type Route } from '@/app/router'
+import {
+  capacityFor,
+  focusPane,
+  focusedPane,
+  initialLayout,
+  navigate,
+  paneById,
+  replaceGone,
+  sameRoute,
+  setRoute,
+  type PaneLayout,
+} from './layout'
+import { createPaneStore, loadPaneLayout, type PaneStore } from './store'
+
+// The panes of the open vault and the address bar, kept in step. The address is always the
+// focused pane's route:
+// - navigating (sidebar, palette, links, tabs) adds a history entry and changes the focused pane;
+// - focusing another pane replaces the current entry with that pane's route (no entry per click);
+// - opening a pane beside adds an entry, so back returns to the pane it was opened from;
+// - every entry remembers which pane it was in, so back and forward go back to that pane (if it
+//   still exists) and show the route there, and a reload shows the same panes and the same route.
+
+const PANE_STATE = 'pane'
+
+/** Opens notes where they already are: the pane whose tab group has the note, if any. */
+export type NoteOwner = (path: VaultPath) => string | null
+
+interface PanesHost {
+  store: PaneStore
+  /** How many panes fit side by side in this window. */
+  capacity: number
+  /** Shows `route` in a pane: the focused one through the address, any other one in place. */
+  navigateIn: (id: string, route: Route, options?: { replace?: boolean }) => void
+  focus: (id: string) => void
+  setNoteOwner: (owner: NoteOwner | null) => void
+}
+
+const PanesContext = createContext<PanesHost | null>(null)
+
+function createOwnerSlot() {
+  let lookup: NoteOwner | null = null
+  return {
+    set(next: NoteOwner | null) {
+      lookup = next
+    },
+    find(path: VaultPath): string | null {
+      return lookup?.(path) ?? null
+    },
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function taggedPane(state: unknown): string | null {
+  const pane = isRecord(state) ? state[PANE_STATE] : undefined
+  return typeof pane === 'string' ? pane : null
+}
+
+/** Puts the focused pane's route in the address (replacing the entry) and tags the entry. */
+function syncAddress(layout: PaneLayout): void {
+  const pane = focusedPane(layout)
+  const same = sameRoute(parseHash(location.hash), pane.route)
+  if (same && taggedPane(history.state) === pane.id) return
+  const state = isRecord(history.state) ? history.state : {}
+  history.replaceState(
+    { ...state, [PANE_STATE]: pane.id },
+    '',
+    same ? location.href : routeHref(pane.route),
+  )
+  // replaceState does not announce the change; the route listeners still need to hear of it.
+  if (!same) window.dispatchEvent(new HashChangeEvent('hashchange'))
+}
+
+/** Adds a history entry for the change about to be made (it then replaces this copy). */
+export function addHistoryEntry(): void {
+  history.pushState(history.state, '', location.href)
+}
+
+/**
+ * The layout to start with: the stored one, with the address's route in its focused pane (an
+ * address without a route is Início, as it always was).
+ */
+function startLayout(stored: PaneLayout | null): PaneLayout {
+  const route = parseHash(location.hash)
+  if (stored === null) return initialLayout(route)
+  const tagged = taggedPane(history.state)
+  const layout =
+    tagged !== null && paneById(stored, tagged) !== undefined ? focusPane(stored, tagged) : stored
+  return navigate(layout, route)
+}
+
+const PHONE_QUERY = '(max-width: 640px)'
+const NARROW_QUERY = '(max-width: 1099px)'
+
+function subscribeWidth(listener: () => void): () => void {
+  const queries = [matchMedia(PHONE_QUERY), matchMedia(NARROW_QUERY)]
+  for (const query of queries) query.addEventListener('change', listener)
+  return () => {
+    for (const query of queries) query.removeEventListener('change', listener)
+  }
+}
+
+function currentCapacity(): number {
+  if (matchMedia(PHONE_QUERY).matches) return capacityFor(640)
+  if (matchMedia(NARROW_QUERY).matches) return capacityFor(1099)
+  return capacityFor(1100)
+}
+
+export function PanesProvider({ local, children }: { local: LocalStore; children: ReactNode }) {
+  const vault = useOpenVault()
+  const vaultId = vault.info.vaultId
+  const [loaded, setLoaded] = useState<{ vaultId: string; store: PaneStore } | null>(null)
+  // Read only when the address changes; set by the notes area when it loads.
+  const [owner] = useState(createOwnerSlot)
+  const capacity = useSyncExternalStore(subscribeWidth, currentCapacity, () => 1)
+
+  useEffect(() => {
+    let alive = true
+    const fs = vault.fs
+    void loadPaneLayout(local, vaultId)
+      .then(async (stored) => {
+        if (stored === null) return null
+        // Panes left on a note that is gone (deleted or moved elsewhere) show the recent notes.
+        const gone = new Set<VaultPath>()
+        for (const pane of stored.panes) {
+          if (pane.route.name !== 'note') continue
+          const stat = await fs.stat(pane.route.path).catch(() => undefined)
+          if (stat === null) gone.add(pane.route.path)
+        }
+        return replaceGone(stored, (route) => route.name === 'note' && gone.has(route.path))
+      })
+      .then((stored) => {
+        if (alive) {
+          setLoaded({ vaultId, store: createPaneStore(local, vaultId, startLayout(stored)) })
+        }
+      })
+    return () => {
+      alive = false
+    }
+  }, [local, vault, vaultId])
+
+  const store = loaded?.vaultId === vaultId ? loaded.store : null
+
+  useEffect(() => {
+    if (store === null) return
+    const onAddress = () => {
+      const route = parseHash(location.hash)
+      const tagged = taggedPane(history.state)
+      store.update((layout) => {
+        let next = layout
+        if (tagged !== null && tagged !== next.focused && paneById(next, tagged) !== undefined) {
+          next = focusPane(next, tagged)
+        }
+        // A note another pane has open is shown there, which takes the focus (one tab per note).
+        const holder = route.name === 'note' ? owner.find(route.path) : null
+        if (holder !== null && holder !== next.focused && paneById(next, holder) !== undefined) {
+          return setRoute(focusPane(next, holder), holder, route)
+        }
+        return navigate(next, route)
+      })
+      syncAddress(store.getSnapshot())
+    }
+    const stop = store.subscribe(() => {
+      syncAddress(store.getSnapshot())
+    })
+    window.addEventListener('hashchange', onAddress)
+    syncAddress(store.getSnapshot())
+    return () => {
+      stop()
+      window.removeEventListener('hashchange', onAddress)
+    }
+  }, [owner, store])
+
+  const setNoteOwner = useCallback(
+    (next: NoteOwner | null) => {
+      owner.set(next)
+    },
+    [owner],
+  )
+
+  const host = useMemo<PanesHost | null>(
+    () =>
+      store === null
+        ? null
+        : {
+            store,
+            capacity,
+            navigateIn(id, route, options) {
+              if (store.getSnapshot().focused === id) navigateTo(route, options)
+              else store.update((layout) => setRoute(layout, id, route))
+            },
+            focus(id) {
+              store.update((layout) => focusPane(layout, id, capacity))
+            },
+            setNoteOwner,
+          },
+    [capacity, setNoteOwner, store],
+  )
+
+  // The shell waits for the layout (a single read of the device, at most 400 ms).
+  if (host === null) return null
+  return <PanesContext value={host}>{children}</PanesContext>
+}
+
+export function usePanes(): PanesHost {
+  const host = useContext(PanesContext)
+  if (host === null) throw new Error('usePanes needs a PanesProvider above it')
+  return host
+}
+
+export function usePaneLayout(): PaneLayout {
+  const { store } = usePanes()
+  return useSyncExternalStore(store.subscribe, store.getSnapshot)
+}
+
+/** The pane a screen is drawn in, and navigation that stays in that pane. */
+export interface PaneScope {
+  id: string
+  navigate: (route: Route, options?: { replace?: boolean }) => void
+}
+
+export const PaneScopeContext = createContext<PaneScope | null>(null)
+
+export function usePaneScope(): PaneScope {
+  const scope = useContext(PaneScopeContext)
+  if (scope === null) throw new Error('usePaneScope needs a pane above it')
+  return scope
+}

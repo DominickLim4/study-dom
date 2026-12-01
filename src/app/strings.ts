@@ -38,6 +38,7 @@ export const strings = {
     inFolder: (folder: string) => `em ${folder}`,
     root: 'raiz do vault',
     backgroundHint: (shortcut: string) => `${shortcut} abre numa aba sem sair desta nota`,
+    besideHint: (shortcut: string) => `${shortcut} abre ao lado`,
     createFailed: 'Não foi possível criar a nota.',
   },
 
@@ -48,6 +49,26 @@ export const strings = {
       vault: 'Vault',
       notes: 'Notas',
       tasks: 'Tarefas',
+      panes: 'Painéis',
+    },
+    panes: {
+      new: 'Novo painel',
+      close: 'Fechar painel',
+      maximize: 'Maximizar painel',
+      restore: 'Restaurar painéis',
+      focusNext: 'Focar próximo painel',
+      focus: {
+        left: 'Focar painel à esquerda',
+        right: 'Focar painel à direita',
+        up: 'Focar painel acima',
+        down: 'Focar painel abaixo',
+      },
+      move: {
+        left: 'Mover painel para a esquerda',
+        right: 'Mover painel para a direita',
+        up: 'Mover painel para cima',
+        down: 'Mover painel para baixo',
+      },
     },
     goHome: 'Ir para Início',
     goSettings: 'Ir para Configurações',
@@ -71,6 +92,23 @@ export const strings = {
     toggleBacklinks: 'Mostrar/ocultar backlinks',
     openTrash: 'Abrir lixeira',
     rebuildIndex: 'Reconstruir índice',
+  },
+
+  panes: {
+    region: (index: number, count: number, title: string) =>
+      `Painel ${String(index)} de ${String(count)}: ${title}`,
+    maximize: 'Maximizar painel',
+    restore: 'Restaurar painéis',
+    close: 'Fechar painel',
+    resize: 'Redimensionar painéis',
+    trash: 'Lixeira',
+    switcher: (index: number, count: number) => `Painéis: ${String(index)} de ${String(count)}`,
+    switcherItem: (index: number, title: string, focused: boolean) =>
+      `${String(index)}. ${title}${focused ? ' (em foco)' : ''}`,
+    movedHere: (count: number) =>
+      count === 1
+        ? 'Uma nota com texto não salvo veio para este painel.'
+        : `${String(count)} notas com texto não salvo vieram para este painel.`,
   },
 
   status: {

@@ -11,6 +11,7 @@ import {
   createMemoryIndexCache,
   createNote,
   createVault,
+  readNote,
   whenIdle,
   type VaultIndexHandle,
 } from '@/vault'
@@ -114,8 +115,8 @@ describe('tabs', () => {
     expect((await bufferOf(workspace, 'notes/b.md')).getState().note.body).toBe('B\n')
     await vi.waitFor(async () => {
       expect(await platform.local.get(`note-tabs:${vaultId}`)).toEqual({
-        tabs: ['notes/a.md', 'notes/b.md', 'notes/c.md'],
-        active: 'notes/b.md',
+        groups: { p1: { tabs: ['notes/a.md', 'notes/b.md', 'notes/c.md'], active: 'notes/b.md' } },
+        last: 'p1',
       })
     })
   })
@@ -557,5 +558,276 @@ describe('this page renaming, moving and deleting', () => {
       'notes/x/b.md',
       'notes/x/c.md',
     ])
+  })
+})
+
+describe('groups of tabs', () => {
+  function groupsOf(
+    workspace: NotesWorkspace,
+  ): Record<string, { tabs: string[]; active: string | null }> {
+    const result: Record<string, { tabs: string[]; active: string | null }> = {}
+    for (const [id, group] of workspace.getSnapshot().groups) {
+      result[id] = { tabs: [...group.tabs], active: group.active }
+    }
+    return result
+  }
+
+  /** Every open note, with how many groups have it: always one (P2). */
+  function expectOneGroupPerNote(workspace: NotesWorkspace): void {
+    const all = [...workspace.getSnapshot().groups.values()].flatMap((group) => group.tabs)
+    expect(new Set(all).size).toBe(all.length)
+  }
+
+  it('keeps one tab list per group, with the notes shared by path', async () => {
+    const { fs, workspace } = await setup()
+    for (const name of ['a', 'b', 'c']) await fs.write(`notes/${name}.md`, `${name}\n`)
+
+    expect(workspace.openIn('p1', 'notes/a.md')).toEqual({ group: 'p1' })
+    expect(workspace.openIn('p2', 'notes/b.md')).toEqual({ group: 'p2' })
+    workspace.openIn('p2', 'notes/c.md')
+
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/a.md'], active: 'notes/a.md' },
+      p2: { tabs: ['notes/b.md', 'notes/c.md'], active: 'notes/c.md' },
+    })
+    expect(workspace.group('p2').active).toBe('notes/c.md')
+    expect(workspace.group('p9')).toEqual({ tabs: [], active: null })
+    expect(workspace.groupOf('notes/b.md')).toBe('p2')
+    expect(workspace.groupOf('notes/z.md')).toBeNull()
+    expect(workspace.neighbor(1, 'p2')).toBe('notes/b.md')
+    expect(workspace.getSnapshot().active).toBe('notes/c.md')
+    expect(workspace.getSnapshot().tabs).toEqual(['notes/a.md', 'notes/b.md', 'notes/c.md'])
+  })
+
+  it('never puts a note in a second group: opening it elsewhere names its group (P2)', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('notes/a.md', 'A\n')
+    workspace.openIn('p1', 'notes/a.md')
+    workspace.openIn('p2', null)
+
+    expect(workspace.openIn('p2', 'notes/a.md')).toEqual({ group: 'p1' })
+    workspace.addTab('notes/a.md', 'p2')
+    workspace.show('notes/a.md', 'p2')
+
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/a.md'], active: 'notes/a.md' },
+      p2: { tabs: [], active: null },
+    })
+  })
+
+  it('moves a tab to another group with its buffer and unsaved text (P1, P2)', async () => {
+    const { fs, workspace } = await setup()
+    for (const name of ['a', 'b', 'c']) await fs.write(`notes/${name}.md`, `${name}\n`)
+    workspace.openIn('p1', 'notes/a.md')
+    workspace.openIn('p1', 'notes/b.md')
+    workspace.openIn('p2', 'notes/c.md')
+    const buffer = await bufferOf(workspace, 'notes/b.md')
+    buffer.edit(docOf('B no meio da edição\n'))
+
+    workspace.moveTab('notes/b.md', 'p2', 0)
+
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/a.md'], active: 'notes/a.md' },
+      p2: { tabs: ['notes/b.md', 'notes/c.md'], active: 'notes/b.md' },
+    })
+    expect(await bufferOf(workspace, 'notes/b.md')).toBe(buffer)
+    expect(buffer.getView().unsaved).toBe(true)
+    workspace.moveTab('notes/b.md', 'p2', 1)
+    expect(workspace.group('p2').tabs).toEqual(['notes/c.md', 'notes/b.md'])
+    workspace.moveTab('notes/z.md', 'p1')
+    workspace.moveTab('notes/a.md', 'p3')
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: [], active: null },
+      p2: { tabs: ['notes/c.md', 'notes/b.md'], active: 'notes/b.md' },
+      p3: { tabs: ['notes/a.md'], active: 'notes/a.md' },
+    })
+    expectOneGroupPerNote(workspace)
+  })
+
+  it('closing a group saves its notes and moves the ones it could not save (P1)', async () => {
+    const { fs, workspace } = await setup()
+    for (const name of ['a', 'b', 'c', 'd']) await fs.write(`notes/${name}.md`, `${name}\n`)
+    workspace.openIn('p1', 'notes/a.md')
+    workspace.openIn('p2', 'notes/b.md')
+    workspace.openIn('p2', 'notes/c.md')
+    workspace.openIn('p2', 'notes/d.md')
+    // b: edited, saves on close. c: edited while another page changed it, a conflict. d: clean.
+    const b = await bufferOf(workspace, 'notes/b.md')
+    const c = await bufferOf(workspace, 'notes/c.md')
+    await bufferOf(workspace, 'notes/d.md')
+    b.edit(docOf('B editada\n'))
+    await fs.write('notes/c.md', 'C de outra aba\n')
+    c.edit(docOf('C minha, não perca\n'))
+
+    const result = await workspace.closeGroup('p2', 'p1')
+
+    expect(result).toEqual({ moved: ['notes/c.md'] })
+    expect((await fs.readText('notes/b.md')).text).toBe('B editada\n')
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/a.md', 'notes/c.md'], active: 'notes/a.md' },
+    })
+    // The same buffer, with the text that could not be saved, still open.
+    expect(await bufferOf(workspace, 'notes/c.md')).toBe(c)
+    expect(c.getView().unsaved).toBe(true)
+    expect(workspace.getSnapshot().entries.has('notes/b.md')).toBe(false)
+    expect(await workspace.closeGroup('p9', 'p1')).toEqual({ moved: [] })
+    expect(await workspace.closeGroup('p1', 'p1')).toEqual({ moved: [] })
+  })
+
+  it('moves a note whose save fails instead of closing it (P1)', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('notes/a.md', 'A\n')
+    await fs.write('notes/b.md', 'B\n')
+    workspace.openIn('p1', 'notes/a.md')
+    workspace.openIn('p2', 'notes/b.md')
+    const buffer = await bufferOf(workspace, 'notes/b.md')
+    await fs.remove('notes/b.md')
+    buffer.edit(docOf('B que ficou sem arquivo\n'))
+
+    expect(await workspace.closeGroup('p2', 'p1')).toEqual({ moved: ['notes/b.md'] })
+    expect(workspace.group('p1').tabs).toEqual(['notes/a.md', 'notes/b.md'])
+    expect(buffer.getView().unsaved).toBe(true)
+  })
+
+  it('folds groups without a view into another one, keeping every tab', async () => {
+    const { fs, workspace } = await setup()
+    for (const name of ['a', 'b', 'c']) await fs.write(`notes/${name}.md`, `${name}\n`)
+    workspace.openIn('p1', 'notes/a.md')
+    workspace.openIn('p2', 'notes/b.md')
+    workspace.openIn('p3', 'notes/c.md')
+    const b = await bufferOf(workspace, 'notes/b.md')
+
+    workspace.retainGroups(['p3'], 'p3')
+
+    expect(groupsOf(workspace)).toEqual({
+      p3: { tabs: ['notes/c.md', 'notes/a.md', 'notes/b.md'], active: 'notes/c.md' },
+    })
+    expect(await bufferOf(workspace, 'notes/b.md')).toBe(b)
+    workspace.retainGroups(['p3'], 'p3')
+    expectOneGroupPerNote(workspace)
+  })
+
+  it('remembers the groups, and restores them with each note in one group only (P2)', async () => {
+    const { platform, vaultId, page } = await setup()
+    await platform.local.set(`note-tabs:${vaultId}`, {
+      groups: {
+        p1: { tabs: ['notes/a.md', 'notes/b.md', 7], active: 'notes/b.md' },
+        p2: { tabs: ['notes/b.md', 'notes/c.md', '../fora.md'], active: 'notes/b.md' },
+        'p3/../x': { tabs: ['notes/d.md'], active: null },
+        p4: 'nada',
+        p5: { tabs: 'notes/e.md' },
+      },
+      last: 'p2',
+    })
+
+    const workspace = await page()
+
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/a.md', 'notes/b.md'], active: 'notes/b.md' },
+      p2: { tabs: ['notes/c.md'], active: null },
+    })
+    expect(workspace.getSnapshot().active).toBeNull()
+    expectOneGroupPerNote(workspace)
+  })
+
+  it('reads the single list of tabs of earlier versions as the default group', async () => {
+    const { platform, vaultId, page } = await setup()
+    await platform.local.set(`note-tabs:${vaultId}`, { tabs: ['notes/a.md'], active: 'notes/a.md' })
+    expect(groupsOf(await page())).toEqual({
+      p1: { tabs: ['notes/a.md'], active: 'notes/a.md' },
+    })
+    await platform.local.set(`note-tabs:${vaultId}`, 'garbage')
+    expect(groupsOf(await page())).toEqual({})
+  })
+
+  it('a renamed note keeps its group, and never ends up in two (P2)', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('notes/a.md', 'A\n')
+    await fs.write('notes/b.md', 'B\n')
+    workspace.openIn('p1', 'notes/a.md')
+    workspace.openIn('p2', 'notes/b.md')
+    const a = await bufferOf(workspace, 'notes/a.md')
+
+    await fs.rename('notes/a.md', 'notes/x/a.md')
+    await a.retarget(await readNote(fs, 'notes/x/a.md'))
+
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/x/a.md'], active: 'notes/x/a.md' },
+      p2: { tabs: ['notes/b.md'], active: 'notes/b.md' },
+    })
+    expectOneGroupPerNote(workspace)
+  })
+
+  it('follows a folder moved by this page in every group', async () => {
+    const { fs, workspace } = await setup()
+    for (const name of ['x/a', 'x/b', 'c']) await fs.write(`notes/${name}.md`, `${name}\n`)
+    workspace.openIn('p1', 'notes/x/a.md')
+    workspace.openIn('p2', 'notes/c.md')
+    workspace.addTab('notes/x/b.md', 'p2')
+    await bufferOf(workspace, 'notes/x/a.md')
+    const release = workspace.hold('notes/x')
+    await fs.rename('notes/x', 'arquivo/x')
+    await workspace.relocate('notes/x', 'arquivo/x')
+    release()
+
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['arquivo/x/a.md'], active: 'arquivo/x/a.md' },
+      p2: { tabs: ['notes/c.md', 'arquivo/x/b.md'], active: 'notes/c.md' },
+    })
+  })
+
+  it('a delete closes tabs in every group, and undo puts each back in its group (P2)', async () => {
+    const { fs, workspace } = await setup()
+    for (const name of ['a', 'x/b', 'x/c', 'd']) await fs.write(`notes/${name}.md`, `${name}\n`)
+    workspace.openIn('p1', 'notes/a.md')
+    workspace.openIn('p1', 'notes/x/b.md')
+    workspace.openIn('p2', 'notes/d.md')
+    workspace.openIn('p2', 'notes/x/c.md')
+
+    const { closed } = workspace.closeWithin('notes/x')
+
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/a.md'], active: 'notes/a.md' },
+      p2: { tabs: ['notes/d.md'], active: 'notes/d.md' },
+    })
+    workspace.openIn('p1', 'notes/x/c.md')
+    workspace.reopen(closed)
+    expect(groupsOf(workspace)).toEqual({
+      p1: { tabs: ['notes/a.md', 'notes/x/c.md', 'notes/x/b.md'], active: 'notes/x/c.md' },
+      p2: { tabs: ['notes/d.md'], active: 'notes/d.md' },
+    })
+    expectOneGroupPerNote(workspace)
+  })
+
+  it('a recovered draft of a note open in a group stays in that group (P2)', async () => {
+    const setupResult = await setup()
+    await setupResult.fs.write('notes/a.md', 'A\n')
+    await setupResult.fs.write('notes/b.md', 'B\n')
+    const recoveryPage = setupResult.device.openPage()
+    const doomed = createNotesWorkspace({
+      vaultId: setupResult.vaultId,
+      fs: setupResult.fs,
+      local: setupResult.platform.local,
+      recovery: recoveryPage.recovery(setupResult.vaultId),
+      index: () => setupResult.index,
+      subscribeIndex: () => () => undefined,
+      registerPendingWrite: () => () => undefined,
+      now: () => now,
+    })
+    await doomed.start()
+    doomed.openIn('p1', 'notes/a.md')
+    doomed.openIn('p2', 'notes/b.md')
+    ;(await bufferOf(doomed, 'notes/b.md')).edit(docOf('B que ia se perder\n'))
+    doomed.dispose()
+    await recoveryPage.close()
+
+    const next = await setupResult.page()
+
+    expect(groupsOf(next)).toEqual({
+      p1: { tabs: ['notes/a.md'], active: 'notes/a.md' },
+      p2: { tabs: ['notes/b.md'], active: 'notes/b.md' },
+    })
+    expect((await setupResult.fs.readText('notes/b.md')).text).toBe('B que ia se perder\n')
+    expectOneGroupPerNote(next)
   })
 })

@@ -31,15 +31,35 @@ import {
 export const NOTES_DIR = 'notes'
 const TABS_KEY = (vaultId: string) => `note-tabs:${vaultId}`
 
+/** The group of tabs the notes area has when nobody names one (the first pane's). */
+export const DEFAULT_GROUP = 'p1'
+const GROUP_ID = /^[A-Za-z0-9_-]{1,32}$/
+
+/** One group of tabs: what one view of the notes area has open, and which tab it shows. */
+export interface TabGroup {
+  tabs: readonly VaultPath[]
+  active: VaultPath | null
+}
+
+const EMPTY_GROUP: TabGroup = { tabs: [], active: null }
+
+interface Group {
+  tabs: VaultPath[]
+  active: VaultPath | null
+}
+
 export type BufferEntry =
   | { kind: 'loading' }
   | { kind: 'ready'; buffer: NoteBuffer }
   | { kind: 'failed'; code: SaveErrorCode }
 
 export interface WorkspaceSnapshot {
-  /** Open notes, in tab order. */
+  /** Every open note, group by group, in tab order. */
   tabs: readonly VaultPath[]
+  /** The tab shown by the group used last. */
   active: VaultPath | null
+  /** The groups of tabs by id; a note is in one group at most. */
+  groups: ReadonlyMap<string, TabGroup>
   entries: ReadonlyMap<VaultPath, BufferEntry>
   /** The tabs saved on this device have been read. */
   restored: boolean
@@ -56,7 +76,10 @@ export type WorkspaceNotice =
   | { kind: 'followed'; from: VaultPath; to: VaultPath }
   /** This page renamed or moved `from` (a note or a folder); the tabs under it followed. */
   | { kind: 'moved'; from: VaultPath; to: VaultPath }
-  /** This page deleted something; these tabs closed and `next` is shown instead. */
+  /**
+   * This page deleted something; these tabs closed. Each group shows its next tab instead;
+   * `next` is the one of the group used last.
+   */
   | { kind: 'closed'; paths: VaultPath[]; next: VaultPath | null }
 
 export interface NotesWorkspaceOptions {
@@ -93,14 +116,24 @@ function fileText(note: NoteFile): string {
   return joinFrontmatter(note.frontmatterRaw, note.body)
 }
 
+function isClean(buffer: NoteBuffer): boolean {
+  const view = buffer.getView()
+  const kind = view.status.kind
+  return !view.unsaved && kind !== 'conflict' && kind !== 'missing' && kind !== 'error'
+}
+
 /**
- * The notes open in this page: their tabs (remembered on the device) and their save pipelines.
- * Watches the vault so an open note follows changes made elsewhere, flushes everything when the
- * page is hidden or closed, and recovers edits a closed page left unsaved.
+ * The notes open in this page: their tabs, in groups (remembered on the device), and their save
+ * pipelines, one per note whichever group shows it. A note is in one group at most. Watches the
+ * vault so an open note follows changes made elsewhere, flushes everything when the page is
+ * hidden or closed, and recovers edits a closed page left unsaved.
  */
 export class NotesWorkspace {
-  private tabs: VaultPath[] = []
-  private active: VaultPath | null = null
+  private groups = new Map<string, Group>()
+  /** The group opened into last: where tabs without a group of their own go. */
+  private last = DEFAULT_GROUP
+  /** The group each tab closed by closeWithin was in, to put it back on undo. */
+  private readonly closedFrom = new Map<VaultPath, string>()
   private entries = new Map<VaultPath, BufferEntry>()
   private readonly open = new Map<VaultPath, Open>()
   private restored = false
@@ -148,31 +181,40 @@ export class NotesWorkspace {
    * note that needs a decision first (a recovered edit that met a change), if any.
    */
   async start(): Promise<{ attention: VaultPath | null }> {
-    let saved: { tabs?: unknown; active?: unknown } | undefined
+    let saved: unknown
     try {
-      saved = await this.options.local.get<{ tabs?: unknown; active?: unknown }>(
-        TABS_KEY(this.options.vaultId),
-      )
+      saved = await this.options.local.get<unknown>(TABS_KEY(this.options.vaultId))
     } catch {
       saved = undefined
     }
     if (this.isDisposed()) return { attention: null }
-    const tabs = Array.isArray(saved?.tabs) ? saved.tabs : []
-    for (const tab of tabs) {
+    for (const [id, stored] of storedGroups(saved)) this.restoreGroup(id, stored)
+    const last = isRecord(saved) ? saved['last'] : undefined
+    if (typeof last === 'string' && this.groups.has(last)) this.last = last
+    this.restored = true
+    this.changed(false)
+    return { attention: await this.recover() }
+  }
+
+  /**
+   * Adds a group read from the device to what this page has open. Paths this version cannot
+   * read are dropped, and a note already in a group stays there (one group per note).
+   */
+  private restoreGroup(id: string, stored: { tabs: unknown[]; active: unknown }): void {
+    const group = this.groups.get(id) ?? { tabs: [], active: null }
+    for (const tab of stored.tabs) {
       if (typeof tab !== 'string') continue
       try {
         const path = normalizePath(tab)
-        if (!this.tabs.includes(path)) this.tabs.push(path)
+        if (this.groupOf(path) === null && !group.tabs.includes(path)) group.tabs.push(path)
       } catch {
         // A path this version cannot read is dropped from the tabs.
       }
     }
-    if (typeof saved?.active === 'string' && this.tabs.includes(saved.active)) {
-      this.active ??= saved.active
+    if (typeof stored.active === 'string' && group.tabs.includes(stored.active)) {
+      group.active ??= stored.active
     }
-    this.restored = true
-    this.changed(false)
-    return { attention: await this.recover() }
+    if (group.tabs.length > 0 || this.groups.has(id)) this.groups.set(id, group)
   }
 
   /**
@@ -235,7 +277,7 @@ export class NotesWorkspace {
         this.open.delete(path)
       }
       this.adoptBuffer(buffer)
-      if (!this.tabs.includes(buffer.path)) this.tabs.push(buffer.path)
+      if (this.groupOf(buffer.path) === null) this.ensureGroup(this.home()).tabs.push(buffer.path)
       this.changed()
       const status = buffer.getState().status.kind
       if (status === 'conflict' || status === 'missing') {
@@ -251,28 +293,62 @@ export class NotesWorkspace {
     return attention
   }
 
-  // ---- tabs ---------------------------------------------------------------------------------
+  // ---- tabs -------------------------------------------------------------------------------
 
-  /** Shows `path` (opening its tab and its buffer) or no note; saves the note that was shown. */
-  show(path: VaultPath | null): void {
-    const previous = this.active
-    if (path !== null && !this.tabs.includes(path)) {
-      const at = previous === null ? -1 : this.tabs.indexOf(previous)
-      this.tabs.splice(at === -1 ? this.tabs.length : at + 1, 0, path)
+  /** The group a note's tab is in; null when it is not open. */
+  groupOf(path: VaultPath): string | null {
+    for (const [id, group] of this.groups) if (group.tabs.includes(path)) return id
+    return null
+  }
+
+  /** A group's tabs and the one it shows (an unknown group has none). */
+  group(id: string): TabGroup {
+    return this.snapshot.groups.get(id) ?? EMPTY_GROUP
+  }
+
+  /**
+   * Shows `path` in the group `group` (opening its tab and its buffer), or no note for null, and
+   * saves the note the group showed before. A note open in another group stays there: nothing
+   * changes and the result names that group, for the caller to show it where it is.
+   */
+  openIn(group: string, path: VaultPath | null): { group: string } {
+    if (path !== null) {
+      const owner = this.groupOf(path)
+      if (owner !== null && owner !== group) return { group: owner }
     }
-    this.active = path
+    const target = this.ensureGroup(group)
+    const previous = target.active
+    if (path !== null && !target.tabs.includes(path)) {
+      const at = previous === null ? -1 : target.tabs.indexOf(previous)
+      target.tabs.splice(at === -1 ? target.tabs.length : at + 1, 0, path)
+    }
+    target.active = path
+    this.last = group
     if (previous !== null && previous !== path) void this.flush(previous)
     if (path !== null) void this.ensure(path)
     this.changed()
+    return { group }
+  }
+
+  /** Shows `path` (or no note) in a group; see openIn. */
+  show(path: VaultPath | null, group: string = DEFAULT_GROUP): void {
+    this.openIn(group, path)
   }
 
   /**
    * Closes a tab after saving it. Unsaved text that cannot be saved (a conflict, a missing file,
    * a storage error) keeps the tab open: the result says so, and `discard` closes it anyway.
+   * `next` is what the tab's group shows now.
    */
   async close(path: VaultPath): Promise<{ closed: boolean; next: VaultPath | null }> {
     const ok = await this.flush(path)
-    if (!ok) return { closed: false, next: this.active }
+    if (!ok) {
+      const group = this.groupOf(path)
+      return {
+        closed: false,
+        next: group === null ? null : (this.groups.get(group)?.active ?? null),
+      }
+    }
     return { closed: true, next: this.remove(path) }
   }
 
@@ -283,21 +359,98 @@ export class NotesWorkspace {
     return this.remove(path)
   }
 
+  /** Moves a tab to position `to` of its group. */
   move(path: VaultPath, to: number): void {
-    const from = this.tabs.indexOf(path)
-    if (from === -1) return
-    const target = Math.max(0, Math.min(this.tabs.length - 1, to))
+    const id = this.groupOf(path)
+    const group = id === null ? undefined : this.groups.get(id)
+    if (group === undefined) return
+    const from = group.tabs.indexOf(path)
+    const target = Math.max(0, Math.min(group.tabs.length - 1, to))
     if (target === from) return
-    this.tabs.splice(from, 1)
-    this.tabs.splice(target, 0, path)
+    group.tabs.splice(from, 1)
+    group.tabs.splice(target, 0, path)
     this.changed()
   }
 
-  /** Adds a tab for `path` after the active one without showing it. */
-  addTab(path: VaultPath): void {
-    if (this.tabs.includes(path)) return
-    const at = this.active === null ? -1 : this.tabs.indexOf(this.active)
-    this.tabs.splice(at === -1 ? this.tabs.length : at + 1, 0, path)
+  /**
+   * Moves an open note's tab into another group, at `index` (after its active tab by default),
+   * and shows it there. Its buffer, and whatever is unsaved in it, is untouched; the group it
+   * left shows a neighbour if it was showing this note.
+   */
+  moveTab(path: VaultPath, to: string, index?: number): void {
+    const from = this.groupOf(path)
+    if (from === null) return
+    if (from === to) {
+      if (index !== undefined) this.move(path, index)
+      return
+    }
+    this.takeOut(path)
+    const target = this.ensureGroup(to)
+    const after = target.active === null ? -1 : target.tabs.indexOf(target.active)
+    const at = index ?? (after === -1 ? target.tabs.length : after + 1)
+    target.tabs.splice(Math.max(0, Math.min(target.tabs.length, at)), 0, path)
+    const previous = target.active
+    target.active = path
+    this.last = to
+    if (previous !== null && previous !== path) void this.flush(previous)
+    void this.ensure(path)
+    this.changed()
+  }
+
+  /**
+   * Closes a group of tabs (its view is going away). Every note in it is saved first; a note
+   * whose text is not safely on disk afterwards (unsaved, in conflict, missing, or failing to
+   * save) is moved to the group `into` with its buffer instead of being closed, and listed in
+   * the result. Nothing unsaved is ever dropped here.
+   */
+  async closeGroup(id: string, into: string): Promise<{ moved: VaultPath[] }> {
+    const group = this.groups.get(id)
+    if (group === undefined || id === into) return { moved: [] }
+    const tabs = [...group.tabs]
+    const saved = await Promise.all(tabs.map((path) => this.flush(path)))
+    if (this.isDisposed()) return { moved: [] }
+    const moved: VaultPath[] = []
+    // Read again: the group may have changed while the notes were saving.
+    for (const path of [...(this.groups.get(id)?.tabs ?? [])]) {
+      const at = tabs.indexOf(path)
+      const open = this.open.get(path)
+      const safe = at !== -1 && saved[at] === true && (open === undefined || isClean(open.buffer))
+      if (safe) this.drop(path)
+      else moved.push(path)
+    }
+    this.groups.delete(id)
+    const target = this.ensureGroup(into)
+    for (const path of moved) if (!target.tabs.includes(path)) target.tabs.push(path)
+    if (this.last === id) this.last = into
+    this.changed()
+    return { moved }
+  }
+
+  /**
+   * Keeps only the groups `ids`: the tabs of any other group (left by a view that no longer
+   * exists) join the group `into`, buffers and all.
+   */
+  retainGroups(ids: readonly string[], into: string): void {
+    let changed = false
+    for (const [id, group] of [...this.groups]) {
+      if (ids.includes(id)) continue
+      const target = this.ensureGroup(into)
+      if (target !== group) {
+        for (const path of group.tabs) if (!target.tabs.includes(path)) target.tabs.push(path)
+      }
+      this.groups.delete(id)
+      if (this.last === id) this.last = into
+      changed = true
+    }
+    if (changed) this.changed()
+  }
+
+  /** Adds a tab for `path` after a group's active one without showing it. */
+  addTab(path: VaultPath, group: string = this.last): void {
+    if (this.groupOf(path) !== null) return
+    const target = this.ensureGroup(group)
+    const at = target.active === null ? -1 : target.tabs.indexOf(target.active)
+    target.tabs.splice(at === -1 ? target.tabs.length : at + 1, 0, path)
     this.changed()
   }
 
@@ -305,7 +458,7 @@ export class NotesWorkspace {
 
   /** The open tabs at `path` or under it (a folder), in tab order. */
   tabsWithin(path: VaultPath): VaultPath[] {
-    return this.tabs.filter((tab) => isWithin(tab, path))
+    return this.allTabs().filter((tab) => isWithin(tab, path))
   }
 
   /**
@@ -345,16 +498,18 @@ export class NotesWorkspace {
       if (this.isDisposed()) return
     }
     let changed = false
-    for (const tab of [...this.tabs]) {
-      if (!isWithin(tab, from) || this.open.has(tab)) continue
-      const next = moved(tab)
-      this.tabs = this.tabs.map((other) => (other === tab ? next : other))
-      this.entries.delete(tab)
-      if (this.active === tab) {
-        this.active = next
-        void this.ensure(next)
+    for (const group of this.groups.values()) {
+      for (const tab of [...group.tabs]) {
+        if (!isWithin(tab, from) || this.open.has(tab)) continue
+        const next = moved(tab)
+        group.tabs = group.tabs.map((other) => (other === tab ? next : other))
+        this.entries.delete(tab)
+        if (group.active === tab) {
+          group.active = next
+          void this.ensure(next)
+        }
+        changed = true
       }
-      changed = true
     }
     if (changed) this.changed()
     this.notice({ kind: 'moved', from, to })
@@ -367,8 +522,23 @@ export class NotesWorkspace {
   closeWithin(path: VaultPath): { closed: VaultPath[]; active: VaultPath | null } {
     const closed = this.tabsWithin(path)
     if (closed.length === 0) return { closed, active: null }
-    const wasActive = this.active !== null && closed.includes(this.active) ? this.active : null
-    const at = wasActive === null ? -1 : this.tabs.indexOf(wasActive)
+    const lastActive = this.groups.get(this.last)?.active ?? null
+    const wasActive = lastActive !== null && closed.includes(lastActive) ? lastActive : null
+    for (const [id, group] of this.groups) {
+      const at = group.active === null ? -1 : group.tabs.indexOf(group.active)
+      const showing = group.active !== null && closed.includes(group.active)
+      for (const tab of group.tabs) if (closed.includes(tab)) this.closedFrom.set(tab, id)
+      if (showing) {
+        const after = group.tabs.slice(at + 1).find((tab) => !closed.includes(tab))
+        const before = group.tabs
+          .slice(0, at)
+          .reverse()
+          .find((tab) => !closed.includes(tab))
+        group.active = after ?? before ?? null
+        if (group.active !== null) void this.ensure(group.active)
+      }
+      group.tabs = group.tabs.filter((tab) => !closed.includes(tab))
+    }
     for (const tab of closed) {
       const open = this.open.get(tab)
       if (open !== undefined) {
@@ -378,40 +548,37 @@ export class NotesWorkspace {
       }
       this.entries.delete(tab)
     }
-    const remaining = this.tabs.filter((tab) => !closed.includes(tab))
-    if (wasActive !== null) {
-      const after = this.tabs.slice(at + 1).find((tab) => !closed.includes(tab))
-      const before = this.tabs
-        .slice(0, at)
-        .reverse()
-        .find((tab) => !closed.includes(tab))
-      this.active = after ?? before ?? null
-      if (this.active !== null) void this.ensure(this.active)
-    }
-    this.tabs = remaining
     this.changed()
-    this.notice({ kind: 'closed', paths: closed, next: this.active })
+    const next = this.groups.get(this.last)?.active ?? null
+    this.notice({ kind: 'closed', paths: closed, next })
     return { closed, active: wasActive }
   }
 
-  /** Puts back tabs closed by closeWithin (after an undo), at the end, without showing them. */
+  /**
+   * Puts back tabs closed by closeWithin (after an undo), at the end of the group they were in
+   * (or the group used last, if that one is gone), without showing them.
+   */
   reopen(paths: readonly VaultPath[]): void {
     let changed = false
     for (const path of paths) {
-      if (this.tabs.includes(path)) continue
-      this.tabs.push(path)
+      if (this.groupOf(path) !== null) continue
+      const from = this.closedFrom.get(path)
+      this.closedFrom.delete(path)
+      const group = from !== undefined && this.groups.has(from) ? from : this.home()
+      this.ensureGroup(group).tabs.push(path)
       changed = true
     }
     if (changed) this.changed()
   }
 
-  /** The tab `delta` places from the active one, wrapping around; null without tabs. */
-  neighbor(delta: number): VaultPath | null {
-    if (this.tabs.length === 0) return null
-    const at = this.active === null ? -1 : this.tabs.indexOf(this.active)
+  /** The tab `delta` places from a group's active one, wrapping around; null without tabs. */
+  neighbor(delta: number, group: string = DEFAULT_GROUP): VaultPath | null {
+    const { tabs, active } = this.groups.get(group) ?? EMPTY_GROUP
+    if (tabs.length === 0) return null
+    const at = active === null ? -1 : tabs.indexOf(active)
     const start = at === -1 ? (delta > 0 ? -1 : 0) : at
-    const index = (((start + delta) % this.tabs.length) + this.tabs.length) % this.tabs.length
-    return this.tabs[index] ?? null
+    const index = (((start + delta) % tabs.length) + tabs.length) % tabs.length
+    return tabs[index] ?? null
   }
 
   // ---- notes --------------------------------------------------------------------------------
@@ -541,10 +708,33 @@ export class NotesWorkspace {
     return open === undefined ? true : open.buffer.flush()
   }
 
-  /** Removes a tab and its buffer; returns the tab shown instead when it was the active one. */
+  /**
+   * Removes a tab and its buffer; returns what its group shows now (the neighbour, when it was
+   * the active one).
+   */
   private remove(path: VaultPath): VaultPath | null {
-    const index = this.tabs.indexOf(path)
-    if (index !== -1) this.tabs.splice(index, 1)
+    const id = this.groupOf(path)
+    this.drop(path)
+    this.changed()
+    return id === null ? null : (this.groups.get(id)?.active ?? null)
+  }
+
+  /** Takes a tab out of its group (keeping its buffer); the group shows a neighbour if needed. */
+  private takeOut(path: VaultPath): void {
+    const id = this.groupOf(path)
+    const group = id === null ? undefined : this.groups.get(id)
+    if (group === undefined) return
+    const index = group.tabs.indexOf(path)
+    group.tabs.splice(index, 1)
+    if (group.active === path) {
+      group.active = group.tabs[Math.min(index, group.tabs.length - 1)] ?? null
+      if (group.active !== null) void this.ensure(group.active)
+    }
+  }
+
+  /** Takes a tab out of its group and closes its buffer, without notifying. */
+  private drop(path: VaultPath): void {
+    this.takeOut(path)
     const open = this.open.get(path)
     if (open !== undefined) {
       open.stop()
@@ -552,12 +742,25 @@ export class NotesWorkspace {
       this.open.delete(path)
     }
     this.entries.delete(path)
-    if (this.active === path) {
-      this.active = this.tabs[Math.min(index, this.tabs.length - 1)] ?? null
-      if (this.active !== null) void this.ensure(this.active)
+  }
+
+  private ensureGroup(id: string): Group {
+    let group = this.groups.get(id)
+    if (group === undefined) {
+      group = { tabs: [], active: null }
+      this.groups.set(id, group)
     }
-    this.changed()
-    return this.active
+    return group
+  }
+
+  /** Where a tab that belongs to no group goes: the group used last, if it still exists. */
+  private home(): string {
+    if (this.groups.has(this.last)) return this.last
+    return this.groups.keys().next().value ?? DEFAULT_GROUP
+  }
+
+  private allTabs(): VaultPath[] {
+    return [...this.groups.values()].flatMap((group) => group.tabs)
   }
 
   private renamed(from: VaultPath, to: VaultPath): void {
@@ -571,8 +774,20 @@ export class NotesWorkspace {
       this.entries.delete(from)
       this.entries.set(to, entry)
     }
-    this.tabs = this.tabs.map((tab) => (tab === from ? to : tab))
-    if (this.active === from) this.active = to
+    const owner = this.groupOf(to)
+    for (const group of this.groups.values()) {
+      if (!group.tabs.includes(from)) continue
+      if (owner !== null && this.groups.get(owner) !== group) {
+        // The note's new path already has a tab elsewhere: one tab stays (one group per note).
+        const index = group.tabs.indexOf(from)
+        group.tabs.splice(index, 1)
+        if (group.active === from)
+          group.active = group.tabs[Math.min(index, group.tabs.length - 1)] ?? null
+      } else {
+        group.tabs = group.tabs.map((tab) => (tab === from ? to : tab))
+        if (group.active === from) group.active = to
+      }
+    }
     this.changed()
   }
 
@@ -677,9 +892,14 @@ export class NotesWorkspace {
   // ---- notifying ----------------------------------------------------------------------------
 
   private makeSnapshot(): WorkspaceSnapshot {
+    const groups = new Map<string, TabGroup>()
+    for (const [id, group] of this.groups) {
+      groups.set(id, { tabs: [...group.tabs], active: group.active })
+    }
     return {
-      tabs: [...this.tabs],
-      active: this.active,
+      tabs: this.allTabs(),
+      active: this.groups.get(this.last)?.active ?? null,
+      groups,
       entries: new Map(this.entries),
       restored: this.restored,
     }
@@ -689,8 +909,12 @@ export class NotesWorkspace {
     if (this.isDisposed()) return
     this.snapshot = this.makeSnapshot()
     if (persist && this.restored) {
+      const groups: Record<string, TabGroup> = {}
+      for (const [id, group] of this.groups) {
+        if (group.tabs.length > 0) groups[id] = { tabs: group.tabs, active: group.active }
+      }
       this.options.local
-        .set(TABS_KEY(this.options.vaultId), { tabs: this.tabs, active: this.active })
+        .set(TABS_KEY(this.options.vaultId), { groups, last: this.last })
         .catch(() => undefined)
     }
     for (const listener of [...this.listeners]) listener()
@@ -699,6 +923,30 @@ export class NotesWorkspace {
   private notice(notice: WorkspaceNotice): void {
     for (const listener of [...this.noticeListeners]) listener(notice)
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * The groups stored on the device: `{ groups: { [id]: { tabs, active } }, last }`, or the
+ * single list of tabs of earlier versions (`{ tabs, active }`), which becomes the default group.
+ */
+function storedGroups(saved: unknown): [string, { tabs: unknown[]; active: unknown }][] {
+  if (!isRecord(saved)) return []
+  const groups = saved['groups']
+  if (isRecord(groups)) {
+    const result: [string, { tabs: unknown[]; active: unknown }][] = []
+    for (const [id, value] of Object.entries(groups)) {
+      if (!GROUP_ID.test(id) || !isRecord(value)) continue
+      const tabs = value['tabs']
+      result.push([id, { tabs: Array.isArray(tabs) ? tabs : [], active: value['active'] }])
+    }
+    return result
+  }
+  const tabs = saved['tabs']
+  return [[DEFAULT_GROUP, { tabs: Array.isArray(tabs) ? tabs : [], active: saved['active'] }]]
 }
 
 export function createNotesWorkspace(options: NotesWorkspaceOptions): NotesWorkspace {

@@ -30,6 +30,8 @@ export interface PaletteNotes {
   recent: readonly VaultPath[]
   /** Shows a note; `background` only adds its tab. */
   open: (path: VaultPath, background: boolean) => void
+  /** Shows a note in a pane beside the focused one. */
+  openBeside?: (path: VaultPath) => void
   create: (title: string) => void
 }
 
@@ -64,7 +66,7 @@ function folderOf(path: VaultPath): string {
  * Notes and commands in one list. Opening shows the notes opened last and every command; typing
  * matches note titles first, then commands, then the text of notes (searched after a pause, never
  * blocking typing); '>' keeps only commands. Enter opens or runs; Mod+Enter opens a note in a tab
- * without leaving the one on screen; Escape closes.
+ * without leaving the one on screen; Shift+Enter opens it in a pane beside; Escape closes.
  */
 export function CommandPalette({
   open,
@@ -220,14 +222,22 @@ function PaletteBody({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (NAVIGATION_KEYS.has(event.key)) moved.current = true
     const mod = apple ? event.metaKey : event.ctrlKey
-    if (event.key !== 'Enter' || !mod || event.altKey) return
+    if (event.key !== 'Enter' || event.altKey) return
+    const beside = event.shiftKey && !mod && notes?.openBeside !== undefined
+    if (!mod && !beside) return
     const selected = event.currentTarget.querySelector<HTMLElement>(
       '[cmdk-item][data-selected="true"]',
     )
     const item = byId.get(selected?.dataset['value'] ?? '')
     if (item === undefined || (item.kind !== 'note' && item.kind !== 'hit')) return
     event.preventDefault()
-    choose(item, true)
+    const openBeside = notes?.openBeside
+    if (beside && openBeside !== undefined) {
+      const path = item.path
+      onChoose(() => {
+        openBeside(path)
+      })
+    } else choose(item, true)
   }
 
   return (
@@ -296,6 +306,9 @@ function PaletteBody({
       {notes === null ? null : (
         <p className="app-palette-foot" aria-hidden="true">
           {strings.palette.backgroundHint(formatShortcut('Mod+Enter', apple))}
+          {notes.openBeside === undefined
+            ? null
+            : ` · ${strings.palette.besideHint(formatShortcut('Shift+Enter', apple))}`}
         </p>
       )}
     </Cmdk>

@@ -1,5 +1,5 @@
 import { ArchiveRestore, File, FileText, Folder } from 'lucide-react'
-import { useEffect, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useState, type ReactNode, type Ref } from 'react'
 import type { VaultFS } from '@/platform/types'
 import { Button, ConfirmDialog, EmptyState, Notice } from '@/ui'
 import { TRASH_DIR, listTrash, pathKey, type TrashItem } from '@/vault'
@@ -43,6 +43,7 @@ export function TrashView({ fs, actions, headingRef }: TrashViewProps) {
   const [emptying, setEmptying] = useState(false)
   const [restoring, setRestoring] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const howtoId = useId()
 
   useEffect(() => {
     let alive = true
@@ -149,8 +150,8 @@ export function TrashView({ fs, actions, headingRef }: TrashViewProps) {
         </Button>
       </header>
       {content}
-      <section className="notes-howto" aria-labelledby="trash-howto-title">
-        <h2 id="trash-howto-title">{text.howto.title}</h2>
+      <section className="notes-howto" aria-labelledby={howtoId}>
+        <h2 id={howtoId}>{text.howto.title}</h2>
         <dl>
           {text.howto.items.map((item) => (
             <div key={item.key}>

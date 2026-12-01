@@ -3,6 +3,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   CircleAlert,
+  Columns2,
   ExternalLink,
   File,
   FileImage,
@@ -72,8 +73,15 @@ export interface FileTreeProps {
   actions: FileActions
   /** The note or file the screen shows: its row is marked and revealed. */
   current: VaultPath | null
-  /** Shows a note or a file; `background` only adds the note's tab. */
-  onOpen: (path: VaultPath, kind: TreeKind, options: { background: boolean }) => void
+  /**
+   * Shows a note or a file; `background` only adds the note's tab, and `beside` shows it next to
+   * what is on screen.
+   */
+  onOpen: (
+    path: VaultPath,
+    kind: TreeKind,
+    options: { background: boolean; beside?: boolean },
+  ) => void
   /** ⌘ instead of Ctrl. */
   apple: boolean
   /** Formats a shortcut for this platform ('Mod+K' to ⌘K or Ctrl+K). */
@@ -717,6 +725,14 @@ export function FileTree({
                   open(node, background)
                 }
             }}
+            onOpenBeside={() => {
+              const node = menuFor
+              if (node !== null)
+                afterMenu.current = () => {
+                  onOpen(node.path, node.kind, { background: false, beside: true })
+                  onNavigate?.()
+                }
+            }}
             onCreate={(kind) => {
               const node = menuFor
               afterMenu.current = () => {
@@ -816,6 +832,7 @@ function TreeMenu({
   apple,
   formatShortcut,
   onOpen,
+  onOpenBeside,
   onCreate,
   onRename,
   onMove,
@@ -825,6 +842,7 @@ function TreeMenu({
   apple: boolean
   formatShortcut: (shortcut: string) => string
   onOpen: (background: boolean) => void
+  onOpenBeside: () => void
   onCreate: (kind: 'note' | 'dir') => void
   onRename: () => void
   onMove: () => void
@@ -878,6 +896,9 @@ function TreeMenu({
               {menu.openBackground}
             </ContextMenuItem>
           ) : null}
+          <ContextMenuItem icon={<Columns2 aria-hidden="true" />} onSelect={onOpenBeside}>
+            {menu.openBeside}
+          </ContextMenuItem>
         </>
       )}
       <ContextMenuSeparator />

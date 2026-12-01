@@ -12,6 +12,7 @@ import type { NotesRuntime } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { registerCommands } from './commands/registry'
+import { usePanes } from './panes/panes-host'
 import { navigate, useRoute } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
@@ -161,12 +162,16 @@ export function useNotesCommands(): void {
   const session = useSession()
   const announce = useAnnounce()
   const route = useRoute()
+  const { store } = usePanes()
   const notePath = route.name === 'note' ? route.path : null
 
   useEffect(() => {
     const runtime = loaded?.runtime ?? null
+    // The tabs of the focused pane: each pane has the group of tabs with its own id.
+    const group = () => store.getSnapshot().focused
+    const tabCount = () => runtime?.workspace.group(group()).tabs.length ?? 0
     const step = (delta: number) => {
-      const next = runtime?.workspace.neighbor(delta) ?? null
+      const next = runtime?.workspace.neighbor(delta, group()) ?? null
       if (next !== null) navigate({ name: 'note', path: next })
     }
     return registerCommands([
@@ -204,7 +209,7 @@ export function useNotesCommands(): void {
         run: () => {
           if (notePath !== null) runtime?.requestClose(notePath)
         },
-        when: () => notePath !== null && runtime?.canClose() === true,
+        when: () => notePath !== null && runtime?.canClose(notePath) === true,
       },
       {
         id: 'notes.next',
@@ -214,7 +219,7 @@ export function useNotesCommands(): void {
         run: () => {
           step(1)
         },
-        when: () => (runtime?.workspace.getSnapshot().tabs.length ?? 0) > 0,
+        when: () => tabCount() > 0,
       },
       {
         id: 'notes.previous',
@@ -224,7 +229,7 @@ export function useNotesCommands(): void {
         run: () => {
           step(-1)
         },
-        when: () => (runtime?.workspace.getSnapshot().tabs.length ?? 0) > 0,
+        when: () => tabCount() > 0,
       },
       {
         id: 'notes.save',
@@ -239,5 +244,5 @@ export function useNotesCommands(): void {
         },
       },
     ])
-  }, [announce, ensure, loaded, notePath, session])
+  }, [announce, ensure, loaded, notePath, session, store])
 }

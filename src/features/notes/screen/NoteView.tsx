@@ -32,7 +32,8 @@ export interface NoteViewProps {
   path: VaultPath
   headingRef: Ref<HTMLHeadingElement>
   apple: boolean
-  open: (path: VaultPath) => void
+  /** Shows a note here, or beside this view with `beside`. */
+  open: (path: VaultPath, options?: { beside?: boolean }) => void
   closeTab: (path: VaultPath) => void
   /** Called when the tab of this note is to close because its text was discarded. */
   discarded: (next: VaultPath | null) => void

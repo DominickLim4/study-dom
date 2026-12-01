@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Button, ConfirmDialog, Notice, SegmentedControl } from '@/ui'
 import type { NoteFile } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
@@ -93,7 +93,9 @@ export function ConflictBanner({
   )
 }
 
-function Version({ title, lines, id }: { title: string; lines: DiffLine[]; id: string }) {
+function Version({ title, lines }: { title: string; lines: DiffLine[] }) {
+  // Two notes can be in conflict side by side: ids are per instance.
+  const id = useId()
   const changed = lines.filter((line) => line.changed).length
   return (
     <section className="note-version" aria-labelledby={id}>
@@ -184,8 +186,8 @@ export function ConflictComparison({ mine, theirs, subscribe }: ConflictComparis
         />
       </div>
       <div className="note-versions">
-        <Version title={text.mine} lines={diff.mine} id="note-version-mine" />
-        <Version title={text.theirs} lines={diff.theirs} id="note-version-theirs" />
+        <Version title={text.mine} lines={diff.mine} />
+        <Version title={text.theirs} lines={diff.theirs} />
       </div>
     </section>
   )

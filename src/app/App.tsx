@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/ui'
 import { ErrorBoundary } from './ErrorBoundary'
 import { FilesHostProvider } from './files-host'
 import { NotesHostProvider } from './notes-host'
+import { PanesProvider } from './panes/panes-host'
 import { AnnouncerProvider } from './shell/Announcer'
 import { TasksHostProvider } from './tasks-host'
 import { Shell } from './shell/Shell'
@@ -29,13 +30,15 @@ export function App({ platform, session, theme, sidebar, apple }: AppProps) {
           <TooltipProvider>
             <AnnouncerProvider>
               <VaultGate>
-                <NotesHostProvider local={platform.local}>
-                  <FilesHostProvider local={platform.local}>
-                    <TasksHostProvider local={platform.local}>
-                      <Shell sidebar={sidebar} apple={apple} />
-                    </TasksHostProvider>
-                  </FilesHostProvider>
-                </NotesHostProvider>
+                <PanesProvider local={platform.local}>
+                  <NotesHostProvider local={platform.local}>
+                    <FilesHostProvider local={platform.local}>
+                      <TasksHostProvider local={platform.local}>
+                        <Shell sidebar={sidebar} apple={apple} />
+                      </TasksHostProvider>
+                    </FilesHostProvider>
+                  </NotesHostProvider>
+                </PanesProvider>
               </VaultGate>
             </AnnouncerProvider>
           </TooltipProvider>

@@ -1321,7 +1321,7 @@ a.notes-recent-row:hover {
   --code-literal: #e0a458;
 }
 
-@media (max-width: 900px) {
+@container pane (max-width: 666px) {
   .note,
   .notes-recent {
     padding-right: 24px;
@@ -1330,6 +1330,55 @@ a.notes-recent-row:hover {
 }
 
 @media (max-width: 640px) {
+  .note-tabbar {
+    padding: 0 4px;
+  }
+
+  .note-tab {
+    flex-basis: 160px;
+  }
+
+  .note,
+  .notes-recent {
+    padding: 20px 16px 64px;
+  }
+
+  .note-title {
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .note-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .notes-recent-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .note-resolve-switch {
+    display: block;
+  }
+
+  .note-versions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .note-resolve[data-shown='mine'] .note-version:last-child,
+  .note-resolve[data-shown='theirs'] .note-version:first-child {
+    display: none;
+  }
+
+  .note-link-input {
+    width: 180px;
+  }
+}
+
+/* The same in a pane as narrow as a phone. */
+@container pane (max-width: 408px) {
   .note-tabbar {
     padding: 0 4px;
   }

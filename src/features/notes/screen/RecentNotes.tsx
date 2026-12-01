@@ -1,5 +1,5 @@
 import { CalendarDays, FilePlus2, FileText } from 'lucide-react'
-import { useCallback, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useId, useState, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useVaultIndex } from '@/session'
 import { Button, EmptyState, Notice } from '@/ui'
@@ -60,9 +60,10 @@ export function RecentNotes({
   const listing = useIndexData(read)
   const index = useVaultIndex()
   const [rebuilding, setRebuilding] = useState(false)
+  const howtoId = useId()
   const howto = (
-    <section className="notes-howto" aria-labelledby="notes-howto-title">
-      <h2 id="notes-howto-title">{text.howto.title}</h2>
+    <section className="notes-howto" aria-labelledby={howtoId}>
+      <h2 id={howtoId}>{text.howto.title}</h2>
       <dl>
         {text.howto.items.map((item) => (
           <div key={item.key}>

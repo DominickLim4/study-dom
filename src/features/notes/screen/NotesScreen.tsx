@@ -1,11 +1,14 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
   type Ref,
+  type RefObject,
 } from 'react'
 import { X } from 'lucide-react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
@@ -17,8 +20,9 @@ import type { FileActions } from '@/features/notes/files/actions'
 import { isWithin } from '@/features/notes/files/tree-model'
 import { notesStrings } from '@/features/notes/strings'
 import { BACKLINKS_WIDTH, type NotesRuntime } from '@/features/notes/workspace/runtime'
+import { DEFAULT_GROUP } from '@/features/notes/workspace/workspace'
 import { FileView } from './FileView'
-import { NOTE_PANEL_ID, NoteTabs, tabId } from './NoteTabs'
+import { NoteTabs, panelId, tabId } from './NoteTabs'
 import { NoteView, noteTitle, type Announce } from './NoteView'
 import { RecentNotes } from './RecentNotes'
 import { TrashView } from './TrashView'
@@ -32,24 +36,43 @@ export type NotesRoute =
   | { kind: 'trash' }
   | { kind: 'file'; path: VaultPath }
 
-/** Below this width the backlinks open as a sheet over the note instead of a squeezed column. */
-const NARROW_QUERY = '(max-width: 1099px)'
+/**
+ * At this width of the notes area or less, the backlinks open as a sheet over the note instead
+ * of a squeezed column (the area a 1100px window leaves beside the sidebar).
+ */
+const NARROW_WIDTH = 866
 
-function subscribePhone(listener: () => void): () => void {
-  const query = matchMedia(NARROW_QUERY)
-  query.addEventListener('change', listener)
-  return () => {
-    query.removeEventListener('change', listener)
-  }
-}
-
-function isPhone(): boolean {
-  return matchMedia(NARROW_QUERY).matches
+/** Whether the element is at most `width` wide; a hidden element (width 0) keeps the last answer. */
+function useNarrow(ref: RefObject<HTMLElement | null>, width: number): boolean {
+  const [narrow, setNarrow] = useState(false)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (element === null) return
+    const measure = () => {
+      const current = element.getBoundingClientRect().width
+      if (current > 0) setNarrow(current <= width)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [ref, width])
+  return narrow
 }
 
 export interface NotesScreenProps {
   runtime: NotesRuntime
   route: NotesRoute
+  /** The group of tabs this view shows; views side by side each have their own. */
+  group?: string
+  /** The route names a note that is open in another group, which keeps it: show it there. */
+  onElsewhere?: (path: VaultPath, group: string) => void
+  /** Opens a note beside this view (the tab menu, a link clicked with the modifier). */
+  openBeside?: (path: VaultPath) => void
+  /** Controls at the end of the tab strip, which is then always shown. */
+  tabbarEnd?: ReactNode
   noteHref: (path: VaultPath) => string
   listHref: string
   /** Shows a note, or the list of recent notes for null. */
@@ -64,6 +87,10 @@ export interface NotesScreenProps {
 export function NotesScreen({
   runtime,
   route,
+  group = DEFAULT_GROUP,
+  onElsewhere,
+  openBeside,
+  tabbarEnd,
   noteHref,
   listHref,
   navigate,
@@ -75,7 +102,10 @@ export function NotesScreen({
   const { workspace } = runtime
   const snapshot = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot)
   const panels = useSyncExternalStore(runtime.panels.subscribe, runtime.panels.getSnapshot)
-  const phone = useSyncExternalStore(subscribePhone, isPhone)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const phone = useNarrow(rootRef, NARROW_WIDTH)
+  const ids = useId()
+  const tabs = snapshot.groups.get(group) ?? { tabs: [], active: null }
   const [sheetOpen, setSheetOpen] = useState(false)
   const lastWidth = useRef<number | null>(null)
   const [creating, setCreating] = useState(false)
@@ -89,16 +119,18 @@ export function NotesScreen({
     current.current = notePath
   }, [notePath])
 
-  // The route decides what is shown; the area opened without a note resumes the last one.
+  // The route decides what is shown; the area opened without a note resumes the last one. A note
+  // another group has open stays there (one group per note): the app shows it where it is.
   useEffect(() => {
     if (notePath !== null) {
-      workspace.show(notePath)
+      const owner = workspace.openIn(group, notePath).group
+      if (owner !== group) onElsewhere?.(notePath, owner)
       return
     }
-    const active = workspace.getSnapshot().active
+    const active = workspace.group(group).active
     if (resume && active !== null) navigate(active, { replace: true })
-    else workspace.show(null)
-  }, [notePath, resume, workspace, navigate])
+    else workspace.openIn(group, null)
+  }, [notePath, resume, workspace, navigate, group, onElsewhere])
 
   // Leaving the notes area saves what is open.
   useEffect(
@@ -122,7 +154,7 @@ export function NotesScreen({
           }
         } else if (notice.kind === 'closed') {
           if (shown !== null && notice.paths.includes(shown)) {
-            navigate(notice.next, { replace: true })
+            navigate(workspace.group(group).active, { replace: true })
           }
         } else if (notice.kind === 'followed') {
           announce(text.notices.followed(noteTitle(notice.to)), 'positive')
@@ -130,11 +162,11 @@ export function NotesScreen({
         } else if (notice.kind === 'closed-gone') {
           announce(text.notices.closedGone(noteTitle(notice.path)), 'negative')
           if (current.current === notice.path) {
-            navigate(workspace.getSnapshot().active, { replace: true })
+            navigate(workspace.group(group).active, { replace: true })
           }
         }
       }),
-    [announce, navigate, workspace],
+    [announce, navigate, workspace, group],
   )
 
   // Each note keeps its scroll position while the page lives.
@@ -151,15 +183,10 @@ export function NotesScreen({
         else if (current.current === path) navigate(next)
       })
     },
-    [navigate, workspace],
+    [navigate, workspace, setClosing],
   )
 
-  useEffect(() => {
-    runtime.setCloseHandler(closeTab)
-    return () => {
-      runtime.setCloseHandler(null)
-    }
-  }, [closeTab, runtime])
+  useEffect(() => runtime.setCloseHandler(group, closeTab), [closeTab, runtime, group])
 
   const create = () => {
     setCreating(true)
@@ -182,8 +209,11 @@ export function NotesScreen({
       )
   }
 
-  const selectedIndex = notePath === null ? -1 : snapshot.tabs.indexOf(notePath)
-  const redirecting = resume && snapshot.active !== null
+  const selectedIndex = notePath === null ? -1 : tabs.tabs.indexOf(notePath)
+  const redirecting = resume && tabs.active !== null
+  // A note held by another group is never edited here too: the app shows it in its own place.
+  const elsewhere =
+    notePath !== null && selectedIndex === -1 && workspace.groupOf(notePath) !== null
   const toggleBacklinks = () => {
     if (phone) setSheetOpen((open) => !open)
     else runtime.panels.toggleBacklinks()
@@ -208,7 +238,9 @@ export function NotesScreen({
   }
 
   let content
-  if (notePath !== null) {
+  if (elsewhere) {
+    content = null
+  } else if (notePath !== null) {
     content = (
       <NoteView
         key={notePath}
@@ -216,8 +248,9 @@ export function NotesScreen({
         path={notePath}
         headingRef={headingRef}
         apple={apple}
-        open={(path) => {
-          navigate(path)
+        open={(path, options) => {
+          if (options?.beside === true && openBeside !== undefined) openBeside(path)
+          else navigate(path)
         }}
         closeTab={closeTab}
         discarded={(next) => {
@@ -253,9 +286,9 @@ export function NotesScreen({
     <div
       ref={paneRef}
       className="notes-pane"
-      id={NOTE_PANEL_ID}
+      id={panelId(ids)}
       role={selectedIndex === -1 ? undefined : 'tabpanel'}
-      aria-labelledby={selectedIndex === -1 ? undefined : tabId(selectedIndex)}
+      aria-labelledby={selectedIndex === -1 ? undefined : tabId(ids, selectedIndex)}
       onScroll={(event) => {
         if (notePath !== null) runtime.scroll.set(notePath, event.currentTarget.scrollTop)
       }}
@@ -266,14 +299,22 @@ export function NotesScreen({
   const sidePath = panels.backlinksOpen && !phone ? notePath : null
 
   return (
-    <div className="notes">
-      {snapshot.tabs.length > 0 ? (
+    <div className="notes" ref={rootRef}>
+      {tabs.tabs.length > 0 || tabbarEnd !== undefined ? (
         <NoteTabs
           workspace={workspace}
+          group={group}
+          idPrefix={ids}
           current={notePath}
           noteHref={noteHref}
           listHref={listHref}
           onClose={closeTab}
+          {...(openBeside === undefined ? {} : { onOpenBeside: openBeside })}
+          onAdopt={(path, index) => {
+            workspace.moveTab(path, group, index)
+            navigate(path)
+          }}
+          end={tabbarEnd}
         />
       ) : null}
       {/* One group always, so showing the backlinks never remounts the note's editor. */}
@@ -286,14 +327,13 @@ export function NotesScreen({
           }
         }}
       >
-        <Panel id="note" className="notes-split-main" minSize="320px">
+        <Panel className="notes-split-main" minSize="320px">
           {pane}
         </Panel>
         {sidePath !== null ? (
           <>
             <Separator className="notes-separator" aria-label={text.backlinks.resize} />
             <Panel
-              id="backlinks"
               className="notes-split-side"
               defaultSize={`${String(panels.backlinksWidth)}px`}
               minSize={`${String(BACKLINKS_WIDTH.min)}px`}

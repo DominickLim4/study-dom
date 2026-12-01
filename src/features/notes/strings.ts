@@ -48,6 +48,7 @@ export const notesStrings = {
       label: (name: string) => `Ações de ${name}`,
       open: 'Abrir',
       openBackground: 'Abrir em nova aba',
+      openBeside: 'Abrir ao lado',
       newNote: 'Nova nota aqui',
       newFolder: 'Nova pasta aqui',
       rename: 'Renomear',
@@ -226,6 +227,8 @@ export const notesStrings = {
     recent: 'Notas recentes',
     close: (title: string) => `Fechar ${title}`,
     moveHint: 'Alt+Shift+setas para mover a aba',
+    openBeside: 'Abrir ao lado',
+    closeTab: 'Fechar aba',
     unsavedClose: {
       title: 'Esta nota tem texto que não foi salvo',
       body: 'Ao fechar a aba sem resolver, o texto que não foi salvo se perde. A versão no disco continua como está.',

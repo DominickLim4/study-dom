@@ -74,10 +74,10 @@ export function linkLabel(node: ProseMirrorNode | JSONContent): string {
   return parts.heading === null ? parts.target : `${parts.target} › ${parts.heading}`
 }
 
-function activate(context: NoteEditorContext, node: ProseMirrorNode): void {
+function activate(context: NoteEditorContext, node: ProseMirrorNode, beside = false): void {
   const parts = wikiLinkParts(node.attrs)
   const resolved = context.links.resolve(parts.target, context.path())
-  if (resolved !== null) context.openNote(resolved.path)
+  if (resolved !== null) context.openNote(resolved.path, beside ? { beside } : undefined)
   else if (!parts.embed) context.createLinkedNote(parts.target)
 }
 
@@ -118,7 +118,8 @@ export class WikiLinkView implements NodeView {
     this.dom.addEventListener('click', (event) => {
       if (event.button !== 0) return
       event.preventDefault()
-      activate(this.context, this.node)
+      // With the platform's modifier (⌘ or Ctrl), the note opens beside this one.
+      activate(this.context, this.node, this.context.apple ? event.metaKey : event.ctrlKey)
     })
     this.stopLinks = context.links.subscribe(() => {
       this.render()

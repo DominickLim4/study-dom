@@ -9,7 +9,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       // `npm test -- --coverage`: the storage domain, the memory adapter, the vault session, the
-      // app's own rules (commands, shortcuts, theme, routes) and the notes save pipeline must stay
+      // app's own rules (commands, shortcuts, theme, routes, panes) and the notes save pipeline must stay
       // covered.
       coverage: {
         provider: 'v8',
@@ -20,6 +20,7 @@ export default mergeConfig(
           'src/app/commands/{registry,shortcuts,palette-results}.ts',
           'src/app/theme/theme.ts',
           'src/app/{router,preferences}.ts',
+          'src/app/panes/{layout,store}.ts',
           'src/app/shell/sidebar-state.ts',
           'src/features/home/greeting.ts',
           'src/features/tasks/{views,day-clock,writes,format}.ts',

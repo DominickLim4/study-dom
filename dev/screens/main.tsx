@@ -5,10 +5,12 @@
 //   tree | trash | trash-empty | file-image | file-other | large | indexing | index-error
 //   home-tasks | tasks-hoje | tasks-proximas | tasks-por-nota | tasks-none | tasks-indexing
 //   tasks-error
+//   panes-2 | panes-3 | panes-4 | panes-max (side by side; panes-max has one maximized)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
+import { layoutKey } from '@/app/panes/store'
 import { createMemoryPlatform, createMemoryRecoveryDevice } from '@/platform/memory/memory'
 import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
 import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@/vault'
@@ -93,6 +95,32 @@ const routes: Record<string, string> = {
   'tasks-error': '#/tasks/hoje',
 }
 
+/** Panes as the device would remember them: each pane's route, and the notes' tab groups. */
+const PANES: Record<string, { routes: string[]; tabs: Record<string, string[]>; max?: boolean }> = {
+  'panes-2': {
+    routes: [`#/notes/${encode(LONG_NOTE)}`, `#/notes/${encode(GRAPHS)}`],
+    tabs: { p1: [LONG_NOTE, HEAPS], p2: [GRAPHS] },
+  },
+  'panes-3': {
+    routes: [`#/notes/${encode(GRAPHS)}`, '#/tasks/hoje', '#/'],
+    tabs: { p1: [GRAPHS, HEAPS] },
+  },
+  'panes-4': {
+    routes: [
+      `#/notes/${encode(LONG_NOTE)}`,
+      '#/tasks/hoje',
+      `#/notes/${encode(GRAPHS)}`,
+      '#/notes?recentes',
+    ],
+    tabs: { p1: [LONG_NOTE], p3: [GRAPHS, HEAPS] },
+  },
+  'panes-max': {
+    routes: [`#/notes/${encode(GRAPHS)}`, '#/tasks/hoje', '#/'],
+    tabs: { p1: [GRAPHS] },
+    max: true,
+  },
+}
+
 if (state !== 'first-run') {
   const vault = await createVault(fs)
   const vaultId = vault.info.vaultId
@@ -137,6 +165,27 @@ if (state !== 'first-run') {
     await seedTasks(fs)
   }
   if (state === 'tasks-none') await seedNotesWithoutTasks(fs)
+  const panes = PANES[state]
+  if (panes !== undefined) {
+    await seedNotes(fs)
+    await seedTasks(fs)
+    const ids = panes.routes.map((_, index) => `p${String(index + 1)}`)
+    await memory.local.set(layoutKey(vaultId), {
+      version: 1,
+      panes: panes.routes.map((route, index) => ({ id: ids[index], route })),
+      focused: 'p1',
+      maximized: panes.max === true ? 'p1' : null,
+      sizes: {},
+      recent: ids,
+    })
+    await memory.local.set(`note-tabs:${vaultId}`, {
+      groups: Object.fromEntries(
+        Object.entries(panes.tabs).map(([id, tabs]) => [id, { tabs, active: tabs[0] }]),
+      ),
+      last: 'p1',
+    })
+    routes[state] = panes.routes[0] ?? '#/'
+  }
   if (state === 'tasks-indexing') {
     await seedTasks(fs)
     indexFs = (base) => slowReads(base, 1)

@@ -1,0 +1,203 @@
+/*
+ * The sheet as a workspace of panes. With one pane nothing here shows: the pane fills the sheet
+ * and scrolls on its own, as the sheet always did. With more, panes are divided by 1px rules whose
+ * hit area is the 16px gutter; the focused pane carries a thin neutral line on top and a darker
+ * title. No shadow, no accent colour on the chrome.
+ */
+.app-workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app-workspace-parking {
+  display: none;
+}
+
+.app-pane-slot,
+.app-pane-root {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app-pane {
+  /* Screens size their content by the pane they are in, not by the window. */
+  container: pane / inline-size;
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.app-pane-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.app-pane[data-focused]::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--control);
+  pointer-events: none;
+}
+
+.app-pane-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 8px 0 20px;
+  border-bottom: 1px solid var(--rule);
+  user-select: none;
+}
+
+.app-pane-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-pane[data-focused] .app-pane-title {
+  color: var(--text);
+}
+
+.app-pane-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+/* Dividers */
+.app-split {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app-split-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app-split-separator {
+  position: relative;
+  flex: none;
+  background: var(--border);
+  outline: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.app-split-separator[data-orientation='horizontal'] {
+  width: 1px;
+}
+
+.app-split-separator[data-orientation='vertical'] {
+  height: 1px;
+}
+
+/* The gutter: a 16px band centred on the rule takes the pointer. */
+.app-split-separator::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+}
+
+.app-split-separator[data-orientation='horizontal']::after {
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 16px;
+}
+
+.app-split-separator[data-orientation='vertical']::after {
+  top: -8px;
+  right: 0;
+  left: 0;
+  height: 16px;
+}
+
+.app-split-separator:hover,
+.app-split-separator[data-separator='hover'],
+.app-split-separator[data-separator='active'] {
+  background: var(--control);
+}
+
+.app-split-separator:focus-visible {
+  background: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+/* A new arrangement fades in; panes that stay keep their state, only their place changes. */
+.app-workspace:not([data-arrangement='one']) .app-pane-slot {
+  animation: app-pane-in var(--duration-panel) var(--ease-out);
+}
+
+@keyframes app-pane-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-workspace:not([data-arrangement='one']) .app-pane-slot {
+    animation: none;
+  }
+}
+
+/* Phone: one pane at a time; this switcher in the top bar goes to the others. */
+.app-pane-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  user-select: none;
+}
+
+.app-pane-switcher svg {
+  width: 16px;
+  height: 16px;
+}
+
+.app-pane-switcher:hover,
+.app-pane-switcher[data-state='open'] {
+  background: var(--active);
+  color: var(--text);
+}
+
+.app-pane-switcher-gap {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+}

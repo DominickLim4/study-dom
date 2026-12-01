@@ -14,8 +14,8 @@ export interface NoteEditorContext {
     /** Resolves once the vault's files are known (or after a short wait if they cannot be). */
     whenLoaded(): Promise<void>
   }
-  /** Opens a note, as a link click does. */
-  openNote(path: VaultPath): void
+  /** Opens a note, as a link click does; `beside` when clicked with the modifier. */
+  openNote(path: VaultPath, options?: { beside?: boolean }): void
   /** Creates the note an unresolved link names, then opens it. */
   createLinkedNote(target: string): void
   /** An object URL for a vault file shown inline; released when no longer shown. */

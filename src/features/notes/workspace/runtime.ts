@@ -169,9 +169,12 @@ export interface NotesRuntime {
   scroll: Map<VaultPath, number>
   /** Closes a tab the way its close button does (asking before dropping unsaved text). */
   requestClose(path: VaultPath): void
-  /** Set by the notes area while it is shown, which handles requestClose. */
-  setCloseHandler(handler: ((path: VaultPath) => void) | null): void
-  canClose(): boolean
+  /**
+   * Set by each view of the notes area while it is shown: it closes the tabs of its group
+   * (requestClose). Returns the function that unsets it.
+   */
+  setCloseHandler(group: string, handler: (path: VaultPath) => void): () => void
+  canClose(path: VaultPath): boolean
   dispose(): void
 }
 
@@ -184,7 +187,11 @@ export function createNotesRuntime(options: NotesWorkspaceOptions): NotesRuntime
   const images = createImageLoader(options.fs)
   const now = options.now ?? (() => new Date())
   let focusNext: VaultPath | null = null
-  let closeHandler: ((path: VaultPath) => void) | null = null
+  const closeHandlers = new Map<string, (path: VaultPath) => void>()
+  const handlerFor = (path: VaultPath) => {
+    const group = workspace.groupOf(path)
+    return group === null ? undefined : closeHandlers.get(group)
+  }
   return {
     vaultId: options.vaultId,
     fs: options.fs,
@@ -203,12 +210,15 @@ export function createNotesRuntime(options: NotesWorkspaceOptions): NotesRuntime
       return true
     },
     requestClose(path) {
-      closeHandler?.(path)
+      handlerFor(path)?.(path)
     },
-    setCloseHandler(handler) {
-      closeHandler = handler
+    setCloseHandler(group, handler) {
+      closeHandlers.set(group, handler)
+      return () => {
+        if (closeHandlers.get(group) === handler) closeHandlers.delete(group)
+      }
     },
-    canClose: () => closeHandler !== null,
+    canClose: (path) => handlerFor(path) !== undefined,
     async storeAttachment(file) {
       const bytes = new Uint8Array(await file.arrayBuffer())
       return addAttachment(options.fs, bytes, attachmentName(file, now()))

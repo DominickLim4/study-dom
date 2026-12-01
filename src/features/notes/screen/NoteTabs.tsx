@@ -1,6 +1,20 @@
-import { CircleAlert, Clock, X } from 'lucide-react'
-import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent } from 'react'
+import { CircleAlert, Clock, Columns2, X } from 'lucide-react'
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import type { VaultPath } from '@/platform/types'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/ui'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import { notesStrings } from '@/features/notes/strings'
 import type { BufferEntry, NotesWorkspace } from '@/features/notes/workspace/workspace'
@@ -9,19 +23,32 @@ import { noteTitle } from './NoteView'
 const text = notesStrings.tabs
 const DRAG_TYPE = 'application/x-study-dom-tab'
 
-export const NOTE_PANEL_ID = 'note-panel'
+/** The id of the panel a group's selected tab controls; `prefix` keeps groups apart. */
+export function panelId(prefix: string): string {
+  return `${prefix}-panel`
+}
 
-export function tabId(index: number): string {
-  return `note-tab-${String(index)}`
+export function tabId(prefix: string, index: number): string {
+  return `${prefix}-tab-${String(index)}`
 }
 
 export interface NoteTabsProps {
   workspace: NotesWorkspace
+  /** The group of tabs shown. */
+  group: string
+  /** Makes the element ids of this strip unique on the page. */
+  idPrefix: string
   /** The tab shown; null on the list of recent notes. */
   current: VaultPath | null
   noteHref: (path: VaultPath) => string
   listHref: string
   onClose: (path: VaultPath) => void
+  /** Opens a tab's note beside this view (offered in the tab's menu when given). */
+  onOpenBeside?: (path: VaultPath) => void
+  /** A tab of another group was dropped here, at `index`. */
+  onAdopt?: (path: VaultPath, index: number) => void
+  /** Controls at the end of the strip. */
+  end?: ReactNode
 }
 
 function TabState({ buffer }: { buffer: NoteBuffer }) {
@@ -44,9 +71,21 @@ function stateOf(entry: BufferEntry | undefined): NoteBuffer | null {
  * The open notes as tabs: a tab list with one tab stop; arrows move between tabs, Enter opens,
  * Delete closes, Alt+Shift+arrows move a tab. Tabs can also be dragged into another order.
  */
-export function NoteTabs({ workspace, current, noteHref, listHref, onClose }: NoteTabsProps) {
+export function NoteTabs({
+  workspace,
+  group,
+  idPrefix,
+  current,
+  noteHref,
+  listHref,
+  onClose,
+  onOpenBeside,
+  onAdopt,
+  end,
+}: NoteTabsProps) {
   const snapshot = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot)
   const list = useRef<HTMLDivElement>(null)
+  const [menuPath, setMenuPath] = useState<VaultPath | null>(null)
   const [dragging, setDragging] = useState<VaultPath | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   // The position the indicator shows, kept in step with every dragover: the drop goes there even
@@ -57,7 +96,7 @@ export function NoteTabs({ workspace, current, noteHref, listHref, onClose }: No
     dropIndex.current = index
     setDropAt(index)
   }
-  const tabs = snapshot.tabs
+  const tabs = snapshot.groups.get(group)?.tabs ?? []
   const focusTab = (index: number) => {
     list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[index]?.focus()
   }
@@ -100,6 +139,7 @@ export function NoteTabs({ workspace, current, noteHref, listHref, onClose }: No
     return event.clientX < box.left + box.width / 2 ? index : index + 1
   }
 
+  const menuTitle = menuPath === null ? '' : noteTitle(menuPath)
   return (
     <div className="note-tabbar">
       <a
@@ -111,102 +151,152 @@ export function NoteTabs({ workspace, current, noteHref, listHref, onClose }: No
       >
         <Clock aria-hidden="true" />
       </a>
-      <div
-        ref={list}
-        className="note-tabs"
-        role="tablist"
-        aria-label={text.label}
-        onDragOver={(event) => {
-          if (!event.dataTransfer.types.includes(DRAG_TYPE) || dropIndex.current === null) return
-          event.preventDefault()
-          event.dataTransfer.dropEffect = 'move'
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) showDrop(null)
-        }}
-        onDrop={(event) => {
-          const moved = event.dataTransfer.getData(DRAG_TYPE)
-          const at = dropIndex.current
-          if (moved === '' || at === null) return
-          event.preventDefault()
-          const from = tabs.indexOf(moved)
-          workspace.move(moved, from !== -1 && from < at ? at - 1 : at)
-          setDragging(null)
-          showDrop(null)
+      <ContextMenu
+        onOpenChange={(open) => {
+          if (!open) setMenuPath(null)
         }}
       >
-        {tabs.map((path, index) => {
-          const selected = path === current
-          const focusable = selected || (current === null && index === 0)
-          const title = noteTitle(path)
-          return (
-            <div
-              key={path}
-              className="note-tab"
-              data-selected={selected || undefined}
-              data-dragging={dragging === path || undefined}
-              data-drop={
-                dropAt === index
-                  ? 'before'
-                  : dropAt === index + 1 && index === tabs.length - 1
-                    ? 'after'
-                    : undefined
-              }
-              role="presentation"
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.setData(DRAG_TYPE, path)
-                event.dataTransfer.effectAllowed = 'move'
-                setDragging(path)
-              }}
-              onDragEnd={() => {
-                setDragging(null)
-                showDrop(null)
-              }}
-              onDragOver={(event) => {
-                if (!event.dataTransfer.types.includes(DRAG_TYPE)) return
+        <ContextMenuTrigger asChild>
+          <div
+            ref={list}
+            className="note-tabs"
+            role="tablist"
+            onContextMenu={(event) => {
+              const tab = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')
+              const path = tab?.dataset['path']
+              // Only a tab has a menu; the rest of the strip keeps the browser's.
+              if (path === undefined) {
                 event.preventDefault()
-                event.dataTransfer.dropEffect = 'move'
-                showDrop(indexFromEvent(event, index))
-              }}
-            >
-              <a
-                role="tab"
-                id={tabId(index)}
-                aria-controls={selected ? NOTE_PANEL_ID : undefined}
-                href={noteHref(path)}
-                className="note-tab-link"
-                aria-selected={selected}
-                aria-keyshortcuts="Delete Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-                aria-description={text.moveHint}
-                tabIndex={focusable ? 0 : -1}
-                title={path}
-                draggable={false}
-                onKeyDown={(event) => {
-                  onKeyDown(event, index, path)
+                return
+              }
+              setMenuPath(path)
+            }}
+            aria-label={text.label}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes(DRAG_TYPE)) return
+              // Over the strip past the last tab (or an empty strip): the drop goes at the end.
+              if (dropIndex.current === null) {
+                if (event.target !== event.currentTarget) return
+                showDrop(tabs.length)
+              }
+              event.preventDefault()
+              event.dataTransfer.dropEffect = 'move'
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) showDrop(null)
+            }}
+            onDrop={(event) => {
+              const moved = event.dataTransfer.getData(DRAG_TYPE)
+              const at = dropIndex.current
+              if (moved === '' || at === null) return
+              event.preventDefault()
+              const from = tabs.indexOf(moved)
+              if (from === -1) onAdopt?.(moved, at)
+              else workspace.move(moved, from < at ? at - 1 : at)
+              setDragging(null)
+              showDrop(null)
+            }}
+          >
+            {tabs.map((path, index) => {
+              const selected = path === current
+              const focusable = selected || (current === null && index === 0)
+              const title = noteTitle(path)
+              return (
+                <div
+                  key={path}
+                  className="note-tab"
+                  data-path={path}
+                  data-selected={selected || undefined}
+                  data-dragging={dragging === path || undefined}
+                  data-drop={
+                    dropAt === index
+                      ? 'before'
+                      : dropAt === index + 1 && index === tabs.length - 1
+                        ? 'after'
+                        : undefined
+                  }
+                  role="presentation"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData(DRAG_TYPE, path)
+                    event.dataTransfer.effectAllowed = 'move'
+                    setDragging(path)
+                  }}
+                  onDragEnd={() => {
+                    setDragging(null)
+                    showDrop(null)
+                  }}
+                  onDragOver={(event) => {
+                    if (!event.dataTransfer.types.includes(DRAG_TYPE)) return
+                    event.preventDefault()
+                    event.dataTransfer.dropEffect = 'move'
+                    showDrop(indexFromEvent(event, index))
+                  }}
+                >
+                  <a
+                    role="tab"
+                    id={tabId(idPrefix, index)}
+                    aria-controls={selected ? panelId(idPrefix) : undefined}
+                    href={noteHref(path)}
+                    className="note-tab-link"
+                    aria-selected={selected}
+                    aria-keyshortcuts="Delete Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+                    aria-description={text.moveHint}
+                    tabIndex={focusable ? 0 : -1}
+                    title={path}
+                    draggable={false}
+                    onKeyDown={(event) => {
+                      onKeyDown(event, index, path)
+                    }}
+                  >
+                    <span className="note-tab-title">{title}</span>
+                    {(() => {
+                      const buffer = stateOf(snapshot.entries.get(path))
+                      return buffer === null ? null : <TabState buffer={buffer} />
+                    })()}
+                  </a>
+                  <button
+                    type="button"
+                    className="note-tab-close"
+                    aria-label={text.close(title)}
+                    tabIndex={-1}
+                    onClick={() => {
+                      onClose(path)
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent label={menuTitle}>
+          {onOpenBeside === undefined ? null : (
+            <>
+              <ContextMenuItem
+                icon={<Columns2 aria-hidden="true" />}
+                onSelect={() => {
+                  if (menuPath !== null) onOpenBeside(menuPath)
                 }}
               >
-                <span className="note-tab-title">{title}</span>
-                {(() => {
-                  const buffer = stateOf(snapshot.entries.get(path))
-                  return buffer === null ? null : <TabState buffer={buffer} />
-                })()}
-              </a>
-              <button
-                type="button"
-                className="note-tab-close"
-                aria-label={text.close(title)}
-                tabIndex={-1}
-                onClick={() => {
-                  onClose(path)
-                }}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </div>
-          )
-        })}
-      </div>
+                {text.openBeside}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          )}
+          <ContextMenuItem
+            icon={<X aria-hidden="true" />}
+            shortcut="Delete"
+            onSelect={() => {
+              if (menuPath !== null) onClose(menuPath)
+            }}
+          >
+            {text.closeTab}
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      {end}
     </div>
   )
 }

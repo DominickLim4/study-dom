@@ -154,7 +154,8 @@
   flex: none;
 }
 
-@media (max-width: 1100px) {
+/* Sizes follow the pane the screen is in (a 1100px window beside the sidebar = 866px). */
+@container pane (max-width: 866px) {
   .home-today {
     grid-column: span 7;
   }
@@ -163,7 +164,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@container pane (max-width: 666px) {
   .home {
     padding-top: 48px;
   }
@@ -174,6 +175,33 @@
 }
 
 @media (max-width: 640px) {
+  .home {
+    padding: 28px 16px 32px;
+  }
+  .home-greeting h1 {
+    font-size: 30px;
+    line-height: 1.12;
+  }
+  .home-grid {
+    margin-top: 28px;
+  }
+  .home-backup .ui-notice {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .home-backup .ui-notice-icon {
+    margin-top: 2px;
+  }
+  .home-backup .ui-notice-body {
+    flex-basis: calc(100% - 26px);
+  }
+  .home-backup .ui-notice-action {
+    margin-left: 26px;
+  }
+}
+
+/* The same in a pane as narrow as a phone. */
+@container pane (max-width: 408px) {
   .home {
     padding: 28px 16px 32px;
   }

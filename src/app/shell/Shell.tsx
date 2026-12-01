@@ -1,24 +1,16 @@
 import { ListPlus, PanelLeft, Search } from 'lucide-react'
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { IconButton, Kbd } from '@/ui'
 import { useSession } from '@/session'
 import { CommandPalette } from '@/app/commands/CommandPalette'
 import { registerCommands } from '@/app/commands/registry'
 import { formatShortcut } from '@/app/commands/shortcuts'
 import { useGlobalShortcuts } from '@/app/commands/useShortcuts'
-import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useFileCommands, usePaletteNotes } from '@/app/files-host'
 import { useNotesCommands } from '@/app/notes-host'
-import { navigate, routeHref, useRoute, type Route } from '@/app/router'
-import { RouteView } from '@/app/routes'
+import { usePaneCommands, usePaneNotes } from '@/app/panes/commands'
+import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
+import { navigate, useRoute } from '@/app/router'
 import { strings } from '@/app/strings'
 import { useTasksHost } from '@/app/tasks-host'
 import { useThemeController } from '@/app/theme/ThemeContext'
@@ -78,38 +70,6 @@ function useSidebar(sidebar: SidebarState) {
   return { collapsed, state, toggle }
 }
 
-/**
- * Which screen a route shows: Tarefas' views are one screen, so switching the view keeps focus on
- * the view switch and keeps the screen mounted.
- */
-function screenOf(route: Route, href: string): string {
-  return route.name === 'tasks' ? routeHref({ name: 'tasks', view: null }) : href
-}
-
-/** Moves focus to the new screen's title and restores each screen's scroll position. */
-function useRouteFocus(href: string) {
-  const heading = useRef<HTMLHeadingElement>(null)
-  const scroller = useRef<HTMLDivElement>(null)
-  const previous = useRef(href)
-  const positions = useRef(new Map<string, number>())
-
-  useLayoutEffect(() => {
-    if (previous.current === href) return
-    previous.current = href
-    const element = scroller.current
-    if (element !== null) element.scrollTop = positions.current.get(href) ?? 0
-    heading.current?.focus({ preventScroll: true })
-  }, [href])
-
-  const rememberScroll = useCallback(
-    (scrollTop: number) => {
-      positions.current.set(href, scrollTop)
-    },
-    [href],
-  )
-  return { heading, scroller, rememberScroll }
-}
-
 export interface ShellProps {
   sidebar: SidebarState
   apple: boolean
@@ -118,14 +78,12 @@ export interface ShellProps {
 /** The window: a tinted L-frame (sidebar and top bar) around the white sheet the screens live on. */
 export function Shell({ sidebar, apple }: ShellProps) {
   const route = useRoute()
-  const href = screenOf(route, routeHref(route))
   const theme = useThemeController()
   const session = useSession()
   const announce = useAnnounce()
   const { collapsed, state, toggle } = useSidebar(sidebar)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const paletteOpener = useRef<HTMLElement | null>(null)
-  const { heading, scroller, rememberScroll } = useRouteFocus(href)
   const sidebarId = useId()
 
   useEffect(
@@ -195,6 +153,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
   )
   useGlobalShortcuts(apple)
   useNotesCommands()
+  usePaneNotes()
+  usePaneCommands()
   const showSidebar = useCallback(() => {
     void sidebar.setCollapsed(false)
   }, [sidebar])
@@ -267,6 +227,9 @@ export function Shell({ sidebar, apple }: ShellProps) {
 
         <div className="app-topbar-end">
           <AnnouncementLine />
+          <span className="app-phone-only">
+            <PaneSwitcher />
+          </span>
           {captureButton('app-capture-button')}
           <IconButton
             className="app-phone-only"
@@ -283,17 +246,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
       </header>
 
       <main className="app-sheet" data-route={route.name}>
-        <div
-          ref={scroller}
-          className="app-sheet-scroll"
-          onScroll={(event) => {
-            rememberScroll(event.currentTarget.scrollTop)
-          }}
-        >
-          <ErrorBoundary key={href}>
-            <RouteView route={route} headingRef={heading} apple={apple} />
-          </ErrorBoundary>
-        </div>
+        <Workspace apple={apple} />
       </main>
 
       <CommandPalette

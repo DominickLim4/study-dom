@@ -94,3 +94,17 @@
     display: none;
   }
 }
+
+/* The same in a pane as narrow as a phone. */
+@container pane (max-width: 408px) {
+  .tasks {
+    gap: 20px;
+    padding: 24px 12px 32px;
+  }
+  .tasks-header {
+    padding: 0 4px;
+  }
+  .tasks-hint {
+    display: none;
+  }
+}

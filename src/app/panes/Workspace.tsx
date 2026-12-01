@@ -1,0 +1,414 @@
+import { Check, Columns2, Maximize2, Minimize2, X } from 'lucide-react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
+import { ErrorBoundary } from '@/app/ErrorBoundary'
+import { routeHref, type Route } from '@/app/router'
+import { RouteView } from '@/app/routes'
+import { routeLabel } from '@/app/shell/NavList'
+import { strings } from '@/app/strings'
+import { arrangement, focusPane, visiblePanes, type Pane } from './layout'
+import { usePaneActions } from './pane-actions'
+import { PaneScopeContext, usePaneLayout, usePanes, type PaneScope } from './panes-host'
+import './panes.css'
+
+// The sheet as a workspace: the visible panes in their arrangement, with dividers. Each pane's
+// screen is rendered once, into a DOM node of its own that is moved between places (a slot of the
+// arrangement, or a hidden parking spot), so changing the arrangement, maximizing or hiding a pane
+// never remounts its screen: an editor keeps its focus, cursor and undo history.
+
+/** The title of what a pane shows, for its header, its region label and the pane switcher. */
+export function paneTitle(route: Route): string {
+  if (route.name === 'note' || route.name === 'file') {
+    const name = route.path.slice(route.path.lastIndexOf('/') + 1)
+    return route.name === 'note' ? name.replace(/\.md$/i, '') : name
+  }
+  if (route.name === 'trash') return strings.panes.trash
+  return routeLabel(route)
+}
+
+function isNotesRoute(route: Route): boolean {
+  return (
+    route.name === 'notes' ||
+    route.name === 'note' ||
+    route.name === 'trash' ||
+    route.name === 'file'
+  )
+}
+
+// ---- focus and scroll across moves ----------------------------------------------------------
+
+/** The element that last had the keyboard focus in each pane, to give it back. */
+const lastFocus = new WeakMap<HTMLElement, HTMLElement>()
+
+interface Kept {
+  focus: HTMLElement | null
+  scroll: [HTMLElement, number][]
+}
+
+/** What a move out of the document would lose: the focused element and scroll positions. */
+function keep(node: HTMLElement): Kept {
+  const active = document.activeElement
+  const focus = active instanceof HTMLElement && node.contains(active) ? active : null
+  const scroll: [HTMLElement, number][] = []
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT)
+  for (let element = walker.nextNode(); element !== null; element = walker.nextNode()) {
+    if (element instanceof HTMLElement && element.scrollTop > 0) {
+      scroll.push([element, element.scrollTop])
+    }
+  }
+  return { focus, scroll }
+}
+
+/** True while a moved pane gets its keyboard focus back: that is not the person choosing it. */
+let restoring = false
+
+function giveBack(kept: Kept | undefined): void {
+  if (kept === undefined) return
+  for (const [element, top] of kept.scroll) element.scrollTop = top
+  const active = document.activeElement
+  if (kept.focus !== null && (active === null || active === document.body)) {
+    restoring = true
+    try {
+      kept.focus.focus({ preventScroll: true })
+    } finally {
+      restoring = false
+    }
+  }
+}
+
+/** Puts the keyboard in a pane: where it was last, else its title, else the pane itself. */
+export function focusInto(id: string): void {
+  requestAnimationFrame(() => {
+    const pane = document.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(id)}"]`)
+    if (pane === null || pane.contains(document.activeElement)) return
+    const last = lastFocus.get(pane)
+    const target =
+      last !== undefined && last.isConnected && pane.contains(last)
+        ? last
+        : pane.querySelector<HTMLElement>('h1[tabindex]')
+    ;(target ?? pane).focus({ preventScroll: true })
+  })
+}
+
+const kept = new WeakMap<HTMLElement, Kept>()
+
+/** A place in the arrangement that holds a pane's node while the pane is shown there. */
+function PaneSlot({
+  node,
+  parking,
+}: {
+  node: HTMLElement
+  parking: RefObject<HTMLElement | null>
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const slot = ref.current
+    if (slot === null) return
+    const park = parking.current
+    slot.appendChild(node)
+    giveBack(kept.get(node))
+    kept.delete(node)
+    return () => {
+      if (node.parentElement !== slot) return
+      kept.set(node, keep(node))
+      park?.appendChild(node)
+    }
+  }, [node, parking])
+  return <div ref={ref} className="app-pane-slot" />
+}
+
+// ---- the arrangement ------------------------------------------------------------------------
+
+// The dividers' library is loaded the first time there are two panes (or with the notes area,
+// which uses it too), not with the first screen.
+const Split = lazy(() => import('./Split'))
+
+function Arrangement({ visible, slot }: { visible: Pane[]; slot: (pane: Pane) => ReactNode }) {
+  const [p0, p1, p2, p3] = visible
+  if (p0 === undefined) return null
+  switch (arrangement(visible.length)) {
+    case 'one':
+      return slot(p0)
+    case 'two':
+      if (p1 === undefined) return null
+      return <Split groupKey="2" orientation="horizontal" first={slot(p0)} second={slot(p1)} />
+    case 'three':
+      if (p1 === undefined || p2 === undefined) return null
+      return (
+        <Split
+          groupKey="3"
+          orientation="horizontal"
+          first={slot(p0)}
+          second={
+            <Split groupKey="3/right" orientation="vertical" first={slot(p1)} second={slot(p2)} />
+          }
+        />
+      )
+    case 'four':
+      if (p1 === undefined || p2 === undefined || p3 === undefined) return null
+      return (
+        <Split
+          groupKey="4"
+          orientation="horizontal"
+          first={
+            <Split groupKey="4/left" orientation="vertical" first={slot(p0)} second={slot(p2)} />
+          }
+          second={
+            <Split groupKey="4/right" orientation="vertical" first={slot(p1)} second={slot(p3)} />
+          }
+        />
+      )
+  }
+}
+
+// ---- one pane -------------------------------------------------------------------------------
+
+/** Which screen a route shows: Tarefas' views are one screen (switching keeps it mounted). */
+function screenOf(route: Route): string {
+  return routeHref(route.name === 'tasks' ? { name: 'tasks', view: null } : route)
+}
+
+interface PaneViewProps {
+  pane: Pane
+  index: number
+  count: number
+  focused: boolean
+  maximized: boolean
+  canMaximize: boolean
+  apple: boolean
+}
+
+function PaneChrome({
+  pane,
+  maximized,
+  canMaximize,
+}: Pick<PaneViewProps, 'pane' | 'maximized' | 'canMaximize'>) {
+  const actions = usePaneActions()
+  return (
+    <span className="app-pane-actions">
+      {canMaximize ? (
+        <IconButton
+          label={maximized ? strings.panes.restore : strings.panes.maximize}
+          icon={maximized ? <Minimize2 /> : <Maximize2 />}
+          onClick={() => {
+            actions.toggleMaximize(pane.id)
+          }}
+        />
+      ) : null}
+      <IconButton
+        label={strings.panes.close}
+        icon={<X />}
+        onClick={() => {
+          void actions.close(pane.id)
+        }}
+      />
+    </span>
+  )
+}
+
+function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }: PaneViewProps) {
+  const panes = usePanes()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const href = screenOf(pane.route)
+  const previous = useRef(href)
+  const positions = useRef(new Map<string, number>())
+  const isFocused = useRef(focused)
+  useLayoutEffect(() => {
+    isFocused.current = focused
+  }, [focused])
+  const split = count > 1
+  const title = paneTitle(pane.route)
+
+  // A new screen in this pane starts at its last scroll position; in the focused pane, the
+  // keyboard goes to its title.
+  useLayoutEffect(() => {
+    if (previous.current === href) return
+    previous.current = href
+    const element = scroller.current
+    if (element !== null) element.scrollTop = positions.current.get(href) ?? 0
+    if (isFocused.current) heading.current?.focus({ preventScroll: true })
+  }, [href])
+
+  const id = pane.id
+  const scope = useMemo<PaneScope>(
+    () => ({
+      id,
+      navigate: (route, options) => {
+        panes.navigateIn(id, route, options)
+      },
+    }),
+    [id, panes],
+  )
+  const take = () => {
+    if (!isFocused.current && !restoring) panes.focus(id)
+  }
+  const chrome = split ? (
+    <PaneChrome pane={pane} maximized={maximized} canMaximize={canMaximize} />
+  ) : null
+
+  return (
+    <section
+      className="app-pane"
+      data-pane-id={id}
+      data-focused={split && focused ? '' : undefined}
+      tabIndex={-1}
+      {...(split
+        ? { role: 'region', 'aria-label': strings.panes.region(index + 1, count, title) }
+        : {})}
+      onPointerDownCapture={take}
+      onDragEnterCapture={take}
+      onFocusCapture={(event) => {
+        if (event.target instanceof HTMLElement) lastFocus.set(event.currentTarget, event.target)
+        take()
+      }}
+    >
+      {split && !isNotesRoute(pane.route) ? (
+        <div className="app-pane-head">
+          <p className="app-pane-title">{title}</p>
+          {chrome}
+        </div>
+      ) : null}
+      <div
+        ref={scroller}
+        className="app-pane-scroll"
+        onScroll={(event) => {
+          positions.current.set(href, event.currentTarget.scrollTop)
+        }}
+      >
+        <ErrorBoundary key={href}>
+          <PaneScopeContext value={scope}>
+            <RouteView
+              route={pane.route}
+              headingRef={heading}
+              apple={apple}
+              paneChrome={isNotesRoute(pane.route) ? chrome : null}
+            />
+          </PaneScopeContext>
+        </ErrorBoundary>
+      </div>
+    </section>
+  )
+}
+
+// ---- the workspace --------------------------------------------------------------------------
+
+/** The panes in the sheet. With one pane the sheet looks and behaves as a single screen. */
+export function Workspace({ apple }: { apple: boolean }) {
+  const { capacity } = usePanes()
+  const layout = usePaneLayout()
+  const parking = useRef<HTMLDivElement>(null)
+  const [nodes] = useState(() => new Map<string, HTMLElement>())
+  const nodeOf = useCallback(
+    (id: string) => {
+      let node = nodes.get(id)
+      if (node === undefined) {
+        node = document.createElement('div')
+        node.className = 'app-pane-root'
+        nodes.set(id, node)
+      }
+      return node
+    },
+    [nodes],
+  )
+  // Nodes of closed panes are forgotten (their screens unmount with the portal).
+  for (const id of [...nodes.keys()]) {
+    if (!layout.panes.some((pane) => pane.id === id)) nodes.delete(id)
+  }
+
+  const visible = visiblePanes(layout, capacity)
+  const count = layout.panes.length
+  return (
+    <div className="app-workspace" data-arrangement={arrangement(visible.length)}>
+      <Suspense fallback={null}>
+        <Arrangement
+          visible={visible}
+          slot={(pane) => <PaneSlot key={pane.id} node={nodeOf(pane.id)} parking={parking} />}
+        />
+      </Suspense>
+      <div ref={parking} className="app-workspace-parking" hidden />
+      {layout.panes.map((pane, index) =>
+        createPortal(
+          <PaneView
+            pane={pane}
+            index={index}
+            count={count}
+            focused={pane.id === layout.focused}
+            maximized={layout.maximized === pane.id}
+            canMaximize={capacity > 1}
+            apple={apple}
+          />,
+          nodeOf(pane.id),
+          pane.id,
+        ),
+      )}
+    </div>
+  )
+}
+
+/** On a phone, one pane shows at a time: this menu in the top bar goes to the others. */
+export function PaneSwitcher() {
+  const panes = usePanes()
+  const layout = usePaneLayout()
+  const actions = usePaneActions()
+  if (layout.panes.length < 2) return null
+  const at = layout.panes.findIndex((pane) => pane.id === layout.focused)
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <button
+          type="button"
+          className="app-pane-switcher"
+          aria-label={strings.panes.switcher(at + 1, layout.panes.length)}
+        >
+          <Columns2 aria-hidden="true" />
+          <span className="ui-num">{`${String(at + 1)}/${String(layout.panes.length)}`}</span>
+        </button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        {layout.panes.map((pane, index) => (
+          <MenuItem
+            key={pane.id}
+            icon={
+              pane.id === layout.focused ? (
+                <Check aria-hidden="true" />
+              ) : (
+                <span className="app-pane-switcher-gap" aria-hidden="true" />
+              )
+            }
+            onSelect={() => {
+              panes.store.update((current) => focusPane(current, pane.id))
+              focusInto(pane.id)
+            }}
+          >
+            {strings.panes.switcherItem(
+              index + 1,
+              paneTitle(pane.route),
+              pane.id === layout.focused,
+            )}
+          </MenuItem>
+        ))}
+        <MenuSeparator />
+        <MenuItem
+          icon={<X aria-hidden="true" />}
+          onSelect={() => {
+            void actions.close(layout.focused)
+          }}
+        >
+          {strings.panes.close}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  )
+}
