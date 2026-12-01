@@ -9,6 +9,7 @@ import {
   focusPane,
   openBeside,
   paneById,
+  sameRoute,
   setRoute,
   toggleMaximize,
   type PaneLayout,
@@ -49,12 +50,10 @@ export function usePaneActions(): PaneActions {
     }
     return {
       async openBeside(route) {
-        if (route.name === 'drawing') {
-          // One editor per drawing: a pane that shows it already takes the focus instead.
+        if (route.name === 'drawing' || route.name === 'problem') {
+          // One editor per drawing or problem: a pane that shows it already takes the focus.
           const layout = store.getSnapshot()
-          const shown = layout.panes.find(
-            (pane) => pane.route.name === 'drawing' && pane.route.path === route.path,
-          )
+          const shown = layout.panes.find((pane) => sameRoute(pane.route, route))
           if (shown !== undefined) {
             if (shown.id !== layout.focused) update((current) => focusPane(current, shown.id))
             return

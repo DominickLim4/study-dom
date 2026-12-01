@@ -33,6 +33,7 @@
     "dev/screens/notes-seed.ts",
     "dev/screens/tasks-seed.ts",
     "dev/screens/drawings-seed.ts",
+    "dev/screens/problems-seed.ts",
     "e2e/harness/main.ts",
     "e2e/harness/harness-api.ts"
   ]

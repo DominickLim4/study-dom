@@ -1,0 +1,263 @@
+import type { Difficulty, ProblemIssue, ProblemStatus, SolutionLang } from '@/vault'
+import type { SaveErrorCode } from './buffer/file-buffer'
+
+const plural = (count: number, one: string, many: string) =>
+  `${count === 0 ? 'nenhum' : String(count)} ${count === 1 ? one : many}`
+
+export const problemsStrings = {
+  title: 'Problemas',
+  newProblem: 'Novo problema',
+  count: (shown: number, total: number) =>
+    shown === total
+      ? plural(total, 'problema', 'problemas')
+      : `${String(shown)} de ${plural(total, 'problema', 'problemas')}`,
+
+  empty:
+    'Um problema aqui é o seu enunciado, com o link da fonte, os casos de teste e as soluções que rodam no navegador.',
+  filteredEmpty: 'Nenhum problema com esses filtros.',
+  clearFilters: 'Limpar filtros',
+  loading: 'Lendo os problemas…',
+  building: (indexed: number, total: number) =>
+    `Lendo o vault: ${String(indexed)} de ${String(total)} arquivos. Os problemas aparecem em seguida.`,
+  loadError: 'Não foi possível ler os problemas.',
+  retry: 'Tentar de novo',
+
+  filters: {
+    label: 'Filtros',
+    topic: 'Tópico',
+    pattern: 'Padrão',
+    difficulty: 'Dificuldade',
+    status: 'Situação',
+    anyTopic: 'Todos os tópicos',
+    anyPattern: 'Todos os padrões',
+    anyDifficulty: 'Toda dificuldade',
+    anyStatus: 'Toda situação',
+    noDifficulty: 'Sem dificuldade',
+  },
+
+  difficulty: {
+    easy: 'Fácil',
+    medium: 'Médio',
+    hard: 'Difícil',
+  } satisfies Record<Difficulty, string>,
+
+  status: {
+    untried: 'Não tentado',
+    attempted: 'Tentado',
+    solved: 'Resolvido',
+  } satisfies Record<ProblemStatus, string>,
+
+  attempts: (count: number) => plural(count, 'tentativa', 'tentativas'),
+  lastAttempt: (when: string) => `última em ${when}`,
+  best: (passed: number, total: number) => `melhor ${String(passed)}/${String(total)}`,
+  issueMark: 'Com problema no arquivo',
+  issue: (issue: ProblemIssue) => {
+    switch (issue.field) {
+      case 'file':
+        return 'problem.md não é texto UTF-8'
+      case 'frontmatter':
+        return 'o frontmatter não pode ser lido'
+      case 'type':
+        return 'falta "type: problem" no frontmatter'
+      case 'id':
+        return 'sem id no frontmatter: tentativas não podem ser registradas'
+      case 'title':
+        return 'o título não é texto'
+      case 'difficulty':
+        return 'a dificuldade não é easy, medium ou hard'
+      case 'topics':
+        return 'há tópicos que não são texto curto'
+      case 'patterns':
+        return 'há padrões que não são texto curto'
+      case 'source':
+        return 'a fonte não é um link http(s)'
+    }
+  },
+
+  create: {
+    title: 'Novo problema',
+    description:
+      'O enunciado fica numa nota, escrito por você. De plataformas como o LeetCode, guarde o seu resumo e o link, não uma cópia.',
+    name: 'Título',
+    namePlaceholder: 'Two Sum',
+    nameMissing: 'Dê um título com letras ou números.',
+    difficulty: 'Dificuldade',
+    noDifficulty: 'Sem dificuldade',
+    topics: 'Tópicos',
+    patterns: 'Padrões',
+    labelsHint: 'Separados por vírgula',
+    topicsPlaceholder: 'arrays, hash',
+    patternsPlaceholder: 'dois ponteiros',
+    source: 'Fonte',
+    sourcePlaceholder: 'https://…',
+    sourceInvalid: 'Use um link que comece com http:// ou https://.',
+    entry: 'Função dos casos',
+    entryHint: (entry: string) => `Os casos chamam ${entry}(…)`,
+    entryInvalid: 'Use letras sem acento, números e _, começando por letra; nada reservado.',
+    submit: 'Criar problema',
+    cancel: 'Cancelar',
+    failed: 'Não foi possível criar o problema.',
+    created: (title: string) => `Problema “${title}” criado.`,
+  },
+
+  lang: {
+    js: 'JavaScript',
+    ts: 'TypeScript',
+    py: 'Python',
+  } satisfies Record<SolutionLang, string>,
+
+  workspace: {
+    loading: 'Abrindo o problema…',
+    loadingEditor: 'Carregando o editor…',
+    notFound: 'Este problema não existe mais no vault.',
+    readFailed: 'Não foi possível ler o problema.',
+    retry: 'Tentar de novo',
+    elsewhere: 'Este problema está aberto em outro painel.',
+    showElsewhere: 'Ir para lá',
+    statement: 'Enunciado',
+    statementBeside: 'Abrir o enunciado ao lado',
+    statementHere: 'Abrir o enunciado',
+    source: 'Fonte',
+    areas: 'Áreas do problema',
+    resize: 'Redimensionar áreas',
+    tabs: { code: 'Código', cases: 'Casos', output: 'Resultado' },
+    noId: 'Sem id no problem.md: esta tentativa não pode ser registrada.',
+  },
+
+  solution: {
+    choose: 'Arquivo de solução',
+    new: 'Nova solução',
+    newIn: (lang: string) => `Nova solução em ${lang}`,
+    none: 'Ainda não há solução. Escolha a linguagem para começar:',
+    createFailed: 'Não foi possível criar a solução.',
+    created: (name: string) => `Solução ${name} criada.`,
+    editor: (name: string) => `Código de ${name}`,
+  },
+
+  save: {
+    saved: 'Salvo',
+    savedAt: (time: string) => `Salvo às ${time}`,
+    dirty: 'Alterações a salvar',
+    saving: 'Salvando…',
+    conflict: 'Mudou fora daqui',
+    missing: 'Arquivo sumiu',
+    error: 'Não foi possível salvar',
+    errorDetail: (code: SaveErrorCode) =>
+      code === 'quota'
+        ? 'Sem espaço no armazenamento do navegador. O texto continua aqui.'
+        : 'O armazenamento recusou a gravação. O texto continua aqui; a próxima edição tenta de novo.',
+    draftFailed: 'Sem cópia no dispositivo: feche esta aba só depois de salvar.',
+    draftTooLarge: 'Grande demais para a cópia no dispositivo: depende da gravação ao sair.',
+  },
+
+  conflict: {
+    solutionTitle: (name: string) => `${name} mudou fora daqui`,
+    testsTitle: 'Os casos (tests.json) mudaram fora daqui',
+    body: 'O arquivo foi alterado em outro lugar enquanto você editava. Nada foi sobrescrito; escolha o que fica.',
+    keepMine: 'Ficar com a minha',
+    takeTheirs: 'Ficar com a outra',
+    keepBoth: 'Manter as duas',
+    takeTheirsTitle: 'Descartar as suas alterações?',
+    takeTheirsBody:
+      'O texto deste painel volta a ser o do arquivo. As alterações não salvas se perdem.',
+    keptBoth: (name: string) => `Sua versão foi guardada em ${name}.`,
+    failed: 'Não foi possível concluir. Nada mudou; tente de novo.',
+    missingSolution: (name: string) => `${name} não existe mais no vault`,
+    missingTests: 'O tests.json não existe mais no vault',
+    missingBody: 'O arquivo foi apagado ou movido. O seu texto continua aqui.',
+    missingClean: 'O arquivo foi apagado ou movido.',
+    saveCopy: 'Salvar uma cópia',
+    discard: 'Descartar',
+  },
+
+  cases: {
+    title: 'Casos',
+    count: (count: number) => plural(count, 'caso', 'casos'),
+    calls: 'chamam',
+    entry: (entry: string) => `${entry}(…)`,
+    add: 'Adicionar caso',
+    none: 'Nenhum caso ainda. Cada caso chama a função com os argumentos e compara o retorno com o esperado.',
+    name: 'Nome',
+    namePlaceholder: 'opcional',
+    args: 'Argumentos (lista JSON)',
+    argsPlaceholder: '[[2, 7, 11, 15], 9]',
+    expected: 'Esperado (JSON)',
+    expectedPlaceholder: '[0, 1]',
+    save: 'Salvar caso',
+    cancel: 'Cancelar',
+    edit: (name: string) => `Editar ${name}`,
+    remove: (name: string) => `Remover ${name}`,
+    removeShort: 'Remover',
+    removed: (name: string) => `${name} removido.`,
+    undo: 'Desfazer',
+    unnamed: (index: number) => `Caso ${String(index)}`,
+    arrow: '→',
+    invalidTitle: 'O tests.json não pode ser usado',
+    invalidBody:
+      'Os casos ficam só para leitura até o arquivo ser corrigido. Nada aqui grava por cima dele.',
+    missing: 'Este problema não tem tests.json.',
+    createTests: 'Criar o arquivo de casos',
+    createFailed: 'Não foi possível criar o tests.json.',
+    status: (state: string) => `Casos: ${state}`,
+  },
+
+  run: {
+    run: 'Executar',
+    runLabel: 'Executar testes',
+    stop: 'Parar',
+    needCases: 'Adicione um caso para executar.',
+    needTests: 'Corrija o tests.json para executar.',
+    idle: 'Execute para ver o resultado de cada caso aqui.',
+    running: 'Executando…',
+    loadingPython: 'Carregando o Python pela primeira vez…',
+    loadingPythonBytes: (loaded: string, total: string | null) =>
+      total === null
+        ? `Carregando o Python: ${loaded} baixados…`
+        : `Carregando o Python: ${loaded} de ${total}…`,
+    startingPython: 'Iniciando o Python…',
+    summary: (passed: number, total: number) =>
+      `${String(passed)} de ${String(total)} ${total === 1 ? 'caso passou' : 'casos passaram'}`,
+    allPassed: (total: number) =>
+      total === 1 ? 'O caso passou.' : `Todos os ${String(total)} casos passaram.`,
+    syntaxError: 'Erro de sintaxe',
+    entryNotFound: (entry: string) => `A função ${entry} não foi encontrada no arquivo.`,
+    timeout: (seconds: number) =>
+      `Tempo esgotado: a execução passou de ${String(seconds)} s e foi interrompida.`,
+    cancelled: 'Execução interrompida.',
+    crashed: 'O executor falhou. O app continua utilizável; tente de novo.',
+    stale: 'Resultado de uma versão anterior do código.',
+    caseStatus: {
+      passed: 'passou',
+      failed: 'falhou',
+      error: 'erro',
+      'not-run': 'não rodou',
+    },
+    expected: 'Esperado',
+    returned: 'Retornado',
+    line: (line: number) => `linha ${String(line)}`,
+    output: 'Saída do console',
+    truncated: '(saída cortada)',
+    duration: (ms: string) => `${ms} ms`,
+    underOneMs: '< 1 ms',
+    durationTotal: (ms: string) => `em ${ms} ms`,
+  },
+
+  attempt: {
+    stopwatch: 'Tempo da tentativa',
+    pause: 'Pausar o cronômetro',
+    resume: 'Retomar o cronômetro',
+    conclude: 'Concluir tentativa',
+    concludeShort: 'Concluir',
+    needRun: 'Execute os testes antes de concluir.',
+    dialogTitle: 'Concluir tentativa',
+    summary: (passed: number, total: number, time: string) =>
+      `${String(passed)} de ${String(total)} casos passaram · ${time}`,
+    rating: 'Como foi?',
+    ratings: { none: 'Sem nota', easy: 'Fácil', ok: 'Ok', hard: 'Difícil' },
+    confirm: 'Registrar tentativa',
+    cancel: 'Cancelar',
+    written: 'Tentativa registrada.',
+    queued: 'Tentativa guardada no dispositivo; vai para o vault assim que der.',
+    failed: 'Não foi possível guardar a tentativa. Ela continua aqui; tente de novo.',
+  },
+}

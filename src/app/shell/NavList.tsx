@@ -1,4 +1,4 @@
-import { House, ListChecks, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
+import { Braces, House, ListChecks, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 import { routeHref, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
@@ -16,6 +16,12 @@ const destinations = [
     label: strings.nav.notes,
     icon: NotebookPen,
     route: { name: 'notes', resume: true },
+  },
+  {
+    name: 'problems',
+    label: strings.nav.problems,
+    icon: Braces,
+    route: { name: 'problems' },
   },
   {
     name: 'settings',
@@ -38,7 +44,7 @@ export interface NavListProps {
   between?: ReactNode
 }
 
-/** Início, Tarefas and Notas at the top, Configurações with the utilities at the bottom. */
+/** Início, Tarefas, Notas and Problemas at the top, Configurações with the utilities at the bottom. */
 export function NavList({ current, onNavigate, between }: NavListProps) {
   const list = (group: readonly (typeof destinations)[number][]) => (
     <ul className="app-nav-list">
@@ -59,15 +65,16 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
   )
   return (
     <div className="app-nav-groups">
-      {list(destinations.slice(0, 3))}
+      {list(destinations.slice(0, 4))}
       {between}
-      {list(destinations.slice(3))}
+      {list(destinations.slice(4))}
     </div>
   )
 }
 
 /** The sidebar destination a route belongs to. */
 function areaOf(route: Route): Route['name'] {
+  if (route.name === 'problem') return 'problems'
   return route.name === 'note' ||
     route.name === 'trash' ||
     route.name === 'file' ||
@@ -84,6 +91,8 @@ export function routeLabel(route: Route): string {
       return strings.nav.notes
     case 'tasks':
       return strings.nav.tasks
+    case 'problems':
+      return strings.nav.problems
     default:
       return strings.nav.settings
   }

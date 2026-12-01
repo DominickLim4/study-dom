@@ -21,6 +21,10 @@ export type Route =
   | { name: 'drawing'; path: VaultPath }
   /** Tarefas; without a view, the one used last on this device. */
   | { name: 'tasks'; view: TaskViewName | null }
+  /** Problemas: the list of problems. */
+  | { name: 'problems' }
+  /** A problem's workspace; `dir` is 'problems/<folder>'. */
+  | { name: 'problem'; dir: VaultPath }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
@@ -29,6 +33,8 @@ const TRASH_QUERY = '?lixeira'
 const FILES_PATH = '/arquivos'
 const DRAWINGS_PATH = '/desenhos'
 const TASKS_PATH = '/tasks'
+const PROBLEMS_PATH = '/problems'
+const PROBLEMS_DIR = 'problems'
 
 function isSection(value: string): value is SettingsSection {
   return (SETTINGS_SECTIONS as readonly string[]).includes(value)
@@ -69,6 +75,18 @@ export function routeForFile(path: VaultPath): Route {
   return { name: 'file', path }
 }
 
+/** 'problems/<folder>' from one encoded segment; null unless it is one valid folder name. */
+function problemDir(encoded: string): VaultPath | null {
+  const name = decode(encoded)
+  if (name === null || name === '' || name.includes('/')) return null
+  try {
+    const dir = normalizePath(`${PROBLEMS_DIR}/${name}`)
+    return dir.split('/').length === 2 ? dir : null
+  } catch {
+    return null
+  }
+}
+
 function encodePath(path: VaultPath): string {
   return path.split('/').map(encodeURIComponent).join('/')
 }
@@ -87,6 +105,11 @@ export function parseHash(hash: string): Route {
     const path = filePath(raw.slice(DRAWINGS_PATH.length + 1))
     if (path === null) return { name: 'notes', resume: true }
     return routeForFile(path)
+  }
+  if (raw === PROBLEMS_PATH || raw === `${PROBLEMS_PATH}/`) return { name: 'problems' }
+  if (raw.startsWith(`${PROBLEMS_PATH}/`)) {
+    const dir = problemDir(raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
+    return dir === null ? { name: 'problems' } : { name: 'problem', dir }
   }
   if (raw === NOTES_PATH || raw === `${NOTES_PATH}/`) return { name: 'notes', resume: true }
   if (raw.startsWith(`${NOTES_PATH}/`)) {
@@ -125,6 +148,10 @@ export function routeHref(route: Route): string {
       return `#${DRAWINGS_PATH}/${encodePath(route.path)}`
     case 'tasks':
       return route.view === null ? `#${TASKS_PATH}` : `#${TASKS_PATH}/${route.view}`
+    case 'problems':
+      return `#${PROBLEMS_PATH}`
+    case 'problem':
+      return `#${PROBLEMS_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
   }
 }
 

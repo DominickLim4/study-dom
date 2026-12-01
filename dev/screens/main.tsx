@@ -7,6 +7,7 @@
 //   tasks-error
 //   panes-2 | panes-3 | panes-4 | panes-max (side by side; panes-max has one maximized)
 //   drawing | drawing-note (a note embedding it, beside it) | drawing-conflict
+//   problems (the list) | problem (Two Sum's workspace; its statement opens beside it when wide)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
@@ -19,6 +20,7 @@ import { syntheticVault } from '@/vault/testing/synthetic-vault'
 import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from './notes-seed'
 import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
 import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawings-seed'
+import { TWO_SUM_DIR, seedProblems } from './problems-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -97,6 +99,8 @@ const routes: Record<string, string> = {
   'tasks-error': '#/tasks/hoje',
   drawing: `#/desenhos/${encode(BFS_DRAWING)}`,
   'drawing-conflict': `#/desenhos/${encode(BFS_DRAWING)}`,
+  problems: '#/problems',
+  problem: `#/problems/${encodeURIComponent(TWO_SUM_DIR.slice('problems/'.length))}`,
 }
 
 /** Panes as the device would remember them: each pane's route, and the notes' tab groups. */
@@ -197,6 +201,7 @@ if (state !== 'first-run') {
   if (state.startsWith('drawing')) await seedDrawings(fs)
   if (state === 'drawing' || state === 'drawing-conflict') await seedNotes(fs)
   if (state === 'drawing-conflict') await leaveDrawingDraft(device, vaultId, fs)
+  if (state === 'problems' || state === 'problem') await seedProblems(fs)
   if (state === 'tasks-indexing') {
     await seedTasks(fs)
     indexFs = (base) => slowReads(base, 1)

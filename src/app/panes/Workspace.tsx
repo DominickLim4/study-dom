@@ -35,6 +35,7 @@ export function paneTitle(route: Route): string {
     return route.name === 'drawing' ? name.replace(/\.excalidraw$/i, '') : name
   }
   if (route.name === 'trash') return strings.panes.trash
+  if (route.name === 'problem') return route.dir.slice(route.dir.lastIndexOf('/') + 1)
   return routeLabel(route)
 }
 
@@ -45,7 +46,8 @@ function ownsHeader(route: Route): boolean {
     route.name === 'note' ||
     route.name === 'trash' ||
     route.name === 'file' ||
-    route.name === 'drawing'
+    route.name === 'drawing' ||
+    route.name === 'problem'
   )
 }
 

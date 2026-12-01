@@ -6,6 +6,7 @@ export const strings = {
     home: 'Início',
     tasks: 'Tarefas',
     notes: 'Notas',
+    problems: 'Problemas',
     settings: 'Configurações',
   },
 
@@ -50,6 +51,7 @@ export const strings = {
       notes: 'Notas',
       tasks: 'Tarefas',
       panes: 'Painéis',
+      problems: 'Problemas',
     },
     panes: {
       new: 'Novo painel',
@@ -93,6 +95,23 @@ export const strings = {
     toggleBacklinks: 'Mostrar/ocultar backlinks',
     openTrash: 'Abrir lixeira',
     rebuildIndex: 'Reconstruir índice',
+    goProblems: 'Ir para Problemas',
+    newProblem: 'Novo problema',
+    runTests: 'Executar testes',
+    concludeAttempt: 'Concluir tentativa',
+  },
+
+  problems: {
+    loading: 'Carregando os problemas…',
+    loadFailed: 'Não foi possível carregar os problemas.',
+    created: (title: string) => `Problema “${title}” criado.`,
+    recovered: (name: string) => `Alterações recuperadas e salvas em ${name}.`,
+    recoveryNeedsYou: (name: string) =>
+      `${name} tem alterações recuperadas que precisam da sua escolha: abra o problema.`,
+    outboxWritten: (count: number) =>
+      count === 1
+        ? 'Uma tentativa guardada no dispositivo foi gravada no vault.'
+        : `${String(count)} tentativas guardadas no dispositivo foram gravadas no vault.`,
   },
 
   drawings: {

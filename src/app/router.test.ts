@@ -105,11 +105,24 @@ describe('hash routes', () => {
       { name: 'file', path: 'attachments/diagrama de camadas.png' },
       { name: 'file', path: 'anexos/Árvore.PDF' },
       { name: 'drawing', path: 'drawings/Busca em largura.excalidraw' },
+      { name: 'problems' },
+      { name: 'problem', dir: 'problems/Two Sum' },
+      { name: 'problem', dir: 'problems/Árvore & grafo (2)' },
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')
     expect(routeHref({ name: 'note', path: 'notes/Árvore AVL.md' })).toBe(
       '#/notes/notes/%C3%81rvore%20AVL.md',
     )
+  })
+
+  it('reads problem routes, falling back to the list', () => {
+    expect(parseHash('#/problems')).toEqual({ name: 'problems' })
+    expect(parseHash('#/problems/')).toEqual({ name: 'problems' })
+    expect(parseHash('#/problems/Two%20Sum')).toEqual({ name: 'problem', dir: 'problems/Two Sum' })
+    expect(parseHash('#/problems/a%2Fb')).toEqual({ name: 'problems' })
+    expect(parseHash('#/problems/..')).toEqual({ name: 'problems' })
+    expect(parseHash('#/problems/%E0%A4%A')).toEqual({ name: 'problems' })
+    expect(routeHref({ name: 'problem', dir: 'problems/Two Sum' })).toBe('#/problems/Two%20Sum')
   })
 })
