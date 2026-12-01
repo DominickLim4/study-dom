@@ -311,7 +311,9 @@ export function extractEntry(
     if (total > maxBytes) {
       throw new ZipFormatError('too-large', `"${entry.path}" expands beyond the limit`)
     }
-    crc = crc32(chunk, crc)
+    // Past its declared size the entry is refused whatever its checksum (too large, or not the
+    // size it says), so a lying header costs no checksum work: half the time of a bomb.
+    if (total <= entry.size) crc = crc32(chunk, crc)
     onChunk?.(chunk)
   }
 

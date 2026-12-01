@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { expectLinear } from '@/vault/testing/scaling'
 import { CONTEXT_MAX_LENGTH, analyzeBody, isValidTag } from './markdown'
 
 const lines = (...parts: string[]) => parts.join('\n')
@@ -222,32 +223,29 @@ describe('analyzeBody: links', () => {
 
 describe('analyzeBody: hostile input', () => {
   // A note is untrusted (it may come from an import). However it is written, analyzing it must
-  // take time proportional to its size, never quadratic.
-  const ticks = Array.from({ length: 400 }, (_, i) => '`'.repeat(i + 1) + 'x'.repeat(1000)).join('')
-  const cases: Record<string, string> = {
-    'opening brackets': '['.repeat(300_000),
-    'unclosed wikilinks': '[[a '.repeat(100_000),
-    'footnote openers': '[^'.repeat(150_000),
-    'links without a destination': '[a]('.repeat(75_000),
-    'angle brackets': '<'.repeat(300_000),
-    'hash marks': '# '.repeat(150_000),
-    tags: ' #a'.repeat(100_000),
-    'code spans that never close': ticks,
-    'many links in one sentence': Array.from(
-      { length: 20_000 },
-      (_, i) => `palavra [[N${String(i)}]] `,
-    ).join(''),
+  // take time proportional to its size, never quadratic: checked by how the time grows from one
+  // input to one eight times larger. The quadratic versions of these took 20 to 90 seconds.
+  const cases: Record<string, (scale: number) => string> = {
+    'opening brackets': (scale) => '['.repeat(10_000 * scale),
+    'unclosed wikilinks': (scale) => '[[a '.repeat(2500 * scale),
+    'footnote openers': (scale) => '[^'.repeat(10_000 * scale),
+    'links without a destination': (scale) => '[a]('.repeat(4000 * scale),
+    'angle brackets': (scale) => '<'.repeat(10_000 * scale),
+    'hash marks': (scale) => '# '.repeat(20_000 * scale),
+    tags: (scale) => ' #a'.repeat(12_500 * scale),
+    'code spans that never close': (scale) =>
+      Array.from({ length: 12 * scale }, (_, i) => '`'.repeat(i + 1) + 'x'.repeat(4000)).join(''),
+    'code spans in one line': (scale) => '`a` '.repeat(12_500 * scale),
+    'many links in one sentence': (scale) =>
+      Array.from({ length: 2500 * scale }, (_, i) => `palavra [[N${String(i)}]] `).join(''),
   }
-  for (const [name, text] of Object.entries(cases)) {
+  for (const [name, build] of Object.entries(cases)) {
     it(`stays linear on ${name}`, () => {
-      const started = performance.now()
-      const analysis = analyzeBody(text)
-      // The quadratic versions of these took 20 to 90 seconds; linear ones take milliseconds
-      // (more under coverage instrumentation, hence the wide margin).
-      expect(performance.now() - started).toBeLessThan(5000)
-      for (const link of analysis.links) {
-        expect(link.context.length).toBeLessThanOrEqual(CONTEXT_MAX_LENGTH)
-      }
-    })
+      expectLinear(build, (text) => {
+        for (const link of analyzeBody(text).links) {
+          expect(link.context.length).toBeLessThanOrEqual(CONTEXT_MAX_LENGTH)
+        }
+      })
+    }, 30_000)
   }
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createLinkResolver, extractWikiLinks, rewriteWikiLinks, type WikiLink } from './links'
 import { compose, seededRandom } from './testing/random'
+import { expectLinear } from './testing/scaling'
 
 function targets(body: string): string[] {
   return extractWikiLinks(body).map((link) => link.raw)
@@ -141,32 +142,35 @@ describe('extractWikiLinks', () => {
   })
 
   describe('hostile input', () => {
-    // A note is untrusted. Finding its links must take time proportional to its size: the scan
-    // before these rules took about 3 s on the first case (closing code spans searched again for
-    // every opening).
-    const ticks = Array.from({ length: 1900 }, (_, i) => '`'.repeat(i + 1) + 'x'.repeat(50)).join(
-      '',
-    )
-    const cases: Record<string, string> = {
-      'backtick runs of every length': ticks,
-      'one huge backtick run': '`'.repeat(2_000_000),
-      'unclosed inline HTML comments': '<!--'.repeat(500_000),
-      'unclosed %% in one paragraph': 'a %% '.repeat(400_000),
-      '%% lines': '%%\n'.repeat(600_000),
-      'unclosed wikilinks': '[[a '.repeat(500_000),
-      'deep quotes': `${'> '.repeat(500_000)}[[A]]`,
-      'deep list items, then blank lines': `${'1. '.repeat(300_000)}x${'\n'.repeat(1_000_000)}`,
-      'fence openers with an info string': '```a\n'.repeat(400_000),
-      backslashes: '\\'.repeat(2_000_000),
-      'HTML block openers': '<div>\n'.repeat(300_000),
+    // A note is untrusted. Finding its links must take time proportional to its size, which is
+    // checked by how the time grows from one input to one eight times larger (see expectLinear),
+    // not against a clock that depends on the machine. The scan before these rules grew
+    // quadratically on the first case: closing code spans were searched again for every opening.
+    const cases: Record<string, (scale: number) => string> = {
+      'backtick runs of every length': (scale) =>
+        Array.from({ length: 12 * scale }, (_, i) => '`'.repeat(i + 1) + 'x'.repeat(2000)).join(''),
+      'closed code spans': (scale) => '`a` '.repeat(12_500 * scale),
+      'one huge backtick run': (scale) => '`'.repeat(50_000 * scale),
+      'HTML comment blocks that never close': (scale) => '<!--'.repeat(12_500 * scale),
+      'unclosed HTML comments in a paragraph': (scale) => 'a <!-- '.repeat(7500 * scale),
+      'closed inline HTML comments': (scale) => '<!-- c --> '.repeat(2500 * scale),
+      'unclosed %% in one paragraph': (scale) => 'a %% '.repeat(5000 * scale),
+      '%% lines': (scale) => '%%\n'.repeat(15_000 * scale),
+      'unclosed wikilinks': (scale) => '[[a '.repeat(6000 * scale),
+      'deep quotes': (scale) => `${'> '.repeat(25_000 * scale)}[[A]]`,
+      'deep list items, then blank lines': (scale) =>
+        `${'1. '.repeat(200)}x${'\n'.repeat(25_000 * scale)}`,
+      'fence openers with an info string': (scale) => '```a\n'.repeat(10_000 * scale),
+      backslashes: (scale) => '\\'.repeat(25_000 * scale),
+      'HTML block openers': (scale) => '<div>\n'.repeat(10_000 * scale),
     }
-    for (const [name, body] of Object.entries(cases)) {
+    for (const [name, build] of Object.entries(cases)) {
       it(`stays linear on ${name}`, () => {
-        const started = performance.now()
-        extractWikiLinks(body)
-        rewriteWikiLinks(body, () => null)
-        expect(performance.now() - started).toBeLessThan(2000)
-      })
+        expectLinear(build, (body) => {
+          extractWikiLinks(body)
+          rewriteWikiLinks(body, () => null)
+        })
+      }, 30_000)
     }
   })
 

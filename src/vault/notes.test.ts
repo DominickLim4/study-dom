@@ -322,6 +322,8 @@ describe('saveNoteBody', () => {
     expect(result).toMatchObject({ status: 'saved', stat: note.stat })
   })
 
+  // Most of its time is waiting: expectUntouched gives late change events 10 ms, 300 times. The
+  // default 5 s timeout is too close on a slower machine.
   it('for generated notes, writes nothing for the body read and keeps the frontmatter for any other', async () => {
     const random = seededRandom(2026)
     const frontmatters = [
@@ -350,7 +352,7 @@ describe('saveNoteBody', () => {
         frontmatter.endsWith('---') && expectedBody !== '' ? `${frontmatter}\n` : frontmatter,
       )
     }
-  })
+  }, 30_000)
 
   it('G2: the second of two tabs to save gets a conflict and the disk keeps the first text', async () => {
     const [tab1, tab2] = await twoTabs(createMemoryPlatform())

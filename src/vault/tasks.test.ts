@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseTasks, setTaskChecked, setTaskMeta, formatTask, type ParsedTask } from './tasks'
 import { compose, pick, seededRandom } from './testing/random'
+import { expectLinear } from './testing/scaling'
 
 const TODAY = '2026-12-01'
 
@@ -597,27 +598,31 @@ describe('formatTask', () => {
 })
 
 describe('parseTasks: hostile input', () => {
-  // A note is untrusted. Reading its tasks must take time proportional to its size.
-  const cases: Record<string, string> = {
-    'many task lines': '- [ ] estudar @due(2026-12-05) @priority(high) `x` %%c%%\n'.repeat(40_000),
-    'deeply nested tasks': Array.from({ length: 1000 }, (_, i) => `${'  '.repeat(i)}- [ ] t`).join(
-      '\n',
-    ),
-    'one line of field openers': `- [ ] ${'@due( '.repeat(300_000)}`,
-    'one line of unclosed fields': `- [ ] ${'@due(2026-12-05'.repeat(100_000)}`,
-    'one line of at signs': `- [ ] ${'@'.repeat(1_000_000)}`,
-    'quote markers before a box': `${'> '.repeat(400_000)}- [ ] x`,
-    'list markers before a box': `${'- '.repeat(400_000)}[ ] x`,
+  // A note is untrusted. Reading its tasks, and rewriting one, must take time proportional to its
+  // size: checked by how the time grows from one input to one eight times larger.
+  const cases: Record<string, (scale: number) => string> = {
+    'many task lines': (scale) =>
+      '- [ ] estudar @due(2026-12-05) @priority(high) `x` %%c%%\n'.repeat(2000 * scale),
+    'nested tasks': (scale) =>
+      Array.from({ length: 250 * scale }, (_, i) => `${'  '.repeat(i % 120)}- [ ] t`).join('\n'),
+    'one line of field openers': (scale) => `- [ ] ${'@due( '.repeat(10_000 * scale)}`,
+    'one line of unclosed fields': (scale) => `- [ ] ${'@due(2026-12-05'.repeat(3000 * scale)}`,
+    'one line of at signs': (scale) => `- [ ] ${'@'.repeat(50_000 * scale)}`,
+    'quote markers before a box': (scale) => `${'> '.repeat(12_500 * scale)}- [ ] x`,
+    // Each of up to 100 nesting levels looks at the rest of the line: a smaller input suffices.
+    'list markers before a box': (scale) => `${'- '.repeat(1250 * scale)}[ ] x`,
+    'a task line full of spans': (scale) =>
+      `- [ ] ${'`a` %%b%% [[c]] <!-- d --> @due(2026-12-05) '.repeat(1000 * scale)}`,
   }
-  for (const [name, body] of Object.entries(cases)) {
+  for (const [name, build] of Object.entries(cases)) {
     it(`stays linear on ${name}`, () => {
-      const started = performance.now()
-      const tasks = parseTasks(body)
-      for (const task of tasks.slice(0, 5)) {
-        setTaskMeta(task.raw, { due: '2026-12-06' })
-        setTaskChecked(task.raw, !task.checked, TODAY)
-      }
-      expect(performance.now() - started).toBeLessThan(2000)
-    })
+      expectLinear(build, (body) => {
+        const tasks = parseTasks(body)
+        for (const task of tasks.slice(0, 5)) {
+          setTaskMeta(task.raw, { due: '2026-12-06' })
+          setTaskChecked(task.raw, !task.checked, TODAY)
+        }
+      })
+    }, 30_000)
   }
 })

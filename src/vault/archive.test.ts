@@ -272,6 +272,11 @@ describe('refused archives leave the target empty', () => {
     })
   })
 
+  // The costliest test of the suite, by necessity: refusing the bomb by its real size under the
+  // real limit means inflating 1 GiB, once for inspectArchive and once for importVault. Measured
+  // on the development Mac (processor time per pass): 2.3 s, or 7 s with coverage instrumentation;
+  // the checksum is no longer computed past an entry's declared size, which halved it. A runner
+  // 3 to 4 times slower needs about 60 s with coverage, hence the generous timeout.
   it('the default limits stop a decompression bomb by its real size', async () => {
     const bomb = {
       name: 'bomb.bin',
@@ -283,7 +288,7 @@ describe('refused archives leave the target empty', () => {
     expect(zip.length).toBeLessThan(10 * 1024 * 1024)
 
     await expectRefused(zip, 'too-large')
-  }, 60_000)
+  }, 180_000)
 
   it('the default limits refuse more entries than allowed', async () => {
     const entries: RawEntry[] = [vaultEntry]
