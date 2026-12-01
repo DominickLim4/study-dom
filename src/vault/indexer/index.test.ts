@@ -596,6 +596,10 @@ const FRAGMENTS = [
   '> - [ ] citada\n',
   '%%\n- [ ] comentada\n%%\n',
   '1. [ ] numerada @due(amanhã)\n',
+  '```card\nid: c-1\nfront: Frente\nback: Verso\n```\n',
+  '```card\nid: c-2\nfront: Outra\nback: Verso\n```\n',
+  '```card\nid: c-3\nfront: Sem verso\n```\n',
+  '- ```card\n  id: c-2\n  front: a\n  back: b\n  ```\n',
 ]
 const FRONTMATTER = [
   '',
@@ -639,6 +643,21 @@ async function randomProblemOperation(fs: VaultFS, random: () => number): Promis
       () => '',
     )
     const total = Math.floor(random() * 3)
+    const review = {
+      type: 'review',
+      item: pick(random, ['c-1', 'c-2', 'c-3', ...PROBLEM_IDS]),
+      kind: pick(random, ['card', 'card', 'problem']),
+      rating: pick(random, [1, 2, 3, 4, 4, 9]),
+    }
+    const attempt = {
+      type: 'attempt',
+      problem: pick(random, PROBLEM_IDS),
+      solution: 'a.py',
+      lang: 'py',
+      passed: Math.floor(random() * (total + 1)),
+      total,
+      durationMs: 1,
+    }
     const event = {
       v: random() < 0.9 ? 1 : 2,
       id: pick(random, [
@@ -647,15 +666,9 @@ async function randomProblemOperation(fs: VaultFS, random: () => number): Promis
         '01JE5Z1AXRQ2N4V6B8D0F2H4M3',
         '01JE5Z1AXRQ2N4V6B8D0F2H4M4',
       ]),
-      at: `2026-12-0${String(1 + Math.floor(random() * 3))}T10:00:00.000Z`,
+      at: `2026-12-0${String(1 + Math.floor(random() * 3))}T1${String(Math.floor(random() * 3))}:00:00.000Z`,
       device: 'mac',
-      type: 'attempt',
-      problem: pick(random, PROBLEM_IDS),
-      solution: 'a.py',
-      lang: 'py',
-      passed: Math.floor(random() * (total + 1)),
-      total,
-      durationMs: 1,
+      ...(random() < 0.5 ? review : attempt),
     }
     const line = random() < 0.85 ? JSON.stringify(event) : '{"v":1,'
     await fs.write(path, `${before}${line}\n`)
@@ -716,6 +729,8 @@ async function randomOperation(fs: VaultFS, random: () => number): Promise<void>
 
 describe('index G4: incremental updates equal a fresh index (property)', () => {
   it('stays equal to a fresh index through random sequences of vault operations', async () => {
+    // The sequences must reach the review schedule, not only empty queues.
+    const reached = { scheduled: 0, fresh: 0, skipped: 0, broken: 0 }
     for (let seed = 1; seed <= 40; seed++) {
       const random = seededRandom(seed)
       const fs = createMemoryVaultFS()
@@ -734,6 +749,10 @@ describe('index G4: incremental updates equal a fresh index (property)', () => {
 
       const expected = await freshSnapshot(fs)
       expect(await fullSnapshot(index), `seed ${String(seed)}`).toEqual(expected)
+      reached.scheduled += expected.reviews.forecast.reduce((sum, day) => sum + day.due, 0)
+      reached.fresh += expected.reviews.fresh.length
+      reached.skipped += expected.reviews.skipped.length
+      reached.broken += expected.reviews.broken.length
       index.dispose()
 
       // And what it left in the cache gives the same answers after a reopen.
@@ -741,5 +760,9 @@ describe('index G4: incremental updates equal a fresh index (property)', () => {
       expect(await fullSnapshot(reopened), `seed ${String(seed)}, reopened`).toEqual(expected)
       reopened.dispose()
     }
+    expect(
+      Object.values(reached).every((count) => count > 0),
+      JSON.stringify(reached),
+    ).toBe(true)
   }, 60_000)
 })

@@ -1,7 +1,7 @@
-// The vault's modules that read YAML: activity blocks, course and lesson files, content packages.
-// Import this only from code the page loads on demand (a feature behind a lazy route, or a module
-// reached with import()) or from the index worker, so the YAML parser stays out of the first-load
-// bundle. Everything else is in '@/vault'.
+// The vault's modules that read YAML (activity blocks, course and lesson files, content packages)
+// or load the FSRS library (reviews). Import this only from code the page loads on demand (a
+// feature behind a lazy route, or a module reached with import()) or from the index worker, so
+// neither enters the first-load bundle. Everything else is in '@/vault'.
 
 export { activityKindOf, extractActivities, parseActivity, type ActivityBlock } from './activities'
 export {
@@ -26,3 +26,14 @@ export {
   type PackageNotice,
   type PackageProblem,
 } from './packages'
+export {
+  ATTEMPT_RATING_TO_REVIEW,
+  buildReviewQueue,
+  createReviewScheduler,
+  reduceReviews,
+  type QueueOptions,
+  type ReviewCatalog,
+  type ReviewLedger,
+  type ReviewScheduler,
+  type ReviewSources,
+} from './reviews'

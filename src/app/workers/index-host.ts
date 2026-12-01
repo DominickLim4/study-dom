@@ -54,6 +54,10 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
     case 'courses':
       argsSchemas.courses.parse(args)
       return index.courses()
+    case 'reviewQueue': {
+      const [now, timeZone] = argsSchemas.reviewQueue.parse(args)
+      return timeZone === undefined ? index.reviewQueue(now) : index.reviewQueue(now, timeZone)
+    }
   }
 }
 

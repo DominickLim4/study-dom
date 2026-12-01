@@ -35,8 +35,11 @@ import type { NoteHeading, NoteIssue } from './types'
  * 3: problem facts of problems/<slug>/problem.md; log files (see StoredIndex.logs).
  * 4: course facts and outline of courses/<folder>/course.md; lesson facts and activities of notes
  *    with `type: lesson`; log events lesson-done and activity.
+ * 5: the card blocks of every note (valid ones and the broken ones' problems); review events.
  */
-export const INDEX_VERSION = 4
+export const INDEX_VERSION = 5
+/** Beyond this count a note's extra cards are left out of the index. */
+export const MAX_CARDS = ACTIVITY_LIMITS.maxBlocks
 /** Beyond this count a note's extra tasks are left out of the index. */
 export const MAX_TASKS = 5000
 
@@ -79,6 +82,18 @@ export interface NoteRecord {
   course?: CourseRecord
   /** For a note with `type: lesson`. */
   lesson?: LessonRecord
+  /** The valid card blocks of the note, in body order, each id once; absent when none. */
+  cards?: CardRecord[]
+  /** Card blocks that cannot be reviewed, with the first reason; absent when none. */
+  cardIssues?: { line: number; message: string }[]
+}
+
+/** A card of a note: its id, text and the 0-based line of its block in the body. */
+export interface CardRecord {
+  id: string
+  front: string
+  back: string
+  line: number
 }
 
 /**
@@ -119,8 +134,29 @@ export function analyzeNote(
       lessons: outline.lessons,
     }
   }
-  if (front.type === LESSON_TYPE) {
-    const blocks = extractActivities(body)
+  const isLesson = front.type === LESSON_TYPE
+  // Only a body that names a card or is a lesson can hold blocks worth reading.
+  const blocks = isLesson || body.includes('card') ? extractActivities(body) : []
+  for (const block of blocks) {
+    if (block.kind !== 'card') continue
+    if (block.activity?.kind === 'card') {
+      const { id, front: cardFront, back } = block.activity
+      record.cards ??= []
+      if (record.cards.length < MAX_CARDS) {
+        record.cards.push({ id, front: cardFront, back, line: block.line })
+      }
+    } else {
+      record.cardIssues ??= []
+      const [problem] = block.problems
+      if (record.cardIssues.length < MAX_CARDS && problem !== undefined) {
+        record.cardIssues.push({
+          line: block.line,
+          message: problem.where === '' ? problem.message : `${problem.where}: ${problem.message}`,
+        })
+      }
+    }
+  }
+  if (isLesson) {
     const activities = blocks.flatMap((block) =>
       block.activity === undefined ? [] : [{ id: block.activity.id, kind: block.activity.kind }],
     )
@@ -284,13 +320,31 @@ const recordSchema = z.object({
   problem: problemSchema.optional(),
   course: courseSchema.optional(),
   lesson: lessonSchema.optional(),
+  cards: z
+    .array(
+      z.object({
+        id: shortText(ACTIVITY_LIMITS.maxIdLength),
+        front: shortText(ACTIVITY_LIMITS.maxTextLength),
+        back: shortText(ACTIVITY_LIMITS.maxTextLength),
+        line: z.number().int().min(0),
+      }),
+    )
+    .min(1)
+    .max(MAX_CARDS)
+    .optional(),
+  cardIssues: z
+    .array(z.object({ line: z.number().int().min(0), message: z.string() }))
+    .min(1)
+    .max(MAX_CARDS)
+    .optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
 export function parseRecord(value: unknown): NoteRecord | null {
   const parsed = recordSchema.safeParse(value)
   if (!parsed.success) return null
-  const { id, created, issue, links, tasks, problem, course, lesson, ...rest } = parsed.data
+  const { id, created, issue, links, tasks, problem, course, lesson, cards, cardIssues, ...rest } =
+    parsed.data
   const record: NoteRecord = {
     ...rest,
     links: links.map(({ heading, ...link }) =>
@@ -310,5 +364,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (problem !== undefined) record.problem = toProblemFacts(problem)
   if (course !== undefined) record.course = toCourseRecord(course)
   if (lesson !== undefined) record.lesson = defined(lesson) as LessonRecord
+  if (cards !== undefined) record.cards = cards
+  if (cardIssues !== undefined) record.cardIssues = cardIssues
   return record
 }

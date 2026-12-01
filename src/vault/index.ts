@@ -1,8 +1,9 @@
 // The vault's public API for page code. Everything exported here is safe to import from code the
-// page loads first: it does not pull the YAML parser into the first-load bundle (problems.ts
-// already brings the YAML writer, which createProblem uses). Modules that read YAML (activity
-// blocks, course and lesson files, content packages) are exported from '@/vault/lazy' instead:
-// import that only from code loaded on demand, or from the index worker.
+// page loads first: it pulls neither the YAML parser nor the FSRS library into the first-load
+// bundle (problems.ts already brings the YAML writer, which createProblem uses). Modules that read
+// YAML (activity blocks, course and lesson files, content packages) or schedule reviews (FSRS) are
+// exported from '@/vault/lazy' instead: import that only from code loaded on demand, or from the
+// index worker.
 export { basename, dirname, isValidName, joinPath, normalizePath, pathKey } from './paths'
 export {
   META_DIR,
@@ -107,6 +108,13 @@ export {
   newActivityEvent,
   newAttemptEvent,
   newLessonDoneEvent,
+  newReviewEvent,
+  REVIEW_KINDS,
+  REVIEW_RATINGS,
+  type ReviewEvent,
+  type ReviewInput,
+  type ReviewKind,
+  type ReviewRating,
   type ActivityEvent,
   type ActivityInput,
   type AttemptEvent,
@@ -201,6 +209,20 @@ export {
   type BundleRead,
   type PackageLimits,
 } from './package-format'
+export {
+  RATING_NAMES,
+  REVIEW_SETTINGS,
+  addDays,
+  dayOf,
+  reviewKey,
+  type CardSource,
+  type ReviewItem,
+  type ReviewKey,
+  type ReviewMemory,
+  type ReviewPreview,
+  type ReviewQueue,
+  type SkippedReview,
+} from './review-format'
 export {
   courseFolder,
   coursePrompt,
@@ -302,6 +324,7 @@ export type {
   NoteLink,
   NoteMeta,
   ProblemIndex,
+  ReviewIndex,
   SearchHit,
   StoredIndex,
   TaskIndex,

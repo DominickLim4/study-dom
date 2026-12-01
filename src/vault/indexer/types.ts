@@ -1,6 +1,7 @@
 import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
 import type { ActivityKind } from '@/vault/activity-format'
 import type { CourseIssue, LessonIssue } from '@/vault/course-format'
+import type { ReviewQueue } from '@/vault/review-format'
 import type { ProblemProgress } from '@/vault/log/progress'
 import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
@@ -108,7 +109,7 @@ export interface IndexEvent {
   status: IndexStatus
 }
 
-export interface VaultIndex extends TaskIndex, ProblemIndex, CourseIndex {
+export interface VaultIndex extends TaskIndex, ProblemIndex, CourseIndex, ReviewIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -242,6 +243,16 @@ export interface IndexedCourse {
 export interface CourseIndex {
   /** Every 'courses/<folder>/course.md', by path, with its lessons and progress from the log. */
   courses(): Promise<IndexedCourse[]>
+}
+
+/** Spaced repetition queries of the index. */
+export interface ReviewIndex {
+  /**
+   * The review queue at `now` (ISO time): the card blocks of every note and the problems with an
+   * id, scheduled from the whole event log; days are calendar days in `timeZone` (an IANA name),
+   * the local zone when absent. See buildReviewQueue.
+   */
+  reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue>
 }
 
 /** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */

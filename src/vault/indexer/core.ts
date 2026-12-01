@@ -8,7 +8,16 @@ import {
 } from '@/platform/types'
 import { courseDirOf, isCoursePath, resolveOutline } from '@/vault/course-format'
 import { courseProgress, type CourseProgress } from '@/vault/log/course-progress'
-import { logEventSchema } from '@/vault/log/events'
+import { logEventSchema, type LogEvent } from '@/vault/log/events'
+import { reviewKey, type CardSource, type ReviewKey, type ReviewQueue } from '@/vault/review-format'
+import {
+  buildReviewQueue,
+  createReviewScheduler,
+  reduceReviews,
+  type ReviewLedger,
+  type ReviewScheduler,
+  type ReviewSources,
+} from '@/vault/reviews'
 import { LOG_DIR, listLogFiles, mergeEvents, parseLog } from '@/vault/log/log'
 import { UNTRIED, problemProgress, type ProblemProgress } from '@/vault/log/progress'
 import { isFolderPlaceholder, isInMetaDir } from '@/vault/names'
@@ -182,12 +191,77 @@ function parseLogFile(value: unknown): LogFile | null {
 
 /** The progress of every problem, lesson and activity from every log file, taken in path order. */
 function progressOf(logs: ReadonlyMap<VaultPath, LogFile>): {
+  events: LogEvent[]
   problems: Map<string, ProblemProgress>
   courses: CourseProgress
+  reviews: Map<ReviewKey, string>
 } {
   const files = [...logs].sort(([a], [b]) => byPath(a, b))
   const { events } = mergeEvents(files.map(([, file]) => file.events))
-  return { problems: problemProgress(events), courses: courseProgress(events) }
+  const reviews = new Map<ReviewKey, string>()
+  for (const event of events) {
+    const key =
+      event.type === 'review'
+        ? reviewKey(event.kind, event.item)
+        : event.type === 'attempt'
+          ? reviewKey('problem', event.problem)
+          : null
+    if (key !== null) reviews.set(key, `${reviews.get(key) ?? ''}${event.id}`)
+  }
+  return {
+    events,
+    problems: problemProgress(events),
+    courses: courseProgress(events),
+    reviews,
+  }
+}
+
+let schedulerLoad: Promise<ReviewScheduler> | null = null
+
+/** The review scheduler, made once per worker; a failed load is tried again next time. */
+function reviewScheduler(): Promise<ReviewScheduler> {
+  schedulerLoad ??= createReviewScheduler().catch((error: unknown) => {
+    schedulerLoad = null
+    throw error
+  })
+  return schedulerLoad
+}
+
+/** The cards (by id, every note that has them), broken card blocks and problems of a picture. */
+function reviewSources(picture: Picture): ReviewSources {
+  const cards = new Map<string, CardSource[]>()
+  const problems = new Map<
+    string,
+    { path: VaultPath; dir: VaultPath; title: string; paths: VaultPath[] }
+  >()
+  const broken: ReviewSources['broken'] = []
+  for (const path of [...picture.notes.keys()].sort(byPath)) {
+    const record = picture.notes.get(path)?.record
+    if (record === undefined) continue
+    const title = titleOf(path)
+    for (const card of record.cards ?? []) {
+      const list = cards.get(card.id) ?? []
+      list.push({ path, title, line: card.line, front: card.front, back: card.back })
+      cards.set(card.id, list)
+    }
+    for (const issue of record.cardIssues ?? []) broken.push({ path, title, ...issue })
+    const id = record.problem?.id
+    if (id !== undefined && isProblemPath(path)) {
+      const known = problems.get(id)
+      if (known === undefined) {
+        const dir = dirname(path)
+        problems.set(id, {
+          path,
+          dir,
+          title: record.problem?.title ?? basename(dir),
+          paths: [path],
+        })
+      } else {
+        known.paths.push(path)
+      }
+    }
+  }
+  return { cards, problems, broken }
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -278,6 +352,7 @@ class Index implements VaultIndexHandle, TaskIndex {
   private lastProgressAt = 0
 
   private readonly dirty = new Set<VaultPath>()
+  private reviews: { events: LogEvent[]; signature: string; ledger: ReviewLedger } | null = null
   private firstEventAt = 0
   private lastEventAt = 0
   private rebuildRequested = false
@@ -507,6 +582,36 @@ class Index implements VaultIndexHandle, TaskIndex {
     if (id !== undefined) lesson.id = id
     if (doneAt !== undefined) lesson.doneAt = doneAt
     return lesson
+  }
+
+  async reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue> {
+    const time = new Date(now)
+    if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
+    const scheduler = await reviewScheduler()
+    const picture = await this.ready()
+    const sources = reviewSources(picture)
+    const catalog = {
+      cards: new Set(sources.cards.keys()),
+      problems: new Set(sources.problems.keys()),
+    }
+    const signature = `${[...catalog.cards].sort().join('\n')}\0${[...catalog.problems].sort().join('\n')}`
+    // The fold over the log is redone only when the log or the set of items changed.
+    let memo = this.reviews
+    if (memo?.events !== picture.events || memo.signature !== signature) {
+      memo = {
+        events: picture.events,
+        signature,
+        ledger: reduceReviews(picture.events, catalog, scheduler),
+      }
+      this.reviews = memo
+    }
+    return buildReviewQueue(
+      memo.ledger,
+      sources,
+      time,
+      scheduler,
+      timeZone === undefined ? {} : { timeZone },
+    )
   }
 
   async search(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<SearchHit[]> {
@@ -885,6 +990,8 @@ class Index implements VaultIndexHandle, TaskIndex {
     const logs = await this.readLogs(cached.logs)
     picture.logs = logs.logs
     const progress = progressOf(logs.logs)
+    picture.events = progress.events
+    picture.reviewDigest = progress.reviews
     picture.progress = progress.problems
     picture.courseProgress = progress.courses
     picture.search = this.searchFor(picture, known, cached.search)
@@ -933,10 +1040,29 @@ class Index implements VaultIndexHandle, TaskIndex {
     const beforeCourses = picture.courseProgress
     picture.logs = logs
     const progress = progressOf(logs)
+    const beforeReviews = picture.reviewDigest
+    picture.events = progress.events
+    picture.reviewDigest = progress.reviews
     picture.progress = progress.problems
     picture.courseProgress = progress.courses
     const touched = courseChanges(beforeCourses, progress.courses)
+    const reviewed = new Set<ReviewKey>()
+    for (const [key, digest] of progress.reviews) {
+      if (beforeReviews.get(key) !== digest) reviewed.add(key)
+    }
+    for (const key of beforeReviews.keys()) if (!progress.reviews.has(key)) reviewed.add(key)
     for (const [path, note] of picture.notes) {
+      // A note whose card was reviewed, and a problem reviewed, change for the review screens.
+      const record = note.record
+      if (
+        reviewed.size > 0 &&
+        (record?.cards?.some((card) => reviewed.has(reviewKey('card', card.id))) === true ||
+          (record?.problem?.id !== undefined &&
+            isProblemPath(path) &&
+            reviewed.has(reviewKey('problem', record.problem.id))))
+      ) {
+        picture.changed.add(path)
+      }
       const lesson = note.record?.lesson
       if (
         touched.size > 0 &&

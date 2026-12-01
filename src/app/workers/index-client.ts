@@ -4,6 +4,7 @@ import type {
   IndexEvent,
   IndexStatus,
   IndexedCourse,
+  ReviewQueue,
   IndexedProblem,
   IndexedTask,
   NoteMeta,
@@ -148,6 +149,12 @@ class IndexClient implements VaultIndexHandle {
 
   courses(): Promise<IndexedCourse[]> {
     return this.call('courses')
+  }
+
+  reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue> {
+    return timeZone === undefined
+      ? this.call('reviewQueue', now)
+      : this.call('reviewQueue', now, timeZone)
   }
 
   subscribe(listener: (event: IndexEvent) => void): () => void {

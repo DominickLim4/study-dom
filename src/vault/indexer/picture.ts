@@ -1,6 +1,7 @@
 import type { VaultPath } from '@/platform/types'
 import { createLinkResolver, type LinkResolver, type ResolvedLink } from '@/vault/links'
 import type { LogEvent } from '@/vault/log/events'
+import type { ReviewKey } from '@/vault/review-format'
 import type { CourseProgress } from '@/vault/log/course-progress'
 import type { ProblemProgress } from '@/vault/log/progress'
 import { basename } from '@/vault/paths'
@@ -132,6 +133,10 @@ export class Picture {
   logs = new Map<VaultPath, LogFile>()
   /** What the log says about each problem id. */
   progress = new Map<string, ProblemProgress>()
+  /** Every event of the log, merged: de-duplicated and ordered by (at, id). */
+  events: LogEvent[] = []
+  /** For each reviewed item, the ids of its review events: tells which items a log change moved. */
+  reviewDigest = new Map<ReviewKey, string>()
   /** What the log says about lessons and activities. */
   courseProgress: CourseProgress = { lessonsDone: new Map(), activities: new Map() }
   private sortedTree: TreeEntry[] | null = null

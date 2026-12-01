@@ -89,16 +89,33 @@ export const activityEventSchema = z
     { error: 'passed needs a total at least as large' },
   )
 
+export const REVIEW_KINDS = ['card', 'problem'] as const
+/** 1 again, 2 hard, 3 good, 4 easy. */
+export const REVIEW_RATINGS = [1, 2, 3, 4] as const
+
+/** One review of a card (by the `id` in its block) or of a problem (by the `id` in problem.md). */
+export const reviewEventSchema = z.object({
+  ...envelope,
+  type: z.literal('review'),
+  item: fileId,
+  kind: z.enum(REVIEW_KINDS),
+  rating: z.union(REVIEW_RATINGS.map((rating) => z.literal(rating))),
+})
+
 /** Every kind of event; later phases add theirs to this union. */
 export const logEventSchema = z.discriminatedUnion('type', [
   attemptEventSchema,
   lessonDoneEventSchema,
   activityEventSchema,
+  reviewEventSchema,
 ])
 
 export type AttemptEvent = z.infer<typeof attemptEventSchema>
 export type LessonDoneEvent = z.infer<typeof lessonDoneEventSchema>
 export type ActivityEvent = z.infer<typeof activityEventSchema>
+export type ReviewEvent = z.infer<typeof reviewEventSchema>
+export type ReviewKind = (typeof REVIEW_KINDS)[number]
+export type ReviewRating = (typeof REVIEW_RATINGS)[number]
 export type LogEvent = z.infer<typeof logEventSchema>
 export type AttemptRating = (typeof ATTEMPT_RATINGS)[number]
 
@@ -125,6 +142,7 @@ export type AttemptInput = Omit<AttemptEvent, 'v' | 'id' | 'at' | 'device' | 'ty
 
 export type LessonDoneInput = Omit<LessonDoneEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
 export type ActivityInput = Omit<ActivityEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
+export type ReviewInput = Omit<ReviewEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
 
 function newEvent<T extends LogEvent>(
   type: T['type'],
@@ -173,4 +191,13 @@ export function newActivityEvent(
 export function compareEvents(a: LogEvent, b: LogEvent): number {
   if (a.at !== b.at) return a.at < b.at ? -1 : 1
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
+
+/** A new review event of `device`; throws InvalidEventError for an unusable id, kind or rating. */
+export function newReviewEvent(
+  input: ReviewInput,
+  device: string,
+  now: Date = new Date(),
+): ReviewEvent {
+  return newEvent<ReviewEvent>('review', input, device, now)
 }

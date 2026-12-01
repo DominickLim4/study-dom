@@ -1,5 +1,11 @@
 import type { VaultFS, VaultPath } from '@/platform/types'
-import type { CourseIndex, ProblemIndex, TaskIndex, VaultIndex } from '@/vault/indexer/types'
+import type {
+  CourseIndex,
+  ProblemIndex,
+  ReviewIndex,
+  TaskIndex,
+  VaultIndex,
+} from '@/vault/indexer/types'
 
 /** A handle to the same vault that records every file whose content is read. */
 export function countReads(fs: VaultFS): { fs: VaultFS; reads: VaultPath[] } {
@@ -81,9 +87,12 @@ export async function indexSnapshot(index: VaultIndex, queries: string[] = QUERI
   return { tree, notes, backlinks, resolutions, searches }
 }
 
-/** indexSnapshot plus every task, problem and course. */
+/** A fixed moment and zone for the review queue in snapshots. */
+export const SNAPSHOT_NOW = '2026-12-03T12:00:00.000Z'
+
+/** indexSnapshot plus every task, problem and course, and the review queue at SNAPSHOT_NOW. */
 export async function fullSnapshot(
-  index: VaultIndex & TaskIndex & ProblemIndex & CourseIndex,
+  index: VaultIndex & TaskIndex & ProblemIndex & CourseIndex & ReviewIndex,
   queries: string[] = QUERIES,
 ) {
   return {
@@ -91,5 +100,6 @@ export async function fullSnapshot(
     tasks: await index.tasks(),
     problems: await index.problems(),
     courses: await index.courses(),
+    reviews: await index.reviewQueue(SNAPSHOT_NOW, 'UTC'),
   }
 }
