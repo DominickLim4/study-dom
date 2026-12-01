@@ -45,6 +45,9 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
     case 'rebuild':
       argsSchemas.rebuild.parse(args)
       return index.rebuild()
+    case 'tasks':
+      argsSchemas.tasks.parse(args)
+      return index.tasks()
   }
 }
 

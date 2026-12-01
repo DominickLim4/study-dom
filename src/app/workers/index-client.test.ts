@@ -9,7 +9,7 @@ import {
   type IndexEvent,
   type VaultIndexHandle,
 } from '@/vault'
-import { indexSnapshot } from '@/vault/testing/index-helpers'
+import { fullSnapshot } from '@/vault/testing/index-helpers'
 import { IndexWorkerError, createIndexClient, type WorkerLike } from './index-client'
 import { serveIndex, type OpenIndex } from './index-host'
 
@@ -95,7 +95,7 @@ function client(
 async function sampleFs(): Promise<VaultFS> {
   const fs = createMemoryVaultFS()
   await fs.write('notes/Grafos.md', '# Grafos\n\nBusca em largura e [[Árvores]]. #estudo\n')
-  await fs.write('notes/Árvores.md', 'Ver [[Grafos]].\n')
+  await fs.write('notes/Árvores.md', 'Ver [[Grafos]].\n- [ ] revisar @due(2026-12-05)\n')
   await fs.write('anexos/x.png', Uint8Array.of(1, 2, 3))
   return fs
 }
@@ -122,7 +122,7 @@ describe('index client and worker host', () => {
     remote.subscribe((event) => events.push(event))
     await readyOf(remote)
 
-    expect(await indexSnapshot(remote)).toEqual(await indexSnapshot(direct))
+    expect(await fullSnapshot(remote)).toEqual(await fullSnapshot(direct))
 
     await fs.write('notes/Filas.md', 'Filas e [[Grafos]].')
     await expect
@@ -146,6 +146,7 @@ describe('index client and worker host', () => {
       resolveLink: (target, from) => base.resolveLink(target, from),
       search: () => Promise.reject(new TypeError('consulta inválida')),
       rebuild: () => base.rebuild(),
+      tasks: () => base.tasks(),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

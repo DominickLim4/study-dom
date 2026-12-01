@@ -14,6 +14,7 @@ export const INDEX_METHODS = [
   'resolveLink',
   'search',
   'rebuild',
+  'tasks',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -41,6 +42,7 @@ export const argsSchemas = {
   resolveLink: z.tuple([z.string().max(4096), path]),
   search: z.tuple([z.string().max(10_000), z.number().int().min(0).max(100_000).optional()]),
   rebuild: z.tuple([]),
+  tasks: z.tuple([]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -55,6 +57,9 @@ export const resultSchemas = {
   resolveLink: z.string().nullable(),
   search: z.array(z.looseObject({ path: z.string(), snippet: z.string() })),
   rebuild: z.undefined(),
+  tasks: z.array(
+    z.looseObject({ path: z.string(), line: z.number(), raw: z.string(), checked: z.boolean() }),
+  ),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u

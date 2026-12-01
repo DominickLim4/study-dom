@@ -1043,6 +1043,6 @@ export function createIndex(
   vaultId: string,
   cache: IndexCache,
   options: IndexOptions = {},
-): VaultIndexHandle & TaskIndex {
+): VaultIndexHandle {
   return new Index(fs, vaultId, cache, options)
 }

@@ -3,6 +3,7 @@ import type {
   Backlink,
   IndexEvent,
   IndexStatus,
+  IndexedTask,
   NoteMeta,
   SearchHit,
   TreeEntry,
@@ -133,6 +134,10 @@ class IndexClient implements VaultIndexHandle {
 
   rebuild(): Promise<void> {
     return this.call('rebuild')
+  }
+
+  tasks(): Promise<IndexedTask[]> {
+    return this.call('tasks')
   }
 
   subscribe(listener: (event: IndexEvent) => void): () => void {

@@ -104,7 +104,7 @@ export interface IndexEvent {
   status: IndexStatus
 }
 
-export interface VaultIndex {
+export interface VaultIndex extends TaskIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -131,10 +131,7 @@ export interface IndexedTask extends ParsedTask {
   stat: Stat
 }
 
-/**
- * Task queries. Meant to be part of VaultIndex; kept apart until the worker protocol in the app
- * carries them, so that every VaultIndex implementation keeps compiling meanwhile.
- */
+/** Task queries of the index. */
 export interface TaskIndex {
   /** Every task of every readable note, by note path, then by line. */
   tasks(): Promise<IndexedTask[]>
