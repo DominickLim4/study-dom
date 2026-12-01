@@ -40,6 +40,7 @@ function fakeIndexes() {
       search: () => Promise.resolve([]),
       rebuild: () => Promise.resolve(),
       tasks: () => Promise.resolve([]),
+      problems: () => Promise.resolve([]),
       subscribe(listener) {
         listeners.add(listener)
         return () => {

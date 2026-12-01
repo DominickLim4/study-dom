@@ -97,6 +97,25 @@ async function sampleFs(): Promise<VaultFS> {
   await fs.write('notes/Grafos.md', '# Grafos\n\nBusca em largura e [[Árvores]]. #estudo\n')
   await fs.write('notes/Árvores.md', 'Ver [[Grafos]].\n- [ ] revisar @due(2026-12-05)\n')
   await fs.write('anexos/x.png', Uint8Array.of(1, 2, 3))
+  await fs.write(
+    'problems/Dois/problem.md',
+    '---\ntype: problem\nid: 01JE5Z1AXRQ2N4V6B8D0F2H4K7\ntitle: Dois\ndifficulty: easy\n---\n',
+  )
+  await fs.write('problems/Dois/solutions/solucao.py', 'def dois():\n    return 2\n')
+  const attempt = {
+    v: 1,
+    id: '01JE5Z1AXRQ2N4V6B8D0F2H4K8',
+    at: '2026-12-01T10:00:00.000Z',
+    device: 'mac',
+    type: 'attempt',
+    problem: '01JE5Z1AXRQ2N4V6B8D0F2H4K7',
+    solution: 'solucao.py',
+    lang: 'py',
+    passed: 3,
+    total: 3,
+    durationMs: 60000,
+  }
+  await fs.write('.studydom/log/mac/2026-12.jsonl', `${JSON.stringify(attempt)}\n`)
   return fs
 }
 
@@ -123,6 +142,15 @@ describe('index client and worker host', () => {
     await readyOf(remote)
 
     expect(await fullSnapshot(remote)).toEqual(await fullSnapshot(direct))
+    expect(await remote.problems()).toMatchObject([
+      {
+        path: 'problems/Dois/problem.md',
+        title: 'Dois',
+        status: 'solved',
+        attempts: 1,
+        solutions: [{ path: 'problems/Dois/solutions/solucao.py', lang: 'py' }],
+      },
+    ])
 
     await fs.write('notes/Filas.md', 'Filas e [[Grafos]].')
     await expect
@@ -147,6 +175,7 @@ describe('index client and worker host', () => {
       search: () => Promise.reject(new TypeError('consulta inválida')),
       rebuild: () => base.rebuild(),
       tasks: () => base.tasks(),
+      problems: () => base.problems(),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

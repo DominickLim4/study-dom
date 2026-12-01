@@ -37,45 +37,60 @@ function tagValues(value: unknown): string[] {
   return tags
 }
 
-function own(data: object, key: string): unknown {
-  return Object.hasOwn(data, key) ? (data as Record<string, unknown>)[key] : undefined
-}
-
-function failed(problem: string): FrontmatterFacts {
-  return { tags: [], problem }
-}
-
 /**
- * What the index takes from a note's frontmatter block (as split by splitFrontmatter). The block
- * is untrusted: invalid YAML, a value that is not a mapping, or a document too large or too
- * self-referencing to expand gives a problem and nothing else; fields of the wrong type or size
- * are ignored one by one.
+ * The fields of a frontmatter block (as split by splitFrontmatter): `data` when it is a readable
+ * mapping (an empty block or none gives `{}`), otherwise `problem` says why it is not. The values
+ * are untrusted. Invalid YAML, a value that is not a mapping, or a document too large or too
+ * self-referencing to expand is a problem.
  */
-export function readFrontmatter(raw: string | null): FrontmatterFacts {
-  if (raw === null) return { tags: [] }
+export function frontmatterFields(
+  raw: string | null,
+): { data: Record<string, unknown> } | { problem: string } {
+  if (raw === null) return { data: {} }
   const yaml = frontmatterYaml(raw)
-  if (yaml === null) return failed('not a frontmatter block')
-  if (yaml.length > MAX_FRONTMATTER_LENGTH) return failed('the frontmatter is too large to read')
+  if (yaml === null) return { problem: 'not a frontmatter block' }
+  if (yaml.length > MAX_FRONTMATTER_LENGTH)
+    return { problem: 'the frontmatter is too large to read' }
 
   let data: unknown
   try {
     const document = parseDocument(yaml, { prettyErrors: false })
     const [error] = document.errors
-    if (error !== undefined) return failed(error.message)
+    if (error !== undefined) return { problem: error.message }
     data = document.toJS({ maxAliasCount: MAX_ALIAS_COUNT })
   } catch (error) {
-    return failed(error instanceof Error ? error.message : String(error))
+    return { problem: error instanceof Error ? error.message : String(error) }
   }
-  if (data === null || data === undefined) return { tags: [] }
+  if (data === null || data === undefined) return { data: {} }
   if (typeof data !== 'object' || Array.isArray(data)) {
-    return failed('the frontmatter is not a set of fields')
+    return { problem: 'the frontmatter is not a set of fields' }
   }
+  return { data: data as Record<string, unknown> }
+}
+
+/** The value of an own field; never one inherited from the prototype. */
+export function ownField(data: object, key: string): unknown {
+  return Object.hasOwn(data, key) ? (data as Record<string, unknown>)[key] : undefined
+}
+
+/**
+ * What the index takes from a note's frontmatter block. Unreadable frontmatter (see
+ * frontmatterFields) gives a problem and nothing else; fields of the wrong type or size are
+ * ignored one by one.
+ */
+export function readFrontmatter(raw: string | null): FrontmatterFacts {
+  const fields = frontmatterFields(raw)
+  if ('problem' in fields) return { tags: [], problem: fields.problem }
+  const { data } = fields
 
   const facts: FrontmatterFacts = { tags: [] }
-  const id = shortString(own(data, 'id'), MAX_ID_LENGTH)
+  const id = shortString(ownField(data, 'id'), MAX_ID_LENGTH)
   if (id !== undefined) facts.id = id
-  const created = shortString(own(data, 'created'), MAX_CREATED_LENGTH)
+  const created = shortString(ownField(data, 'created'), MAX_CREATED_LENGTH)
   if (created !== undefined) facts.created = created
-  addTags(facts.tags, new Set(), [...tagValues(own(data, 'tags')), ...tagValues(own(data, 'tag'))])
+  addTags(facts.tags, new Set(), [
+    ...tagValues(ownField(data, 'tags')),
+    ...tagValues(ownField(data, 'tag')),
+  ])
   return facts
 }

@@ -48,6 +48,9 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
     case 'tasks':
       argsSchemas.tasks.parse(args)
       return index.tasks()
+    case 'problems':
+      argsSchemas.problems.parse(args)
+      return index.problems()
   }
 }
 

@@ -1,5 +1,5 @@
 import type { VaultFS, VaultPath } from '@/platform/types'
-import type { TaskIndex, VaultIndex } from '@/vault/indexer/types'
+import type { ProblemIndex, TaskIndex, VaultIndex } from '@/vault/indexer/types'
 
 /** A handle to the same vault that records every file whose content is read. */
 export function countReads(fs: VaultFS): { fs: VaultFS; reads: VaultPath[] } {
@@ -81,7 +81,14 @@ export async function indexSnapshot(index: VaultIndex, queries: string[] = QUERI
   return { tree, notes, backlinks, resolutions, searches }
 }
 
-/** indexSnapshot plus every task, for indexes that answer task queries. */
-export async function fullSnapshot(index: VaultIndex & TaskIndex, queries: string[] = QUERIES) {
-  return { ...(await indexSnapshot(index, queries)), tasks: await index.tasks() }
+/** indexSnapshot plus every task and problem. */
+export async function fullSnapshot(
+  index: VaultIndex & TaskIndex & ProblemIndex,
+  queries: string[] = QUERIES,
+) {
+  return {
+    ...(await indexSnapshot(index, queries)),
+    tasks: await index.tasks(),
+    problems: await index.problems(),
+  }
 }

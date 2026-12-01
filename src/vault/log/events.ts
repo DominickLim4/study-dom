@@ -1,0 +1,105 @@
+import { ulid } from 'ulid'
+import { z } from 'zod'
+import { isValidName } from '@/vault/paths'
+import { SOLUTION_LANGS } from '@/vault/problems'
+
+/** Version of the event format; written as `v` on every line. Lines of a newer version are skipped. */
+export const LOG_VERSION = 1
+export const ATTEMPT_RATINGS = ['easy', 'ok', 'hard'] as const
+
+const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u
+const DEVICE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u
+
+/**
+ * A device id names the device's folder in the log: one path segment of ASCII letters, digits,
+ * '-' and '_', at most 64 long, starting with a letter or digit, and a valid file name everywhere.
+ */
+export function isDeviceId(value: string): boolean {
+  return DEVICE_ID.test(value) && isValidName(value)
+}
+
+/**
+ * An ISO 8601 UTC time exactly as Date.prototype.toISOString writes it, with a four-digit year, so
+ * comparing two as text compares them in time.
+ */
+function isIsoUtc(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(value)) return false
+  const time = Date.parse(value)
+  return Number.isFinite(time) && new Date(time).toISOString() === value
+}
+
+const envelope = {
+  v: z.literal(LOG_VERSION),
+  id: z.string().regex(ULID),
+  at: z.string().refine(isIsoUtc, { error: 'not an ISO UTC time' }),
+  device: z.string().refine(isDeviceId, { error: 'not a device id' }),
+}
+
+const count = z.number().int().min(0).max(1_000_000)
+
+export const attemptEventSchema = z
+  .object({
+    ...envelope,
+    type: z.literal('attempt'),
+    /** The `id` of the problem in its problem.md. */
+    problem: z.string().min(1).max(128),
+    /** The solution's file name in the problem's solutions folder. */
+    solution: z.string().min(1).max(255),
+    lang: z.enum(SOLUTION_LANGS),
+    passed: count,
+    total: count,
+    durationMs: z.number().int().min(0),
+    rating: z.enum(ATTEMPT_RATINGS).optional(),
+  })
+  .refine((event) => event.passed <= event.total, { error: 'more cases passed than exist' })
+
+/** Every kind of event; later phases add theirs to this union. */
+export const logEventSchema = z.discriminatedUnion('type', [attemptEventSchema])
+
+export type AttemptEvent = z.infer<typeof attemptEventSchema>
+export type LogEvent = z.infer<typeof logEventSchema>
+export type AttemptRating = (typeof ATTEMPT_RATINGS)[number]
+
+/** An event the log refuses to write: not of a known shape, or for another device. */
+export class InvalidEventError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'InvalidEventError'
+  }
+}
+
+/** The event as the log writes it (known fields only, in schema order); throws InvalidEventError. */
+export function checkEvent(value: unknown): LogEvent {
+  const parsed = logEventSchema.safeParse(value)
+  if (parsed.success) return parsed.data
+  const issue = parsed.error.issues[0]
+  const where = issue === undefined ? '' : issue.path.map(String).join('.')
+  throw new InvalidEventError(
+    `invalid event${where === '' ? '' : ` at ${where}`}: ${issue?.message ?? ''}`,
+  )
+}
+
+export type AttemptInput = Omit<AttemptEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
+
+/** A new attempt event of `device`, with a new id and `now` as its time. */
+export function newAttemptEvent(
+  input: AttemptInput,
+  device: string,
+  now: Date = new Date(),
+): AttemptEvent {
+  const event = checkEvent({
+    ...input,
+    v: LOG_VERSION,
+    id: ulid(now.getTime()),
+    at: now.toISOString(),
+    device,
+    type: 'attempt',
+  })
+  return event
+}
+
+/** Order of the log: by time, then by id. */
+export function compareEvents(a: LogEvent, b: LogEvent): number {
+  if (a.at !== b.at) return a.at < b.at ? -1 : 1
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}

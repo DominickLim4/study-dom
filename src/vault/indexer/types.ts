@@ -1,4 +1,6 @@
 import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
+import type { ProblemProgress } from '@/vault/log/progress'
+import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
 
 /** A file or folder of the vault as listed; `.studydom/` and folder placeholders are left out. */
@@ -104,7 +106,7 @@ export interface IndexEvent {
   status: IndexStatus
 }
 
-export interface VaultIndex extends TaskIndex {
+export interface VaultIndex extends TaskIndex, ProblemIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -137,6 +139,40 @@ export interface TaskIndex {
   tasks(): Promise<IndexedTask[]>
 }
 
+/**
+ * A problem as the index knows it: from its problem.md, the files beside it and the event log. A
+ * problem whose problem.md cannot be read, or whose frontmatter is wrong, is still listed with
+ * what could be read and `issues`.
+ */
+export interface IndexedProblem extends ProblemProgress {
+  /** 'problems/<slug>/problem.md' */
+  path: VaultPath
+  /** 'problems/<slug>' */
+  dir: VaultPath
+  /** The frontmatter `title`, or the folder name. */
+  title: string
+  id?: string
+  difficulty?: Difficulty
+  topics: string[]
+  patterns: string[]
+  source?: string
+  /** The files in 'solutions/' with a known language, by name. */
+  solutions: SolutionFile[]
+  /** The stat of problem.md. */
+  size: number
+  mtime: number
+  issues: ProblemIssue[]
+}
+
+/** Problem queries of the index. */
+export interface ProblemIndex {
+  /**
+   * Every 'problems/<slug>/problem.md', by path, with its status from the event log of every
+   * device. Problems that share an id (a copied folder) share their progress.
+   */
+  problems(): Promise<IndexedProblem[]>
+}
+
 /** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */
 export interface VaultIndexHandle extends VaultIndex {
   dispose(): void
@@ -148,6 +184,8 @@ export interface StoredIndex {
   entries: Record<string, unknown>
   /** The search index built from exactly these records; only an accelerator, checked on load. */
   search?: unknown
+  /** The events of each log file under '.studydom/log', by path, with the stat they were read at. */
+  logs?: Record<string, unknown>
 }
 
 /** Device-local storage of derived data, keyed by vault id; never inside the vault. */

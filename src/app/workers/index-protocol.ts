@@ -15,6 +15,7 @@ export const INDEX_METHODS = [
   'search',
   'rebuild',
   'tasks',
+  'problems',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -43,6 +44,7 @@ export const argsSchemas = {
   search: z.tuple([z.string().max(10_000), z.number().int().min(0).max(100_000).optional()]),
   rebuild: z.tuple([]),
   tasks: z.tuple([]),
+  problems: z.tuple([]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -59,6 +61,16 @@ export const resultSchemas = {
   rebuild: z.undefined(),
   tasks: z.array(
     z.looseObject({ path: z.string(), line: z.number(), raw: z.string(), checked: z.boolean() }),
+  ),
+  problems: z.array(
+    z.looseObject({
+      path: z.string(),
+      title: z.string(),
+      status: z.enum(['untried', 'attempted', 'solved']),
+      attempts: z.number(),
+      solutions: z.array(z.looseObject({ path: z.string(), lang: z.string() })),
+      issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
+    }),
   ),
 } satisfies Record<IndexMethod, z.ZodType>
 

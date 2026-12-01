@@ -1,5 +1,7 @@
 import type { VaultPath } from '@/platform/types'
 import { createLinkResolver, type LinkResolver, type ResolvedLink } from '@/vault/links'
+import type { LogEvent } from '@/vault/log/events'
+import type { ProblemProgress } from '@/vault/log/progress'
 import { basename } from '@/vault/paths'
 import type { AnalyzedLink } from './markdown'
 import type { NoteRecord } from './record'
@@ -26,6 +28,13 @@ export function titleOf(path: VaultPath): string {
 
 export function byPath(a: VaultPath, b: VaultPath): number {
   return a < b ? -1 : a > b ? 1 : 0
+}
+
+/** The events of one log file, read when it had this stat. */
+export interface LogFile {
+  size: number
+  mtime: number
+  events: LogEvent[]
 }
 
 /** Resolution of every note's links against the current set of files, and the reverse map. */
@@ -118,6 +127,10 @@ export class Picture {
   readonly notes = new Map<VaultPath, NoteEntry>()
   search = new NoteSearch()
   readonly links = new LinkTable()
+  /** Every readable log file under '.studydom/log', by path. */
+  logs = new Map<VaultPath, LogFile>()
+  /** What the log says about each problem id. */
+  progress = new Map<string, ProblemProgress>()
   private sortedTree: TreeEntry[] | null = null
   /**
    * What a batch of changes still owes when it stops halfway (a storage error): links to

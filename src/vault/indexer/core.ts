@@ -6,9 +6,21 @@ import {
   type VaultFS,
   type VaultPath,
 } from '@/platform/types'
+import { logEventSchema } from '@/vault/log/events'
+import { LOG_DIR, listLogFiles, mergeEvents, parseLog } from '@/vault/log/log'
+import { UNTRIED, problemProgress, type ProblemProgress } from '@/vault/log/progress'
 import { isFolderPlaceholder, isInMetaDir } from '@/vault/names'
-import { dirname, pathKey } from '@/vault/paths'
-import { Picture, byPath, isNotePath, titleOf, type NoteEntry } from './picture'
+import { basename, dirname, pathKey } from '@/vault/paths'
+import {
+  PROBLEMS_DIR,
+  SOLUTIONS_DIR,
+  isProblemPath,
+  problemDirOf,
+  solutionLang,
+  type ProblemFacts,
+  type SolutionFile,
+} from '@/vault/problems'
+import { Picture, byPath, isNotePath, titleOf, type LogFile, type NoteEntry } from './picture'
 import { INDEX_VERSION, analyzeNote, parseRecord, type NoteRecord } from './record'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, NoteSearch, type Searchable } from './search'
 import type {
@@ -16,6 +28,7 @@ import type {
   IndexErrorCode,
   IndexEvent,
   IndexStatus,
+  IndexedProblem,
   IndexedTask,
   NoteMeta,
   SearchHit,
@@ -143,6 +156,46 @@ const sleep = (ms: number) =>
 interface LoadedCache {
   records: ReadonlyMap<VaultPath, NoteRecord>
   search: CachedSearch | null
+  logs: ReadonlyMap<VaultPath, LogFile>
+}
+
+const NO_LOGS: ReadonlyMap<VaultPath, LogFile> = new Map()
+
+/** A log file entry read back from the cache, or null when it does not have the shape of one. */
+function parseLogFile(value: unknown): LogFile | null {
+  if (!isPlainObject(value)) return null
+  const { size, mtime, events } = value
+  if (typeof size !== 'number' || !Number.isInteger(size) || size < 0) return null
+  if (typeof mtime !== 'number' || !Array.isArray(events)) return null
+  const parsed: LogFile = { size, mtime, events: [] }
+  for (const event of events) {
+    const checked = logEventSchema.safeParse(event)
+    if (!checked.success) return null
+    parsed.events.push(checked.data)
+  }
+  return parsed
+}
+
+/** The progress of every problem from every log file, taken in path order. */
+function progressOf(logs: ReadonlyMap<VaultPath, LogFile>): Map<string, ProblemProgress> {
+  const files = [...logs].sort(([a], [b]) => byPath(a, b))
+  return problemProgress(mergeEvents(files.map(([, file]) => file.events)).events)
+}
+
+function sameProgress(a: ProblemProgress | undefined, b: ProblemProgress | undefined): boolean {
+  return JSON.stringify(a ?? UNTRIED) === JSON.stringify(b ?? UNTRIED)
+}
+
+async function forEachLimited<T>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0
+  const worker = async () => {
+    for (let item = items[next++]; item !== undefined; item = items[next++]) await run(item)
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
 }
 
 /** A search index restored from the cache, with the notes it holds only by title. */
@@ -282,6 +335,57 @@ class Index implements VaultIndexHandle, TaskIndex {
       }
     }
     return tasks
+  }
+
+  async problems(): Promise<IndexedProblem[]> {
+    const picture = await this.ready()
+    const solutions = new Map<string, SolutionFile[]>()
+    for (const entry of picture.entries.values()) {
+      const parts = entry.path.split('/')
+      const name = parts[3] ?? ''
+      const lang = solutionLang(name)
+      if (entry.kind !== 'file' || parts.length !== 4 || lang === null) continue
+      if (pathKey(parts[0] ?? '') !== PROBLEMS_DIR || pathKey(parts[2] ?? '') !== SOLUTIONS_DIR) {
+        continue
+      }
+      const key = pathKey(parts.slice(0, 2).join('/'))
+      const list = solutions.get(key) ?? []
+      list.push({ path: entry.path, name, lang })
+      solutions.set(key, list)
+    }
+    const problems: IndexedProblem[] = []
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      const note = picture.notes.get(path)
+      if (note === undefined || !isProblemPath(path)) continue
+      const dir = dirname(path)
+      const facts: ProblemFacts = note.record?.problem ?? { topics: [], patterns: [], issues: [] }
+      const issues = facts.issues.map((issue) => ({ ...issue }))
+      if (note.issue !== undefined) issues.unshift({ field: 'file', message: note.issue.message })
+      const progress =
+        (facts.id === undefined ? undefined : picture.progress.get(facts.id)) ?? UNTRIED
+      const problem: IndexedProblem = {
+        path,
+        dir,
+        title: facts.title ?? basename(dir),
+        topics: [...facts.topics],
+        patterns: [...facts.patterns],
+        solutions: (solutions.get(pathKey(dir)) ?? [])
+          .map((file) => ({ ...file }))
+          .sort((a, b) => byPath(a.name, b.name)),
+        size: note.size,
+        mtime: note.mtime,
+        issues,
+        status: progress.status,
+        attempts: progress.attempts,
+      }
+      if (facts.id !== undefined) problem.id = facts.id
+      if (facts.difficulty !== undefined) problem.difficulty = facts.difficulty
+      if (facts.source !== undefined) problem.source = facts.source
+      if (progress.lastAttemptAt !== undefined) problem.lastAttemptAt = progress.lastAttemptAt
+      if (progress.best !== undefined) problem.best = { ...progress.best }
+      problems.push(problem)
+    }
+    return problems
   }
 
   async search(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<SearchHit[]> {
@@ -508,7 +612,7 @@ class Index implements VaultIndexHandle, TaskIndex {
     // The cache loads while the vault is listed; it is only needed once the listing is done.
     const loading = this.loadCache()
     loading.catch(() => undefined)
-    const { picture, reused, cached } = await this.scan(loading, (entries) => {
+    const { picture, reused, cached, logsRead } = await this.scan(loading, (entries) => {
       this.listed = entries
       attempt.listed.resolve(undefined)
     })
@@ -522,6 +626,8 @@ class Index implements VaultIndexHandle, TaskIndex {
     // Unchanged when every cached record was used and every record came from the cache.
     const unchanged =
       cached.valid &&
+      logsRead === 0 &&
+      cached.logs.size === picture.logs.size &&
       cached.search !== null &&
       reused === records &&
       reused === cached.records.size &&
@@ -536,7 +642,11 @@ class Index implements VaultIndexHandle, TaskIndex {
       if (note.record !== undefined) known.set(path, note.record)
     }
     this.progress(0, 0, true)
-    const { picture } = await this.scan({ records: known, search: null })
+    const { picture } = await this.scan({
+      records: known,
+      search: null,
+      logs: previous?.logs ?? NO_LOGS,
+    })
     this.picture = picture
     this.ready_(picture.notes.size, [''])
     this.scheduleSave()
@@ -548,7 +658,7 @@ class Index implements VaultIndexHandle, TaskIndex {
     try {
       await this.cache.clear(this.vaultId).catch(() => undefined)
       this.progress(0, 0, true)
-      const { picture } = await this.scan({ records: new Map(), search: null })
+      const { picture } = await this.scan({ records: new Map(), search: null, logs: NO_LOGS })
       this.picture = picture
       this.ready_(picture.notes.size, [''])
       await this.save()
@@ -618,7 +728,7 @@ class Index implements VaultIndexHandle, TaskIndex {
   private async scan<Known extends LoadedCache>(
     source: Known | Promise<Known>,
     onListed?: (entries: Map<VaultPath, TreeEntry>) => void,
-  ): Promise<{ picture: Picture; reused: number; cached: Known }> {
+  ): Promise<{ picture: Picture; reused: number; cached: Known; logsRead: number }> {
     const listing = await this.listVault()
     this.throwIfDisposed()
     const picture = new Picture()
@@ -651,9 +761,59 @@ class Index implements VaultIndexHandle, TaskIndex {
       indexed++
       this.progress(indexed, total)
     })
+    const logs = await this.readLogs(cached.logs)
+    picture.logs = logs.logs
+    picture.progress = progressOf(logs.logs)
     picture.search = this.searchFor(picture, known, cached.search)
     picture.links.reset(picture.files(), picture.notes, new Set(), new Set())
-    return { picture, reused, cached }
+    return { picture, reused, cached, logsRead: logs.read }
+  }
+
+  /**
+   * Every log file under '.studydom/log'; those whose stat matches a known one are not read. A file
+   * that cannot be read is left out, so it is read again next time.
+   */
+  private async readLogs(
+    known: ReadonlyMap<VaultPath, LogFile>,
+  ): Promise<{ logs: Map<VaultPath, LogFile>; read: number }> {
+    const files = await listLogFiles(this.fs)
+    this.throwIfDisposed()
+    const logs = new Map<VaultPath, LogFile>()
+    const toRead: VaultPath[] = []
+    for (const file of files) {
+      const before = known.get(file.path)
+      if (before?.size === file.size && before.mtime === file.mtime) logs.set(file.path, before)
+      else toRead.push(file.path)
+    }
+    await forEachLimited(toRead, this.options.readConcurrency, async (path) => {
+      let read: { bytes: Uint8Array; stat: Stat }
+      try {
+        read = await this.fs.readBytes(path)
+      } catch (error) {
+        if (isVaultFsError(error, 'unavailable')) throw error
+        return
+      }
+      const { events } = parseLog(read.bytes, path)
+      logs.set(path, { size: read.stat.size, mtime: read.stat.mtime, events })
+    })
+    this.throwIfDisposed()
+    return { logs, read: toRead.length }
+  }
+
+  /**
+   * Reads the log files that changed and reports, as changed, the problem.md of every problem whose
+   * progress is now different.
+   */
+  private async refreshLogs(picture: Picture): Promise<void> {
+    const { logs } = await this.readLogs(picture.logs)
+    const before = picture.progress
+    picture.logs = logs
+    picture.progress = progressOf(logs)
+    for (const [path, note] of picture.notes) {
+      const id = note.record?.problem?.id
+      if (id === undefined || !isProblemPath(path)) continue
+      if (!sameProgress(before.get(id), picture.progress.get(id))) picture.changed.add(path)
+    }
   }
 
   /**
@@ -703,7 +863,10 @@ class Index implements VaultIndexHandle, TaskIndex {
     }
     if (read.stat.size > this.options.maxIndexedBytes) return { kind: 'too-large', stat: read.stat }
     try {
-      return { kind: 'read', record: analyzeNote(read.text, read.stat) }
+      return {
+        kind: 'read',
+        record: analyzeNote(read.text, read.stat, { problem: isProblemPath(path) }),
+      }
     } catch (error) {
       return { kind: 'unreadable', message: `could not be analyzed: ${describe(error)}` }
     }
@@ -802,6 +965,7 @@ class Index implements VaultIndexHandle, TaskIndex {
   private async apply(paths: VaultPath[]): Promise<void> {
     const picture = this.picture
     if (picture === null) return
+    const logsTouched = paths.some((path) => isWithin(path, LOG_DIR) || isWithin(LOG_DIR, path))
     const scopes: VaultPath[] = []
     for (const path of [...new Set(paths)].sort((a, b) => a.length - b.length || byPath(a, b))) {
       if (isInMetaDir(path)) continue
@@ -917,7 +1081,19 @@ class Index implements VaultIndexHandle, TaskIndex {
       }
     })
 
-    const save = contentChanged.size > 0 || picture.filesChanged
+    if (logsTouched) await this.refreshLogs(picture)
+    // A problem's listing holds its solution files: a change inside its folder changes it.
+    const problemPaths = new Map<string, VaultPath>()
+    for (const path of picture.notes.keys()) {
+      if (isProblemPath(path)) problemPaths.set(pathKey(dirname(path)), path)
+    }
+    for (const path of [...changed]) {
+      const dir = problemDirOf(path)
+      const problem = dir === null ? undefined : problemPaths.get(pathKey(dir))
+      if (problem !== undefined) changed.add(problem)
+    }
+
+    const save = contentChanged.size > 0 || picture.filesChanged || logsTouched
     if (picture.filesChanged) {
       picture.links.reset(picture.files(), picture.notes, contentChanged, changed)
     } else {
@@ -940,16 +1116,17 @@ class Index implements VaultIndexHandle, TaskIndex {
 
   private async loadCache(): Promise<LoadedCache & { valid: boolean }> {
     const records = new Map<VaultPath, NoteRecord>()
+    const empty = { records, valid: false, search: null, logs: NO_LOGS }
     let stored: unknown
     try {
       stored = await this.cache.load(this.vaultId)
     } catch {
-      return { records, valid: false, search: null }
+      return empty
     }
-    if (stored === null || stored === undefined) return { records, valid: false, search: null }
+    if (stored === null || stored === undefined) return empty
     const discard = async () => {
       await this.cache.clear(this.vaultId).catch(() => undefined)
-      return { records: new Map<VaultPath, NoteRecord>(), valid: false, search: null }
+      return { ...empty, records: new Map<VaultPath, NoteRecord>() }
     }
     if (!isPlainObject(stored) || stored['version'] !== INDEX_VERSION) return discard()
     const entries = stored['entries']
@@ -960,7 +1137,15 @@ class Index implements VaultIndexHandle, TaskIndex {
       if (record === null) return discard()
       records.set(path, record)
     }
-    return { records, valid: true, search: this.loadSearch(stored['search'], records) }
+    const logs = new Map<VaultPath, LogFile>()
+    const storedLogs = stored['logs'] ?? {}
+    if (!isPlainObject(storedLogs)) return discard()
+    for (const [path, value] of Object.entries(storedLogs)) {
+      const file = parseLogFile(value)
+      if (file === null) return discard()
+      logs.set(path, file)
+    }
+    return { records, valid: true, search: this.loadSearch(stored['search'], records), logs }
   }
 
   /** The cached search index, if it is exactly the one built from these records. */
@@ -1014,9 +1199,10 @@ class Index implements VaultIndexHandle, TaskIndex {
       titleOnly,
       built: fingerprint(records, titleOnly),
     }
+    const logs: Record<string, unknown> = Object.fromEntries(picture.logs)
     this.saving++
     try {
-      await this.cache.save(this.vaultId, { version: INDEX_VERSION, entries, search })
+      await this.cache.save(this.vaultId, { version: INDEX_VERSION, entries, search, logs })
     } catch {
       // The index works without a cache; the next open reads more.
     } finally {

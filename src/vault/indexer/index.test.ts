@@ -604,7 +604,71 @@ const FRONTMATTER = [
   '---\ncreated: 2026-12-01\n---\n',
 ]
 
+const PROBLEM_IDS = ['01JE5Z1AXRQ2N4V6B8D0F2H4KA', '01JE5Z1AXRQ2N4V6B8D0F2H4KB']
+const PROBLEM_FRONTMATTER = [
+  `---\ntype: problem\nid: ${PROBLEM_IDS[0] ?? ''}\ntitle: Dois\ndifficulty: easy\n---\n`,
+  `---\ntype: problem\nid: ${PROBLEM_IDS[1] ?? ''}\ntopics: [grafos, 1]\n---\n`,
+  '---\ntype: problem\ndifficulty: [x]\nsource: ftp://x\n---\n',
+  '---\ntitle: [quebrado\n---\n',
+  '',
+]
+const LOG_FILES = [
+  '.studydom/log/mac/2026-12.jsonl',
+  '.studydom/log/mac/2026-12 (1).jsonl',
+  '.studydom/log/win/2026-11.jsonl',
+]
+
+/** Problems, their solutions and the event log: a line appended, a line broken, a file gone. */
+async function randomProblemOperation(fs: VaultFS, random: () => number): Promise<void> {
+  const roll = random()
+  const folder = `problems/${pick(random, ['Dois', 'Heap', 'dois'])}`
+  if (roll < 0.25) {
+    await fs.write(
+      `${folder}/problem.md`,
+      pick(random, PROBLEM_FRONTMATTER) + compose(random, FRAGMENTS, 3),
+    )
+  } else if (roll < 0.4) {
+    await fs.write(
+      `${folder}/solutions/${pick(random, ['a', 'b'])}.${pick(random, ['js', 'ts', 'py', 'md'])}`,
+      'x',
+    )
+  } else if (roll < 0.9) {
+    const path = pick(random, LOG_FILES)
+    const before = await fs.readText(path).then(
+      (read) => read.text,
+      () => '',
+    )
+    const total = Math.floor(random() * 3)
+    const event = {
+      v: random() < 0.9 ? 1 : 2,
+      id: pick(random, [
+        '01JE5Z1AXRQ2N4V6B8D0F2H4M1',
+        '01JE5Z1AXRQ2N4V6B8D0F2H4M2',
+        '01JE5Z1AXRQ2N4V6B8D0F2H4M3',
+        '01JE5Z1AXRQ2N4V6B8D0F2H4M4',
+      ]),
+      at: `2026-12-0${String(1 + Math.floor(random() * 3))}T10:00:00.000Z`,
+      device: 'mac',
+      type: 'attempt',
+      problem: pick(random, PROBLEM_IDS),
+      solution: 'a.py',
+      lang: 'py',
+      passed: Math.floor(random() * (total + 1)),
+      total,
+      durationMs: 1,
+    }
+    const line = random() < 0.85 ? JSON.stringify(event) : '{"v":1,'
+    await fs.write(path, `${before}${line}\n`)
+  } else {
+    await fs.remove(pick(random, LOG_FILES))
+  }
+}
+
 async function randomOperation(fs: VaultFS, random: () => number): Promise<void> {
+  if (random() < 0.2) {
+    await randomProblemOperation(fs, random)
+    return
+  }
   const entries = await fs.list('', { recursive: true })
   const files = entries.filter((entry) => entry.kind === 'file').map((entry) => entry.path)
   const dirs = entries.filter((entry) => entry.kind === 'dir').map((entry) => entry.path)

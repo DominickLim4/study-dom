@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { Stat } from '@/platform/types'
 import { isCalendarDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
+import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
 import { TASK_PRIORITIES, parseTasks, type ParsedTask } from '@/vault/tasks'
 import { readFrontmatter } from './frontmatter'
 import {
@@ -20,8 +21,9 @@ import type { NoteHeading, NoteIssue } from './types'
  * version is discarded whole. Adding a fact to the per-note pass means adding a field and its
  * extractor to analyzeNote and recordSchema, and bumping this number.
  * 2: tasks; links also skip Obsidian %% comments.
+ * 3: problem facts of problems/<slug>/problem.md; log files (see StoredIndex.logs).
  */
-export const INDEX_VERSION = 2
+export const INDEX_VERSION = 3
 /** Beyond this count a note's extra tasks are left out of the index. */
 export const MAX_TASKS = 5000
 
@@ -44,9 +46,16 @@ export interface NoteRecord {
   tasks: ParsedTask[]
   /** Only 'frontmatter' issues are part of a record: the others mean there is no record. */
   issue?: NoteIssue
+  /** For a problem's problem.md: what its frontmatter says as a problem. */
+  problem?: ProblemFacts
 }
 
-export function analyzeNote(text: string, stat: Stat): NoteRecord {
+/** `problem`: the note is a problem's problem.md (see isProblemPath); its facts are taken too. */
+export function analyzeNote(
+  text: string,
+  stat: Stat,
+  options: { problem?: boolean } = {},
+): NoteRecord {
   const { frontmatterRaw, body } = splitFrontmatter(text)
   const front = readFrontmatter(frontmatterRaw)
   const analysis = analyzeBody(body)
@@ -64,6 +73,7 @@ export function analyzeNote(text: string, stat: Stat): NoteRecord {
   if (front.id !== undefined) record.id = front.id
   if (front.created !== undefined) record.created = front.created
   if (front.problem !== undefined) record.issue = { code: 'frontmatter', message: front.problem }
+  if (options.problem === true) record.problem = readProblemFrontmatter(frontmatterRaw)
   return record
 }
 
@@ -83,6 +93,46 @@ const taskSchema = z.object({
   done: calendarDate.optional(),
   depth: z.number().int().min(0),
 })
+
+const label = z.string().min(1).max(100)
+
+const problemSchema = z.object({
+  id: z.string().min(1).max(128).optional(),
+  title: z.string().min(1).max(200).optional(),
+  difficulty: z.enum(DIFFICULTIES).optional(),
+  topics: z.array(label).max(100),
+  patterns: z.array(label).max(100),
+  source: z.string().min(1).max(2048).optional(),
+  issues: z
+    .array(
+      z.object({
+        field: z.enum([
+          'file',
+          'frontmatter',
+          'type',
+          'id',
+          'title',
+          'difficulty',
+          'topics',
+          'patterns',
+          'source',
+        ]),
+        message: z.string(),
+      }),
+    )
+    .max(20),
+})
+
+/** Problem facts read back, with optional fields left out rather than undefined. */
+function toProblemFacts(value: z.infer<typeof problemSchema>): ProblemFacts {
+  const { id, title, difficulty, source, ...rest } = value
+  const facts: ProblemFacts = rest
+  if (id !== undefined) facts.id = id
+  if (title !== undefined) facts.title = title
+  if (difficulty !== undefined) facts.difficulty = difficulty
+  if (source !== undefined) facts.source = source
+  return facts
+}
 
 const recordSchema = z.object({
   size: z.number().int().min(0),
@@ -109,13 +159,14 @@ const recordSchema = z.object({
   text: z.string(),
   tasks: z.array(taskSchema).max(MAX_TASKS),
   issue: z.object({ code: z.literal('frontmatter'), message: z.string() }).optional(),
+  problem: problemSchema.optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
 export function parseRecord(value: unknown): NoteRecord | null {
   const parsed = recordSchema.safeParse(value)
   if (!parsed.success) return null
-  const { id, created, issue, links, tasks, ...rest } = parsed.data
+  const { id, created, issue, links, tasks, problem, ...rest } = parsed.data
   const record: NoteRecord = {
     ...rest,
     links: links.map(({ heading, ...link }) =>
@@ -132,5 +183,6 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (id !== undefined) record.id = id
   if (created !== undefined) record.created = created
   if (issue !== undefined) record.issue = issue
+  if (problem !== undefined) record.problem = toProblemFacts(problem)
   return record
 }
