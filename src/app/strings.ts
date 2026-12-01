@@ -4,6 +4,7 @@ export const strings = {
   nav: {
     label: 'Principal',
     home: 'Início',
+    notes: 'Notas',
     settings: 'Configurações',
   },
 
@@ -27,6 +28,7 @@ export const strings = {
       navigation: 'Navegação',
       appearance: 'Aparência',
       vault: 'Vault',
+      notes: 'Notas',
     },
     goHome: 'Ir para Início',
     goSettings: 'Ir para Configurações',
@@ -34,11 +36,29 @@ export const strings = {
     collapseSidebar: 'Recolher barra lateral',
     expandSidebar: 'Mostrar barra lateral',
     exportVault: 'Exportar vault',
+    goNotes: 'Ir para Notas',
+    newNote: 'Nova nota',
+    closeTab: 'Fechar aba',
+    nextTab: 'Próxima aba',
+    previousTab: 'Aba anterior',
+    saveNow: 'Salvar agora',
   },
 
   status: {
     exported: (fileName: string) => `Vault exportado: ${fileName}`,
     exportFailed: 'A exportação falhou. Abra Configurações › Dados para tentar de novo.',
+    savedAll: 'Tudo salvo.',
+    notSaved: 'Há texto que não pôde ser salvo; veja a nota marcada na aba.',
+    noteCreateFailed: 'Não foi possível criar a nota.',
+    recovered: (title: string) => `Edição não salva recuperada: ${title}.`,
+    recoveryNeedsYou: (title: string) => `Edição recuperada em ${title} pede sua decisão.`,
+  },
+
+  notes: {
+    title: 'Notas',
+    loading: 'Abrindo o editor de notas…',
+    loadFailed: 'Não foi possível carregar o editor de notas.',
+    retry: 'Tentar de novo',
   },
 
   loading: 'Abrindo o vault…',

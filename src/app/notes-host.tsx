@@ -1,0 +1,243 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import type { NotesRuntime } from '@/features/notes'
+import type { LocalStore, VaultPath } from '@/platform/types'
+import { useOpenVault, useSession } from '@/session'
+import { registerCommands } from './commands/registry'
+import { navigate, useRoute } from './router'
+import { useAnnounce } from './shell/Announcer'
+import { strings } from './strings'
+
+// The notes feature is heavy (the editor, its grammars): it is loaded the first time it is needed
+// (the notes area, a "Nova nota" command, or an unsaved edit left by a page that closed) and kept
+// out of the first-load bundle.
+
+type NotesModule = typeof import('@/features/notes')
+
+let modulePromise: Promise<NotesModule> | null = null
+
+function loadNotesModule(): Promise<NotesModule> {
+  modulePromise ??= import('@/features/notes').catch((error: unknown) => {
+    modulePromise = null
+    throw error
+  })
+  return modulePromise
+}
+
+export interface LoadedNotes {
+  module: NotesModule
+  runtime: NotesRuntime
+}
+
+interface NotesHost {
+  /** Loads the feature and makes the runtime of the open vault (once), with its tabs restored. */
+  ensure: () => Promise<LoadedNotes>
+  loaded: LoadedNotes | null
+}
+
+const NotesHostContext = createContext<NotesHost | null>(null)
+
+/** Tries again to adopt unsaved edits of a page that just reloaded and still held its lock. */
+const RECOVERY_RETRIES_MS = [300, 1500, 5000]
+
+function titleOf(path: VaultPath): string {
+  return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
+}
+
+export function NotesHostProvider({ local, children }: { local: LocalStore; children: ReactNode }) {
+  const session = useSession()
+  const vault = useOpenVault()
+  const announce = useAnnounce()
+  const [loaded, setLoaded] = useState<LoadedNotes | null>(null)
+  const pending = useRef<{ vault: typeof vault; promise: Promise<LoadedNotes> } | null>(null)
+
+  const ensure = useCallback((): Promise<LoadedNotes> => {
+    if (pending.current?.vault === vault) return pending.current.promise
+    const promise = loadNotesModule().then(async (module) => {
+      const fs = vault.fs
+      const runtime = module.createNotesRuntime({
+        vaultId: vault.info.vaultId,
+        fs,
+        local,
+        recovery: session.recovery(),
+        index: session.index,
+        subscribeIndex: session.subscribeIndex,
+        registerPendingWrite: session.registerPendingWrite,
+      })
+      runtime.workspace.onNotice((notice) => {
+        if (notice.kind === 'recovered')
+          announce(strings.status.recovered(titleOf(notice.path)), 'positive')
+        if (notice.kind === 'recovery-needs-you') {
+          announce(strings.status.recoveryNeedsYou(titleOf(notice.path)), 'negative')
+        }
+      })
+      const { attention } = await runtime.workspace.start()
+      if (attention !== null) navigate({ name: 'note', path: attention })
+      return { module, runtime }
+    })
+    pending.current = { vault, promise }
+    promise.then(
+      (result) => {
+        if (pending.current?.promise === promise) setLoaded(result)
+        else result.runtime.dispose()
+      },
+      () => {
+        if (pending.current?.promise === promise) pending.current = null
+      },
+    )
+    return promise
+  }, [announce, local, session, vault])
+
+  // A new vault: the runtime of the previous one goes.
+  useEffect(
+    () => () => {
+      const previous = pending.current
+      pending.current = null
+      setLoaded(null)
+      void previous?.promise.then(
+        (result) => {
+          void result.runtime.workspace.flushAll().finally(() => {
+            result.runtime.dispose()
+          })
+        },
+        () => undefined,
+      )
+    },
+    [vault],
+  )
+
+  // Unsaved edits left by a page that closed are recovered when the vault opens, not only when
+  // their note is next opened.
+  useEffect(() => {
+    const store = session.recovery()
+    if (store === null) return
+    let cancelled = false
+    // Read through a function: the effect can be cleaned up during any await below.
+    const isCancelled = () => cancelled
+    const check = async () => {
+      const adopted = await store.adoptOrphans().catch(() => [])
+      if (isCancelled()) return
+      if (adopted.length === 0 && store.keys().length === 0) return
+      const result = await ensure()
+      if (isCancelled()) return
+      if (adopted.length > 0) {
+        const attention = await result.runtime.workspace.recover()
+        if (attention !== null && !isCancelled()) navigate({ name: 'note', path: attention })
+      }
+    }
+    void check()
+    const timers = RECOVERY_RETRIES_MS.map((ms) =>
+      setTimeout(() => {
+        void check()
+      }, ms),
+    )
+    return () => {
+      cancelled = true
+      for (const timer of timers) clearTimeout(timer)
+    }
+  }, [ensure, session])
+
+  const host = useMemo(() => ({ ensure, loaded }), [ensure, loaded])
+  return <NotesHostContext value={host}>{children}</NotesHostContext>
+}
+
+export function useNotesHost(): NotesHost {
+  const host = useContext(NotesHostContext)
+  if (host === null) throw new Error('useNotesHost needs a NotesHostProvider above it')
+  return host
+}
+
+/** The notes commands of the palette; registered while a vault is open. */
+export function useNotesCommands(): void {
+  const { ensure, loaded } = useNotesHost()
+  const session = useSession()
+  const announce = useAnnounce()
+  const route = useRoute()
+  const notePath = route.name === 'note' ? route.path : null
+
+  useEffect(() => {
+    const runtime = loaded?.runtime ?? null
+    const step = (delta: number) => {
+      const next = runtime?.workspace.neighbor(delta) ?? null
+      if (next !== null) navigate({ name: 'note', path: next })
+    }
+    return registerCommands([
+      {
+        id: 'nav.notes',
+        title: strings.commands.goNotes,
+        group: strings.commands.groups.navigation,
+        keywords: ['notas', 'notes'],
+        run: () => {
+          navigate({ name: 'notes', resume: true })
+        },
+      },
+      {
+        id: 'notes.new',
+        title: strings.commands.newNote,
+        group: strings.commands.groups.notes,
+        keywords: ['criar', 'nota', 'nova', 'new'],
+        run: async () => {
+          try {
+            const { runtime: ready } = await ensure()
+            const path = await ready.workspace.createNote()
+            await ready.workspace.prepare(path)
+            ready.requestFocus(path)
+            navigate({ name: 'note', path })
+          } catch {
+            announce(strings.status.noteCreateFailed, 'negative')
+          }
+        },
+      },
+      {
+        id: 'notes.close',
+        title: strings.commands.closeTab,
+        group: strings.commands.groups.notes,
+        keywords: ['fechar', 'aba', 'tab'],
+        run: () => {
+          if (notePath !== null) runtime?.requestClose(notePath)
+        },
+        when: () => notePath !== null && runtime?.canClose() === true,
+      },
+      {
+        id: 'notes.next',
+        title: strings.commands.nextTab,
+        group: strings.commands.groups.notes,
+        keywords: ['aba', 'tab', 'seguinte'],
+        run: () => {
+          step(1)
+        },
+        when: () => (runtime?.workspace.getSnapshot().tabs.length ?? 0) > 0,
+      },
+      {
+        id: 'notes.previous',
+        title: strings.commands.previousTab,
+        group: strings.commands.groups.notes,
+        keywords: ['aba', 'tab', 'anterior'],
+        run: () => {
+          step(-1)
+        },
+        when: () => (runtime?.workspace.getSnapshot().tabs.length ?? 0) > 0,
+      },
+      {
+        id: 'notes.save',
+        title: strings.commands.saveNow,
+        group: strings.commands.groups.notes,
+        shortcut: 'Mod+S',
+        keywords: ['salvar', 'gravar', 'save'],
+        run: async () => {
+          const clean = await session.flushPending()
+          if (clean) announce(strings.status.savedAll, 'positive')
+          else announce(strings.status.notSaved, 'negative')
+        },
+      },
+    ])
+  }, [announce, ensure, loaded, notePath, session])
+}

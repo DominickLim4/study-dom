@@ -1,8 +1,10 @@
 import {
   isVaultFsError,
   type Platform,
+  type RecoveryStore,
   type VaultFS,
   type VaultFsErrorCode,
+  type VaultPath,
 } from '@/platform/types'
 import {
   ArchiveError,
@@ -16,7 +18,11 @@ import {
   type ArchiveReport,
   type OpenResult,
   type Vault,
+  type VaultIndex,
+  type VaultIndexHandle,
 } from '@/vault'
+import { createIndexOwner } from './index-owner'
+import { createPendingWrites, type PendingFlush } from './pending'
 
 /** Why the vault could not be opened; each one gets its own screen. */
 export type SessionProblem =
@@ -63,6 +69,13 @@ export interface SessionOptions {
   /** Hands the exported archive to the person (a download on the web). */
   save: (bytes: Uint8Array, fileName: string) => void
   now?: () => Date
+  /**
+   * Makes the index of an opened vault (a worker on the web, in-process in tests). Without it the
+   * session has no index.
+   */
+  createIndex?: (vault: Vault) => VaultIndexHandle
+  /** Waits before recreating an index whose worker or storage failed; see DEFAULT_INDEX_RETRY_DELAYS. */
+  indexRetryDelays?: readonly number[]
 }
 
 export interface Session {
@@ -84,6 +97,24 @@ export interface Session {
   requestPersistence: () => void
   /** The open vault's file system, for features that read it; null unless ready. */
   vaultFs: () => VaultFS | null
+  /**
+   * The index of the open vault; null unless ready. It is replaced when the vault is, and when it
+   * fails for good reason (its worker or its storage went away): follow subscribeIndex.
+   */
+  index: () => VaultIndex | null
+  subscribeIndex: (listener: () => void) => () => void
+  /** This page's recovery store for the open vault; null unless ready. */
+  recovery: () => RecoveryStore | null
+  /**
+   * Registers a buffer holding unsaved text of `path`; `flush` saves it. Until the returned
+   * function is called, flushPending(path) runs it.
+   */
+  registerPendingWrite: (path: VaultPath, flush: PendingFlush) => () => void
+  /**
+   * Saves what buffers hold for `path` (or for every path) and waits. Call it before writing a
+   * file from elsewhere. Resolves false when some of that text could not be saved.
+   */
+  flushPending: (path?: VaultPath) => Promise<boolean>
   dispose: () => void
 }
 
@@ -133,6 +164,16 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
   /** Each load gets a number; a load that finishes after a newer one started is dropped. */
   let generation = 0
   let disposed = false
+  const pending = createPendingWrites()
+  const indexes =
+    options.createIndex === undefined
+      ? null
+      : createIndexOwner({
+          create: options.createIndex,
+          ...(options.indexRetryDelays === undefined
+            ? {}
+            : { retryDelays: options.indexRetryDelays }),
+        })
 
   function update(patch: Partial<SessionSnapshot>): void {
     if (disposed) return
@@ -193,6 +234,9 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
       next.status === 'ready' &&
       snapshot.state.status === 'ready' &&
       snapshot.state.vault.info.vaultId === next.vault.info.vaultId
+    // Every load opens the vault again (a fresh handle), so its index starts over too.
+    if (next.status === 'ready') indexes?.open(next.vault)
+    else indexes?.close()
     update({ state: next, ...(sameVault ? {} : { lastExportAt: null }) })
     if (next.status === 'ready') {
       watch(next.vault.fs, 'ready')
@@ -241,6 +285,7 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
     },
 
     async open() {
+      indexes?.close()
       update({ state: { status: 'loading' } })
       await load()
     },
@@ -313,11 +358,26 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
 
     vaultFs: () => (snapshot.state.status === 'ready' ? fs : null),
 
+    // The owner opens an index only for a ready vault and closes it when the vault goes.
+    index: () => indexes?.current() ?? null,
+
+    subscribeIndex: (listener) => indexes?.subscribe(listener) ?? (() => undefined),
+
+    recovery: () =>
+      snapshot.state.status === 'ready'
+        ? platform.recovery(snapshot.state.vault.info.vaultId)
+        : null,
+
+    registerPendingWrite: (path, flush) => pending.register(path, flush),
+
+    flushPending: (path) => pending.flush(path),
+
     dispose() {
       disposed = true
       generation++
       stopWatching?.()
       stopWatching = null
+      indexes?.close()
       listeners.clear()
     },
   }

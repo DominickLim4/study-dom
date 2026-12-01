@@ -128,7 +128,8 @@
 .app-topbar {
   grid-area: topbar;
   display: grid;
-  grid-template-columns: minmax(min-content, 1fr) minmax(0, 548px) minmax(min-content, 1fr);
+  /* The right cluster may shrink: a long status line is cut, never the search. */
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, 548px) minmax(0, 1fr);
   align-items: center;
   gap: var(--gap);
   min-width: 0;
@@ -196,6 +197,8 @@
 
 .app-announcement {
   min-width: 0;
+  /* With the bar's own inset, the text ends 16px from the window edge. */
+  padding-right: 8px;
 }
 
 .app-announcement-text {
@@ -335,5 +338,74 @@
     margin: 0;
     border-width: 1px 0 0;
     border-radius: 0;
+  }
+}
+
+/* The notes area while its code loads: the same frame as the loaded screen, values as flat bars. */
+.notes-loading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.notes-loading-tabs {
+  flex: none;
+  height: 44px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.notes-loading-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: calc(760px + 2 * 40px);
+  margin: 0 auto;
+  padding: 36px 40px;
+}
+
+.notes-loading-body h1 {
+  font-size: var(--fs-title);
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.notes-loading-body h1:focus {
+  outline: none;
+}
+
+.notes-loading-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.notes-loading-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.notes-loading-lines span {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.notes-loading-lines span:nth-child(2) {
+  width: 80%;
+}
+
+.notes-loading-lines span:nth-child(3) {
+  width: 55%;
+}
+
+@media (max-width: 640px) {
+  .notes-loading-body {
+    padding: 20px 16px;
   }
 }

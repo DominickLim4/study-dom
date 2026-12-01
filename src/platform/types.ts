@@ -73,6 +73,29 @@ export interface StagedVault {
   discard(): Promise<void>
 }
 
+/**
+ * A small device-local store of text not saved to the vault yet: what was typed a moment before
+ * the page closed. Synchronous, so it can be written while the page goes away. Never inside the
+ * vault. Each page (browser tab) owns its entries; when a page is gone (closed, reloaded,
+ * crashed) its entries stay on the device until another page adopts them.
+ */
+export interface RecoveryStore {
+  /** The keys of this page's entries. */
+  keys(): string[]
+  get(key: string): string | null
+  /**
+   * Throws VaultFsError('quota') when the device refuses the space and
+   * VaultFsError('unavailable') when there is no such storage; nothing else is lost when it does.
+   */
+  set(key: string, value: string): void
+  remove(key: string): void
+  /**
+   * Moves the entries of pages that are gone under this page and returns their keys here. Entries
+   * of pages still open are left alone. An entry whose key this page already uses gets a new key.
+   */
+  adoptOrphans(): Promise<string[]>
+}
+
 export interface Platform {
   kind: 'web' | 'memory'
   /** Device state; never stored inside the vault. */
@@ -81,6 +104,8 @@ export interface Platform {
   restoreVault(): Promise<VaultFS | null>
   /** An empty area to build a new vault in; commit() switches the active vault at once and deletes the old one. */
   stageVault(): Promise<StagedVault>
+  /** This page's recovery store for the vault `vaultId`; device state, never in the vault. */
+  recovery(vaultId: string): RecoveryStore
   storage: {
     persisted(): Promise<boolean>
     requestPersist(): Promise<boolean>

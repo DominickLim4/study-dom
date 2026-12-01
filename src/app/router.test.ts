@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseHash, routeHref } from './router'
+import { parseHash, routeHref, type Route } from './router'
 
 describe('hash routes', () => {
   it('reads Início and each settings section', () => {
@@ -16,17 +16,55 @@ describe('hash routes', () => {
   it('falls back to Início for anything unknown', () => {
     expect(parseHash('#/notas')).toEqual({ name: 'home' })
     expect(parseHash('#/configuracoes/contas')).toEqual({ name: 'home' })
+    expect(parseHash('#/configuracoes/%E0%A4%A')).toEqual({ name: 'home' })
+  })
+
+  it('reads the notes area, its list of recent notes and each note', () => {
+    expect(parseHash('#/notes')).toEqual({ name: 'notes', resume: true })
+    expect(parseHash('#/notes/')).toEqual({ name: 'notes', resume: true })
+    expect(parseHash('#/notes?recentes')).toEqual({ name: 'notes', resume: false })
+    expect(parseHash('#/notes/notes/Grafos.md')).toEqual({ name: 'note', path: 'notes/Grafos.md' })
+  })
+
+  it('reads note paths with spaces, accents, percent signs and other scripts', () => {
+    expect(parseHash('#/notes/notes/%C3%81rvore%20AVL.md')).toEqual({
+      name: 'note',
+      path: 'notes/Árvore AVL.md',
+    })
+    expect(parseHash('#/notes/estudos/100%25%20%C3%BAtil.md')).toEqual({
+      name: 'note',
+      path: 'estudos/100% útil.md',
+    })
+    // Unicode is normalized to NFC, as every vault path is.
+    expect(parseHash('#/notes/A%CC%81rvore.md')).toEqual({ name: 'note', path: 'Árvore.md' })
+    expect(parseHash('#/notes/%E5%B9%B3%E8%A1%A1.md')).toEqual({ name: 'note', path: '平衡.md' })
+  })
+
+  it('sends anything that is not a note path to the notes area', () => {
+    expect(parseHash('#/notes/..%2Fsegredo.md')).toEqual({ name: 'notes', resume: true })
+    expect(parseHash('#/notes/a/../b.md')).toEqual({ name: 'notes', resume: true })
+    expect(parseHash('#/notes/%E0%A4%A.md')).toEqual({ name: 'notes', resume: true })
+    expect(parseHash('#/notes/attachments/foto.png')).toEqual({ name: 'notes', resume: true })
+    expect(parseHash('#/notes/a:b.md')).toEqual({ name: 'notes', resume: true })
   })
 
   it('writes the links it reads', () => {
-    for (const route of [
+    const routes: Route[] = [
       { name: 'home' },
       { name: 'settings', section: 'aparencia' },
       { name: 'settings', section: 'dados' },
       { name: 'settings', section: 'sobre' },
-    ] as const) {
-      expect(parseHash(routeHref(route))).toEqual(route)
-    }
+      { name: 'notes', resume: true },
+      { name: 'notes', resume: false },
+      { name: 'note', path: 'notes/Grafos.md' },
+      { name: 'note', path: 'notes/estudos/Árvore AVL (conflito 2026-12-01 2210).md' },
+      { name: 'note', path: "notes/C++ & Rust: 100% {útil}'s ~ 'x'.md".replace(':', ' ') },
+      { name: 'note', path: 'Sem pasta.md' },
+    ]
+    for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')
+    expect(routeHref({ name: 'note', path: 'notes/Árvore AVL.md' })).toBe(
+      '#/notes/notes/%C3%81rvore%20AVL.md',
+    )
   })
 })

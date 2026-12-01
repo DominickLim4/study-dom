@@ -10,13 +10,17 @@ export {
   type SessionState,
   type SessionTask,
 } from './session'
+export { DEFAULT_INDEX_RETRY_DELAYS } from './index-owner'
+export { type PendingFlush } from './pending'
 export { measureVault, type VaultStats } from './stats'
 export {
   SessionProvider,
+  useIndexData,
   useOpenVault,
   useSession,
   useSessionSnapshot,
   useStorageEstimate,
+  useVaultIndex,
   useVaultStats,
   type Measured,
   type SessionProviderProps,

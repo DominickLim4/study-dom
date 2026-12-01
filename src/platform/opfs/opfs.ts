@@ -21,6 +21,7 @@ import {
   toVaultFsError,
 } from './errors'
 import { createIndexedDbLocalStore } from './local-store'
+import { createWebRecoveryPage, type WebRecoveryPage } from './recovery-store'
 import { holdLock, ifLockFree, withLock, withLocks, type LockRequest } from './locks'
 
 // Layout inside the origin private file system:
@@ -853,11 +854,15 @@ export function createOpfsPlatform(options: OpfsOptions = {}): Platform {
       : (globalThis as { navigator?: { storage?: StorageManager } }).navigator?.storage
   const store = new OpfsStore(namespace, storage)
   const vaults = new OpfsVaults(store)
+  // Created on first use: a worker that only reads the vault never holds a page lock.
+  let recoveryPage: WebRecoveryPage | null = null
   return {
     kind: 'web',
     local: createIndexedDbLocalStore(`${namespace}-local`),
     restoreVault: () => vaults.restore(),
     stageVault: () => vaults.stage(),
+    recovery: (vaultId) =>
+      (recoveryPage ??= createWebRecoveryPage({ namespace })).recovery(vaultId),
     storage: {
       persisted: () => orFallback(() => storage?.persisted(), false),
       // Firefox asks the user first; until they answer, this promise stays pending.

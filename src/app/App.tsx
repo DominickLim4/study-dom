@@ -2,6 +2,7 @@ import type { Platform } from '@/platform/types'
 import { SessionProvider, type Session } from '@/session'
 import { TooltipProvider } from '@/ui'
 import { ErrorBoundary } from './ErrorBoundary'
+import { NotesHostProvider } from './notes-host'
 import { AnnouncerProvider } from './shell/Announcer'
 import { Shell } from './shell/Shell'
 import type { SidebarState } from './shell/sidebar-state'
@@ -26,7 +27,9 @@ export function App({ platform, session, theme, sidebar, apple }: AppProps) {
           <TooltipProvider>
             <AnnouncerProvider>
               <VaultGate>
-                <Shell sidebar={sidebar} apple={apple} />
+                <NotesHostProvider local={platform.local}>
+                  <Shell sidebar={sidebar} apple={apple} />
+                </NotesHostProvider>
               </VaultGate>
             </AnnouncerProvider>
           </TooltipProvider>

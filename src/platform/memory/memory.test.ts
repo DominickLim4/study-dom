@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { platformContract } from '@/platform/testing/platform-contract'
+import { recoveryStoreContract } from '@/platform/testing/recovery-contract'
 import { expectVaultFsError, vaultFsContract } from '@/platform/testing/vaultfs-contract'
 import type { VaultPath } from '@/platform/types'
-import { createMemoryPlatform, createMemoryVaultFS } from './memory'
+import { createMemoryPlatform, createMemoryRecoveryDevice, createMemoryVaultFS } from './memory'
 
 vaultFsContract('memory', () => Promise.resolve(createMemoryVaultFS()))
 
 platformContract('memory', () => Promise.resolve(createMemoryPlatform()))
+
+recoveryStoreContract('memory', () => {
+  const device = createMemoryRecoveryDevice()
+  return Promise.resolve({ openPage: () => Promise.resolve(device.openPage()) })
+})
 
 describe('memory adapter', () => {
   it('reports changes made through another handle to the same vault', async () => {
@@ -47,6 +53,17 @@ describe('memory adapter', () => {
     await fs.write('a.md', 'a')
 
     await expect.poll(() => seen).toEqual([['a.md']])
+  })
+
+  it('shares recovery storage between platforms on one device, like tabs', async () => {
+    const recoveryDevice = createMemoryRecoveryDevice()
+    const first = createMemoryPlatform({ recoveryDevice })
+    const second = createMemoryPlatform({ recoveryDevice })
+    first.recovery('v').set('a.md', 'draft')
+
+    expect(second.recovery('v').get('a.md')).toBeNull()
+    expect(await second.recovery('v').adoptOrphans()).toEqual([])
+    expect(first.recovery('v').get('a.md')).toBe('draft')
   })
 
   it('reports that it keeps nothing across reloads', async () => {

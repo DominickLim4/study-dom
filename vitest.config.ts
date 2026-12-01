@@ -8,8 +8,9 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      // `npm test -- --coverage`: the storage domain, the memory adapter, the vault session and
-      // the app's own rules (commands, shortcuts, theme, routes) must stay covered.
+      // `npm test -- --coverage`: the storage domain, the memory adapter, the vault session, the
+      // app's own rules (commands, shortcuts, theme, routes) and the notes save pipeline must stay
+      // covered.
       coverage: {
         provider: 'v8',
         include: [
@@ -22,6 +23,9 @@ export default mergeConfig(
           'src/app/shell/sidebar-state.ts',
           'src/features/home/greeting.ts',
           'src/features/settings/format.ts',
+          'src/features/notes/buffer/*.ts',
+          'src/features/notes/workspace/{workspace,link-directory}.ts',
+          'src/features/notes/screen/line-diff.ts',
         ],
         exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],
@@ -39,6 +43,22 @@ export default mergeConfig(
         },
         {
           extends: true,
+          // Found up front: discovering them mid-run reloads the page under the tests.
+          optimizeDeps: {
+            include: [
+              '@tiptap/extensions',
+              '@tiptap/pm/model',
+              '@tiptap/pm/state',
+              '@tiptap/pm/tables',
+              '@tiptap/pm/view',
+              '@tiptap/react',
+              '@tiptap/react/menus',
+              '@tiptap/suggestion',
+              'lowlight',
+              'highlight.js/lib/languages/*',
+              'react-dom/client',
+            ],
+          },
           test: {
             name: 'browser',
             include: [browserTests],

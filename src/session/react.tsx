@@ -6,8 +6,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import type { Platform } from '@/platform/types'
-import type { Vault } from '@/vault'
+import type { Platform, VaultPath } from '@/platform/types'
+import type { Vault, VaultIndex } from '@/vault'
 import type { Session, SessionSnapshot } from './session'
 import { measureVault, type VaultStats } from './stats'
 
@@ -113,4 +113,53 @@ export function useStorageEstimate(basis?: unknown): Measured<StorageEstimate | 
   }, [storage, basis])
 
   return estimate
+}
+
+/** The index of the open vault, or null while there is none; re-renders when it is replaced. */
+export function useVaultIndex(): VaultIndex | null {
+  const session = useSession()
+  return useSyncExternalStore(session.subscribeIndex, session.index, session.index)
+}
+
+/**
+ * What `read` gets from the index, read again whenever the index is replaced or reports a change
+ * (only changes `affects` accepts, when given; `['']` always counts). While reading again the
+ * last value stays. Pass `read` and `affects` memoized: they are effect dependencies.
+ */
+export function useIndexData<T>(
+  read: (index: VaultIndex) => Promise<T>,
+  affects?: (changed: VaultPath[]) => boolean,
+): Measured<T> {
+  const index = useVaultIndex()
+  const [measured, setMeasured] = useState<{ index: VaultIndex; value: Measured<T> } | null>(null)
+
+  useEffect(() => {
+    if (index === null) return
+    let current = true
+    let version = 0
+    const fetch = () => {
+      const mine = ++version
+      read(index).then(
+        (value) => {
+          if (current && mine === version) setMeasured({ index, value: { status: 'ready', value } })
+        },
+        (error: unknown) => {
+          if (current && mine === version) {
+            setMeasured({ index, value: { status: 'error', detail: String(error) } })
+          }
+        },
+      )
+    }
+    fetch()
+    const stop = index.subscribe((event) => {
+      if (affects === undefined || event.changed.includes('') || affects(event.changed)) fetch()
+    })
+    return () => {
+      current = false
+      stop()
+    }
+  }, [index, read, affects])
+
+  // A value read from an index that was since replaced still shows until the new one answers.
+  return measured?.value ?? { status: 'loading' }
 }

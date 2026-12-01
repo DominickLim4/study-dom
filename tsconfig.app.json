@@ -30,6 +30,7 @@
     "src",
     "dev/primitives/main.tsx",
     "dev/screens/main.tsx",
+    "dev/screens/notes-seed.ts",
     "e2e/harness/main.ts",
     "e2e/harness/harness-api.ts"
   ]

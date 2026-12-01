@@ -15,6 +15,7 @@ import { registerCommands } from '@/app/commands/registry'
 import { formatShortcut } from '@/app/commands/shortcuts'
 import { useGlobalShortcuts } from '@/app/commands/useShortcuts'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
+import { useNotesCommands } from '@/app/notes-host'
 import { navigate, routeHref, useRoute } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { strings } from '@/app/strings'
@@ -179,6 +180,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
     [announce, collapsed, session, theme, toggle],
   )
   useGlobalShortcuts(apple)
+  useNotesCommands()
 
   const sidebarLabel = collapsed ? strings.shell.expandSidebar : strings.shell.collapseSidebar
   const paletteShortcut = formatShortcut('Mod+K', apple)
@@ -246,7 +248,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         </div>
       </header>
 
-      <main className="app-sheet">
+      <main className="app-sheet" data-route={route.name}>
         <div
           ref={scroller}
           className="app-sheet-scroll"
@@ -255,7 +257,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           }}
         >
           <ErrorBoundary key={href}>
-            <RouteView route={route} headingRef={heading} />
+            <RouteView route={route} headingRef={heading} apple={apple} />
           </ErrorBoundary>
         </div>
       </main>

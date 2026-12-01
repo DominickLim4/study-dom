@@ -5,6 +5,7 @@ import {
   type Entry,
   type LocalStore,
   type Platform,
+  type RecoveryStore,
   type StagedVault,
   type Stat,
   type VaultFS,
@@ -16,6 +17,8 @@ import { normalizePath, pathKey } from '@/vault/paths'
 export interface MemoryOptions {
   /** Clock used for mtimes; tests freeze it to prove writes still get distinct stats. */
   now?: () => number
+  /** Recovery storage shared with other platforms, as the tabs of one browser share it. */
+  recoveryDevice?: MemoryRecoveryDevice
 }
 
 type MemoryNode = { kind: 'file'; bytes: Uint8Array<ArrayBuffer>; mtime: number } | { kind: 'dir' }
@@ -255,10 +258,95 @@ class MemoryLocalStore implements LocalStore {
   }
 }
 
+/** One page of a device: its recovery stores, and closing it as closing a tab would. */
+export interface MemoryRecoveryPage {
+  recovery(vaultId: string): RecoveryStore
+  /** The page goes away; its entries stay for another page to adopt. */
+  close(): Promise<void>
+}
+
+/** Recovery storage shared by the pages of one device, as localStorage is by a browser's tabs. */
+export interface MemoryRecoveryDevice {
+  openPage(): MemoryRecoveryPage
+}
+
+interface RecoveryEntry {
+  vaultId: string
+  page: number
+  key: string
+  value: string
+}
+
+export function createMemoryRecoveryDevice(): MemoryRecoveryDevice {
+  const entries: RecoveryEntry[] = []
+  const livePages = new Set<number>()
+  let nextPage = 1
+
+  const find = (vaultId: string, page: number, key: string) =>
+    entries.findIndex(
+      (entry) => entry.vaultId === vaultId && entry.page === page && entry.key === key,
+    )
+
+  function storeFor(page: number, vaultId: string): RecoveryStore {
+    const own = () => entries.filter((entry) => entry.vaultId === vaultId && entry.page === page)
+    return {
+      keys: () => own().map((entry) => entry.key),
+      get: (key) => own().find((entry) => entry.key === key)?.value ?? null,
+      set(key, value) {
+        const index = find(vaultId, page, key)
+        if (index === -1) entries.push({ vaultId, page, key, value })
+        else entries.splice(index, 1, { vaultId, page, key, value })
+      },
+      remove(key) {
+        const index = find(vaultId, page, key)
+        if (index !== -1) entries.splice(index, 1)
+      },
+      adoptOrphans: () =>
+        run(() => {
+          const adopted: string[] = []
+          for (const entry of entries) {
+            if (entry.vaultId !== vaultId || livePages.has(entry.page)) continue
+            let key = entry.key
+            for (let number = 2; find(vaultId, page, key) !== -1; number++) {
+              key = `${entry.key} (${String(number)})`
+            }
+            entry.page = page
+            entry.key = key
+            adopted.push(key)
+          }
+          return adopted
+        }),
+    }
+  }
+
+  return {
+    openPage() {
+      const page = nextPage++
+      livePages.add(page)
+      const stores = new Map<string, RecoveryStore>()
+      return {
+        recovery(vaultId) {
+          let store = stores.get(vaultId)
+          if (store === undefined) {
+            store = storeFor(page, vaultId)
+            stores.set(vaultId, store)
+          }
+          return store
+        },
+        close: () =>
+          run(() => {
+            livePages.delete(page)
+          }),
+      }
+    },
+  }
+}
+
 /** A platform whose vault lives only as long as the page: for tests and demonstrations. */
 export function createMemoryPlatform(options: MemoryOptions = {}): Platform {
   const now = options.now ?? Date.now
   let active = new MemoryVault(now)
+  const recoveryPage = (options.recoveryDevice ?? createMemoryRecoveryDevice()).openPage()
 
   function stage(): StagedVault {
     const base = active
@@ -294,6 +382,7 @@ export function createMemoryPlatform(options: MemoryOptions = {}): Platform {
     local: new MemoryLocalStore(),
     restoreVault: () => run(() => new MemoryVaultFS(active)),
     stageVault: () => run(stage),
+    recovery: (vaultId) => recoveryPage.recovery(vaultId),
     storage: {
       persisted: () => Promise.resolve(false),
       requestPersist: () => Promise.resolve(false),
