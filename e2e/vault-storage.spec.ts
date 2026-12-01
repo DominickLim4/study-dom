@@ -60,6 +60,78 @@ test.describe('vault kept in the browser', () => {
     expect(await call(tabB, 'read', 'nota.md')).toMatchObject({ ok: true, text: 'versão 2' })
     await expect.poll(() => call(tabA, 'changes')).toContainEqual(['nota.md'])
   })
+
+  test('a tab reading a note while another tab rewrites it gets only whole versions', async ({
+    storageContext,
+    namespace,
+  }) => {
+    const writer = await openHarness(storageContext, namespace)
+    const reader = await openHarness(storageContext, namespace)
+    await call(writer, 'create')
+    await call(reader, 'open')
+    const path = 'notes/busy.md'
+    // Each version is one letter repeated: sizes that change, and rewrites that keep the size.
+    const lengths = [1_000, 300_000, 2_000_000, 2_000_000, 80, 700_000, 700_000]
+    const stopKey = `${namespace}:stop-reading`
+    const write = (letter: string, length: number) =>
+      writer.evaluate(
+        ([target, text, times]) => {
+          const harness = window.studyDomHarness
+          if (harness === undefined) throw new Error('the storage harness did not load')
+          return harness.write(target, text.repeat(times))
+        },
+        [path, letter, length] as const,
+      )
+    const versions: { first: string; length: number; stat: unknown }[] = []
+    const record = async (letter: string, length: number) => {
+      const written = await write(letter, length)
+      if (!written.ok) throw new Error(written.message)
+      versions.push({ first: letter, length, stat: written.stat })
+    }
+    await record('A', lengths[0] ?? 1)
+
+    const reading = reader.evaluate(
+      async ([target, key]) => {
+        const harness = window.studyDomHarness
+        if (harness === undefined) throw new Error('the storage harness did not load')
+        const seen: { first: string; length: number; uniform: boolean; stat: unknown }[] = []
+        const failures: string[] = []
+        while (localStorage.getItem(key) === null) {
+          const read = await harness.read(target)
+          if (!read.ok) {
+            failures.push(read.code ?? read.message)
+            continue
+          }
+          const first = read.text.charAt(0)
+          const uniform = read.text === first.repeat(read.text.length)
+          seen.push({ first, length: read.text.length, uniform, stat: read.stat })
+        }
+        return { seen, failures }
+      },
+      [path, stopKey] as const,
+    )
+    for (const [index, length] of lengths.slice(1).entries()) {
+      await record('BCDEFGH'.charAt(index), length)
+    }
+    await writer.evaluate((key) => {
+      localStorage.setItem(key, 'stop')
+    }, stopKey)
+    const { seen, failures } = await reading
+
+    expect(failures).toEqual([])
+    expect(seen.length).toBeGreaterThan(0)
+    const torn = seen.filter(
+      (read) =>
+        !read.uniform ||
+        !versions.some(
+          (version) =>
+            version.first === read.first &&
+            version.length === read.length &&
+            JSON.stringify(version.stat) === JSON.stringify(read.stat),
+        ),
+    )
+    expect(torn).toEqual([])
+  })
 })
 
 test.describe('importing over an existing vault', () => {

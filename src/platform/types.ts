@@ -38,7 +38,11 @@ export function isVaultFsError(error: unknown, code?: VaultFsErrorCode): error i
 }
 
 export interface WriteOptions {
-  /** Stat: write only if the file on disk still has this stat. null: write only if it does not exist. Absent: unconditional. */
+  /**
+   * Stat: write only if the file on disk still has this stat. null: write only if it does not exist. Absent: unconditional.
+   * Pass the stat that came with the content (readText, readBytes) or that write returned: a stat
+   * from list or stat can describe a write still in progress elsewhere, so it only tells whether to read.
+   */
   ifUnchanged?: Stat | null
 }
 

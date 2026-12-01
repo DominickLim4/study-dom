@@ -67,6 +67,19 @@ export function vaultFsContract(name: string, make: () => Promise<VaultFS>): voi
         expect(read.stat).toEqual(stat)
       })
 
+      it('writes and reads back exactly a file of several megabytes, given as a view', async () => {
+        // A view into a larger buffer, as a caller slicing an archive would pass.
+        const buffer = Uint8Array.from({ length: 3 * 1024 * 1024 + 7 }, (_, i) => (i * 31) % 251)
+        const bytes = buffer.subarray(3, buffer.length - 2)
+        const stat = await fs.write('attachments/large.bin', bytes)
+
+        const read = await fs.readBytes('attachments/large.bin')
+        expect(stat.size).toBe(bytes.length)
+        expect(read.bytes.length).toBe(bytes.length)
+        expect(read.bytes.findIndex((byte, index) => byte !== bytes[index])).toBe(-1)
+        expect(read.stat).toEqual(stat)
+      })
+
       it('keeps a byte order mark and non-ASCII text intact', async () => {
         const text = '﻿# Árvore de decisão — ação\n'
         await fs.write('bom.md', text)

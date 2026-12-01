@@ -14,15 +14,15 @@ import {
 } from '@/platform/types'
 import { isValidName, normalizePath, pathKey } from '@/vault/paths'
 import {
+  changedWhileReading,
   explainWriteFailure,
   isMissingError,
-  isTransientReadError,
   toUnavailable,
   toVaultFsError,
 } from './errors'
 import { createIndexedDbLocalStore } from './local-store'
 import { createWebRecoveryPage, type WebRecoveryPage } from './recovery-store'
-import { holdLock, ifLockFree, withLock, withLocks, type LockRequest } from './locks'
+import { holdLock, ifLockFree, withLock, withLocks, type LockMode, type LockRequest } from './locks'
 
 // Layout inside the origin private file system:
 //   <namespace>/current          id of the active vault (written atomically, so switching is one step)
@@ -40,7 +40,6 @@ const DEFAULT_NAMESPACE = 'study-dom'
 const VAULTS_DIR = 'vaults'
 const POINTER_FILE = 'current'
 const VAULT_ID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
-const READ_ATTEMPTS = 6
 const WRITE_SLICE = 1024 * 1024
 const directoryStat: Stat = { size: 0, mtime: 0 }
 const changeMessage = z.object({ paths: z.array(z.string()).max(10_000) })
@@ -98,9 +97,10 @@ async function writeFile(
   const writable = await handle.createWritable()
   try {
     // Bounded slices: Chromium checks the quota per write, while one large write that runs out
-    // of space fails as an aborted data pipe instead of QuotaExceededError.
+    // of space fails as an aborted data pipe instead of QuotaExceededError. Each slice is a copy:
+    // given a view, WebKit writes the view's whole underlying buffer.
     for (let offset = 0; offset < bytes.length; offset += WRITE_SLICE) {
-      await writable.write(bytes.subarray(offset, offset + WRITE_SLICE))
+      await writable.write(bytes.slice(offset, offset + WRITE_SLICE))
     }
     await writable.close()
   } catch (error) {
@@ -129,6 +129,10 @@ function vaultName(stored: string): string | null {
   return isValidName(name) ? name : null
 }
 
+/**
+ * Runs under the exclusive locks of both folders, so nothing writes the files it reads, and
+ * nothing reads the files it writes, until it is done.
+ */
 async function copyDirectory(
   from: FileSystemDirectoryHandle,
   to: FileSystemDirectoryHandle,
@@ -334,19 +338,38 @@ class OpfsVaultFS implements VaultFS {
     return this.store.lock('path', this.id, pathKey(path))
   }
 
+  /** Each folder above `paths` shared, and each path itself in `mode`. */
+  private pathLocks(paths: VaultPath[], mode: LockMode): LockRequest[] {
+    return paths.flatMap((path) => [
+      ...ancestors(path).map((dir) => ({ name: this.pathLock(dir), mode: 'shared' as const })),
+      { name: this.pathLock(path), mode },
+    ])
+  }
+
+  // Lock order, the same for every operation on vault files in every tab and worker: the vault
+  // lock (shared; a commit takes it exclusively), then the path locks in name order, a folder
+  // before what is inside it. Writes, moves and removals hold their paths exclusively; reads of
+  // content hold theirs shared. So a read never overlaps a write, move or removal of that file
+  // or of a folder above it, and a write waits only for the reads already running: Web Locks
+  // grant requests for one name in order, so later reads queue behind a waiting write.
+
   private async mutate<T>(
     paths: VaultPath[],
     task: (root: FileSystemDirectoryHandle) => Promise<T>,
   ): Promise<T> {
-    const requests: LockRequest[] = paths.flatMap((path) => [
-      ...ancestors(path).map((dir) => ({ name: this.pathLock(dir), mode: 'shared' as const })),
-      { name: this.pathLock(path), mode: 'exclusive' as const },
-    ])
     // Shared vault lock: a commit (exclusive) waits for running mutations and blocks new ones.
     return withLock(this.store.lock('vault', this.id), 'shared', async () => {
       await this.guard()
-      return withLocks(requests, async () => task(await this.store.vaultRoot(this.id)))
+      return withLocks(this.pathLocks(paths, 'exclusive'), async () =>
+        task(await this.store.vaultRoot(this.id)),
+      )
     })
+  }
+
+  private readLocked<T>(path: VaultPath, task: () => Promise<T>): Promise<T> {
+    return withLock(this.store.lock('vault', this.id), 'shared', () =>
+      withLocks(this.pathLocks([path], 'shared'), task),
+    )
   }
 
   private async children(dirPath: VaultPath, dir: FileSystemDirectoryHandle): Promise<Child[]> {
@@ -477,6 +500,9 @@ class OpfsVaultFS implements VaultFS {
     else this.channel.postMessage({ paths })
   }
 
+  // list and stat take no locks: they read no content, and a stat seen while a write closes (the
+  // old one, the final one early, or on WebKit one no finished version has) only tells a caller
+  // whether to read. No engine was seen to hide or drop a file while it was being rewritten.
   async list(dir: VaultPath, opts?: { recursive?: boolean }): Promise<Entry[]> {
     const start = toPath(dir, true)
     const entries: Entry[] = []
@@ -540,29 +566,29 @@ class OpfsVaultFS implements VaultFS {
 
   async readBytes(path: VaultPath): Promise<{ bytes: Uint8Array; stat: Stat }> {
     const target = toPath(path, false)
-    const { parent, name } = await this.lookup(target)
-    let handle: FileSystemFileHandle
-    try {
-      handle = await parent.getFileHandle(name)
-    } catch (error) {
-      throw toVaultFsError(error, target, 'read')
-    }
-    // A write in another tab can land mid-read: Chromium and Firefox then fail the read, WebKit
-    // returns the new bytes cut to the old size. Read until size and stat agree before and after.
-    for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+    // A read that overlaps a write cannot be trusted, and cannot always be told apart: while a
+    // writable stream closes, WebKit rewrites the file in place, and a reader can get it empty,
+    // zero-filled or mixed with the previous version, with the final size and (whole-second)
+    // mtime both before and after the read. Chromium fails such a read, sometimes as NotFoundError.
+    // So content is read only under the path locks, which no write of the file can hold meanwhile.
+    return this.readLocked(target, async () => {
+      const { parent, name } = await this.lookup(target)
+      let file: File
       try {
-        const file = await handle.getFile()
-        const bytes = new Uint8Array(await file.arrayBuffer())
-        const after = await handle.getFile()
-        if (bytes.length === file.size && sameStat(statOf(after), statOf(file))) {
-          return { bytes, stat: statOf(file) }
-        }
+        file = await (await parent.getFileHandle(name)).getFile()
       } catch (error) {
-        if (!isTransientReadError(error)) throw toVaultFsError(error, target, 'read')
+        throw toVaultFsError(error, target, 'read')
       }
-      await sleep(5 * (attempt + 1))
-    }
-    throw new VaultFsError('io', target, { detail: 'the file kept changing while being read' })
+      let bytes: Uint8Array
+      try {
+        bytes = new Uint8Array(await file.arrayBuffer())
+      } catch (error) {
+        throw changedWhileReading(target, error)
+      }
+      // Free to check, and callers rely on it: the size in the stat is the length of these bytes.
+      if (bytes.length !== file.size) throw changedWhileReading(target)
+      return { bytes, stat: statOf(file) }
+    })
   }
 
   async write(path: VaultPath, data: string | Uint8Array, opts?: WriteOptions): Promise<Stat> {
@@ -756,6 +782,10 @@ class OpfsVaults {
         } catch (error) {
           throw toVaultFsError(error, undefined, 'write')
         }
+        // Taken without locks: a write closing meanwhile shows the old stat, its final one early,
+        // or (WebKit) a stat no finished version has. The commit lists again under the exclusive
+        // vault lock, with no write in flight, so it can refuse needlessly but never miss a write
+        // that finished after this.
         return {
           id: baseId,
           snapshot: snapshotKey(await this.activeHandle(baseId).list('', { recursive: true })),

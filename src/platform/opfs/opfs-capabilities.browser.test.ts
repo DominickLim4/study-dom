@@ -113,6 +113,159 @@ describe('origin private file system capabilities', () => {
       reported === 'á.txt' ? 'NFC' : reported === 'á.txt' ? 'NFD' : String(reported)
   })
 
+  it('records what a writable stream does with a view into a larger buffer', async () => {
+    // The adapter writes copies, never views: WebKit writes the view's whole buffer.
+    const file = await dir.getFileHandle('view.bin', { create: true })
+    const buffer = Uint8Array.from({ length: 100 }, (_, index) => index)
+    const writable = await file.createWritable()
+    await writable.write(buffer.subarray(10, 20))
+    await writable.close()
+    const bytes = new Uint8Array(await (await file.getFile()).arrayBuffer())
+    observed['writeOfAView'] =
+      bytes.length === 10 && bytes[0] === 10
+        ? 'writes the view'
+        : `wrote ${String(bytes.length)} bytes starting with ${String(bytes[0])}`
+  })
+
+  it('records what readers and listings see while another write to the same file closes', async () => {
+    // Raw engine behavior, without the adapter's locks: one writer replaces the file again and
+    // again (sizes that change, and rewrites that keep the size) while others read it whole, take
+    // its stat, and list its folder.
+    const folder = await dir.getDirectoryHandle('torn', { create: true })
+    const file = await folder.getFileHandle('torn.bin', { create: true })
+    const sizes = [64 * 1024, 1024 * 1024, 4 * 1024 * 1024, 4 * 1024 * 1024, 256 * 1024]
+    // 250 fills over 5 sizes: a fill always comes with the same size.
+    const sizeOf = (fill: number) => sizes[(fill - 1) % sizes.length] ?? 0
+    const statKey = (snapshot: File) => `${String(snapshot.size)}@${String(snapshot.lastModified)}`
+    const finals = new Set<string>()
+    const counts: Record<string, Record<string, number>> = { read: {}, stat: {}, listing: {} }
+    const count = (what: string, kind: string) => {
+      const bucket = (counts[what] ??= {})
+      bucket[kind] = (bucket[kind] ?? 0) + 1
+    }
+    const errorName = (error: unknown) => (error instanceof Error ? error.name : String(error))
+    const torn: { kind: string; stat: string; after: string; undetectable: boolean }[] = []
+    const statsSeen = new Set<string>()
+    const replace = async (round: number) => {
+      const fill = 1 + (round % 250)
+      const writable = await file.createWritable()
+      await writable.write(new Uint8Array(sizeOf(fill)).fill(fill))
+      await writable.close()
+      finals.add(statKey(await file.getFile()))
+    }
+    await replace(0)
+    let writing = true
+    let writes = 1
+
+    const writer = (async () => {
+      const started = performance.now()
+      for (let round = 1; performance.now() - started < 4000; round++) {
+        await replace(round)
+        writes += 1
+      }
+      writing = false
+    })()
+
+    const reader = async () => {
+      while (writing) {
+        let snapshot: File
+        try {
+          snapshot = await file.getFile()
+        } catch (error) {
+          count('read', `getFile threw ${errorName(error)}`)
+          continue
+        }
+        let bytes: Uint8Array
+        try {
+          bytes = new Uint8Array(await snapshot.arrayBuffer())
+        } catch (error) {
+          count('read', `reading threw ${errorName(error)}`)
+          continue
+        }
+        const after = await file.getFile().catch(() => null)
+        // Sampled every 512 bytes: a torn read can pass for whole here, never the other way.
+        const values = new Set<number>()
+        for (let index = 0; index < bytes.length; index += 512) values.add(bytes[index] ?? 0)
+        const [only] = values
+        if (
+          values.size === 1 &&
+          only !== undefined &&
+          only !== 0 &&
+          sizeOf(only) === bytes.length
+        ) {
+          count('read', 'whole version')
+          continue
+        }
+        const kind =
+          bytes.length === 0
+            ? 'empty'
+            : values.size === 1 && only === 0
+              ? 'zero-filled'
+              : values.has(0)
+                ? 'partly zero'
+                : values.size > 1
+                  ? 'two versions mixed'
+                  : 'one version cut short'
+        const undetectable =
+          after !== null && bytes.length === snapshot.size && statKey(after) === statKey(snapshot)
+        count('read', undetectable ? `${kind}, same size and stat before and after` : kind)
+        if (torn.length < 12) {
+          torn.push({
+            kind,
+            stat: statKey(snapshot),
+            after: String(after && statKey(after)),
+            undetectable,
+          })
+        }
+        if (undetectable) statsSeen.add(`torn ${statKey(snapshot)}`)
+      }
+    }
+
+    const statPoller = async () => {
+      while (writing) {
+        try {
+          const snapshot = await (await folder.getFileHandle('torn.bin')).getFile()
+          statsSeen.add(statKey(snapshot))
+          count('stat', 'ok')
+        } catch (error) {
+          count('stat', `threw ${errorName(error)}`)
+        }
+      }
+    }
+
+    const listingPoller = async () => {
+      while (writing) {
+        let found: FileSystemHandle | undefined
+        for await (const [name, child] of folder.entries()) {
+          if (name === 'torn.bin') found = child
+          else count('listing', `also listed ${name}`)
+        }
+        if (!(found instanceof FileSystemFileHandle)) {
+          count('listing', 'file missing from the listing')
+          continue
+        }
+        try {
+          statsSeen.add(statKey(await found.getFile()))
+          count('listing', 'ok')
+        } catch (error) {
+          count('listing', `getFile of the listed file threw ${errorName(error)}`)
+        }
+      }
+    }
+
+    await Promise.all([writer, reader(), reader(), reader(), statPoller(), listingPoller()])
+    const tornStats = [...statsSeen].filter((key) => key.startsWith('torn '))
+    observed['duringClose'] = {
+      writes,
+      ...counts,
+      torn,
+      tornWithTheStatOfAWholeVersion: tornStats.filter((key) => finals.has(key.slice(5))).length,
+      statsNeverFinal: [...statsSeen].filter((key) => !key.startsWith('torn ') && !finals.has(key))
+        .length,
+      statsSeen: statsSeen.size - tornStats.length,
+    }
+  }, 60_000)
+
   it('records the storage persistence answers and quota', async () => {
     observed['persisted'] = await navigator.storage.persisted()
     // Firefox asks the user, so the request may stay pending.

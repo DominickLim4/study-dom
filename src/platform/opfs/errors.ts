@@ -4,11 +4,12 @@ function errorName(error: unknown): string {
   return error instanceof Error || error instanceof DOMException ? error.name : ''
 }
 
-/** True for the errors a read hits when the file changes under it; reading again is the fix. */
-export function isTransientReadError(error: unknown): boolean {
-  const name = errorName(error)
-  // Chromium: NotReadableError on a stale snapshot. Firefox: AbortError.
-  return name === 'NotReadableError' || name === 'AbortError'
+/**
+ * A read that found the file changed under it. Reads hold the path locks, so only a writer that
+ * ignores them (none in the app) can cause this; the file was there, so it is not 'not-found'.
+ */
+export function changedWhileReading(path: VaultPath, cause?: unknown): VaultFsError {
+  return new VaultFsError('io', path, { detail: 'the file changed while being read', cause })
 }
 
 export function isMissingError(error: unknown): boolean {

@@ -4,6 +4,14 @@ import { ulid } from 'ulid'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cdp, server } from 'vitest/browser'
 import { platformContract } from '@/platform/testing/platform-contract'
+import {
+  observe,
+  tornReads,
+  versionContent,
+  written,
+  type ReadObservation,
+  type WrittenVersion,
+} from '@/platform/testing/read-observations'
 import { expectVaultFsError, vaultFsContract } from '@/platform/testing/vaultfs-contract'
 import { VaultFsError, type Platform, type VaultFS, type VaultPath } from '@/platform/types'
 import { explainWriteFailure, toVaultFsError } from './errors'
@@ -131,6 +139,29 @@ describe('OPFS adapter', { timeout: 30_000 }, () => {
     await writes
   }, 60_000)
 
+  it('makes a read that starts while a write holds the file return the new version', async () => {
+    const [tabA, tabB] = twoTabs()
+    const namespace = namespaces.at(-1) ?? ''
+    const writer = await restore(tabA)
+    const reader = await restore(tabB)
+    await writer.write('notes/nota.md', 'old')
+    const next = versionContent(1, 16 * 1024 * 1024)
+
+    const progress = { settled: false }
+    const writing = writer.write('notes/nota.md', next).finally(() => {
+      progress.settled = true
+    })
+    let held = false
+    while (!held && !progress.settled) held = await writeInProgress(namespace)
+    const read = await reader.readText('notes/nota.md')
+    const stat = await writing
+
+    expect(held, 'the read started while the write held the file').toBe(true)
+    expect(read.text.length).toBe(next.length)
+    expect(read.text === next).toBe(true)
+    expect(read.stat).toEqual(stat)
+  })
+
   it('tells another tab when its vault was replaced, and refuses its writes', async () => {
     const [tabA, tabB] = twoTabs()
     const a = await restore(tabA)
@@ -218,6 +249,157 @@ describe('OPFS adapter', { timeout: 30_000 }, () => {
     await createOpfsPlatform({ namespace }).local.set('theme', 'dark')
 
     expect(await createOpfsPlatform({ namespace }).local.get('theme')).toBe('dark')
+  })
+})
+
+/** True while some write of this namespace holds a file: writes hold its path lock exclusively. */
+async function writeInProgress(namespace: string): Promise<boolean> {
+  const { held = [] } = await navigator.locks.query()
+  return held.some((lock) => lock.mode === 'exclusive' && lock.name?.startsWith(`${namespace}:`))
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function nextMessage(worker: Worker, kind: string): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { kind: string } & Record<string, unknown>
+      if (data.kind !== kind) return
+      worker.removeEventListener('message', onMessage)
+      resolve(data)
+    }
+    worker.addEventListener('message', onMessage)
+    worker.addEventListener('error', (event) => {
+      reject(new Error(`worker error: ${event.message}`))
+    })
+  })
+}
+
+/** A dedicated worker with its own adapter, reading `paths` over and over until stopped. */
+async function startWorkerReader(namespace: string, paths: VaultPath[]) {
+  const worker = new Worker(new URL('../testing/opfs-read-loop.ts', import.meta.url), {
+    type: 'module',
+  })
+  const started = nextMessage(worker, 'started')
+  worker.postMessage({ kind: 'start', namespace, paths })
+  await started
+  return {
+    async stop(): Promise<{ observations: ReadObservation[]; errors: string[] }> {
+      const done = nextMessage(worker, 'done')
+      worker.postMessage({ kind: 'stop' })
+      const result = (await done) as { observations: ReadObservation[]; errors: string[] }
+      worker.terminate()
+      return result
+    },
+  }
+}
+
+/** Reads `paths` in turn, starting at `offset`, until `done()`. */
+async function readLoop(
+  fs: VaultFS,
+  paths: VaultPath[],
+  offset: number,
+  done: () => boolean,
+  into: { observations: ReadObservation[]; errors: string[] },
+): Promise<void> {
+  for (let index = offset; !done(); index++) {
+    const path = paths[index % paths.length] ?? ''
+    try {
+      const { text, stat } = await fs.readText(path)
+      into.observations.push(observe(path, text, stat))
+    } catch (error) {
+      into.errors.push(`${path}: ${describeError(error)}`)
+    }
+  }
+}
+
+describe('OPFS adapter: reads never overlap a write of the same file', { timeout: 120_000 }, () => {
+  it('gives many readers in tabs and a worker only whole versions while two tabs rewrite files', async () => {
+    const namespace = freshNamespace()
+    const [writerA, writerB, readerTab] = await Promise.all(
+      [0, 1, 2].map(() => restore(createOpfsPlatform({ namespace }))),
+    )
+    if (writerA === undefined || writerB === undefined || readerTab === undefined) {
+      throw new Error('three tabs')
+    }
+    const paths = ['busy.md', 'notes/two.md', 'notes/deep/three.md']
+    // Sizes that change, and rewrites that keep the size (2 MB twice, 700 kB twice).
+    const lengths = [1, 300_000, 2_000_000, 2_000_000, 80, 700_000, 700_000, 5_000]
+    const versions = new Map<VaultPath, WrittenVersion[]>()
+    for (const path of paths) {
+      const content = versionContent(0, 1_000)
+      versions.set(path, [written(path, content, await writerA.write(path, content))])
+    }
+    const worker = await startWorkerReader(namespace, paths)
+    const seen = { observations: [] as ReadObservation[], errors: [] as string[] }
+    let writing = true
+    const readers = [readerTab, readerTab, readerTab, writerA].map((fs, offset) =>
+      readLoop(fs, paths, offset, () => !writing, seen),
+    )
+
+    const started = performance.now()
+    await Promise.all(
+      paths.map(async (path) => {
+        for (
+          let round = 1;
+          round <= lengths.length || performance.now() - started < 4_000;
+          round++
+        ) {
+          const content = versionContent(round, lengths[round % lengths.length] ?? 1)
+          const stat = await (round % 2 === 0 ? writerA : writerB).write(path, content)
+          versions.get(path)?.push(written(path, content, stat))
+        }
+      }),
+    )
+    writing = false
+    await Promise.all(readers)
+    const fromWorker = await worker.stop()
+
+    expect([...seen.errors, ...fromWorker.errors]).toEqual([])
+    expect(seen.observations.length).toBeGreaterThan(0)
+    expect(fromWorker.observations.length).toBeGreaterThan(0)
+    expect(tornReads([...seen.observations, ...fromWorker.observations], versions)).toEqual([])
+  })
+
+  it('lets writes through while other tabs and a worker read the same file without pause', async () => {
+    const namespace = freshNamespace()
+    const writer = await restore(createOpfsPlatform({ namespace }))
+    const reader = await restore(createOpfsPlatform({ namespace }))
+    const path = 'notes/hot.md'
+    const first = versionContent(0, 200_000)
+    const versions = new Map([[path, [written(path, first, await writer.write(path, first))]]])
+    const worker = await startWorkerReader(namespace, [path])
+    const seen = { observations: [] as ReadObservation[], errors: [] as string[] }
+    let reading = true
+    const readers = [0, 1, 2, 3].map((offset) =>
+      readLoop(reader, [path], offset, () => !reading, seen),
+    )
+
+    const durations: number[] = []
+    let readsBefore = seen.observations.length
+    let readsDuringWrites = 0
+    for (let round = 1; round <= 3; round++) {
+      const content = versionContent(round, 200_000 + round)
+      const startedAt = performance.now()
+      const stat = await writer.write(path, content)
+      durations.push(performance.now() - startedAt)
+      versions.get(path)?.push(written(path, content, stat))
+      readsDuringWrites += seen.observations.length - readsBefore
+      readsBefore = seen.observations.length
+    }
+    reading = false
+    await Promise.all(readers)
+    const fromWorker = await worker.stop()
+
+    // A write waits for the reads already running, not for every read that comes after it. On
+    // WebKit a write also waits up to a second for a later mtime.
+    expect(Math.max(...durations)).toBeLessThan(5_000)
+    expect(readsDuringWrites).toBeGreaterThan(0)
+    expect(fromWorker.observations.length).toBeGreaterThan(0)
+    expect([...seen.errors, ...fromWorker.errors]).toEqual([])
+    expect(tornReads([...seen.observations, ...fromWorker.observations], versions)).toEqual([])
   })
 })
 
