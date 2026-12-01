@@ -67,7 +67,8 @@ describe('extractWikiLinks', () => {
     ['inline code with two backticks', '``x `[[A]]` y``'],
     ['HTML comment', '<!-- [[A]] -->'],
     ['multiline HTML comment', '<!--\n\n[[A]]\n-->'],
-    ['unclosed HTML comment', 'texto <!-- [[A]]'],
+    ['HTML comment block never closed, which runs to the end', '<!--\ntexto\n\n[[A]]'],
+    ['inline HTML comment closed on the next line', 'texto <!-- a\n[[A]] -->'],
     ['fenced code', '```\n[[A]]\n```'],
     ['tilde fence', '~~~md\n[[A]]\n~~~'],
     ['fence closed by a longer fence', '```\n[[A]]\n`````'],
@@ -91,8 +92,82 @@ describe('extractWikiLinks', () => {
     ['a fence with a backtick in its info string, which is not a fence', '```a`b\n[[A]]', '[[A]]'],
     ['a shorter closing fence, which does not close', '````\nx\n```\n````\n[[A]]', '[[A]]'],
     ['a tilde line inside a backtick fence', '```\n~~~\n```\n[[A]]', '[[A]]'],
+    // Changed with the comment rules of the editor: an inline '<!--' that does not close in its
+    // paragraph is text. It used to hide everything up to the end of the note.
+    ['an inline HTML comment that never closes', 'texto <!-- [[A]]', '[[A]]'],
+    ['an inline HTML comment cut by a blank line', 'texto <!-- a\n\n[[A]] -->', '[[A]]'],
+    ['a fence in a quote that ends with the quote', '> ```\n> x\n\n[[A]]', '[[A]]'],
+    ['a code span that would cross into the next list item', 'a `b\n- [[A]] `', '[[A]]'],
+    ['an indented fence after a paragraph, which is paragraph text', 'p\n    ```\n[[A]]', '[[A]]'],
   ])('finds the link after %s', (_name, body, raw) => {
     expect(targets(body)).toEqual([raw])
+  })
+
+  describe('Obsidian %% comments, as the editor reads them', () => {
+    it.each([
+      ['inline', 'a %%[[A]] e ![[x.png]]%% b'],
+      ['inline across lines of one paragraph', 'Texto %%linha um\n[[A]] dois%% fim.'],
+      ['a block of its own', '%%\n[[A]]\n%%'],
+      ['a block that crosses blank lines, lists and fences', '%%\n\n- [[A]]\n\n```\nx\n```\n%%'],
+      ['a block indented up to three spaces', '   %%\n[[A]]\n%%'],
+      ['a block that ends a paragraph', 'Parágrafo.\n%%\n[[A]]\n%%'],
+      ['a block closed in the middle of its last line', '%%\nx\nfim %% [[A]]'],
+      ['a block inside a list item', '- item\n  %%\n  [[A]]\n  %%'],
+      ['a block inside a quote', '> %%\n> [[A]]\n> %%'],
+      ['in a table cell', '| a %%[[A]]%% | b |\n| --- | --- |'],
+      ['a block whose closing %% sits inside a fence', '%%\n```\n[[A]]\n%%\n```'],
+    ])('hides links in a comment: %s', (_name, body) => {
+      expect(targets(body)).toEqual([])
+    })
+
+    it.each([
+      ['an inline %% that does not close', 'a %% [[A]]', ['[[A]]']],
+      ['an inline %% that would cross a blank line', 'a %% b\n\n[[A]] %%', ['[[A]]']],
+      ['an inline %% that would cross into the next list item', '- a %%\n- [[A]] %%', ['[[A]]']],
+      ['a %% line with nothing to close it', '%%\n[[A]]', ['[[A]]']],
+      ['a %% inside inline code, which starts first', '`%%` [[A]] %%', ['[[A]]']],
+      ['a %% inside a fence, which starts first', '```\n%%\n```\n[[A]]\n%%', ['[[A]]']],
+      ['an escaped %', '\\%%[[A]]%%', ['[[A]]']],
+      ['a %% inside a wikilink, which starts first', '[[a%%b]] %% x', ['[[a%%b]]']],
+      ['links on both sides', '[[A]]%%[[B]]%%[[C]]', ['[[A]]', '[[C]]']],
+      ['an indented %% line, which is not a block opener', '    %%\n[[A]]\n%%', ['[[A]]']],
+    ])('finds links next to %s', (_name, body, expected) => {
+      expect(targets(body)).toEqual(expected)
+    })
+
+    it('hides code spans that start inside a comment', () => {
+      expect(targets('%% `x %% [[A]] `')).toEqual(['[[A]]'])
+    })
+  })
+
+  describe('hostile input', () => {
+    // A note is untrusted. Finding its links must take time proportional to its size: the scan
+    // before these rules took about 3 s on the first case (closing code spans searched again for
+    // every opening).
+    const ticks = Array.from({ length: 1900 }, (_, i) => '`'.repeat(i + 1) + 'x'.repeat(50)).join(
+      '',
+    )
+    const cases: Record<string, string> = {
+      'backtick runs of every length': ticks,
+      'one huge backtick run': '`'.repeat(2_000_000),
+      'unclosed inline HTML comments': '<!--'.repeat(500_000),
+      'unclosed %% in one paragraph': 'a %% '.repeat(400_000),
+      '%% lines': '%%\n'.repeat(600_000),
+      'unclosed wikilinks': '[[a '.repeat(500_000),
+      'deep quotes': `${'> '.repeat(500_000)}[[A]]`,
+      'deep list items, then blank lines': `${'1. '.repeat(300_000)}x${'\n'.repeat(1_000_000)}`,
+      'fence openers with an info string': '```a\n'.repeat(400_000),
+      backslashes: '\\'.repeat(2_000_000),
+      'HTML block openers': '<div>\n'.repeat(300_000),
+    }
+    for (const [name, body] of Object.entries(cases)) {
+      it(`stays linear on ${name}`, () => {
+        const started = performance.now()
+        extractWikiLinks(body)
+        rewriteWikiLinks(body, () => null)
+        expect(performance.now() - started).toBeLessThan(2000)
+      })
+    }
   })
 
   it('does not treat an escaped exclamation mark as an embed', () => {
@@ -135,6 +210,13 @@ describe('extractWikiLinks', () => {
       '\\|',
       '[',
       ']',
+      '%%',
+      '%%\n',
+      '    ',
+      '1. ',
+      '<div>\n',
+      '\t',
+      '\r',
     ]
     for (let run = 0; run < 4000; run++) {
       const body = compose(random, fragments, 20)
@@ -164,9 +246,9 @@ describe('rewriteWikiLinks', () => {
   })
 
   it('leaves links in code and comments alone', () => {
-    const body = '`[[A]]`\n```\n[[A]]\n```\n<!-- [[A]] -->\n[[A]]'
+    const body = '`[[A]]`\n```\n[[A]]\n```\n<!-- [[A]] -->\n%%[[A]]%%\n%%\n[[A]]\n%%\n[[A]]'
     expect(rewriteWikiLinks(body, rename('A', 'B'))).toBe(
-      '`[[A]]`\n```\n[[A]]\n```\n<!-- [[A]] -->\n[[B]]',
+      '`[[A]]`\n```\n[[A]]\n```\n<!-- [[A]] -->\n%%[[A]]%%\n%%\n[[A]]\n%%\n[[B]]',
     )
   })
 
@@ -203,6 +285,10 @@ describe('rewriteWikiLinks', () => {
       '[[',
       ']]',
       '|',
+      '%%',
+      '%%\n',
+      '- ',
+      '> ',
     ]
     for (let run = 0; run < 3000; run++) {
       const body = compose(random, fragments, 16)

@@ -4,10 +4,11 @@ import { expectVaultFsError } from '@/platform/testing/vaultfs-contract'
 import { VaultFsError, type VaultFS, type VaultPath } from '@/platform/types'
 import { pathKey } from '@/vault/paths'
 import { withHooks } from '@/vault/testing/fs-helpers'
-import { countReads, indexSnapshot } from '@/vault/testing/index-helpers'
+import { toggleTask } from '@/vault/tasks'
+import { countReads, fullSnapshot } from '@/vault/testing/index-helpers'
 import { createIndex, whenIdle, type IndexOptions } from './core'
 import { createMemoryIndexCache } from './memory-cache'
-import type { IndexEvent, VaultIndexHandle } from './types'
+import type { IndexEvent, TaskIndex, VaultIndexHandle } from './types'
 
 const VAULT_ID = '01JE5Z1AXRQ2N4V6B8D0F2H4K6'
 const fast: IndexOptions = {
@@ -18,18 +19,20 @@ const fast: IndexOptions = {
   progressIntervalMs: 0,
 }
 
-const open: VaultIndexHandle[] = []
+type Handle = VaultIndexHandle & TaskIndex
+
+const open: Handle[] = []
 afterEach(() => {
   for (const index of open.splice(0)) index.dispose()
 })
 
-function create(fs: VaultFS, options: IndexOptions = {}): VaultIndexHandle {
+function create(fs: VaultFS, options: IndexOptions = {}): Handle {
   const index = createIndex(fs, VAULT_ID, createMemoryIndexCache(), { ...fast, ...options })
   open.push(index)
   return index
 }
 
-async function started(fs: VaultFS, options: IndexOptions = {}): Promise<VaultIndexHandle> {
+async function started(fs: VaultFS, options: IndexOptions = {}): Promise<Handle> {
   const index = create(fs, options)
   await whenIdle(index)
   return index
@@ -74,7 +77,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
 
 async function freshSnapshot(fs: VaultFS) {
   const index = await started(fs)
-  const snapshot = await indexSnapshot(index)
+  const snapshot = await fullSnapshot(index)
   index.dispose()
   return snapshot
 }
@@ -93,6 +96,25 @@ describe('index: change events', () => {
       changed: ['a.md'],
       status: { phase: 'ready', indexed: 1, total: 1 },
     })
+  })
+
+  it('reports a task ticked in a note as a change of that note, and lists it ticked', async () => {
+    const fs = await vault({ 'a.md': '- [ ] estudar\n- [ ] revisar\n', 'b.md': 'Outra.' })
+    const index = await started(fs)
+    const events = record(index)
+    const [, second] = await index.tasks()
+    if (second === undefined) throw new Error('no task')
+
+    const result = await toggleTask(fs, second, true, new Date(2026, 11, 1))
+    await whenIdle(index)
+
+    expect(result).toMatchObject({ status: 'saved', line: 1 })
+    expect(events.at(-1)?.changed).toEqual(['a.md'])
+    expect((await index.tasks()).map((task) => [task.text, task.checked, task.done])).toEqual([
+      ['estudar', false, undefined],
+      ['revisar', true, '2026-12-01'],
+    ])
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
   })
 
   it('reads a note once for a burst of writes to it', async () => {
@@ -123,7 +145,7 @@ describe('index: change events', () => {
     })
     const index = await started(hooked)
 
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
     expect((await index.notes()).map((note) => note.path)).toEqual(['b.md', 'c.md'])
   })
 
@@ -172,7 +194,7 @@ describe('index: change events', () => {
     expect(counted.reads.sort()).toEqual(['estudos/A.md', 'estudos/B.md'])
     expect(await index.resolveLink('B', 'estudos/A.md')).toBe('estudos/B.md')
     expect(await index.resolveLink('notes/B', 'outra/C.md')).toBeNull()
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
   })
 
   it('handles a rename that changes only case on storage that looks names up ignoring case', async () => {
@@ -376,7 +398,7 @@ describe('index: failures', () => {
     await whenIdle(index)
 
     expect((await index.note('A.md'))?.links[0]?.resolved).toBe('x.md')
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
     const reported = new Set(events.flatMap((event) => event.changed))
     for (const path of ['A.md', 'x.md', 'y.md']) expect(reported).toContain(path)
   })

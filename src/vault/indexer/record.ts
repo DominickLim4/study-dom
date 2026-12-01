@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { Stat } from '@/platform/types'
+import { isCalendarDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
+import { TASK_PRIORITIES, parseTasks, type ParsedTask } from '@/vault/tasks'
 import { readFrontmatter } from './frontmatter'
 import {
   CONTEXT_MAX_LENGTH,
@@ -15,10 +17,13 @@ import type { NoteHeading, NoteIssue } from './types'
 
 /**
  * Version of what a NoteRecord holds and of the rules that extract it. A cache saved under another
- * version is discarded whole. Adding a fact to the per-note pass (Phase 2: tasks) means adding a
- * field and its extractor to analyzeNote and recordSchema, and bumping this number.
+ * version is discarded whole. Adding a fact to the per-note pass means adding a field and its
+ * extractor to analyzeNote and recordSchema, and bumping this number.
+ * 2: tasks; links also skip Obsidian %% comments.
  */
-export const INDEX_VERSION = 1
+export const INDEX_VERSION = 2
+/** Beyond this count a note's extra tasks are left out of the index. */
+export const MAX_TASKS = 5000
 
 /**
  * Everything the index derives from one note's own text: facts that do not depend on any other
@@ -36,6 +41,7 @@ export interface NoteRecord {
   links: AnalyzedLink[]
   /** The body as plain text, for search and snippets. */
   text: string
+  tasks: ParsedTask[]
   /** Only 'frontmatter' issues are part of a record: the others mean there is no record. */
   issue?: NoteIssue
 }
@@ -53,6 +59,7 @@ export function analyzeNote(text: string, stat: Stat): NoteRecord {
     headings: analysis.headings,
     links: analysis.links,
     text: analysis.text,
+    tasks: parseTasks(body).slice(0, MAX_TASKS),
   }
   if (front.id !== undefined) record.id = front.id
   if (front.created !== undefined) record.created = front.created
@@ -63,6 +70,19 @@ export function analyzeNote(text: string, stat: Stat): NoteRecord {
 const range = z
   .object({ start: z.number().int().min(0), end: z.number().int().min(0) })
   .refine((value) => value.start <= value.end)
+
+const calendarDate = z.string().refine(isCalendarDate)
+
+const taskSchema = z.object({
+  line: z.number().int().min(0),
+  raw: z.string(),
+  checked: z.boolean(),
+  text: z.string(),
+  due: calendarDate.optional(),
+  priority: z.enum(TASK_PRIORITIES).optional(),
+  done: calendarDate.optional(),
+  depth: z.number().int().min(0),
+})
 
 const recordSchema = z.object({
   size: z.number().int().min(0),
@@ -87,6 +107,7 @@ const recordSchema = z.object({
     )
     .max(MAX_LINKS),
   text: z.string(),
+  tasks: z.array(taskSchema).max(MAX_TASKS),
   issue: z.object({ code: z.literal('frontmatter'), message: z.string() }).optional(),
 })
 
@@ -94,12 +115,19 @@ const recordSchema = z.object({
 export function parseRecord(value: unknown): NoteRecord | null {
   const parsed = recordSchema.safeParse(value)
   if (!parsed.success) return null
-  const { id, created, issue, links, ...rest } = parsed.data
+  const { id, created, issue, links, tasks, ...rest } = parsed.data
   const record: NoteRecord = {
     ...rest,
     links: links.map(({ heading, ...link }) =>
       heading === undefined ? link : { ...link, heading },
     ),
+    tasks: tasks.map(({ due, priority, done, ...fields }) => {
+      const task: ParsedTask = fields
+      if (due !== undefined) task.due = due
+      if (priority !== undefined) task.priority = priority
+      if (done !== undefined) task.done = done
+      return task
+    }),
   }
   if (id !== undefined) record.id = id
   if (created !== undefined) record.created = created

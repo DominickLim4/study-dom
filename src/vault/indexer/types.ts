@@ -1,4 +1,5 @@
-import type { VaultFsErrorCode, VaultPath } from '@/platform/types'
+import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
+import type { ParsedTask } from '@/vault/tasks'
 
 /** A file or folder of the vault as listed; `.studydom/` and folder placeholders are left out. */
 export interface TreeEntry {
@@ -119,6 +120,24 @@ export interface VaultIndex {
   /** Forgets the cache and reads the whole vault again. */
   rebuild(): Promise<void>
   subscribe(listener: (event: IndexEvent) => void): () => void
+}
+
+/** A task of a note as the index read it. */
+export interface IndexedTask extends ParsedTask {
+  path: VaultPath
+  /** The note's title: its file name without '.md'. */
+  title: string
+  /** The note's stat when the task was read; a TaskRef carrying it is checked against it. */
+  stat: Stat
+}
+
+/**
+ * Task queries. Meant to be part of VaultIndex; kept apart until the worker protocol in the app
+ * carries them, so that every VaultIndex implementation keeps compiling meanwhile.
+ */
+export interface TaskIndex {
+  /** Every task of every readable note, by note path, then by line. */
+  tasks(): Promise<IndexedTask[]>
 }
 
 /** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */

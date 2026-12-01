@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import { VaultFsError, type VaultFS, type VaultPath } from '@/platform/types'
 import { withHooks } from '@/vault/testing/fs-helpers'
-import { countReads, indexSnapshot, readOnly } from '@/vault/testing/index-helpers'
+import { countReads, fullSnapshot, readOnly } from '@/vault/testing/index-helpers'
 import { compose, pick, seededRandom } from '@/vault/testing/random'
 import { createIndex, whenIdle, type IndexOptions } from './core'
 import { createMemoryIndexCache } from './memory-cache'
-import { INDEX_VERSION, analyzeNote } from './record'
-import type { IndexCache, StoredIndex, VaultIndexHandle } from './types'
+import { INDEX_VERSION, MAX_TASKS, analyzeNote } from './record'
+import type { IndexCache, StoredIndex, TaskIndex, VaultIndexHandle } from './types'
 
 // G4: the index is derived data. It must never be stale, never be trusted over the files, and
 // never break on what it finds in the vault or in its cache.
@@ -22,7 +22,9 @@ const fast: IndexOptions = {
   progressIntervalMs: 0,
 }
 
-const open: VaultIndexHandle[] = []
+type Handle = VaultIndexHandle & TaskIndex
+
+const open: Handle[] = []
 afterEach(() => {
   for (const index of open.splice(0)) index.dispose()
 })
@@ -37,7 +39,7 @@ async function start(
   fs: VaultFS,
   cache: IndexCache = createMemoryIndexCache(),
   options: IndexOptions & { vaultId?: string } = {},
-): Promise<VaultIndexHandle> {
+): Promise<Handle> {
   const index = createIndex(fs, options.vaultId ?? VAULT_ID, cache, { ...fast, ...options })
   open.push(index)
   await whenIdle(index)
@@ -47,7 +49,7 @@ async function start(
 /** What a brand-new index (no cache) answers for the vault as it is now. */
 async function freshSnapshot(fs: VaultFS, options: IndexOptions = {}) {
   const index = await start(fs, createMemoryIndexCache(), options)
-  const snapshot = await indexSnapshot(index)
+  const snapshot = await fullSnapshot(index)
   index.dispose()
   return snapshot
 }
@@ -70,7 +72,15 @@ function sample(): Promise<VaultFS> {
     ].join('\n'),
     'notes/Árvores.md': '# Árvores\n\nVer [[Grafos#Busca]] e ![[diagrama.excalidraw]].\n',
     'notes/vazia/.keep': '',
-    'daily/2026-12-01.md': 'Estudei [[Grafos]] hoje. #diario\n',
+    'daily/2026-12-01.md': [
+      'Estudei [[Grafos]] hoje. #diario',
+      '- [ ] revisar [[Árvores]] @due(2026-12-03) @priority(high)',
+      '  - [x] ler o capítulo @done(2026-12-01)',
+      '```',
+      '- [ ] não é tarefa',
+      '```',
+      '',
+    ].join('\n'),
     'attachments/diagrama.excalidraw': '{}',
   })
 }
@@ -124,6 +134,56 @@ describe('index: what a scan finds', () => {
     expect(await index.backlinks('attachments/diagrama.excalidraw')).toHaveLength(1)
     expect(await index.search('lixo')).toEqual([])
     expect(await index.note('.studydom/trash/01JE/files/velha.md')).toBeNull()
+  })
+
+  it('lists every task with its note, by note path then line, skipping code', async () => {
+    const fs = await sample()
+    await fs.write('A.md', '- [ ] primeira nota em ordem\n')
+    await fs.write('notes/Árvores.md', '# Árvores\n\n- [ ] estudar\n- [x] feito\n')
+    const index = await start(fs)
+    const daily = await fs.stat('daily/2026-12-01.md')
+
+    const tasks = await index.tasks()
+
+    expect(tasks.map((task) => `${task.path}:${String(task.line)} ${task.text}`)).toEqual([
+      'A.md:0 primeira nota em ordem',
+      'daily/2026-12-01.md:1 revisar [[Árvores]]',
+      'daily/2026-12-01.md:2 ler o capítulo',
+      'notes/Árvores.md:2 estudar',
+      'notes/Árvores.md:3 feito',
+    ])
+    expect(tasks[1]).toEqual({
+      path: 'daily/2026-12-01.md',
+      title: '2026-12-01',
+      stat: daily,
+      line: 1,
+      raw: '- [ ] revisar [[Árvores]] @due(2026-12-03) @priority(high)',
+      checked: false,
+      text: 'revisar [[Árvores]]',
+      due: '2026-12-03',
+      priority: 'high',
+      depth: 0,
+    })
+    expect(tasks[2]).toMatchObject({ checked: true, done: '2026-12-01', depth: 1 })
+  })
+
+  it('lists no task of a note it could not read or that is too large', async () => {
+    const fs = await vault({
+      'pequena.md': '- [ ] lida',
+      'enorme.md': '- [ ] tarefa\n'.repeat(20),
+    })
+    await fs.write('binária.md', Uint8Array.of(0xff, 0xfe))
+    const index = await start(fs, createMemoryIndexCache(), { maxIndexedBytes: 100 })
+
+    expect((await index.tasks()).map((task) => task.path)).toEqual(['pequena.md'])
+  })
+
+  it('keeps at most MAX_TASKS tasks of one note', async () => {
+    const fs = await vault({ 'muitas.md': '- [ ] t\n'.repeat(MAX_TASKS + 10) })
+    const index = await start(fs)
+    const tasks = await index.tasks()
+    expect(tasks).toHaveLength(MAX_TASKS)
+    expect(tasks.at(-1)?.line).toBe(MAX_TASKS - 1)
   })
 
   it('tells which notes share an id, without keying anything by it', async () => {
@@ -224,7 +284,7 @@ describe('index G4: cache', () => {
     const fs = await sample()
     const cache = createMemoryIndexCache()
     const cold = await start(fs, cache)
-    const coldSnapshot = await indexSnapshot(cold)
+    const coldSnapshot = await fullSnapshot(cold)
     cold.dispose()
     expect(cache.stored.get(VAULT_ID)?.version).toBe(INDEX_VERSION)
 
@@ -232,7 +292,7 @@ describe('index G4: cache', () => {
     const warm = await start(counted.fs, cache)
 
     expect(counted.reads).toEqual([])
-    expect(await indexSnapshot(warm)).toEqual(coldSnapshot)
+    expect(await fullSnapshot(warm)).toEqual(coldSnapshot)
   })
 
   it('reads only the one note that changed while the index was off', async () => {
@@ -246,7 +306,7 @@ describe('index G4: cache', () => {
 
     expect(counted.reads).toEqual(['notes/Árvores.md'])
     expect((await index.search('heaps')).map((hit) => hit.path)).toEqual(['notes/Árvores.md'])
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
   })
 
   it('reads a note rewritten with the same size while the index was off', async () => {
@@ -281,7 +341,7 @@ describe('index G4: cache', () => {
     expect(await index.note('daily/2026-12-01.md')).toBeNull()
     expect(await index.note('notes/Árvores.md')).toBeNull()
     expect((await index.note('notes/Grafos.md'))?.links[1]?.resolved).toBe('notes/Filas.md')
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
   })
 
   it('reads the notes of a folder renamed while the index was off, and nothing else', async () => {
@@ -294,7 +354,7 @@ describe('index G4: cache', () => {
     const index = await start(counted.fs, cache)
 
     expect(counted.reads.sort()).toEqual(['estudos/Grafos.md', 'estudos/Árvores.md'])
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
   })
 
   it('discards a cache of another version and saves one of this version', async () => {
@@ -311,7 +371,7 @@ describe('index G4: cache', () => {
 
       expect(counted.reads.sort()).toEqual(SAMPLE_NOTES)
       expect(cache.stored.get(VAULT_ID)?.version).toBe(INDEX_VERSION)
-      expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+      expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
       index.dispose()
     }
   })
@@ -367,6 +427,16 @@ describe('index G4: cache', () => {
           },
         },
       },
+      ...[
+        undefined,
+        [{ line: 0, raw: '- [ ] a', checked: false, text: 'a', depth: 0, due: '2026-02-30' }],
+        [{ line: -1, raw: '- [ ] a', checked: false, text: 'a', depth: 0 }],
+        [{ line: 0, raw: '- [ ] a', checked: 'não', text: 'a', depth: 0 }],
+        [{ line: 0, raw: '- [ ] a', checked: false, text: 'a', depth: 0, priority: 'urgent' }],
+      ].map((tasks) => ({
+        version: INDEX_VERSION,
+        entries: { ...entries, [firstPath]: { ...(firstRecord as object), tasks } },
+      })),
     ]
     const expected = await freshSnapshot(fs)
     for (const value of corrupt) {
@@ -376,7 +446,7 @@ describe('index G4: cache', () => {
       const index = await start(counted.fs, cache)
 
       expect(counted.reads.sort(), JSON.stringify(value).slice(0, 80)).toEqual(SAMPLE_NOTES)
-      expect(await indexSnapshot(index)).toEqual(expected)
+      expect(await fullSnapshot(index)).toEqual(expected)
       expect(cache.stored.get(VAULT_ID)?.version).toBe(INDEX_VERSION)
       index.dispose()
     }
@@ -413,7 +483,7 @@ describe('index G4: cache', () => {
       const index = await start(counted.fs, cache)
 
       expect(counted.reads, JSON.stringify(search).slice(0, 60)).toEqual([])
-      expect(await indexSnapshot(index)).toEqual(expected)
+      expect(await fullSnapshot(index)).toEqual(expected)
       index.dispose()
     }
   })
@@ -429,7 +499,7 @@ describe('index G4: cache', () => {
     const index = await start(counted.fs, cache, { maxIndexedBytes: 200 })
 
     expect(counted.reads).toEqual(['notes/binário.md'])
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs, { maxIndexedBytes: 200 }))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs, { maxIndexedBytes: 200 }))
     expect((await index.search('enorme')).map((hit) => hit.path)).toEqual(['notes/enorme.md'])
   })
 
@@ -443,9 +513,9 @@ describe('index G4: cache', () => {
     const index = await start(fs, broken)
 
     expect(await index.status()).toMatchObject({ phase: 'ready' })
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
     await index.rebuild()
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
   })
 
   it('rebuild() gives exactly what a fresh index gives, reading every note again', async () => {
@@ -473,7 +543,7 @@ describe('index G4: cache', () => {
     expect(counted.reads.sort()).toEqual(SAMPLE_NOTES)
     expect((await index.note('notes/Grafos.md'))?.tags).toEqual(['estudo', 'algoritmos'])
     expect(await index.search('zebras')).toEqual([])
-    expect(await indexSnapshot(index)).toEqual(await freshSnapshot(fs))
+    expect(await fullSnapshot(index)).toEqual(await freshSnapshot(fs))
     await whenIdle(index)
     expect(cache.stored.get(VAULT_ID)?.entries['notes/Grafos.md']).not.toEqual(lie)
   })
@@ -521,6 +591,11 @@ const FRAGMENTS = [
   '\n',
   '- [ ] tarefa sobre [[Revisão]]\n',
   '<!-- [[Busca]] -->',
+  '- [x] feita @done(2026-12-01)\n',
+  '  - [ ] filha @due(2026-12-05) @priority(low)\n',
+  '> - [ ] citada\n',
+  '%%\n- [ ] comentada\n%%\n',
+  '1. [ ] numerada @due(amanhã)\n',
 ]
 const FRONTMATTER = [
   '',
@@ -594,12 +669,12 @@ describe('index G4: incremental updates equal a fresh index (property)', () => {
       await whenIdle(index)
 
       const expected = await freshSnapshot(fs)
-      expect(await indexSnapshot(index), `seed ${String(seed)}`).toEqual(expected)
+      expect(await fullSnapshot(index), `seed ${String(seed)}`).toEqual(expected)
       index.dispose()
 
       // And what it left in the cache gives the same answers after a reopen.
       const reopened = await start(fs, cache)
-      expect(await indexSnapshot(reopened), `seed ${String(seed)}, reopened`).toEqual(expected)
+      expect(await fullSnapshot(reopened), `seed ${String(seed)}, reopened`).toEqual(expected)
       reopened.dispose()
     }
   }, 60_000)

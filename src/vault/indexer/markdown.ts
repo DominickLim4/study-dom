@@ -1,4 +1,4 @@
-import { extractWikiLinks, fencedBlocks, type WikiLink } from '@/vault/links'
+import { scanBody, type WikiLink } from '@/vault/scan'
 import type { NoteHeading, TextRange } from './types'
 
 /** The longest backlink context, ellipses included. */
@@ -435,8 +435,10 @@ function blockPrefixLength(line: string): number {
  */
 export function analyzeBody(input: string): BodyAnalysis {
   const body = input.startsWith('\uFEFF') ? input.slice(1) : input
-  const fences = fencedBlocks(body)
-  const allLinks = extractWikiLinks(body).slice(0, MAX_LINKS)
+  // One reading of the body gives code fences and links, by the same rules as everywhere else.
+  const scan = scanBody(body)
+  const fences = scan.fences
+  const allLinks = scan.links.slice(0, MAX_LINKS).map((parsed) => parsed.link)
   const contexts = new Map<number, { context: string; mention: TextRange }>()
   const textLines: string[] = []
   const headings: NoteHeading[] = []

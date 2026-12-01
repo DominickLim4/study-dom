@@ -14,6 +14,9 @@ describe('note records', () => {
     'a long alias': `[[Alvo|${'x'.repeat(5000)}]]`,
     'an empty heading text': '#   \n## **  **\n',
     'invalid frontmatter': '---\n: [\n---\ncorpo',
+    tasks:
+      '- [ ] a @due(2026-12-05) @priority(low)\n  - [x] b @done(2024-02-29)\n- [ ] @due(2026-02-30)',
+    'more tasks than are kept': '- [ ] t\n'.repeat(6000),
     empty: '',
   }
   for (const [name, text] of Object.entries(notes)) {

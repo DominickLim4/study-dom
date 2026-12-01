@@ -16,8 +16,10 @@ import type {
   IndexErrorCode,
   IndexEvent,
   IndexStatus,
+  IndexedTask,
   NoteMeta,
   SearchHit,
+  TaskIndex,
   TreeEntry,
   Backlink,
   VaultIndexHandle,
@@ -178,7 +180,7 @@ function openAttempt(): OpenAttempt {
   return { listed: deferred(), done: deferred() }
 }
 
-class Index implements VaultIndexHandle {
+class Index implements VaultIndexHandle, TaskIndex {
   private readonly options: Required<IndexOptions>
   private picture: Picture | null = null
   /** The tree of the first scan, before its notes are read. */
@@ -266,6 +268,20 @@ class Index implements VaultIndexHandle {
 
   async resolveLink(target: string, from: VaultPath): Promise<VaultPath | null> {
     return (await this.ready()).links.resolve(target, from.normalize('NFC'))?.path ?? null
+  }
+
+  async tasks(): Promise<IndexedTask[]> {
+    const picture = await this.ready()
+    const tasks: IndexedTask[] = []
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      const record = picture.notes.get(path)?.record
+      if (record === undefined) continue
+      const title = titleOf(path)
+      for (const task of record.tasks) {
+        tasks.push({ ...task, path, title, stat: { size: record.size, mtime: record.mtime } })
+      }
+    }
+    return tasks
   }
 
   async search(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<SearchHit[]> {
@@ -1027,6 +1043,6 @@ export function createIndex(
   vaultId: string,
   cache: IndexCache,
   options: IndexOptions = {},
-): VaultIndexHandle {
+): VaultIndexHandle & TaskIndex {
   return new Index(fs, vaultId, cache, options)
 }

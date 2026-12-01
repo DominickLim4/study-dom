@@ -31,6 +31,24 @@ export {
   type NoteFile,
   type SaveResult,
 } from './notes'
+export { isCalendarDate, localDate } from './dates'
+export {
+  TASK_PRIORITIES,
+  TaskCaptureError,
+  captureTask,
+  formatTask,
+  parseTasks,
+  setTaskChecked,
+  setTaskMeta,
+  toggleTask,
+  updateTaskMeta,
+  type ParsedTask,
+  type TaskMeta,
+  type TaskMetaPatch,
+  type TaskPriority,
+  type TaskRef,
+  type TaskWriteResult,
+} from './tasks'
 export {
   createLinkResolver,
   extractWikiLinks,
@@ -77,7 +95,7 @@ export {
 } from './indexer/core'
 export { CONTEXT_MAX_LENGTH } from './indexer/markdown'
 export { createMemoryIndexCache } from './indexer/memory-cache'
-export { INDEX_VERSION } from './indexer/record'
+export { INDEX_VERSION, MAX_TASKS } from './indexer/record'
 export { foldText } from './indexer/search'
 export { matchTitles, type TitleMatch } from './indexer/titles'
 export type {
@@ -86,12 +104,14 @@ export type {
   IndexErrorCode,
   IndexEvent,
   IndexStatus,
+  IndexedTask,
   NoteHeading,
   NoteIssue,
   NoteLink,
   NoteMeta,
   SearchHit,
   StoredIndex,
+  TaskIndex,
   TextRange,
   TreeEntry,
   VaultIndex,
