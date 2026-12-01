@@ -185,9 +185,11 @@ test.describe('two tabs editing the same note (G2)', () => {
     const mine = aLost ? 'Texto da aba A.' : 'Texto da aba B.'
     const theirs = aLost ? 'Texto da aba B.' : 'Texto da aba A.'
 
-    // Nothing is lost: the file has the winner's text, the conflicted tab shows both.
+    // Nothing is lost: the file has the winner's text, the conflicted tab shows both on demand.
     await waitForFile(app.page, path, (text) => text.includes(theirs))
     expect(await fileText(app.page, path)).not.toContain(mine)
+    await expect(editor(conflicted)).toContainText(mine)
+    await conflicted.getByRole('button', { name: 'Comparar versões' }).click()
     await expect(conflicted.getByRole('region', { name: 'Sua versão' })).toContainText(mine)
     await expect(conflicted.getByRole('region', { name: 'Versão no disco' })).toContainText(theirs)
     await conflicted.waitForTimeout(1000)
@@ -210,6 +212,11 @@ test.describe('two tabs editing the same note (G2)', () => {
     const before = await filesNow(app.page)
 
     await conflicted.getByRole('button', { name: 'Ficar com a outra' }).click()
+    // It drops unsaved text: asked first.
+    await conflicted
+      .getByRole('alertdialog', { name: 'Ficar com a versão do disco?' })
+      .getByRole('button', { name: 'Ficar com a outra' })
+      .click()
 
     await expect(editor(conflicted)).toContainText(theirs)
     await expect(editor(conflicted)).not.toContainText(mine)
@@ -235,6 +242,66 @@ test.describe('two tabs editing the same note (G2)', () => {
     expect(copy).toBeDefined()
     expect(await fileText(app.page, copy ?? '')).toContain(mine)
     expect(await fileText(app.page, path)).toContain(theirs)
+    expect(await fileText(app.page, path)).not.toContain(mine)
+  })
+})
+
+test.describe('two tabs typing key by key in the same note (G2)', () => {
+  test('every key typed in each tab is in the version that tab keeps', async ({ app }) => {
+    await app.open()
+    await createVault(app.page)
+    const path = 'notes/Compartilhada.md'
+    await writeVaultFile(app.page, path, 'Começo comum.\n')
+    await app.page.reload()
+    await openNote(app.page, path)
+    const other = await app.newTab()
+    await openNote(other, path)
+    await caretAfter(app.page, 'Começo comum.')
+    await caretAfter(other, 'Começo comum.')
+
+    // Tab A types without a pause long enough to save; tab B types, saves, and types again,
+    // so the conflict lands in the middle of A's typing (or, on a stalled machine, of B's).
+    const typedA = ' Aba A digita tecla a tecla, antes, durante e depois do conflito: fim A.'
+    const typedB = [' Aba B primeiro,', ' e B depois do salvamento: fim B.']
+    const typingA = app.page.keyboard.type(typedA, { delay: 50 })
+    await app.page.waitForTimeout(200)
+    await other.keyboard.type(typedB[0] ?? '', { delay: 50 })
+    await waitForFile(other, path, (text) => text.includes(typedB[0] ?? ''))
+    await other.keyboard.type(typedB[1] ?? '', { delay: 50 })
+    await typingA
+
+    const conflictHeading = 'Esta nota mudou em outro lugar enquanto você editava'
+    await expect
+      .poll(async () => {
+        const a = await app.page.getByText(conflictHeading).count()
+        const b = await other.getByText(conflictHeading).count()
+        return a + b
+      })
+      .toBe(1)
+    const aConflicted = (await app.page.getByText(conflictHeading).count()) === 1
+    const conflicted = aConflicted ? app.page : other
+    const mine = aConflicted ? typedA : typedB.join('')
+    const theirs = aConflicted ? typedB.join('') : typedA
+
+    // The conflicted tab kept every key, and the editor kept the focus.
+    await expect(editor(conflicted)).toContainText(mine)
+    await expect(editor(conflicted)).toBeFocused()
+    await waitForFile(app.page, path, (text) => text.includes(theirs))
+    expect(await fileText(app.page, path)).not.toContain(mine)
+
+    await conflicted.getByRole('button', { name: 'Manter as duas' }).click()
+
+    await expect(
+      conflicted.getByRole('heading', {
+        level: 1,
+        name: /^Compartilhada \(conflito \d{4}-\d{2}-\d{2} \d{4}\)$/,
+      }),
+    ).toBeVisible()
+    const files = await filesNow(app.page)
+    const copy = Object.keys(files).find((name) => name.startsWith('notes/Compartilhada (conflito'))
+    expect(copy).toBeDefined()
+    expect(await fileText(app.page, copy ?? '')).toContain(`Começo comum.${mine}\n`)
+    expect(await fileText(app.page, path)).toContain(`Começo comum.${theirs}\n`)
     expect(await fileText(app.page, path)).not.toContain(mine)
   })
 })

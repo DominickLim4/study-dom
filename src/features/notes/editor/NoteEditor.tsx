@@ -17,8 +17,6 @@ export interface NoteEditorProps {
   buffer: NoteBuffer
   context: NoteEditorContext
   title: string
-  /** False while a conflict or a missing file waits for a decision. */
-  editable: boolean
   autoFocus?: boolean
   /** The editor instance, whenever a new one is made (for tests and focus). */
   onEditor?: (editor: Editor | null) => void
@@ -36,24 +34,32 @@ function tableElement(editor: Editor): HTMLElement | null {
 
 /**
  * The editor of one open note. It shows the buffer's document and hands every real change of it
- * to the buffer; selection, focus and decorations are not changes. When the buffer replaces its
- * document from the file (a reload, "take theirs"), a new editor is made, keeping the cursor
- * where it was when it still fits.
+ * to the buffer; selection, focus and decorations are not changes. It stays editable whatever the
+ * save state (a conflict or a missing file only stops saving), so no keystroke is refused. When
+ * the buffer replaces its document from the file (a reload, "take theirs"), a new editor is made,
+ * keeping the cursor where it was when it still fits, and the keyboard focus if it had it.
  */
 export function NoteEditor({
   buffer,
   context,
   title,
-  editable,
   autoFocus = false,
   onEditor,
 }: NoteEditorProps) {
   const view = useSyncExternalStore(buffer.subscribe, buffer.getView)
-  const [contentError, setContentError] = useState<Error | null>(null)
+  // A document the editor could not load, for the revision it came with: a later version of the
+  // file gets a fresh try.
+  const [contentError, setContentError] = useState<{ revision: number; error: Error } | null>(null)
+  const failed = contentError !== null && contentError.revision === view.revision
+  const editable = !failed
   const root = useRef<HTMLDivElement>(null)
+  const readonly = useRef<HTMLPreElement>(null)
   const selection = useRef<{ from: number; to: number } | null>(null)
+  // Whether the editor holds the keyboard focus. A replaced editor's DOM leaves without a blur, so
+  // this still says so when the next one is made.
+  const focused = useRef(false)
   const extensions = useMemo(() => noteEditorExtensions(context), [context])
-  // Edits are handed over only by an editor that loaded its document intact and may be edited.
+  // Edits are handed over only by an editor that loaded its document intact.
   const accepting = useRef(false)
 
   const editor = useEditor(
@@ -61,7 +67,7 @@ export function NoteEditor({
       extensions,
       content: buffer.getState().doc,
       enableContentCheck: true,
-      editable: editable && contentError === null,
+      editable,
       immediatelyRender: true,
       shouldRerenderOnTransaction: false,
       autofocus: false,
@@ -86,21 +92,30 @@ export function NoteEditor({
           return false
         },
       },
-      onContentError: ({ editor: failed, error }) => {
+      onContentError: ({ editor: broken, error }) => {
         // The editor fell back to an empty document: never let it be edited or saved.
         accepting.current = false
-        failed.setEditable(false, false)
-        setContentError(error)
+        broken.setEditable(false, false)
+        setContentError({ revision: view.revision, error })
       },
       onCreate: ({ editor: created }) => {
+        if (!created.isEditable) return
         const last = selection.current
-        if (last !== null && editable) {
+        if (last !== null) {
           const size = created.state.doc.content.size
           created.commands.setTextSelection({
             from: Math.min(last.from, size),
             to: Math.min(last.to, size),
           })
         }
+        // Typing goes on in the new document; the keys are not left to fall on the page.
+        if (focused.current && created.view.dom.isConnected) created.view.focus()
+      },
+      onFocus: () => {
+        focused.current = true
+      },
+      onBlur: () => {
+        focused.current = false
       },
       onSelectionUpdate: ({ editor: current }) => {
         selection.current = { from: current.state.selection.from, to: current.state.selection.to }
@@ -115,9 +130,15 @@ export function NoteEditor({
   )
 
   useEffect(() => {
-    accepting.current = contentError === null && editable
-    editor.setEditable(editable && contentError === null, false)
-  }, [editor, editable, contentError])
+    accepting.current = editable
+    editor.setEditable(editable, false)
+  }, [editor, editable])
+
+  // An editor that had the focus and could not load the new version hands it to the read-only
+  // text in its place, not to the page.
+  useEffect(() => {
+    if (failed && focused.current) readonly.current?.focus()
+  }, [failed])
 
   useEffect(() => {
     onEditor?.(editor)
@@ -130,13 +151,27 @@ export function NoteEditor({
     if (autoFocus && editable) editor.commands.focus('end', { scrollIntoView: false })
   }, [editor, autoFocus, editable])
 
-  if (contentError !== null) {
+  if (failed) {
     return (
       <div className="note-readonly">
         <p className="note-readonly-notice" role="status">
           {text.note.contentError}
         </p>
-        <pre className="note-readonly-source">{buffer.getState().note.body}</pre>
+        <pre
+          ref={readonly}
+          className="note-readonly-source"
+          tabIndex={0}
+          aria-label={text.note.editorLabel(title)}
+          aria-readonly="true"
+          onFocus={() => {
+            focused.current = true
+          }}
+          onBlur={() => {
+            focused.current = false
+          }}
+        >
+          {buffer.getState().note.body}
+        </pre>
       </div>
     )
   }

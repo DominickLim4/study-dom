@@ -31,12 +31,24 @@ function instrumented(base: VaultFS = createMemoryVaultFS()) {
   let inFlight = 0
   let maxInFlight = 0
   let held: Promise<void> | null = null
+  let statHeld: Promise<void> | null = null
   let failWith: VaultFsError | null = null
   const writes: { path: string; data: string }[] = []
+  const gate = () => {
+    let release: () => void = () => undefined
+    const promise = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return { promise, release }
+  }
   const fs: VaultFS = {
     ...base,
     list: (...args) => base.list(...args),
-    stat: (...args) => base.stat(...args),
+    // A held stat answers with the disk as it is when released, as a slow one would.
+    async stat(path: string) {
+      if (statHeld) await statHeld
+      return base.stat(path)
+    },
     readText: (...args) => base.readText(...args),
     readBytes: (...args) => base.readBytes(...args),
     rename: (...args) => base.rename(...args),
@@ -62,12 +74,18 @@ function instrumented(base: VaultFS = createMemoryVaultFS()) {
     writes,
     maxInFlight: () => maxInFlight,
     hold() {
-      let release: () => void = () => undefined
-      held = new Promise<void>((resolve) => {
-        release = resolve
-      })
+      const { promise, release } = gate()
+      held = promise
       return () => {
         held = null
+        release()
+      }
+    },
+    holdStat() {
+      const { promise, release } = gate()
+      statHeld = promise
+      return () => {
+        statHeld = null
         release()
       }
     },
@@ -536,6 +554,66 @@ describe('changes made elsewhere while the note is open', () => {
       'Edição antes de renomear.',
     )
     expect(await io.base.stat(NOTE)).toBeNull()
+  })
+})
+
+describe('answers from the disk are applied to the buffer as it is when they arrive', () => {
+  it('a disk check started before retarget does not undo it', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write('notes/a.md', 'A\n')
+    const buffer = await open(fs, null, 'notes/a.md')
+    await fs.rename('notes/a.md', 'notes/b.md')
+
+    const moved = await readNote(fs, 'notes/b.md')
+
+    // The check asks the disk about the old path; the retarget lands before the answer does.
+    const checking = buffer.checkDisk()
+    const retargeting = buffer.retarget(moved)
+    await Promise.all([checking, retargeting])
+
+    expect(buffer.path).toBe('notes/b.md')
+    expect(buffer.getView().status.kind).toBe('saved')
+  })
+
+  it('a disk check overlapping a save of this page does not reload the note', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    const releaseStat = io.holdStat()
+
+    // The check asks about the file as it was; this page's save lands before the answer does.
+    const checking = buffer.checkDisk()
+    buffer.edit(withText(buffer.getState().doc, 3, 'Salvo enquanto a conferência esperava.'))
+    expect(await buffer.flush()).toBe(true)
+    const revision = buffer.getState().revision
+    releaseStat()
+    await checking
+
+    expect(buffer.getState().revision).toBe(revision)
+    expect(buffer.getState().status).toEqual({ kind: 'saved' })
+  })
+
+  it('keep both keeps text typed while the copy is being written', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    await io.base.write(NOTE, `${FRONTMATTER}Versão de outra aba.\n`)
+    buffer.edit(withText(buffer.getState().doc, 3, 'Minha versão.'))
+    await buffer.flush()
+    expect(buffer.getState().status.kind).toBe('conflict')
+    const release = io.hold()
+
+    const keeping = buffer.keepBoth()
+    await vi.advanceTimersByTimeAsync(0)
+    buffer.edit(withText(buffer.getState().doc, 3, 'Minha versão, e mais depois da escolha.'))
+    release()
+    const copy = await keeping
+
+    // The copy holds the version chosen; what came after is still here, at the conflict.
+    expect((await io.base.readText(copy?.path ?? '')).text).toContain('Minha versão.')
+    expect(buffer.mine()).toContain('Minha versão, e mais depois da escolha.')
+    expect(buffer.getState().status.kind).toBe('conflict')
+    expect(buffer.getState().unsaved).toBe(true)
   })
 })
 

@@ -996,35 +996,28 @@
   color: var(--muted);
 }
 
-/* Conflict and missing file */
+/* Conflict and missing file: a banner in the header, the editor untouched below it */
+.note-banner {
+  margin-top: 10px;
+  user-select: text;
+}
+
+.note-banner .ui-notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.note-banner-failure {
+  color: var(--negative);
+}
+
+/* The comparison, opened on demand */
 .note-resolve {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   font-size: var(--fs-body);
-}
-
-.note-resolve-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.note-resolve-icon {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  color: var(--negative);
-}
-
-.note-resolve-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.note-resolve-body {
-  color: var(--muted);
 }
 
 .note-resolve-actions {
@@ -1110,10 +1103,6 @@
 .note-version-empty {
   padding: 0 14px;
   color: var(--muted);
-}
-
-.note-missing-text {
-  padding: 12px 14px;
 }
 
 .note-danger-text {

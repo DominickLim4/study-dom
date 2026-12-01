@@ -89,7 +89,6 @@ export async function mountEditor(
       buffer={buffer}
       context={context}
       title="teste"
-      editable
       onEditor={(created) => {
         editor = created
       }}

@@ -394,6 +394,62 @@ describe('recovering edits a closed page left unsaved (G5)', () => {
     expect(setupResult.notices).toContainEqual({ kind: 'recovered', path: 'notes/a.md' })
   })
 
+  it('leaves a note opened and edited here while the leftover was being read alone', async () => {
+    const setupResult = await setup()
+    await setupResult.fs.write('notes/a.md', 'A\n')
+    await closeWithPendingEdit(setupResult, 'notes/a.md', 'Rascunho de uma página fechada\n')
+    // The first read of the note (the recovery's) waits until released.
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let readsOfA = 0
+    const base = setupResult.fs
+    const fs: VaultFS = {
+      list: (...args) => base.list(...args),
+      stat: (...args) => base.stat(...args),
+      readBytes: (...args) => base.readBytes(...args),
+      write: (...args) => base.write(...args),
+      rename: (...args) => base.rename(...args),
+      remove: (...args) => base.remove(...args),
+      watch: (...args) => base.watch(...args),
+      async readText(path) {
+        if (path === 'notes/a.md' && readsOfA++ === 0) await held
+        return base.readText(path)
+      },
+    }
+    const recoveryPage = setupResult.device.openPage()
+    const next = createNotesWorkspace({
+      vaultId: setupResult.vaultId,
+      fs,
+      local: setupResult.platform.local,
+      recovery: recoveryPage.recovery(setupResult.vaultId),
+      index: () => setupResult.index,
+      subscribeIndex: () => () => undefined,
+      registerPendingWrite: () => () => undefined,
+      now: () => now,
+      saveDelayMs: 50,
+    })
+    cleanup.push(() => {
+      next.dispose()
+      void recoveryPage.close()
+    })
+
+    const starting = next.start()
+    await vi.waitFor(() => {
+      expect(readsOfA).toBe(1)
+    })
+    next.show('notes/a.md')
+    const live = await bufferOf(next, 'notes/a.md')
+    live.edit(docOf('Digitado nesta página\n'))
+    release()
+    await starting
+
+    expect(next.getSnapshot().entries.get('notes/a.md')).toEqual({ kind: 'ready', buffer: live })
+    expect(await live.flush()).toBe(true)
+    expect((await base.readText('notes/a.md')).text).toBe('Digitado nesta página\n')
+  })
+
   it('leaves the edits of a page still open alone', async () => {
     const setupResult = await setup()
     await setupResult.fs.write('notes/a.md', 'A\n')

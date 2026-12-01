@@ -1,6 +1,14 @@
 import type { Editor } from '@tiptap/core'
 import { Link2, Pencil } from 'lucide-react'
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Button, IconButton, Notice } from '@/ui'
 import { useBacklinks } from '@/features/notes/backlinks/BacklinksPanel'
@@ -11,8 +19,8 @@ import type { NoteEditorContext } from '@/features/notes/editor/context'
 import { NoteEditor } from '@/features/notes/editor/NoteEditor'
 import { notesStrings } from '@/features/notes/strings'
 import type { NotesRuntime } from '@/features/notes/workspace/runtime'
-import { ConflictView } from './ConflictView'
-import { MissingView } from './MissingView'
+import { ConflictBanner, ConflictComparison } from './ConflictBanner'
+import { MissingBanner } from './MissingBanner'
 import { SaveStatus } from './SaveStatus'
 
 const text = notesStrings
@@ -50,12 +58,15 @@ function NoteHeader({
   headingRef,
   files,
   children,
+  banner,
 }: {
   path: VaultPath
   headingRef: Ref<HTMLHeadingElement>
   /** Given when the title can be renamed in place. */
   files?: FileActions
   children?: ReactNode
+  /** A state that waits for the person (a conflict, a missing file), under the title. */
+  banner?: ReactNode
 }) {
   const folder = folderOf(path)
   const [renaming, setRenaming] = useState(false)
@@ -118,6 +129,7 @@ function NoteHeader({
         )}
         {children}
       </div>
+      {banner}
     </header>
   )
 }
@@ -259,15 +271,41 @@ function OpenNote({
     )
   }
 
+  // The editor in use, for the comparison to follow the typing.
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const handleEditor = useCallback(
+    (created: Editor | null) => {
+      setEditor(created)
+      onEditor?.(created)
+    },
+    [onEditor],
+  )
+  const subscribeEdits = useCallback(
+    (listener: () => void) => {
+      if (editor === null) return () => undefined
+      editor.on('update', listener)
+      return () => {
+        editor.off('update', listener)
+      }
+    },
+    [editor],
+  )
+  const mine = useCallback(() => buffer.mine(), [buffer])
+  const [comparingWanted, setComparing] = useState(false)
+
+  // A conflict or a missing file is announced in the header; the editor stays where it is and
+  // keeps taking the keys. Only saving waits for the choice.
   const status = view.status
-  let body: ReactNode
+  const comparing = comparingWanted && status.kind === 'conflict'
+  let banner: ReactNode = null
   if (status.kind === 'conflict') {
-    body = (
-      <ConflictView
-        mine={buffer.mine()}
-        theirs={status.theirs}
+    banner = (
+      <ConflictBanner
+        unsaved={view.unsaved}
         busy={busy}
         failure={failure}
+        comparing={comparing}
+        onCompare={setComparing}
         onKeepMine={() => {
           act(() => buffer.keepMine(), text.conflict.copyFailed)
         }}
@@ -285,9 +323,8 @@ function OpenNote({
       />
     )
   } else if (status.kind === 'missing' && view.unsaved) {
-    body = (
-      <MissingView
-        mine={buffer.mine()}
+    banner = (
+      <MissingBanner
         busy={busy}
         failure={failure}
         onSaveCopy={() => {
@@ -303,43 +340,45 @@ function OpenNote({
         }}
       />
     )
-  } else {
-    body = (
-      <>
-        {status.kind === 'error' ? (
-          <Notice
-            tone="negative"
-            role="alert"
-            title={text.errors.title}
-            action={
-              <Button
-                size="sm"
-                onClick={() => {
-                  void buffer.flush()
-                }}
-              >
-                {text.errors.retry}
-              </Button>
-            }
-          >
-            {text.errors.body(status.code)} {text.errors.kept}
-          </Notice>
-        ) : null}
-        <NoteEditor
-          buffer={buffer}
-          context={context}
-          title={noteTitle(view.path)}
-          editable={status.kind !== 'missing'}
-          autoFocus={focus}
-          {...(onEditor === undefined ? {} : { onEditor })}
-        />
-      </>
-    )
   }
+
+  const body = (
+    <>
+      {status.kind === 'error' ? (
+        <Notice
+          tone="negative"
+          role="alert"
+          title={text.errors.title}
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                void buffer.flush()
+              }}
+            >
+              {text.errors.retry}
+            </Button>
+          }
+        >
+          {text.errors.body(status.code)} {text.errors.kept}
+        </Notice>
+      ) : null}
+      {status.kind === 'conflict' && comparing ? (
+        <ConflictComparison mine={mine} theirs={status.theirs} subscribe={subscribeEdits} />
+      ) : null}
+      <NoteEditor
+        buffer={buffer}
+        context={context}
+        title={noteTitle(view.path)}
+        autoFocus={focus}
+        onEditor={handleEditor}
+      />
+    </>
+  )
 
   return (
     <article className="note">
-      <NoteHeader path={view.path} headingRef={headingRef} files={files}>
+      <NoteHeader path={view.path} headingRef={headingRef} files={files} banner={banner}>
         <div className="note-head-tools">
           <SaveStatus view={view} />
           <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />

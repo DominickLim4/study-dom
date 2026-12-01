@@ -19,7 +19,12 @@ import { parseDraft, type DraftStore } from './drafts'
 // - every write is conditional on the file being as it was read (saveNoteBody, ifUnchanged), so
 //   a change made elsewhere is never overwritten: it stops automatic saving at a conflict;
 // - storage errors keep the text unsaved and visible, and saving is tried again later;
-// - while text is unsaved, a copy of it sits in the device's recovery store (see drafts.ts).
+// - while text is unsaved, a copy of it sits in the device's recovery store (see drafts.ts);
+// - an answer from the disk is applied only to the buffer it was asked for: the path and the
+//   generation (which moves whenever the file this buffer stands on is replaced or decided) are
+//   compared when the answer arrives, not when it was asked;
+// - typing is never refused: in a conflict or with the file gone, edits are kept and copied to
+//   the device, and only saving waits for the person's choice.
 
 export const SAVE_DELAY_MS = 600
 
@@ -85,6 +90,12 @@ function docFromBody(body: string): JSONContent {
   return openNote(sourceOf(body)).doc
 }
 
+/** What an awaited call was asked about. */
+interface Asked {
+  path: VaultPath
+  generation: number
+}
+
 export class NoteBuffer {
   private note: NoteFile
   private doc: JSONContent
@@ -95,6 +106,12 @@ export class NoteBuffer {
   /** Increases on every edit; `savedVersion` is the version the file is known to hold. */
   private version = 0
   private savedVersion = 0
+  /**
+   * Moves whenever the file this buffer stands on changes (a save landing, a reload, a rename, a
+   * conflict or a missing file found, a choice applied). An answer asked under another generation
+   * is stale.
+   */
+  private generation = 0
   private timer: ReturnType<typeof setTimeout> | null = null
   private running: Promise<void> | null = null
   private wantSave = false
@@ -184,86 +201,90 @@ export class NoteBuffer {
    * with unsaved text goes to the conflict. The notice of this page's own write is ignored.
    */
   async checkDisk(): Promise<void> {
-    if (this.running) await this.running
-    if (this.isDisposed()) return
-    const known = this.status.kind === 'conflict' ? this.status.theirs.stat : this.note.stat
-    let stat: Stat | null
-    try {
-      stat = await this.fs.stat(this.note.path)
-    } catch {
-      return
-    }
-    if (this.isDisposed() || (stat !== null && sameStat(stat, known))) return
-    let current: NoteFile | null = null
-    if (stat !== null) {
-      try {
-        current = await readNote(this.fs, this.note.path)
-      } catch (error) {
-        if (!isVaultFsError(error, 'not-found')) return
-      }
-    }
-    if (this.isDisposed()) return
-    if (current === null) {
-      this.clearTimer()
-      this.status = { kind: 'missing' }
-      this.notify()
-      return
-    }
-    if (!this.unsaved && this.status.kind !== 'conflict') {
-      this.reload(current)
-      return
-    }
-    this.compareWithDisk(current)
-  }
-
-  /** Conflict: write my version over the current file (keeping its frontmatter). */
-  async keepMine(): Promise<void> {
-    if (this.status.kind !== 'conflict') return
-    const theirs = this.status.theirs
-    const version = this.version
-    const body = this.mine()
-    this.status = { kind: 'saving' }
-    this.notify()
-    let result
-    try {
-      result = await saveNoteBody(this.fs, theirs, body)
-    } catch (error) {
+    // An answer that arrives after the buffer moved on is dropped and the disk is asked again,
+    // about the file the buffer stands on now.
+    for (;;) {
+      if (this.running) await this.idle()
       if (this.isDisposed()) return
-      this.status = { kind: 'error', code: errorCode(error) }
-      this.notify()
+      const asked = this.ask()
+      const known = this.status.kind === 'conflict' ? this.status.theirs.stat : this.note.stat
+      let stat: Stat | null
+      try {
+        stat = await this.fs.stat(asked.path)
+      } catch {
+        return
+      }
+      if (this.isStale(asked)) continue
+      if (stat !== null && sameStat(stat, known)) return
+      let current: NoteFile | null = null
+      if (stat !== null) {
+        try {
+          current = await readNote(this.fs, asked.path)
+        } catch (error) {
+          if (!isVaultFsError(error, 'not-found')) return
+        }
+      }
+      if (this.isStale(asked)) continue
+      if (current === null) {
+        this.clearTimer()
+        this.generation++
+        this.status = { kind: 'missing' }
+        this.notify()
+        return
+      }
+      // Evaluated now: an edit made while the disk answered turns a reload into a comparison.
+      if (!this.unsaved && this.status.kind !== 'conflict') {
+        this.reload(current)
+        return
+      }
+      this.compareWithDisk(current)
       return
     }
-    if (this.isDisposed()) return
-    if (result.status === 'saved') this.saved(result.note, version)
-    else if (result.status === 'conflict')
-      this.status = { kind: 'conflict', theirs: result.current }
-    else this.status = { kind: 'missing' }
-    this.notify()
   }
 
-  /** Conflict: drop my edits and show the current file. */
+  /**
+   * Conflict: write my version, as it is now, over the current file (keeping its frontmatter).
+   * Runs as the buffer's one write, so a disk check waits for it.
+   */
+  async keepMine(): Promise<void> {
+    if (this.running) await this.idle()
+    if (this.isDisposed() || this.status.kind !== 'conflict') return
+    const run = this.writeMine(this.status.theirs)
+    this.running = run
+    try {
+      await run
+    } finally {
+      if (this.running === run) this.running = null
+    }
+  }
+
+  /** Conflict: drop my edits, as they are now, and show the current file. */
   takeTheirs(): Promise<void> {
     if (this.status.kind === 'conflict') this.reload(this.status.theirs)
     return Promise.resolve()
   }
 
   /**
-   * Conflict: my version goes to a dated copy beside the note ('Nome (conflito …).md'), which is
-   * returned; this buffer then shows the current file. Missing file: the copy is written and this
-   * buffer follows it. Throws if the copy cannot be written, leaving everything as it was.
+   * Conflict: my version as it is now goes to a dated copy beside the note ('Nome (conflito
+   * …).md'), which is returned; this buffer then shows the current file, unless it was edited
+   * while the copy was written (those edits stay, at the conflict). Missing file: the copy is
+   * written and this buffer follows it. Throws if the copy cannot be written, leaving everything
+   * as it was.
    */
   async keepBoth(): Promise<NoteFile | null> {
     const status = this.status
     if (status.kind !== 'conflict' && status.kind !== 'missing') return null
+    const asked = this.ask()
     const version = this.version
     const copy = await writeCopy(this.fs, this.note, this.mine(), this.now())
-    if (this.isDisposed()) return copy
+    // The copy exists either way; the buffer follows the choice only if it is where it was.
+    if (this.isStale(asked)) return copy
     if (status.kind === 'conflict') {
+      if (this.version !== version) return copy
       this.dropDraft()
       this.reload(status.theirs)
     } else {
       this.dropDraft()
-      this.note = copy
       this.saved(copy, version)
       this.notify()
     }
@@ -279,6 +300,7 @@ export class NoteBuffer {
   discard(): void {
     this.clearTimer()
     this.dropDraft()
+    this.generation++
     this.savedVersion = this.version
     this.notify()
   }
@@ -288,11 +310,12 @@ export class NoteBuffer {
    * buffer was based on. Unsaved edits are saved there.
    */
   async retarget(note: NoteFile): Promise<void> {
-    if (this.running) await this.running
+    if (this.running) await this.idle()
     if (this.isDisposed()) return
     const unsaved = this.unsaved
     this.dropDraft()
     this.note = note
+    this.generation++
     this.snapshot = null
     if (unsaved) {
       this.keepDraft()
@@ -307,6 +330,22 @@ export class NoteBuffer {
   /** Read through a method: a dispose can happen during any await. */
   private isDisposed(): boolean {
     return this.disposed
+  }
+
+  private ask(): Asked {
+    return { path: this.note.path, generation: this.generation }
+  }
+
+  /** The buffer moved on since `asked`: its answer must not be applied. */
+  private isStale(asked: Asked): boolean {
+    return (
+      this.isDisposed() || this.generation !== asked.generation || this.note.path !== asked.path
+    )
+  }
+
+  /** Waits until no write of the note runs. */
+  private async idle(): Promise<void> {
+    while (this.running) await this.running
   }
 
   dispose(): void {
@@ -372,16 +411,34 @@ export class NoteBuffer {
     }
     this.status = { kind: 'saving' }
     this.notify()
+    await this.write(base, body, version)
+  }
+
+  /** Conflict: my version over `theirs`; the body is taken now, at the moment of choosing. */
+  private async writeMine(theirs: NoteFile): Promise<void> {
+    const version = this.version
+    const body = this.mine()
+    this.status = { kind: 'saving' }
+    this.notify()
+    await this.write(theirs, body, version)
+  }
+
+  /**
+   * Writes `body` over `base` and applies the outcome, unless the buffer moved on meanwhile (a
+   * disk check already found what the outcome would tell, or the note went elsewhere).
+   */
+  private async write(base: NoteFile, body: string, version: number): Promise<void> {
+    const asked = this.ask()
     let result
     try {
       result = await saveNoteBody(this.fs, base, body)
     } catch (error) {
-      if (this.isDisposed()) return
+      if (this.isStale(asked)) return
       this.status = { kind: 'error', code: errorCode(error) }
       this.notify()
       return
     }
-    if (this.isDisposed()) return
+    if (this.isStale(asked)) return
     switch (result.status) {
       case 'saved':
         this.savedAt = this.now()
@@ -389,10 +446,12 @@ export class NoteBuffer {
         break
       case 'conflict':
         this.clearTimer()
+        this.generation++
         this.status = { kind: 'conflict', theirs: result.current }
         break
       case 'missing':
         this.clearTimer()
+        this.generation++
         this.status = { kind: 'missing' }
         break
     }
@@ -401,6 +460,7 @@ export class NoteBuffer {
 
   /** The file now holds the document as it was at `version`. */
   private saved(note: NoteFile, version: number): void {
+    if (note !== this.note) this.generation++
     this.note = note
     this.savedVersion = Math.max(this.savedVersion, version)
     if (this.unsaved) {
@@ -416,6 +476,7 @@ export class NoteBuffer {
 
   private reload(note: NoteFile): void {
     this.clearTimer()
+    this.generation++
     this.note = note
     this.doc = docFromBody(note.body)
     this.version++
@@ -438,6 +499,7 @@ export class NoteBuffer {
       this.saved(current, this.version)
     } else {
       this.clearTimer()
+      this.generation++
       this.status = { kind: 'conflict', theirs: current }
     }
     this.notify()

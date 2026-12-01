@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import { setLinkAddress } from './FormattingBar'
@@ -302,5 +302,58 @@ describe('code blocks', () => {
     await settle(buffer)
 
     expect(await savedText(fs)).toBe('```javascript\ndef bfs(grafo):\n    return grafo\n```\n')
+  })
+})
+
+describe('a new version of the file arriving while the note has the focus', () => {
+  /** The note's text, whatever element shows it now. */
+  function prose(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('.note-prose')
+  }
+
+  it('keeps the focus and the cursor in the new document, so typing goes on', async () => {
+    const base = createMemoryVaultFS()
+    const { editor, buffer, fs } = await mountEditor(base, 'Primeira linha.\n')
+    caretAfter(editor, 'Primeira linha.')
+    await userEvent.keyboard(' a')
+    await settle(buffer)
+
+    await base.write('notes/teste.md', 'Primeira linha. a\n\nOutra aba.\n')
+    await buffer.checkDisk()
+    await expect.poll(() => prose()?.textContent).toContain('Outra aba.')
+    await expect.poll(() => prose()?.contains(document.activeElement)).toBe(true)
+    await userEvent.keyboard('b')
+    await settle(buffer)
+
+    expect(await savedText(fs)).toBe('Primeira linha. ab\n\nOutra aba.\n')
+  })
+
+  it('a version it cannot load is shown read-only, with the focus, until a later one loads', async () => {
+    const base = createMemoryVaultFS()
+    const { editor, buffer } = await mountEditor(base, 'Antes.\n')
+    caretAfter(editor, 'Antes.')
+    // The second version of the file gives a document outside the editor's schema.
+    const getState = buffer.getState.bind(buffer)
+    buffer.getState = () => {
+      const state = getState()
+      return state.revision === 1
+        ? { ...state, doc: { type: 'doc', content: [{ type: 'nao-existe' }] } }
+        : state
+    }
+
+    await base.write('notes/teste.md', 'Ilegível.\n')
+    await buffer.checkDisk()
+    const source = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.note-readonly-source')
+      if (found === null) throw new Error('not read-only yet')
+      return found
+    })
+    expect(document.activeElement).toBe(source)
+
+    await base.write('notes/teste.md', 'Depois.\n')
+    await buffer.checkDisk()
+    await expect.poll(() => prose()?.textContent).toBe('Depois.')
+    expect(prose()?.getAttribute('contenteditable')).toBe('true')
+    await expect.poll(() => prose()?.contains(document.activeElement)).toBe(true)
   })
 })

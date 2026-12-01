@@ -211,6 +211,12 @@ export class NotesWorkspace {
         buffer.dispose()
         break
       }
+      // Judged against the tab as it is now: it may have opened, closed or reloaded while the
+      // leftover was read. Then the leftover stays on the device for the next start.
+      if (this.open.get(path) !== live || this.entries.get(path) !== entryState) {
+        buffer.dispose()
+        continue
+      }
       const state = buffer.getState()
       const protectedHere = !state.unsaved || state.draft.kind === 'kept'
       if (entry.key !== draftKey(buffer.path) && protectedHere) this.drafts.forget(entry.key)

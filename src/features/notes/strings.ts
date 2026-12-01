@@ -280,7 +280,7 @@ export const notesStrings = {
 
   conflict: {
     title: 'Esta nota mudou em outro lugar enquanto você editava',
-    body: 'Nada foi sobrescrito. Escolha o que fazer com as duas versões.',
+    body: 'Nada foi sobrescrito e o salvamento automático está pausado. Pode continuar escrevendo; a escolha vale para o texto como estiver na hora.',
     mine: 'Sua versão',
     theirs: 'Versão no disco',
     keepMine: 'Manter a minha',
@@ -289,6 +289,10 @@ export const notesStrings = {
     takeTheirsHint: 'Descarta as suas edições e mostra a versão do disco.',
     keepBoth: 'Manter as duas',
     keepBothHint: 'Salva a sua versão numa cópia ao lado e abre a cópia.',
+    compare: 'Comparar versões',
+    compareLabel: 'Comparação das duas versões',
+    takeTheirsTitle: 'Ficar com a versão do disco?',
+    takeTheirsBody: 'O que você escreveu nesta nota e não foi salvo some de vez.',
     switchLabel: 'Versão mostrada',
     changedLines: (count: number) =>
       count === 1 ? '1 linha diferente' : `${String(count)} linhas diferentes`,
@@ -298,7 +302,7 @@ export const notesStrings = {
 
   missing: {
     title: 'O arquivo desta nota foi apagado ou movido em outro lugar',
-    body: 'O seu texto continua aqui. Salve-o numa cópia, ou descarte-o.',
+    body: 'O seu texto continua aqui e pode continuar escrevendo. Salve-o numa cópia, ou descarte-o.',
     saveCopy: 'Salvar como cópia',
     discard: 'Descartar o texto',
     discardTitle: 'Descartar o texto desta nota?',
