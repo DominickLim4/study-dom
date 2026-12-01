@@ -23,6 +23,7 @@ import Link from '@tiptap/extension-link'
 import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from '@tiptap/extension-list'
 import Paragraph from '@tiptap/extension-paragraph'
 import Strike from '@tiptap/extension-strike'
+import { Table, renderTableToMarkdown } from '@tiptap/extension-table'
 import {
   escapeBracketText,
   escapeLineStarts,
@@ -33,6 +34,7 @@ import {
   isList,
   renderBlocks,
 } from './render'
+import { shownCharacter } from './forms'
 import { TOKEN, formatWikiLink, type WikiLinkParts } from './syntax'
 
 // Private-use character that stands for a line break inside verbatim text while a paragraph is
@@ -51,7 +53,10 @@ function textOf(node: JSONContent): string {
 // ---------------------------------------------------------------------------------------------
 // Verbatim content
 
-/** Text kept exactly as written: escapes, entities, inline HTML, footnotes, math, fields. */
+/**
+ * Text kept exactly as written: inline HTML, footnote references, math, fields, comments, and the
+ * escapes and character references that cannot be shown as their character.
+ */
 export const RawText = Mark.create({
   name: 'rawText',
   code: true,
@@ -64,7 +69,46 @@ export const RawText = Mark.create({
   renderHTML({ HTMLAttributes }) {
     return ['span', mergeAttributes(HTMLAttributes, { 'data-raw': '' }), 0]
   },
-  parseMarkdown: (token, h) => h.applyMark('rawText', [{ type: 'text', text: token.raw ?? '' }]),
+  parseMarkdown: (token, h) => {
+    const raw = token.raw ?? ''
+    const kind: unknown = token['kind']
+    // An escape or a character reference is shown as the character it stands for.
+    const character = kind === 'escape' || kind === 'entity' ? shownCharacter(raw) : null
+    if (character !== null) {
+      return [
+        { type: 'text', text: character, marks: [{ type: 'sourceForm', attrs: { source: raw } }] },
+      ]
+    }
+    return h.applyMark('rawText', [{ type: 'text', text: raw }])
+  },
+  renderMarkdown: (node, h) => h.renderChildren(node),
+})
+
+/**
+ * A character the file writes in another form than itself: `\[` for `[`, `&lt;` for `<`,
+ * `&copy;` for ©. The editor shows the character; `source` keeps the form, and each character of
+ * the marked text that is still the one the form stands for is written back in that form. A
+ * character typed inside the marked text (which takes the mark) is written as typed text.
+ */
+export const SourceForm = Mark.create({
+  name: 'sourceForm',
+  inclusive: false,
+  priority: 50,
+  addAttributes() {
+    return {
+      source: {
+        default: '',
+        parseHTML: (element) => element.getAttribute('data-source') ?? '',
+        renderHTML: (attributes) => ({ 'data-source': String(attributes['source'] ?? '') }),
+      },
+    }
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-source]' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['span', HTMLAttributes, 0]
+  },
   renderMarkdown: (node, h) => h.renderChildren(node),
 })
 
@@ -336,6 +380,49 @@ export function imageMarkdown(node: JSONContent): string {
 export const NoteImage = Image.extend({
   renderMarkdown: (node) => imageMarkdown(node),
 }).configure({ inline: true })
+
+// GFM keeps the whitespace inside a cell, but the library's table writer turns every run of it
+// (no-break spaces included) into one space while it pads the columns. Interior whitespace other
+// than a single space is held as private-use placeholders of the same width meanwhile. Whitespace
+// at the edges of a cell is not content in GFM and is left to the writer.
+const CELL_WHITESPACE =
+  '\t\u000B\u000C\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u202F\u205F\u3000\uFEFF '
+const HELD_BASE = 0xe010
+
+function holdCellWhitespace(markdown: string): string {
+  return markdown.replace(
+    /(\S)([^\S\n\r\u2028\u2029]+)(?=\S)/g,
+    (_whole, before: string, run: string) =>
+      run === ' '
+        ? before + run
+        : before +
+          run.replace(/./g, (ch) => {
+            const index = CELL_WHITESPACE.indexOf(ch)
+            return index === -1 ? ch : String.fromCharCode(HELD_BASE + index)
+          }),
+  )
+}
+
+function releaseCellWhitespace(markdown: string): string {
+  let result = markdown
+  for (let index = 0; index < CELL_WHITESPACE.length; index++) {
+    result = result.replaceAll(
+      String.fromCharCode(HELD_BASE + index),
+      CELL_WHITESPACE.charAt(index),
+    )
+  }
+  return result
+}
+
+export const NoteTable = Table.extend({
+  renderMarkdown: (node, h) => {
+    const holding: MarkdownRendererHelpers = {
+      ...h,
+      renderChildren: (nodes, separator) => holdCellWhitespace(h.renderChildren(nodes, separator)),
+    }
+    return releaseCellWhitespace(renderTableToMarkdown(node, holding))
+  },
+})
 
 // ---------------------------------------------------------------------------------------------
 // Marks

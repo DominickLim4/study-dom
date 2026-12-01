@@ -129,7 +129,8 @@ function semanticNode(node: JSONContent): JSONContent {
  */
 function semanticText(node: JSONContent): JSONContent[] {
   const text = node.text ?? ''
-  const marks = markKeys(node.marks)
+  // The form a character was written in is presentation: the character is the content.
+  const marks = markKeys(node.marks).filter((mark) => mark.type !== 'sourceForm')
   const withMarks = (value: string, list: typeof marks): JSONContent =>
     list.length > 0 ? { type: 'text', text: value, marks: list } : { type: 'text', text: value }
   if (marks.some((mark) => mark.type === 'code')) return [withMarks(text, marks)]

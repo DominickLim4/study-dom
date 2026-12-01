@@ -80,8 +80,7 @@ exports[`documents what the serializer rewrites in each corpus file 1`] = `
 (identical)
 
 ## 11-wikilinks.md
-- Texto com colchete solto [ que não fecha e [[Depois]].
-+ Texto com colchete solto \\[ que não fecha e [[Depois]].
+(identical)
 
 ## 12-embeds.md
 (identical)

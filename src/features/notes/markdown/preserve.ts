@@ -3,6 +3,7 @@ import {
   lexTopLevel,
   parseMarkdown,
   prepareSiblings,
+  serializeBlocks,
   serializeMarkdown,
   withoutFrontmatterLookalike,
 } from './codec'
@@ -66,17 +67,21 @@ export interface SaveReport {
 }
 
 export function saveWithReport(doc: JSONContent, snapshot: NoteSnapshot): SaveReport {
-  const canonical = serializeMarkdown(doc)
-  const fallback: SaveReport = { markdown: canonical, mode: 'serialized', keptBlocks: 0 }
+  // Serializing the whole document is only needed when the blocks cannot be kept.
+  const fallback = (): SaveReport => ({
+    markdown: serializeMarkdown(doc),
+    mode: 'serialized',
+    keptBlocks: 0,
+  })
   const blocks = snapshot.blocks
-  if (!blocks) return fallback
+  if (!blocks) return fallback()
   let nodes: JSONContent[]
   let keys: string[]
   try {
     nodes = prepareSiblings(topLevel(withoutEmptyParagraphs(doc)))
     keys = nodes.map(nodeKey)
   } catch {
-    return fallback
+    return fallback()
   }
 
   const owner = intactBlocks(blocks, keys)
@@ -97,7 +102,7 @@ export function saveWithReport(doc: JSONContent, snapshot: NoteSnapshot): SaveRe
       last = nodes[index + width - 1] ?? node
       keptBlocks++
     } else {
-      text = serializeMarkdown({ type: 'doc', content: [node] }).replace(/\n+$/, '')
+      text = withoutFrontmatterLookalike(serializeBlocks([node], doc)).replace(/\n+$/, '')
       width = 1
       last = node
     }
@@ -116,9 +121,7 @@ export function saveWithReport(doc: JSONContent, snapshot: NoteSnapshot): SaveRe
   const markdown = withoutFrontmatterLookalike(joined === '' ? '' : `${joined}\n`)
 
   // Accept the result only if it reads back as the edited document.
-  if (markdown !== canonical && semanticKey(parseMarkdown(markdown)) !== semanticKey(doc)) {
-    return fallback
-  }
+  if (semanticKey(parseMarkdown(markdown)) !== semanticKey(doc)) return fallback()
   return { markdown, mode: 'preserved', keptBlocks }
 }
 

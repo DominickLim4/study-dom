@@ -46,56 +46,85 @@ function delimiterNeedsEscape(ch: string, prev: string, next: string): boolean {
   return false
 }
 
+/** A piece of plain text, and how it is written when it is escaped. */
+export interface EscapeSegment {
+  text: string
+  /** `text` with the escapes that keep it text in any surrounding: equal to `text` if none. */
+  escaped: string
+}
+
 /**
- * Escapes plain text so a CommonMark reader returns exactly this text. Characters are escaped only
- * where they could start or end syntax, so ordinary prose (`a < b`, `R&D`, `snake_case`, `5 * 3`)
- * stays as typed.
+ * Plain text cut where an escape may be needed: each piece that could start or end syntax, with
+ * its escaped form, between runs that never need one. These are the conservative escapes, safe
+ * whatever the neighbouring text; the serializer drops each one that is not needed where it sits
+ * (see the codec). Line breaks inside the text lose the spaces before them, which would otherwise
+ * make a hard break.
  */
-export function escapeText(text: string, insideLinkText = false): string {
-  let out = ''
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charAt(i)
-    const prev = i > 0 ? text.charAt(i - 1) : ''
-    const next = i + 1 < text.length ? text.charAt(i + 1) : ''
+export function escapeSegments(text: string, insideLinkText = false): EscapeSegment[] {
+  const source = text.replace(/ +\n/g, '\n')
+  const segments: EscapeSegment[] = []
+  const push = (piece: string, escaped: string) => {
+    const last = segments[segments.length - 1]
+    if (escaped === piece && last !== undefined && last.escaped === last.text) {
+      last.text += piece
+      last.escaped += piece
+    } else {
+      segments.push({ text: piece, escaped })
+    }
+  }
+  for (let i = 0; i < source.length; i++) {
+    const ch = source.charAt(i)
+    const prev = i > 0 ? source.charAt(i - 1) : ''
+    const next = i + 1 < source.length ? source.charAt(i + 1) : ''
+    // Link text right after the link's `[` (spaces at its edge are written outside it): `^` and
+    // `!` would make it read as a footnote reference or a callout marker, and `::` as a field.
+    const first = source.slice(0, i).trim() === ''
+    if (insideLinkText && ((first && (ch === '^' || ch === '!')) || (ch === ':' && prev === ':'))) {
+      push(ch, `\\${ch}`)
+      continue
+    }
     switch (ch) {
       case '\\':
-        out += next === '' || next === '\n' || ASCII_PUNCTUATION.test(next) ? '\\\\' : '\\'
+        push(ch, next === '' || next === '\n' || ASCII_PUNCTUATION.test(next) ? '\\\\' : ch)
         break
       case '`':
       case '[':
-        out += `\\${ch}`
+        push(ch, `\\${ch}`)
         break
       case ']':
-        // Every `[` of plain text is escaped, so a `]` can only close link text.
-        out += insideLinkText ? '\\]' : ']'
+        push(ch, insideLinkText ? '\\]' : ch)
         break
       case '*':
       case '~':
       case '_': {
         // Flanking belongs to the whole run of identical delimiters.
         let end = i + 1
-        while (end < text.length && text.charAt(end) === ch) end++
-        const run = text.slice(i, end)
-        const after = end < text.length ? text.charAt(end) : ''
-        out += delimiterNeedsEscape(ch, prev, after) ? run.replaceAll(ch, `\\${ch}`) : run
+        while (end < source.length && source.charAt(end) === ch) end++
+        const run = source.slice(i, end)
+        const after = end < source.length ? source.charAt(end) : ''
+        push(run, delimiterNeedsEscape(ch, prev, after) ? run.replaceAll(ch, `\\${ch}`) : run)
         i = end - 1
         break
       }
       case '<':
-        out += next === '' || /[A-Za-z/!?]/.test(next) ? '&lt;' : '<'
+        // A backslash rather than `&lt;`: the file stays readable as plain text.
+        push(ch, next === '' || /[A-Za-z/!?]/.test(next) ? '\\<' : ch)
         break
       case '&':
-        out += next === '' || /^#?[A-Za-z0-9]+;/.test(text.slice(i + 1)) ? '&amp;' : '&'
-        break
-      case '\n':
-        // Two trailing spaces before a line break would turn it into a hard break.
-        out = out.replace(/ +$/, '') + '\n'
+        push(ch, next === '' || /^#?[A-Za-z0-9]+;/.test(source.slice(i + 1)) ? '\\&' : ch)
         break
       default:
-        out += ch
+        push(ch, ch)
     }
   }
-  return out
+  return segments
+}
+
+/** Plain text with the conservative escapes: reads back as itself whatever surrounds it. */
+export function escapeText(text: string, insideLinkText = false): string {
+  return escapeSegments(text, insideLinkText)
+    .map((segment) => segment.escaped)
+    .join('')
 }
 
 /**
@@ -111,7 +140,8 @@ export function escapeLineStarts(markdown: string): string {
       if (line.startsWith('>')) return `\\${line}`
       if (/^(?:[-*_][ \t]*){3,}$/.test(line)) return `\\${line}`
       if (/^[-+*](?=[ \t]|$)/.test(line)) return `\\${line}`
-      if (index > 0 && /^=+[ \t]*$/.test(line)) return `\\${line}`
+      // Under another line, a line of `=` or of `-` (any number) is a setext heading underline.
+      if (index > 0 && /^(?:=+|-+)[ \t]*$/.test(line)) return `\\${line}`
       const ordered = /^(\d{1,9})([.)])(?=[ \t]|$)/.exec(line)
       if (ordered) return `${ordered[1] ?? ''}\\${line.slice((ordered[1] ?? '').length)}`
       return line

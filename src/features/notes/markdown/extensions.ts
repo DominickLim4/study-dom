@@ -19,10 +19,12 @@ import {
   NoteOrderedList,
   NoteParagraph,
   NoteStrike,
+  NoteTable,
   NoteTaskItem,
   NoteTaskList,
   RawBlock,
   RawText,
+  SourceForm,
   VerbatimBlocks,
   WikiLink,
 } from './nodes'
@@ -48,7 +50,8 @@ export function noteSchemaExtensions(): AnyExtension[] {
     NoteCodeBlock,
     NoteHorizontalRule,
     NoteHardBreak,
-    TableKit,
+    TableKit.configure({ table: false }),
+    NoteTable,
     NoteImage,
     RawBlock,
     VerbatimBlocks,
@@ -59,5 +62,6 @@ export function noteSchemaExtensions(): AnyExtension[] {
     NoteCode,
     NoteLink,
     RawText,
+    SourceForm,
   ]
 }
