@@ -1,0 +1,182 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`documents what the serializer rewrites in each corpus file 1`] = `
+"## 01-paragrafos.md
+(identical)
+
+## 02-titulos.md
+- ## Título com cerquilhas no fim ##
++ ## Título com cerquilhas no fim
+
+## 03-enfase.md
+- Ênfase com *asterisco* e com _sublinhado_.
++ Ênfase com *asterisco* e com *sublinhado*.
+~
+- Negrito com **asteriscos** e com __sublinhados__.
++ Negrito com **asteriscos** e com **sublinhados**.
+~
+- Negrito e itálico juntos: ***os dois*** e **_misturados_**.
++ Negrito e itálico juntos: ***os dois*** e ***misturados***.
+
+## 04-listas.md
++ 
+~
++ 
+~
++ 
+~
+- 3. lista que começa no três
+- 4. quatro
++ 4. lista que começa no três
++ 
++ 5. quatro
+
+## 05-tarefas.md
+- - [X] maiúsculo também conta
++ - [x] maiúsculo também conta
+
+## 06-citacoes.md
+- >> citação aninhada
+- >> continua
++ >
++ > > citação aninhada
++ > > continua
+~
+- sem o sinal na segunda linha.
++ > sem o sinal na segunda linha.
+
+## 07-codigo.md
+(identical)
+
+## 08-tabela.md
+- | Estrutura | Inserção | Busca |
+- | --- | :---: | ---: |
+- | Heap | \`O(log n)\` | \`O(n)\` |
+- | Árvore **AVL** | O(log n) | O(log n) |
+- | [[Tabela Hash]] | O(1) | O(1) |
+- | [[Trie\\|árvore de prefixos]] | O(k) | O(k) |
+- | ![[diagrama.excalidraw]] | ver | desenho |
+- | pipe escapado \\| aqui | $n^2$ | #tag |
++ | Estrutura                    | Inserção   | Busca    |
++ | ---------------------------- | :----------: | --------: |
++ | Heap                         | \`O(log n)\` | \`O(n)\`   |
++ | Árvore **AVL**               | O(log n)   | O(log n) |
++ | [[Tabela Hash]]              | O(1)       | O(1)     |
++ | [[Trie\\|árvore de prefixos]] | O(k)       | O(k)     |
++ | ![[diagrama.excalidraw]]     | ver        | desenho  |
++ | pipe escapado \\| aqui        | $n^2$      | #tag     |
+~
+- |a|b|
+- |-|-|
+- |1|2|
++ | a   | b   |
++ | --- | --- |
++ | 1   | 2   |
+
+## 09-imagens-links.md
++ 
+
+## 10-reguas.md
+(identical)
+
+## 11-wikilinks.md
+- Texto com colchete solto [ que não fecha e [[Depois]].
++ Texto com colchete solto \\[ que não fecha e [[Depois]].
+
+## 12-embeds.md
+(identical)
+
+## 13-codigo-com-wikilinks.md
+(identical)
+
+## 14-comentarios-html.md
+(identical)
+
+## 15-html.md
+(identical)
+
+## 16-notas-de-rodape.md
+(identical)
+
+## 17-matematica.md
++ 
+
+## 18-callouts.md
++ >
+
+## 19-tags.md
+(identical)
+
+## 20-metadados-colchetes.md
+(identical)
+
+## 21-metadados-arroba.md
+(identical)
+
+## 22-escapes.md
+(identical)
+
+## 23-linhas-em-branco.md
+- 
+~
+- 
+- 
+~
+- 
+- 
+- 
+- 
+~
+- 
+
+## 24-acentos-emoji.md
+(identical)
+
+## 25-vazio.md
+(identical)
+
+## 26-so-frontmatter.md
+(identical)
+
+## 27-nota-de-estudo.md
+- | Algoritmo | Estrutura | Menor caminho? |
+- | --- | --- | --- |
+- | BFS | fila | sim, sem pesos |
+- | [[Busca em Profundidade\\|DFS]] | pilha | não |
+- | [[Dijkstra]] | heap | sim, pesos ≥ 0 |
++ | Algoritmo                      | Estrutura | Menor caminho? |
++ | ------------------------------ | --------- | -------------- |
++ | BFS                            | fila      | sim, sem pesos |
++ | [[Busca em Profundidade\\|DFS]] | pilha     | não            |
++ | [[Dijkstra]]                   | heap      | sim, pesos ≥ 0 |
+
+## 28-contextos.md
++ >
+~
+- | col | outra |
+- | --- | --- |
+- | [[Nota]] <!-- c --> | <kbd>K</kbd> nota[^1] |
+- | $x_1$ #tag | [due:: 2026-12-05] @due(2026-12-05) |
+- | \\*lit\\* | \`[[cod]]\` |
++ | col                 | outra                               |
++ | ------------------- | ----------------------------------- |
++ | [[Nota]] <!-- c --> | <kbd>K</kbd> nota[^1]               |
++ | $x_1$ #tag          | [due:: 2026-12-05] @due(2026-12-05) |
++ | \\*lit\\*             | \`[[cod]]\`                           |
+
+## 29-espacos.md
+- Linha com espaço no fim 
++ Linha com espaço no fim
+~
+- 	- aninhado com tabulação
++   - aninhado com tabulação
+~
+-    Parágrafo com três espaços de recuo.
++ Parágrafo com três espaços de recuo.
+
+## 30-listas-profundas.md
+-     - nível 2 com quatro espaços
+-         - nível 3 com oito espaços
++   - nível 2 com quatro espaços
++     - nível 3 com oito espaços"
+`;
