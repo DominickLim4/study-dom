@@ -1,10 +1,16 @@
-import { House, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
+import { House, ListChecks, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 import { routeHref, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
 
 const destinations = [
   { name: 'home', label: strings.nav.home, icon: House, route: { name: 'home' } },
+  {
+    name: 'tasks',
+    label: strings.nav.tasks,
+    icon: ListChecks,
+    route: { name: 'tasks', view: null },
+  },
   {
     name: 'notes',
     label: strings.nav.notes,
@@ -32,7 +38,7 @@ export interface NavListProps {
   between?: ReactNode
 }
 
-/** Início and Notas at the top, Configurações with the utilities at the bottom. */
+/** Início, Tarefas and Notas at the top, Configurações with the utilities at the bottom. */
 export function NavList({ current, onNavigate, between }: NavListProps) {
   const list = (group: readonly (typeof destinations)[number][]) => (
     <ul className="app-nav-list">
@@ -53,9 +59,9 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
   )
   return (
     <div className="app-nav-groups">
-      {list(destinations.slice(0, 2))}
+      {list(destinations.slice(0, 3))}
       {between}
-      {list(destinations.slice(2))}
+      {list(destinations.slice(3))}
     </div>
   )
 }
@@ -73,6 +79,8 @@ export function routeLabel(route: Route): string {
       return strings.nav.home
     case 'notes':
       return strings.nav.notes
+    case 'tasks':
+      return strings.nav.tasks
     default:
       return strings.nav.settings
   }

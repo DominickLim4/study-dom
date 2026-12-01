@@ -463,3 +463,13 @@
     padding: 20px 16px;
   }
 }
+
+/* Quick capture: the palette's place at the top of the window, holding one capture field. */
+.ui-dialog.app-capture {
+  padding: 14px;
+  overflow: visible;
+}
+
+.app-capture-button {
+  flex: none;
+}

@@ -1,0 +1,96 @@
+/*
+ * Tarefas: one reading column for the list (a task is a line of text), the view switch under the
+ * title. The rows come from src/ui/task-list.css.
+ */
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+  max-width: calc(820px + 48px);
+  margin: 0 auto;
+  padding: 40px 24px 48px;
+}
+
+.tasks-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 0 12px;
+}
+
+.tasks-header h1 {
+  font-size: var(--fs-title);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tasks-header h1:focus {
+  outline: none;
+}
+
+.tasks-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tasks-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--muted);
+}
+
+.tasks-none {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tasks-howto {
+  padding: 0 16px;
+  color: var(--muted);
+}
+
+.tasks-note-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tasks-note-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tasks-fold {
+  align-self: flex-start;
+  margin-left: 4px;
+  color: var(--muted);
+}
+
+.tasks-hint {
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+@media (max-width: 640px) {
+  .tasks {
+    gap: 20px;
+    padding: 24px 12px 32px;
+  }
+  .tasks-header {
+    padding: 0 4px;
+  }
+  .tasks-hint {
+    display: none;
+  }
+}

@@ -22,6 +22,7 @@ export default mergeConfig(
           'src/app/{router,preferences}.ts',
           'src/app/shell/sidebar-state.ts',
           'src/features/home/greeting.ts',
+          'src/features/tasks/{views,day-clock,writes,format}.ts',
           'src/features/settings/format.ts',
           'src/features/notes/buffer/*.ts',
           'src/features/notes/workspace/{workspace,link-directory}.ts',

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { daysBetween, greetingFact, salutation } from './greeting'
+import { backupReminder, daysBetween, greetingFact, salutation, type TaskCounts } from './greeting'
 
 const at = (iso: string) => new Date(iso)
+const today = '2026-12-01'
+const none: TaskCounts = { today: 0, overdue: 0, open: 0, total: 0, nextDue: null }
 
 describe('salutation', () => {
   it('follows the time of day', () => {
@@ -22,23 +24,68 @@ describe('daysBetween', () => {
 })
 
 describe('greetingFact', () => {
-  const now = at('2026-12-01T21:00:00')
+  it('states an empty vault', () => {
+    expect(greetingFact({ files: 0, tasks: none }, today)).toBe('O vault está vazio.')
+  })
 
-  it('states an empty vault that was never exported', () => {
-    expect(greetingFact({ contentFiles: 0, lastExportAt: null }, now)).toBe(
-      'O vault está vazio e nunca foi exportado.',
+  it('says when no note has a task', () => {
+    expect(greetingFact({ files: 4, tasks: none }, today)).toBe(
+      'Nenhuma tarefa escrita nas notas ainda.',
     )
   })
 
-  it('counts the files and dates the last export', () => {
-    expect(greetingFact({ contentFiles: 1, lastExportAt: at('2026-12-01T08:00:00') }, now)).toBe(
-      'O vault tem 1 arquivo e foi exportado hoje.',
+  it('says when every task is done', () => {
+    expect(greetingFact({ files: 4, tasks: { ...none, total: 3 } }, today)).toBe(
+      'Todas as tarefas das notas estão concluídas.',
     )
-    expect(greetingFact({ contentFiles: 1204, lastExportAt: at('2026-11-30T08:00:00') }, now)).toBe(
-      'O vault tem 1.204 arquivos e foi exportado ontem.',
+  })
+
+  it('counts what is due today and what is late', () => {
+    const counts = { today: 3, overdue: 1, open: 5, total: 7, nextDue: null }
+    expect(greetingFact({ files: 2, tasks: counts }, today)).toBe(
+      '3 tarefas para hoje, 1 atrasada.',
     )
-    expect(greetingFact({ contentFiles: 3, lastExportAt: at('2026-11-20T08:00:00') }, now)).toBe(
-      'O vault tem 3 arquivos e foi exportado há 11 dias.',
+    expect(greetingFact({ files: 2, tasks: { ...counts, today: 1, overdue: 0 } }, today)).toBe(
+      '1 tarefa para hoje.',
     )
+    expect(greetingFact({ files: 2, tasks: { ...counts, today: 2, overdue: 2 } }, today)).toBe(
+      '2 tarefas para hoje, 2 atrasadas.',
+    )
+  })
+
+  it('names the next date when nothing is due today', () => {
+    const counts = { today: 0, overdue: 0, open: 2, total: 2 }
+    expect(greetingFact({ files: 1, tasks: { ...counts, nextDue: '2026-12-02' } }, today)).toBe(
+      'Nada vence hoje; a próxima tarefa vence amanhã.',
+    )
+    expect(greetingFact({ files: 1, tasks: { ...counts, nextDue: '2026-12-09' } }, today)).toBe(
+      'Nada vence hoje; a próxima tarefa vence em 9 de dezembro.',
+    )
+    expect(greetingFact({ files: 1, tasks: { ...counts, nextDue: '2027-01-04' } }, today)).toBe(
+      'Nada vence hoje; a próxima tarefa vence em 4 de janeiro de 2027.',
+    )
+  })
+
+  it('counts the open tasks when none has a date', () => {
+    expect(greetingFact({ files: 1, tasks: { ...none, open: 1, total: 2 } }, today)).toBe(
+      'Nada vence hoje; 1 tarefa sem data nas notas.',
+    )
+    expect(greetingFact({ files: 1, tasks: { ...none, open: 1204, total: 1204 } }, today)).toBe(
+      'Nada vence hoje; 1.204 tarefas sem data nas notas.',
+    )
+  })
+})
+
+describe('backupReminder', () => {
+  const now = at('2026-12-01T21:00:00')
+
+  it('reminds when the vault was never exported', () => {
+    expect(backupReminder(null, now)).toEqual({ kind: 'never' })
+  })
+
+  it('stays quiet for a week, then counts the days', () => {
+    expect(backupReminder(at('2026-12-01T08:00:00'), now)).toBeNull()
+    expect(backupReminder(at('2026-11-24T08:00:00'), now)).toBeNull()
+    expect(backupReminder(at('2026-11-23T23:00:00'), now)).toEqual({ kind: 'old', days: 8 })
   })
 })

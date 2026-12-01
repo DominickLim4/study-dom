@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { SETTINGS_SECTIONS, type SettingsSection } from '@/features/settings/sections'
+import { isTaskView, type TaskViewName } from '@/features/tasks/views'
 import type { VaultPath } from '@/platform/types'
 import { normalizePath } from '@/vault'
 
@@ -16,12 +17,15 @@ export type Route =
   | { name: 'trash' }
   /** A file of the vault that is not a note (an image, a PDF), shown in the notes area. */
   | { name: 'file'; path: VaultPath }
+  /** Tarefas; without a view, the one used last on this device. */
+  | { name: 'tasks'; view: TaskViewName | null }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
 const RECENT_QUERY = '?recentes'
 const TRASH_QUERY = '?lixeira'
 const FILES_PATH = '/arquivos'
+const TASKS_PATH = '/tasks'
 
 function isSection(value: string): value is SettingsSection {
   return (SETTINGS_SECTIONS as readonly string[]).includes(value)
@@ -73,6 +77,11 @@ export function parseHash(hash: string): Route {
     return path === null ? { name: 'notes', resume: true } : { name: 'note', path }
   }
   const path = (decode(raw) ?? '').replace(/\/+$/, '')
+  if (path === TASKS_PATH) return { name: 'tasks', view: null }
+  if (path.startsWith(`${TASKS_PATH}/`)) {
+    const view = path.slice(TASKS_PATH.length + 1)
+    return { name: 'tasks', view: isTaskView(view) ? view : null }
+  }
   if (path === SETTINGS_PATH) return { name: 'settings', section: 'aparencia' }
   if (path.startsWith(`${SETTINGS_PATH}/`)) {
     const section = path.slice(SETTINGS_PATH.length + 1)
@@ -95,6 +104,8 @@ export function routeHref(route: Route): string {
       return `#${NOTES_PATH}${TRASH_QUERY}`
     case 'file':
       return `#${FILES_PATH}/${encodePath(route.path)}`
+    case 'tasks':
+      return route.view === null ? `#${TASKS_PATH}` : `#${TASKS_PATH}/${route.view}`
   }
 }
 

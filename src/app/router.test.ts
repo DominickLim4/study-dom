@@ -19,6 +19,17 @@ describe('hash routes', () => {
     expect(parseHash('#/configuracoes/%E0%A4%A')).toEqual({ name: 'home' })
   })
 
+  it('reads Tarefas, with and without a view', () => {
+    expect(parseHash('#/tasks')).toEqual({ name: 'tasks', view: null })
+    expect(parseHash('#/tasks/')).toEqual({ name: 'tasks', view: null })
+    expect(parseHash('#/tasks/hoje')).toEqual({ name: 'tasks', view: 'hoje' })
+    expect(parseHash('#/tasks/proximas')).toEqual({ name: 'tasks', view: 'proximas' })
+    expect(parseHash('#/tasks/por-nota')).toEqual({ name: 'tasks', view: 'por-nota' })
+    expect(parseHash('#/tasks/ontem')).toEqual({ name: 'tasks', view: null })
+    expect(routeHref({ name: 'tasks', view: null })).toBe('#/tasks')
+    expect(routeHref({ name: 'tasks', view: 'por-nota' })).toBe('#/tasks/por-nota')
+  })
+
   it('reads the notes area, its list of recent notes and each note', () => {
     expect(parseHash('#/notes')).toEqual({ name: 'notes', resume: true })
     expect(parseHash('#/notes/')).toEqual({ name: 'notes', resume: true })

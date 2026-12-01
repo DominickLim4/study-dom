@@ -1,0 +1,97 @@
+.ui-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ui-capture-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ui-capture-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 16px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  transition: border-color var(--duration-press) var(--ease-out);
+}
+
+.ui-capture-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.ui-capture-input:hover {
+  border-color: var(--muted);
+}
+
+.ui-capture-input:focus-visible {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+  outline-offset: 0;
+}
+
+.ui-capture-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The date choices scroll sideways on a narrow screen rather than overflow it. */
+.ui-capture-options .ui-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ui-capture-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-height-sm);
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.ui-capture-priority:hover {
+  background: var(--hover-sheet);
+}
+
+.ui-capture-priority svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .ui-capture-options .ui-segmented {
+    width: 100%;
+  }
+  .ui-capture-options .ui-segmented-item {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  .ui-capture-input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .ui-capture-priority {
+    height: 40px;
+  }
+}

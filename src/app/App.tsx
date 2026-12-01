@@ -5,6 +5,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { FilesHostProvider } from './files-host'
 import { NotesHostProvider } from './notes-host'
 import { AnnouncerProvider } from './shell/Announcer'
+import { TasksHostProvider } from './tasks-host'
 import { Shell } from './shell/Shell'
 import type { SidebarState } from './shell/sidebar-state'
 import { ThemeProvider } from './theme/ThemeContext'
@@ -30,7 +31,9 @@ export function App({ platform, session, theme, sidebar, apple }: AppProps) {
               <VaultGate>
                 <NotesHostProvider local={platform.local}>
                   <FilesHostProvider local={platform.local}>
-                    <Shell sidebar={sidebar} apple={apple} />
+                    <TasksHostProvider local={platform.local}>
+                      <Shell sidebar={sidebar} apple={apple} />
+                    </TasksHostProvider>
                   </FilesHostProvider>
                 </NotesHostProvider>
               </VaultGate>

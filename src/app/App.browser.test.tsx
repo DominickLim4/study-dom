@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createMemoryPlatform } from '@/platform/memory/memory'
 import { createSession } from '@/session'
+import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
@@ -23,7 +24,11 @@ afterEach(() => {
 
 async function mount(options: { prefersDark?: boolean } = {}) {
   const platform = createMemoryPlatform()
-  const session = createSession(platform, { save: () => undefined })
+  // The Home's greeting reads the index, so the session gets one, in-process.
+  const session = createSession(platform, {
+    save: () => undefined,
+    createIndex: (vault) => createIndex(vault.fs, vault.info.vaultId, createMemoryIndexCache()),
+  })
   const theme = createThemeController(
     {
       local: platform.local,

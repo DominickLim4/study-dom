@@ -3,6 +3,8 @@
 //   first-run | home (default) | corrupt | newer
 //   notes-empty | notes | note | conflict | missing | save-error
 //   tree | trash | trash-empty | file-image | file-other | large | indexing | index-error
+//   home-tasks | tasks-hoje | tasks-proximas | tasks-por-nota | tasks-none | tasks-indexing
+//   tasks-error
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
@@ -12,6 +14,7 @@ import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
 import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@/vault'
 import { syntheticVault } from '@/vault/testing/synthetic-vault'
 import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from './notes-seed'
+import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -82,6 +85,12 @@ const routes: Record<string, string> = {
   large: '#/notes?recentes',
   indexing: '#/notes?recentes',
   'index-error': '#/notes?recentes',
+  'tasks-hoje': '#/tasks/hoje',
+  'tasks-proximas': '#/tasks/proximas',
+  'tasks-por-nota': '#/tasks/por-nota',
+  'tasks-none': '#/tasks/hoje',
+  'tasks-indexing': '#/tasks/hoje',
+  'tasks-error': '#/tasks/hoje',
 }
 
 if (state !== 'first-run') {
@@ -123,7 +132,15 @@ if (state !== 'first-run') {
     for (const [path, text] of Object.entries(files)) await fs.write(path, text)
   }
   if (state === 'indexing') indexFs = (base) => slowReads(base, 680)
-  if (state === 'index-error') indexFs = brokenListing
+  if (state === 'index-error' || state === 'tasks-error') indexFs = brokenListing
+  if (['home-tasks', 'tasks-hoje', 'tasks-proximas', 'tasks-por-nota'].includes(state)) {
+    await seedTasks(fs)
+  }
+  if (state === 'tasks-none') await seedNotesWithoutTasks(fs)
+  if (state === 'tasks-indexing') {
+    await seedTasks(fs)
+    indexFs = (base) => slowReads(base, 1)
+  }
   if (state === 'conflict') {
     await leaveDraft(
       device,

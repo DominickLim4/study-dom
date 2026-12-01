@@ -9,12 +9,20 @@ export const MenuTrigger = DropdownMenu.Trigger
 export interface MenuContentProps {
   children: ReactNode
   align?: 'start' | 'center' | 'end'
+  /** Prevent the default to keep focus where an action moved it instead of on the trigger. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
-export function MenuContent({ children, align = 'start' }: MenuContentProps) {
+export function MenuContent({ children, align = 'start', onCloseAutoFocus }: MenuContentProps) {
   return (
     <DropdownMenu.Portal>
-      <DropdownMenu.Content className="ui-menu" align={align} sideOffset={6} collisionPadding={8}>
+      <DropdownMenu.Content
+        className="ui-menu"
+        align={align}
+        sideOffset={6}
+        collisionPadding={8}
+        {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+      >
         {children}
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
@@ -51,6 +59,12 @@ export function MenuItem({
     </DropdownMenu.Item>
   )
 }
+
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return <DropdownMenu.Label className="ui-menu-group-label">{children}</DropdownMenu.Label>
+}
+
+export const MenuGroup = DropdownMenu.Group
 
 export function MenuSeparator() {
   return <DropdownMenu.Separator className="ui-menu-separator" />

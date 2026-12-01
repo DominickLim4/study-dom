@@ -1,0 +1,246 @@
+/*
+ * Task rows: a box, the task's words, and one quiet line of facts (date, priority, note). The
+ * whole row shows the focus ring while its box has the keyboard; the actions button appears on
+ * hover and focus.
+ */
+.ui-task-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.ui-task-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ui-task-group-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+.ui-task-group-title {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+}
+
+.ui-task-group[data-tone='attention'] .ui-task-group-title {
+  color: var(--warning);
+}
+
+.ui-task-group-aside {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.ui-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-task {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 6px 8px calc(12px + var(--task-depth, 0) * 28px);
+  border-radius: var(--radius-row);
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.ui-task:hover {
+  background: var(--hover-sheet);
+}
+
+.ui-task:has(.ui-task-check:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.ui-task-box {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.ui-task-check {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--control);
+  border-radius: 6px;
+  background: var(--sheet);
+  appearance: none;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.ui-task-check:hover {
+  border-color: var(--muted);
+}
+
+.ui-task-check:active {
+  transform: scale(0.92);
+}
+
+/* The row draws the ring. */
+.ui-task-check:focus-visible {
+  outline: none;
+}
+
+.ui-task-check:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ui-task-tick {
+  position: absolute;
+  inset: 2px;
+  width: 14px;
+  height: 14px;
+  color: var(--on-accent);
+  opacity: 0;
+  pointer-events: none;
+  stroke-width: 3;
+  transform: scale(0.6);
+  transition:
+    opacity var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.ui-task-check:checked + .ui-task-tick {
+  opacity: 1;
+  transform: none;
+}
+
+.ui-task-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-task-text {
+  overflow-wrap: anywhere;
+}
+
+.ui-task[data-checked] .ui-task-text {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--control);
+}
+
+.ui-task[data-busy] .ui-task-body {
+  opacity: 0.7;
+}
+
+.ui-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  user-select: none;
+}
+
+.ui-task-due[data-overdue] {
+  color: var(--warning);
+  font-weight: 500;
+}
+
+.ui-task-priority {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+/* A small mark in front of the priority: full for high, outlined for low. */
+.ui-task-priority::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-1px);
+}
+
+.ui-task-priority[data-level='high'] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.ui-task-priority[data-level='low']::before {
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.ui-task-source {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-task-source:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ui-task-more {
+  margin: -7px 0 -7px auto;
+  opacity: 0;
+}
+
+.ui-task:hover .ui-task-more,
+.ui-task:focus-within .ui-task-more,
+.ui-task-more[data-state='open'] {
+  opacity: 1;
+}
+
+.ui-task-current {
+  visibility: hidden;
+}
+
+.ui-task-current[data-on] {
+  visibility: visible;
+}
+
+/* No hover on touch: the actions button stays visible. */
+@media (hover: none) {
+  .ui-task-more {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-task {
+    gap: 10px;
+    padding-left: calc(8px + var(--task-depth, 0) * 20px);
+  }
+  .ui-task-more {
+    margin: -13px -4px -13px auto;
+  }
+}

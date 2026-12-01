@@ -294,7 +294,9 @@ test.describe('two tabs', () => {
     await expect(other.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
     await writeVaultFile(other, 'notes/so-aqui.md', 'x')
     await other.reload()
-    await expect(other.getByText('O vault tem 1 arquivo')).toBeVisible()
+    await expect(
+      other.getByRole('region', { name: 'Notas recentes' }).getByRole('link', { name: /so-aqui/ }),
+    ).toBeVisible()
 
     // The first tab replaces the vault with the export, which has no note.
     await app.page.getByLabel('Arquivo .zip do vault').setInputFiles(zipPath)

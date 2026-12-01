@@ -4,6 +4,7 @@ export const strings = {
   nav: {
     label: 'Principal',
     home: 'Início',
+    tasks: 'Tarefas',
     notes: 'Notas',
     settings: 'Configurações',
   },
@@ -14,6 +15,7 @@ export const strings = {
     openMenu: 'Abrir menu',
     search: 'Buscar comando ou nota',
     searchHint: 'Buscar comando ou nota…',
+    capture: 'Anotar tarefa',
   },
 
   palette: {
@@ -45,6 +47,7 @@ export const strings = {
       appearance: 'Aparência',
       vault: 'Vault',
       notes: 'Notas',
+      tasks: 'Tarefas',
     },
     goHome: 'Ir para Início',
     goSettings: 'Ir para Configurações',
@@ -53,6 +56,8 @@ export const strings = {
     expandSidebar: 'Mostrar barra lateral',
     exportVault: 'Exportar vault',
     goNotes: 'Ir para Notas',
+    goTasks: 'Ir para Tarefas',
+    captureTask: 'Anotar tarefa',
     newNote: 'Nova nota',
     closeTab: 'Fechar aba',
     nextTab: 'Próxima aba',
@@ -80,6 +85,10 @@ export const strings = {
     noteCreateFailed: 'Não foi possível criar a nota.',
     recovered: (title: string) => `Edição não salva recuperada: ${title}.`,
     recoveryNeedsYou: (title: string) => `Edição recuperada em ${title} pede sua decisão.`,
+  },
+
+  tasks: {
+    title: 'Tarefas',
   },
 
   notes: {

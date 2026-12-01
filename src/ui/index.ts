@@ -21,7 +21,15 @@ export {
 export { EmptyState, type EmptyStateProps } from './EmptyState'
 export { IconButton, type IconButtonProps } from './IconButton'
 export { Kbd } from './Kbd'
-export { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './Menu'
+export {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  MenuTrigger,
+} from './Menu'
 export { Meter, type MeterProps } from './Meter'
 export { Notice, type NoticeProps, type NoticeTone } from './Notice'
 export { Panel, type PanelProps } from './Panel'
@@ -31,4 +39,15 @@ export {
   type SegmentedOption,
 } from './SegmentedControl'
 export { Spinner } from './Spinner'
+export { TaskCapture, type TaskCaptureLabels, type TaskCaptureProps } from './TaskCapture'
+export {
+  TaskGroup,
+  TaskRow,
+  TaskScope,
+  type TaskGroupProps,
+  type TaskMenuGroup,
+  type TaskMenuItem,
+  type TaskRowProps,
+  type TaskScopeProps,
+} from './TaskList'
 export { Tooltip, TooltipProvider } from './Tooltip'

@@ -47,6 +47,13 @@
   color: var(--muted);
 }
 
+.ui-menu-group-label {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
 .ui-menu-separator {
   margin: 6px 4px;
   border-top: 1px solid var(--border);

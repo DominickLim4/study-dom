@@ -1,8 +1,10 @@
 import { Download } from 'lucide-react'
-import { useEffect, useState, type Ref } from 'react'
-import { useOpenVault, useSession, useSessionSnapshot, useVaultStats } from '@/session'
-import { Button, Notice, Panel } from '@/ui'
-import { greetingFact, salutation } from './greeting'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
+import type { VaultPath } from '@/platform/types'
+import { useIndexData, useSession, useSessionSnapshot } from '@/session'
+import { Button, EmptyState, Notice, Panel } from '@/ui'
+import type { NoteMeta, TreeEntry, VaultIndex } from '@/vault'
+import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
 import './home.css'
 
@@ -12,19 +14,10 @@ const fullDate = new Intl.DateTimeFormat('pt-BR', {
   month: 'long',
   year: 'numeric',
 })
-const shortDate = new Intl.DateTimeFormat('pt-BR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-const dateTime = new Intl.DateTimeFormat('pt-BR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-const count = new Intl.NumberFormat('pt-BR')
+const relative = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
+const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
+
+const RECENT_LIMIT = 6
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -44,21 +37,62 @@ function useNow(): Date {
   return now
 }
 
-export interface HomeScreenProps {
-  headingRef?: Ref<HTMLHeadingElement>
+function modifiedLabel(mtime: number, now: Date): string {
+  const minutes = Math.round((now.getTime() - mtime) / 60_000)
+  if (minutes < 1) return 'agora'
+  if (minutes < 60) return relative.format(-minutes, 'minute')
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return relative.format(-hours, 'hour')
+  const days = Math.round(hours / 24)
+  if (days < 7) return relative.format(-days, 'day')
+  return shortDate.format(new Date(mtime))
 }
 
-/** Início: the greeting states today's fact from the vault; nothing here is invented. */
-export function HomeScreen({ headingRef }: HomeScreenProps) {
-  const vault = useOpenVault()
-  const stats = useVaultStats()
-  const { lastExportAt, persistence } = useSessionSnapshot()
+const readTree = (index: VaultIndex): Promise<TreeEntry[]> => index.tree()
+const readNotes = (index: VaultIndex): Promise<NoteMeta[]> => index.notes()
+
+export interface HomeScreenProps {
+  headingRef?: Ref<HTMLHeadingElement>
+  /** Today's local date, 'AAAA-MM-DD'. */
+  today: string
+  /** The tasks counted for today; null until the index has them. */
+  taskCounts: TaskCounts | null
+  /** Today's tasks, tickable in place, or the state standing for them. */
+  todayTasks: ReactNode
+  /** The quick capture field. */
+  capture: ReactNode
+  tasksHref: string
+  noteHref: (path: VaultPath) => string
+  openNote: (path: VaultPath) => void
+}
+
+/** Início: the greeting states today's fact from the tasks; nothing here is invented. */
+export function HomeScreen({
+  headingRef,
+  today,
+  taskCounts,
+  todayTasks,
+  capture,
+  tasksHref,
+  noteHref,
+  openNote,
+}: HomeScreenProps) {
   const now = useNow()
+  const tree = useIndexData(readTree)
+  const notes = useIndexData(readNotes)
+  const files = tree.status === 'ready' ? tree.value.filter((entry) => entry.kind === 'file') : null
 
   const fact =
-    stats.status === 'ready'
-      ? greetingFact({ contentFiles: stats.value.contentFiles, lastExportAt }, now)
-      : null
+    files === null
+      ? null
+      : files.length === 0
+        ? greetingFact(
+            { files: 0, tasks: { today: 0, overdue: 0, open: 0, total: 0, nextDue: null } },
+            today,
+          )
+        : taskCounts === null
+          ? null
+          : greetingFact({ files: files.length, tasks: taskCounts }, today)
 
   return (
     <div className="home">
@@ -68,57 +102,84 @@ export function HomeScreen({ headingRef }: HomeScreenProps) {
           {fact === null ? null : <> {fact}</>}
         </h1>
         <p className="home-date">{capitalize(fullDate.format(now))}</p>
+        <BackupReminder now={now} />
       </header>
 
       <div className="home-grid">
-        <Panel title={text.vaultTitle} className="home-panel">
-          <dl className="home-facts">
-            <div>
-              <dt>{text.createdAt}</dt>
-              <dd>{shortDate.format(new Date(vault.info.createdAt))}</dd>
-            </div>
-            <div>
-              <dt>{text.location}</dt>
-              <dd>{text.here}</dd>
-            </div>
-            <div>
-              <dt>{text.contents}</dt>
-              <dd className="ui-num">
-                {stats.status === 'ready'
-                  ? stats.value.contentFiles === 0
-                    ? text.noFiles
-                    : `${count.format(stats.value.contentFiles)} ${stats.value.contentFiles === 1 ? 'arquivo' : 'arquivos'}`
-                  : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt>{text.storage}</dt>
-              <dd>{text.persistence[persistence]}</dd>
-            </div>
-          </dl>
+        <Panel
+          title={text.todayTitle}
+          className="home-today"
+          actions={
+            <a className="home-link" href={tasksHref}>
+              {text.allTasks}
+            </a>
+          }
+        >
+          {capture}
+          <div className="home-today-list">{todayTasks}</div>
         </Panel>
 
-        <Panel title={text.backupTitle} className="home-panel">
-          <dl className="home-facts">
-            <div>
-              <dt>{text.lastExport}</dt>
-              <dd className="ui-num">
-                {lastExportAt === null ? text.never : dateTime.format(lastExportAt)}
-              </dd>
-            </div>
-          </dl>
-          <p className="home-muted">{text.backupText}</p>
-          <ExportAction />
+        <Panel title={text.recentTitle} className="home-recent">
+          {notes.status === 'loading' ? (
+            <p className="home-muted" role="status">
+              {text.notesLoading}
+            </p>
+          ) : notes.status === 'error' ? (
+            <EmptyState>{text.notesFailed}</EmptyState>
+          ) : notes.value.length === 0 ? (
+            <EmptyState>{text.noNotes}</EmptyState>
+          ) : (
+            <ul className="home-recent-list">
+              {[...notes.value]
+                .sort((a, b) => b.mtime - a.mtime)
+                .slice(0, RECENT_LIMIT)
+                .map((note) => {
+                  const folder = note.path.includes('/')
+                    ? note.path.slice(0, note.path.lastIndexOf('/'))
+                    : text.root
+                  return (
+                    <li key={note.path}>
+                      <a
+                        className="home-recent-item"
+                        href={noteHref(note.path)}
+                        onClick={(event) => {
+                          if (event.button !== 0 || event.metaKey || event.ctrlKey) return
+                          if (event.shiftKey) return
+                          event.preventDefault()
+                          openNote(note.path)
+                        }}
+                      >
+                        <span className="home-recent-title">{note.title}</span>
+                        <span className="home-recent-meta">
+                          <span className="home-recent-folder">{folder}</span>
+                          <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>
+                        </span>
+                      </a>
+                    </li>
+                  )
+                })}
+            </ul>
+          )}
         </Panel>
       </div>
     </div>
   )
 }
 
-function ExportAction() {
+/** Shown only when the vault was never exported or the last export is more than a week old. */
+function BackupReminder({ now }: { now: Date }) {
   const session = useSession()
-  const { task } = useSessionSnapshot()
+  const { lastExportAt, task } = useSessionSnapshot()
   const [outcome, setOutcome] = useState<{ ok: boolean; message: string } | null>(null)
+  const reminder = backupReminder(lastExportAt, now)
+
+  if (reminder === null) {
+    return outcome?.ok === true ? (
+      <p className="home-backup-done" role="status">
+        {outcome.message}
+      </p>
+    ) : null
+  }
 
   async function run() {
     setOutcome(null)
@@ -131,23 +192,30 @@ function ExportAction() {
   }
 
   return (
-    <div className="home-action">
-      <Button
-        variant="primary"
-        icon={<Download aria-hidden="true" />}
-        busy={task === 'exporting'}
-        disabled={task !== null}
-        onClick={() => {
-          void run()
-        }}
+    <div className="home-backup">
+      <Notice
+        tone={outcome?.ok === false ? 'negative' : 'neutral'}
+        role={outcome?.ok === false ? 'alert' : 'none'}
+        action={
+          <Button
+            size="sm"
+            icon={<Download aria-hidden="true" />}
+            busy={task === 'exporting'}
+            disabled={task !== null}
+            onClick={() => {
+              void run()
+            }}
+          >
+            {text.exportAction}
+          </Button>
+        }
       >
-        {text.exportAction}
-      </Button>
-      {outcome === null ? null : (
-        <Notice tone={outcome.ok ? 'positive' : 'negative'} role={outcome.ok ? 'status' : 'alert'}>
-          {outcome.message}
-        </Notice>
-      )}
+        {outcome?.ok === false
+          ? outcome.message
+          : reminder.kind === 'never'
+            ? text.backupNever
+            : text.backupOld(reminder.days)}
+      </Notice>
     </div>
   )
 }

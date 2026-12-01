@@ -1,4 +1,4 @@
-import { PanelLeft, Search } from 'lucide-react'
+import { ListPlus, PanelLeft, Search } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -17,11 +17,13 @@ import { useGlobalShortcuts } from '@/app/commands/useShortcuts'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useFileCommands, usePaletteNotes } from '@/app/files-host'
 import { useNotesCommands } from '@/app/notes-host'
-import { navigate, routeHref, useRoute } from '@/app/router'
+import { navigate, routeHref, useRoute, type Route } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { strings } from '@/app/strings'
+import { useTasksHost } from '@/app/tasks-host'
 import { useThemeController } from '@/app/theme/ThemeContext'
 import { AnnouncementLine, useAnnounce } from './Announcer'
+import { CaptureDialog } from './CaptureDialog'
 import { MoveDialogHost } from '@/features/notes/files'
 import { useFilesHost } from '@/app/files-host'
 import { NavList, routeLabel } from './NavList'
@@ -76,6 +78,14 @@ function useSidebar(sidebar: SidebarState) {
   return { collapsed, state, toggle }
 }
 
+/**
+ * Which screen a route shows: Tarefas' views are one screen, so switching the view keeps focus on
+ * the view switch and keeps the screen mounted.
+ */
+function screenOf(route: Route, href: string): string {
+  return route.name === 'tasks' ? routeHref({ name: 'tasks', view: null }) : href
+}
+
 /** Moves focus to the new screen's title and restores each screen's scroll position. */
 function useRouteFocus(href: string) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -108,7 +118,7 @@ export interface ShellProps {
 /** The window: a tinted L-frame (sidebar and top bar) around the white sheet the screens live on. */
 export function Shell({ sidebar, apple }: ShellProps) {
   const route = useRoute()
-  const href = routeHref(route)
+  const href = screenOf(route, routeHref(route))
   const theme = useThemeController()
   const session = useSession()
   const announce = useAnnounce()
@@ -191,6 +201,19 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useFileCommands({ showSidebar })
   const paletteNotes = usePaletteNotes()
   const { actions } = useFilesHost()
+  const { setCaptureOpen } = useTasksHost()
+  const captureButton = (className: string) => (
+    <IconButton
+      className={className}
+      label={strings.shell.capture}
+      icon={<ListPlus />}
+      ground="frame"
+      aria-haspopup="dialog"
+      onClick={() => {
+        setCaptureOpen(true)
+      }}
+    />
+  )
 
   const sidebarLabel = collapsed ? strings.shell.expandSidebar : strings.shell.collapseSidebar
   const paletteShortcut = formatShortcut('Mod+K', apple)
@@ -244,6 +267,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
 
         <div className="app-topbar-end">
           <AnnouncementLine />
+          {captureButton('app-capture-button')}
           <IconButton
             className="app-phone-only"
             label={strings.shell.search}
@@ -280,6 +304,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         notes={paletteNotes}
       />
       <MoveDialogHost actions={actions} />
+      <CaptureDialog />
     </div>
   )
 }

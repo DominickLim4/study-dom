@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState, type Ref } from 'react'
 import { HomeScreen } from '@/features/home'
 import { SettingsScreen } from '@/features/settings'
+import {
+  CaptureField,
+  HomeTodayTasks,
+  TasksScreen,
+  taskFacts,
+  useTaskData,
+  type TaskViewName,
+} from '@/features/tasks'
 import type { VaultPath } from '@/platform/types'
 import { Button, Spinner } from '@/ui'
 import { useFilesHost } from './files-host'
@@ -8,6 +16,7 @@ import { useNotesHost, type LoadedNotes } from './notes-host'
 import { navigate, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
+import { useTasksHost } from './tasks-host'
 import { useTheme, useThemeController } from './theme/ThemeContext'
 
 export interface RouteViewProps {
@@ -23,7 +32,9 @@ export function RouteView({ route, headingRef, apple }: RouteViewProps) {
 
   switch (route.name) {
     case 'home':
-      return <HomeScreen headingRef={headingRef} />
+      return <HomeRoute headingRef={headingRef} />
+    case 'tasks':
+      return <TasksRoute view={route.view} headingRef={headingRef} />
     case 'notes':
     case 'note':
     case 'trash':
@@ -45,6 +56,56 @@ export function RouteView({ route, headingRef, apple }: RouteViewProps) {
         />
       )
   }
+}
+
+/** Início, with today's tasks and the capture field handed in from the tasks feature. */
+function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
+  const { actions, today } = useTasksHost()
+  const { data, refresh } = useTaskData()
+  return (
+    <HomeScreen
+      headingRef={headingRef}
+      today={today}
+      taskCounts={data.status === 'ready' ? taskFacts(data.tasks, today) : null}
+      todayTasks={<HomeTodayTasks data={data} refresh={refresh} today={today} actions={actions} />}
+      capture={<CaptureField writer={actions.writer} today={today} defaultDate="today" />}
+      tasksHref={routeHref({ name: 'tasks', view: 'hoje' })}
+      noteHref={noteHref}
+      openNote={actions.openNote}
+    />
+  )
+}
+
+/** Tarefas; without a view in the address, the one used last on this device. */
+function TasksRoute({
+  view,
+  headingRef,
+}: {
+  view: TaskViewName | null
+  headingRef: Ref<HTMLHeadingElement>
+}) {
+  const { actions, today, lastView, rememberView } = useTasksHost()
+
+  useEffect(() => {
+    if (view !== null) {
+      if (view !== lastView && lastView !== undefined) rememberView(view)
+      return
+    }
+    if (lastView === undefined) return
+    navigate({ name: 'tasks', view: lastView ?? 'hoje' }, { replace: true })
+  }, [view, lastView, rememberView])
+
+  return (
+    <TasksScreen
+      view={view ?? lastView ?? 'hoje'}
+      onViewChange={(next: TaskViewName) => {
+        navigate({ name: 'tasks', view: next })
+      }}
+      today={today}
+      actions={actions}
+      headingRef={headingRef}
+    />
+  )
 }
 
 function noteHref(path: VaultPath): string {
