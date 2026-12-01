@@ -1,0 +1,145 @@
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { includeIgnoreFile } from '@eslint/compat'
+import js from '@eslint/js'
+import reactHooks from 'eslint-plugin-react-hooks'
+import { defineConfig } from 'eslint/config'
+import tseslint from 'typescript-eslint'
+
+// Module boundaries. Imports that cross a folder inside src/ must use the '@/' alias,
+// so every rule below can match on the import specifier alone.
+const parentRelative = {
+  regex: '^\\.\\.(/|$)',
+  message: "Import from another folder through the '@/' alias so module boundaries can be checked.",
+}
+const platformAdapter = {
+  regex: '^@/platform/(?!types$)',
+  message: 'Only src/app chooses a platform adapter. Depend on @/platform/types instead.',
+}
+const appShell = {
+  regex: '^@/app(/|$)',
+  message: 'Only src/main.tsx and src/app itself may import the app shell.',
+}
+
+function restrictImports(files, patterns) {
+  return {
+    files,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [parentRelative, ...patterns] },
+      ],
+    },
+  }
+}
+
+// no-restricted-imports cannot see dynamic import(), so project modules must be imported statically
+// wherever a boundary applies.
+const noDynamicProjectImports = {
+  'no-restricted-syntax': [
+    'error',
+    {
+      selector: 'ImportExpression > Literal.source[value=/^(@\\u002F|\\.\\.\\u002F)/]',
+      message: 'Import project modules statically so the boundary rules can check them.',
+    },
+    {
+      selector: 'ImportExpression > :not(Literal).source',
+      message: 'Dynamic import() needs a string literal so the boundary rules can check it.',
+    },
+  ],
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+const featuresDir = join(import.meta.dirname, 'src', 'features')
+const featureNames = existsSync(featuresDir)
+  ? readdirSync(featuresDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+  : []
+
+export default defineConfig(
+  includeIgnoreFile(join(import.meta.dirname, '.gitignore')),
+
+  js.configs.recommended,
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat['recommended-latest']],
+  },
+
+  restrictImports(['src/**/*.{ts,tsx}'], []),
+  restrictImports(['src/platform/**/*.{ts,tsx}'], [appShell]),
+  {
+    ...restrictImports(['src/**/*.{ts,tsx}'], [platformAdapter, appShell]),
+    ignores: ['src/main.tsx', 'src/app/**', 'src/platform/**'],
+  },
+  restrictImports(
+    ['src/ui/**/*.{ts,tsx}'],
+    [{ regex: '^@/(?!ui(/|$))', message: 'src/ui must not import anything else from src/.' }],
+  ),
+  restrictImports(
+    ['src/vault/**/*.{ts,tsx}'],
+    [
+      {
+        regex: '^@/(?!vault(/|$)|platform/types$)',
+        message: 'src/vault may only import from itself and @/platform/types.',
+      },
+      {
+        regex: '^react(-dom)?(/|$)',
+        message: 'src/vault is pure domain code and must not depend on React.',
+      },
+    ],
+  ),
+  {
+    files: ['src/vault/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'window',
+          'document',
+          'navigator',
+          'location',
+          'localStorage',
+          'sessionStorage',
+          'indexedDB',
+        ].map((name) => ({
+          name,
+          message: 'src/vault is pure domain code and must not touch the DOM.',
+        })),
+      ],
+    },
+  },
+  ...featureNames.map((name) =>
+    restrictImports(
+      [`src/features/${name}/**/*.{ts,tsx}`],
+      [
+        {
+          regex: `^@/features/(?!${escapeRegExp(name)}(/|$))`,
+          message: 'Features must not import other features. Integrate through src/app.',
+        },
+        platformAdapter,
+        appShell,
+      ],
+    ),
+  ),
+  {
+    files: ['src/ui/**/*.{ts,tsx}', 'src/vault/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}'],
+    rules: noDynamicProjectImports,
+  },
+)

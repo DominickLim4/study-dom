@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const port = 4173
+// Served under a subpath, like GitHub Pages, to prove the build only uses relative URLs.
+const basePath = '/study-dom/'
+const baseURL = `http://localhost:${String(port)}${basePath}`
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env['CI']),
+  reporter: process.env['CI'] ? 'github' : 'list',
+  use: {
+    baseURL,
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ],
+  webServer: {
+    command: `npm run build && npm run preview -- --base ${basePath} --port ${String(port)} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: false,
+  },
+})
