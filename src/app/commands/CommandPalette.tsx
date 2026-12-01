@@ -1,10 +1,37 @@
 import { Command as Cmdk } from 'cmdk'
-import { useRef, type RefObject } from 'react'
+import { FilePlus2, FileText, TextSearch } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import type { VaultPath } from '@/platform/types'
 import { Dialog, DialogContent, Kbd } from '@/ui'
+import type { SearchHit, TextRange } from '@/vault'
 import { strings } from '@/app/strings'
-import { isAvailable, useCommands, type Command } from './registry'
+import {
+  createSearchRunner,
+  highlightPieces,
+  paletteSections,
+  parseQuery,
+  type NoteRef,
+  type PaletteItem,
+  type SearchRunner,
+} from './palette-results'
+import { isAvailable, useCommands } from './registry'
 import { formatShortcut } from './shortcuts'
 import './palette.css'
+
+const SEARCH_DELAY_MS = 120
+const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp'])
+
+/** Where the palette finds notes; absent when no vault is open. */
+export interface PaletteNotes {
+  /** Every note, read when the palette opens. */
+  list: () => Promise<NoteRef[]>
+  search: (query: string) => Promise<SearchHit[]>
+  /** Notes opened last, newest first. */
+  recent: readonly VaultPath[]
+  /** Shows a note; `background` only adds its tab. */
+  open: (path: VaultPath, background: boolean) => void
+  create: (title: string) => void
+}
 
 export interface CommandPaletteProps {
   open: boolean
@@ -15,22 +42,42 @@ export interface CommandPaletteProps {
    * element to return to cannot always be read from the focus.
    */
   openerRef?: RefObject<HTMLElement | null>
+  notes?: PaletteNotes | null
 }
 
-function groupCommands(commands: Command[]): [string, Command[]][] {
-  const groups = new Map<string, Command[]>()
-  for (const command of commands) {
-    const group = command.group ?? ''
-    groups.set(group, [...(groups.get(group) ?? []), command])
-  }
-  return [...groups]
+function Highlighted({ text, ranges }: { text: string; ranges: readonly TextRange[] }) {
+  return (
+    <>
+      {highlightPieces(text, ranges).map((piece, at) =>
+        piece.marked ? <mark key={at}>{piece.text}</mark> : piece.text,
+      )}
+    </>
+  )
 }
 
-/** Every available command, filtered as you type; arrows move, Enter runs, Escape closes. */
-export function CommandPalette({ open, onOpenChange, apple, openerRef }: CommandPaletteProps) {
-  const commands = useCommands().filter((command) => command.hidden !== true)
-  const chosen = useRef<Command | null>(null)
+function folderOf(path: VaultPath): string {
+  const slash = path.lastIndexOf('/')
+  return slash === -1 ? strings.palette.root : path.slice(0, slash)
+}
+
+/**
+ * Notes and commands in one list. Opening shows the notes opened last and every command; typing
+ * matches note titles first, then commands, then the text of notes (searched after a pause, never
+ * blocking typing); '>' keeps only commands. Enter opens or runs; Mod+Enter opens a note in a tab
+ * without leaving the one on screen; Escape closes.
+ */
+export function CommandPalette({
+  open,
+  onOpenChange,
+  apple,
+  openerRef,
+  notes = null,
+}: CommandPaletteProps) {
+  const chosen = useRef<(() => void) | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
+  // Each opening gets fresh contents, even when it reopens while the last one is still fading out.
+  const [openings, setOpenings] = useState({ open, count: 0 })
+  if (openings.open !== open) setOpenings({ open, count: openings.count + (open ? 1 : 0) })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -46,7 +93,7 @@ export function CommandPalette({ open, onOpenChange, apple, openerRef }: Command
           if (openerRef !== undefined) openerRef.current = null
         }}
         onCloseAutoFocus={(event) => {
-          const command = chosen.current
+          const run = chosen.current
           const target = returnFocus.current
           chosen.current = null
           returnFocus.current = null
@@ -55,37 +102,248 @@ export function CommandPalette({ open, onOpenChange, apple, openerRef }: Command
           event.preventDefault()
           if (target?.isConnected === true) target.focus({ preventScroll: true })
           // Run once the palette is gone, so the command acts on the screen, not on the dialog.
-          if (command !== null) void command.run()
+          run?.()
         }}
       >
-        <Cmdk className="app-palette" label={strings.palette.title} loop>
-          <Cmdk.Input className="app-palette-input" placeholder={strings.palette.placeholder} />
-          <Cmdk.List className="app-palette-list">
-            <Cmdk.Empty className="app-palette-empty">{strings.palette.empty}</Cmdk.Empty>
-            {groupCommands(commands.filter(isAvailable)).map(([group, items]) => (
-              <Cmdk.Group key={group} heading={group} className="app-palette-group">
-                {items.map((command) => (
-                  <Cmdk.Item
-                    key={command.id}
-                    value={command.title}
-                    keywords={command.keywords ?? []}
-                    className="app-palette-item"
-                    onSelect={() => {
-                      chosen.current = command
-                      onOpenChange(false)
-                    }}
-                  >
-                    <span className="app-palette-title">{command.title}</span>
-                    {command.shortcut === undefined ? null : (
-                      <Kbd>{formatShortcut(command.shortcut, apple)}</Kbd>
-                    )}
-                  </Cmdk.Item>
-                ))}
-              </Cmdk.Group>
-            ))}
-          </Cmdk.List>
-        </Cmdk>
+        <PaletteBody
+          opening={openings.count}
+          apple={apple}
+          notes={notes}
+          onChoose={(run) => {
+            chosen.current = run
+            onOpenChange(false)
+          }}
+        />
       </DialogContent>
     </Dialog>
   )
+}
+
+/** The palette's contents: every opening starts empty. */
+function PaletteBody({
+  opening,
+  apple,
+  notes,
+  onChoose,
+}: {
+  /** Counts openings; a new one empties the palette (it may reopen before it finished closing). */
+  opening: number
+  apple: boolean
+  notes: PaletteNotes | null
+  onChoose: (run: () => void) => void
+}) {
+  const commands = useCommands().filter((command) => command.hidden !== true)
+  const [query, setQuery] = useState('')
+  const [noteList, setNoteList] = useState<NoteRef[]>([])
+  const [hits, setHits] = useState<{ query: string; hits: SearchHit[] } | null>(null)
+  /** The row the person moved to (arrows, pointer) for this query; otherwise the first row. */
+  const [choice, setChoice] = useState<{ query: string; id: string } | null>(null)
+  const moved = useRef(false)
+  const runner = useRef<SearchRunner | null>(null)
+  const [seen, setSeen] = useState(opening)
+  if (seen !== opening) {
+    setSeen(opening)
+    setQuery('')
+    setHits(null)
+    setChoice(null)
+  }
+
+  useEffect(() => {
+    if (notes === null) return
+    let alive = true
+    notes.list().then(
+      (list) => {
+        if (alive) setNoteList(list)
+      },
+      () => undefined,
+    )
+    const created = createSearchRunner({
+      search: (text) => notes.search(text),
+      delayMs: SEARCH_DELAY_MS,
+      onResult: (asked, found) => {
+        if (alive) setHits(found === null ? null : { query: asked, hits: found })
+      },
+    })
+    runner.current = created
+    return () => {
+      alive = false
+      created.dispose()
+      if (runner.current === created) runner.current = null
+    }
+  }, [notes])
+
+  const available = commands.filter(isAvailable)
+  const parsed = parseQuery(query)
+  const searchable = notes !== null && !parsed.commandsOnly && parsed.text !== ''
+  const currentHits = hits?.query === query ? hits.hits : null
+  // Cheap enough per keystroke: title matching is well under a millisecond per thousand notes.
+  const sections = paletteSections({
+    query,
+    notes: notes === null ? [] : noteList,
+    recent: notes?.recent ?? [],
+    commands: available,
+    hits: searchable ? currentHits : [],
+    headings: strings.palette.headings,
+  })
+  const byId = new Map(sections.flatMap((section) => section.items.map((item) => [item.id, item])))
+  const searching = searchable && currentHits === null
+  const noMatches =
+    searchable &&
+    !searching &&
+    !sections.some((section) => section.id === 'titles' || section.id === 'hits')
+  // Results that arrive later (text hits) never pull the selection away from the top row, and a
+  // row the person chose stays chosen while it is listed.
+  const firstId = sections[0]?.items[0]?.id ?? ''
+  const selected = choice?.query === query && byId.has(choice.id) ? choice.id : firstId
+
+  const choose = (item: PaletteItem, background: boolean) => {
+    switch (item.kind) {
+      case 'command':
+        onChoose(() => {
+          void item.command.run()
+        })
+        break
+      case 'note':
+      case 'hit':
+        onChoose(() => {
+          notes?.open(item.path, background)
+        })
+        break
+      case 'create':
+        onChoose(() => {
+          notes?.create(item.title)
+        })
+        break
+    }
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (NAVIGATION_KEYS.has(event.key)) moved.current = true
+    const mod = apple ? event.metaKey : event.ctrlKey
+    if (event.key !== 'Enter' || !mod || event.altKey) return
+    const selected = event.currentTarget.querySelector<HTMLElement>(
+      '[cmdk-item][data-selected="true"]',
+    )
+    const item = byId.get(selected?.dataset['value'] ?? '')
+    if (item === undefined || (item.kind !== 'note' && item.kind !== 'hit')) return
+    event.preventDefault()
+    choose(item, true)
+  }
+
+  return (
+    <Cmdk
+      className="app-palette"
+      label={strings.palette.title}
+      loop
+      // Ctrl+K and Ctrl+J would move the selection; Ctrl+K must reach the palette's own toggle.
+      vimBindings={false}
+      shouldFilter={false}
+      value={selected}
+      onValueChange={(id) => {
+        if (moved.current) setChoice({ query, id })
+      }}
+      onKeyDown={onKeyDown}
+      onPointerMoveCapture={() => {
+        moved.current = true
+      }}
+    >
+      <Cmdk.Input
+        className="app-palette-input"
+        placeholder={strings.palette.placeholder}
+        value={query}
+        onValueChange={(next) => {
+          moved.current = false
+          setQuery(next)
+          runner.current?.query(next)
+        }}
+      />
+      <Cmdk.List className="app-palette-list">
+        <Cmdk.Empty className="app-palette-empty">
+          {searching
+            ? strings.palette.searching
+            : notes === null
+              ? strings.palette.empty
+              : strings.palette.emptyNotes}
+        </Cmdk.Empty>
+        {sections.map((section) => (
+          <Fragment key={section.id}>
+            {section.id === 'create' && noMatches ? (
+              <p className="app-palette-pending">{strings.palette.noMatches}</p>
+            ) : null}
+            <Cmdk.Group heading={section.heading} className="app-palette-group">
+              {section.items.map((item) => (
+                <Cmdk.Item
+                  key={item.id}
+                  value={item.id}
+                  className="app-palette-item"
+                  data-kind={item.kind}
+                  onSelect={() => {
+                    choose(item, false)
+                  }}
+                >
+                  <PaletteRow item={item} apple={apple} />
+                </Cmdk.Item>
+              ))}
+            </Cmdk.Group>
+          </Fragment>
+        ))}
+        {searching && sections.length > 0 ? (
+          <p className="app-palette-pending" role="status">
+            {strings.palette.searching}
+          </p>
+        ) : null}
+      </Cmdk.List>
+      {notes === null ? null : (
+        <p className="app-palette-foot" aria-hidden="true">
+          {strings.palette.backgroundHint(formatShortcut('Mod+Enter', apple))}
+        </p>
+      )}
+    </Cmdk>
+  )
+}
+
+function PaletteRow({ item, apple }: { item: PaletteItem; apple: boolean }) {
+  switch (item.kind) {
+    case 'command':
+      return (
+        <>
+          <span className="app-palette-title">{item.command.title}</span>
+          {item.command.shortcut === undefined ? null : (
+            <Kbd>{formatShortcut(item.command.shortcut, apple)}</Kbd>
+          )}
+        </>
+      )
+    case 'note':
+      return (
+        <>
+          <FileText className="app-palette-icon" aria-hidden="true" />
+          <span className="app-palette-title">
+            <Highlighted text={item.title} ranges={item.highlights} />
+          </span>
+          <span className="app-palette-meta">{folderOf(item.path)}</span>
+        </>
+      )
+    case 'hit':
+      return (
+        <>
+          <TextSearch className="app-palette-icon" aria-hidden="true" />
+          <span className="app-palette-stack">
+            <span className="app-palette-title">
+              <Highlighted text={item.title} ranges={item.titleHighlights} />
+              <span className="app-palette-meta"> · {folderOf(item.path)}</span>
+            </span>
+            <span className="app-palette-snippet">
+              <Highlighted text={item.snippet} ranges={item.highlights} />
+            </span>
+          </span>
+        </>
+      )
+    case 'create':
+      return (
+        <>
+          <FilePlus2 className="app-palette-icon" aria-hidden="true" />
+          <span className="app-palette-title">{strings.palette.create(item.title)}</span>
+        </>
+      )
+  }
 }

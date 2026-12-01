@@ -1,4 +1,4 @@
-import type { VaultFS, VaultPath } from '@/platform/types'
+import type { LocalStore, VaultFS, VaultPath } from '@/platform/types'
 import { addAttachment } from '@/vault'
 import { LinkDirectory } from './link-directory'
 import { createNotesWorkspace, type NotesWorkspace, type NotesWorkspaceOptions } from './workspace'
@@ -79,10 +79,84 @@ export function attachmentName(file: File, now: Date): string {
   return `Imagem ${stamp}${extension === '' ? '' : `.${extension.replace('svg+xml', 'svg')}`}`
 }
 
+const PANELS_KEY = 'note-panels'
+export const BACKLINKS_WIDTH = { initial: 300, min: 240, max: 480 } as const
+
+export interface PanelsState {
+  backlinksOpen: boolean
+  /** In pixels. */
+  backlinksWidth: number
+}
+
+/** The side panels of the notes area (backlinks): open or not, and how wide; kept on the device. */
+export interface NotesPanels {
+  getSnapshot: () => PanelsState
+  subscribe: (listener: () => void) => () => void
+  setBacklinksOpen: (open: boolean) => void
+  toggleBacklinks: () => void
+  setBacklinksWidth: (width: number) => void
+}
+
+function clampWidth(width: number): number {
+  return Math.round(Math.min(BACKLINKS_WIDTH.max, Math.max(BACKLINKS_WIDTH.min, width)))
+}
+
+export function createNotesPanels(local: LocalStore): NotesPanels {
+  let state: PanelsState = { backlinksOpen: true, backlinksWidth: BACKLINKS_WIDTH.initial }
+  let touched = false
+  const listeners = new Set<() => void>()
+  const update = (patch: Partial<PanelsState>) => {
+    const next = { ...state, ...patch }
+    if (next.backlinksOpen === state.backlinksOpen && next.backlinksWidth === state.backlinksWidth)
+      return
+    touched = true
+    state = next
+    for (const listener of [...listeners]) listener()
+    local.set(PANELS_KEY, state).catch(() => undefined)
+  }
+  local.get<Partial<PanelsState>>(PANELS_KEY).then(
+    (stored) => {
+      // A change made before the device answered wins over what it remembered.
+      if (touched || stored === undefined) return
+      state = {
+        backlinksOpen:
+          typeof stored.backlinksOpen === 'boolean' ? stored.backlinksOpen : state.backlinksOpen,
+        backlinksWidth:
+          typeof stored.backlinksWidth === 'number' && Number.isFinite(stored.backlinksWidth)
+            ? clampWidth(stored.backlinksWidth)
+            : state.backlinksWidth,
+      }
+      for (const listener of [...listeners]) listener()
+    },
+    () => undefined,
+  )
+  return {
+    getSnapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    setBacklinksOpen: (open) => {
+      update({ backlinksOpen: open })
+    },
+    toggleBacklinks: () => {
+      update({ backlinksOpen: !state.backlinksOpen })
+    },
+    setBacklinksWidth: (width) => {
+      update({ backlinksWidth: clampWidth(width) })
+    },
+  }
+}
+
 /** Everything the notes area keeps for one open vault, made when it is first needed. */
 export interface NotesRuntime {
   vaultId: string
   fs: VaultFS
+  /** Device state: tabs, panels. */
+  local: LocalStore
+  panels: NotesPanels
   workspace: NotesWorkspace
   links: LinkDirectory
   images: ImageLoader
@@ -114,6 +188,8 @@ export function createNotesRuntime(options: NotesWorkspaceOptions): NotesRuntime
   return {
     vaultId: options.vaultId,
     fs: options.fs,
+    local: options.local,
+    panels: createNotesPanels(options.local),
     workspace,
     links,
     images,

@@ -163,11 +163,12 @@ test.describe('two tabs editing the same note (G2)', () => {
     await openNote(other, path)
 
     // Both tabs hold unsaved text when the first save lands; the other one must stop at a
-    // conflict, whichever saves first.
+    // conflict, whichever saves first. Each text goes in as one input: typed key by key on a
+    // loaded machine, the other tab's automatic save could land halfway through this tab's typing.
     await caretAfter(other, 'Começo comum.')
-    await other.keyboard.type(' Texto da aba B.')
+    await other.keyboard.insertText(' Texto da aba B.')
     await caretAfter(app.page, 'Começo comum.')
-    await app.page.keyboard.type(' Texto da aba A.')
+    await app.page.keyboard.insertText(' Texto da aba A.')
     await press(app.page, 'Mod+s')
 
     const conflictHeading = 'Esta nota mudou em outro lugar enquanto você editava'

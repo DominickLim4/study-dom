@@ -1,7 +1,11 @@
 import type { Editor } from '@tiptap/core'
-import { useMemo, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
+import { Link2, Pencil } from 'lucide-react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { Button, Notice } from '@/ui'
+import { Button, IconButton, Notice } from '@/ui'
+import { useBacklinks } from '@/features/notes/backlinks/BacklinksPanel'
+import type { FileActions } from '@/features/notes/files/actions'
+import { NameField } from '@/features/notes/files/NameField'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import type { NoteEditorContext } from '@/features/notes/editor/context'
 import { NoteEditor } from '@/features/notes/editor/NoteEditor'
@@ -25,6 +29,10 @@ export interface NoteViewProps {
   /** Called when the tab of this note is to close because its text was discarded. */
   discarded: (next: VaultPath | null) => void
   announce: Announce
+  files: FileActions
+  /** Whether the backlinks are shown beside (or over, on a phone) the note. */
+  backlinksOpen: boolean
+  onToggleBacklinks: () => void
   onEditor?: (editor: Editor | null) => void
 }
 
@@ -40,25 +48,103 @@ function folderOf(path: VaultPath): string {
 function NoteHeader({
   path,
   headingRef,
+  files,
   children,
 }: {
   path: VaultPath
   headingRef: Ref<HTMLHeadingElement>
+  /** Given when the title can be renamed in place. */
+  files?: FileActions
   children?: ReactNode
 }) {
   const folder = folderOf(path)
+  const [renaming, setRenaming] = useState(false)
+
+  useEffect(() => {
+    if (files === undefined) return
+    return files.onRequest((request) => {
+      if (request.type === 'rename' && request.path === path) setRenaming(true)
+    })
+  }, [files, path])
+
   return (
     <header className="note-head">
       <p className="note-folder">
         {folder === '' ? text.note.folderRoot : folder.split('/').join(' / ')}
       </p>
       <div className="note-title-row">
-        <h1 ref={headingRef} tabIndex={-1} className="note-title">
-          {noteTitle(path)}
-        </h1>
+        {renaming && files !== undefined ? (
+          <NameField
+            kind="note"
+            className="note-title-field"
+            initial={noteTitle(path)}
+            label={text.rename.label}
+            onCommit={async (typed) => {
+              const outcome = await files.rename(path, 'note', typed)
+              if (outcome.ok) setRenaming(false)
+              return outcome.ok
+            }}
+            onCancel={() => {
+              setRenaming(false)
+            }}
+          />
+        ) : (
+          <div className="note-title-line">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="note-title"
+              onKeyDown={(event) => {
+                if (event.key === 'F2' && files !== undefined) {
+                  event.preventDefault()
+                  setRenaming(true)
+                }
+              }}
+            >
+              {noteTitle(path)}
+            </h1>
+            {files === undefined ? null : (
+              <IconButton
+                className="note-title-edit"
+                label={text.rename.edit}
+                shortcut="F2"
+                icon={<Pencil />}
+                onClick={() => {
+                  setRenaming(true)
+                }}
+              />
+            )}
+          </div>
+        )}
         {children}
       </div>
     </header>
+  )
+}
+
+function BacklinksToggle({
+  path,
+  open,
+  onToggle,
+}: {
+  path: VaultPath
+  open: boolean
+  onToggle: () => void
+}) {
+  const data = useBacklinks(path)
+  const count = data.status === 'ready' ? data.value.backlinks.length : null
+  return (
+    <button
+      type="button"
+      className="note-backlinks-toggle"
+      aria-pressed={open}
+      aria-label={`${open ? text.backlinks.hide : text.backlinks.show}${count === null ? '' : ` (${String(count)})`}`}
+      title={open ? text.backlinks.hide : text.backlinks.show}
+      onClick={onToggle}
+    >
+      <Link2 aria-hidden="true" />
+      <span>{count ?? '–'}</span>
+    </button>
   )
 }
 
@@ -117,6 +203,9 @@ function OpenNote({
   open,
   discarded,
   announce,
+  files,
+  backlinksOpen,
+  onToggleBacklinks,
   onEditor,
 }: NoteViewProps & { buffer: NoteBuffer }) {
   const view = useSyncExternalStore(buffer.subscribe, buffer.getView)
@@ -250,8 +339,11 @@ function OpenNote({
 
   return (
     <article className="note">
-      <NoteHeader path={view.path} headingRef={headingRef}>
-        <SaveStatus view={view} />
+      <NoteHeader path={view.path} headingRef={headingRef} files={files}>
+        <div className="note-head-tools">
+          <SaveStatus view={view} />
+          <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />
+        </div>
       </NoteHeader>
       <div className="note-body">{body}</div>
     </article>

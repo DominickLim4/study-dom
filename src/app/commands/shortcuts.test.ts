@@ -102,7 +102,9 @@ describe('matchesShortcut', () => {
 describe('formatShortcut', () => {
   it('uses symbols on Apple platforms', () => {
     expect(formatShortcut('Mod+K', true)).toBe('⌘K')
-    expect(formatShortcut('Mod+Shift+K', true)).toBe('⌘⇧K')
+    // Apple's order: ⌥ then ⇧ then ⌘.
+    expect(formatShortcut('Mod+Shift+K', true)).toBe('⇧⌘K')
+    expect(formatShortcut('Alt+Shift+D', true)).toBe('⌥⇧D')
     expect(formatShortcut('Mod+,', true)).toBe('⌘,')
     expect(formatShortcut('Alt+Enter', true)).toBe('⌥Enter')
   })
@@ -111,6 +113,7 @@ describe('formatShortcut', () => {
     expect(formatShortcut('Mod+K', false)).toBe('Ctrl+K')
     expect(formatShortcut('Mod+Shift+B', false)).toBe('Ctrl+Shift+B')
     expect(formatShortcut('Mod+,', false)).toBe('Ctrl+,')
+    expect(formatShortcut('Alt+Shift+D', false)).toBe('Shift+Alt+D')
   })
 })
 

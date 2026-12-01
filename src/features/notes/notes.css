@@ -17,6 +17,50 @@
   overscroll-behavior: contain;
 }
 
+/* The note and, beside it, the backlinks; the divider can be dragged or moved with the arrows. */
+.notes-split {
+  flex: 1;
+  min-height: 0;
+}
+
+.notes-split-main,
+.notes-split-side {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.notes-separator {
+  position: relative;
+  flex: none;
+  width: 1px;
+  background: var(--rule);
+  outline: none;
+}
+
+.notes-separator::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 3px;
+  background: transparent;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.notes-separator:hover::after,
+.notes-separator[data-separator='hover']::after,
+.notes-separator[data-separator='active']::after {
+  background: var(--control);
+}
+
+.notes-separator:focus-visible::after {
+  background: var(--focus);
+}
+
 /* Tab strip */
 .note-tabbar {
   display: flex;
@@ -216,6 +260,82 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--gap);
+}
+
+.note-head-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.note-title-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.note-title-edit {
+  opacity: 0;
+  transition: opacity var(--duration-press) var(--ease-out);
+}
+
+.note-title-line:hover .note-title-edit,
+.note-title-edit:focus-visible {
+  opacity: 1;
+}
+
+.note-title-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-title-field .files-name-input {
+  height: 40px;
+  padding: 0 8px;
+  margin-left: -9px;
+  border-radius: 8px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.note-title-field .files-name-hint {
+  font-size: var(--fs-small);
+}
+
+.note-backlinks-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+.note-backlinks-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.note-backlinks-toggle:hover {
+  background: var(--hover-sheet);
+  color: var(--text);
+}
+
+.note-backlinks-toggle[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--active);
+  color: var(--text);
 }
 
 .note-title {
@@ -1027,6 +1147,50 @@
   outline: none;
 }
 
+.notes-recent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trash-row {
+  margin: 0;
+  padding: 8px 0;
+}
+
+/* A file that is not a note. */
+.file-view-image {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.file-view-image img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 260px);
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.file-view-none {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-row);
+  color: var(--muted);
+}
+
+.file-view-none svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
 .notes-recent-lead {
   margin-top: 4px;
   color: var(--muted);
@@ -1135,7 +1299,7 @@ a.notes-recent-row:hover {
 
 .notes-howto dl > div {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr);
   align-items: baseline;
   gap: 12px;
   padding: 10px 0;
@@ -1221,6 +1385,16 @@ a.notes-recent-row:hover {
 
   .note-link-input {
     width: 180px;
+  }
+}
+
+@media (max-width: 640px) {
+  .note-title-edit {
+    opacity: 1;
+  }
+
+  .note-backlinks-toggle {
+    height: 36px;
   }
 }
 

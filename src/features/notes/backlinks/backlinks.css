@@ -1,0 +1,199 @@
+/*
+ * Backlinks, to the right of the note: a column on the sheet behind a 1px rule, its own scroller.
+ * Each mention is a row: the source note's title over its folder, then the sentence around the
+ * link with the link itself marked. 20px padding, like every panel.
+ */
+.backlinks {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  border-left: 1px solid var(--rule);
+  background: var(--sheet);
+}
+
+.backlinks-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px 0 20px;
+  user-select: none;
+}
+
+.backlinks-heading {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+}
+
+.backlinks-count {
+  margin-left: 4px;
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.backlinks-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 24px;
+}
+
+.backlinks-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.backlinks-list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.backlinks-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 -10px;
+  padding: 10px;
+  border-radius: var(--radius-row);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.backlinks-item:hover {
+  background: var(--hover-sheet);
+}
+
+.backlinks-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.backlinks-source {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.backlinks-title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backlinks-folder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backlinks-context {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.backlinks-context mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--active);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.backlinks-muted {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.backlinks-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-row);
+}
+
+.backlinks-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.backlinks-loading > span {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.backlinks-loading > span:last-child {
+  width: 70%;
+}
+
+.backlinks-unresolved {
+  margin-top: 24px;
+}
+
+.backlinks-unresolved h3 {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 500;
+}
+
+.backlinks-unresolved ul {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.backlinks-unresolved li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border-top: 1px solid var(--rule);
+}
+
+.backlinks-unresolved li > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.backlinks-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The phone: the same content in a sheet, without the rule. */
+.backlinks-sheet .backlinks {
+  border-left: 0;
+  background: transparent;
+}
+
+.backlinks-sheet .backlinks-head {
+  padding: 0;
+}
+
+.backlinks-sheet .backlinks-scroll {
+  padding: 0 0 24px;
+}

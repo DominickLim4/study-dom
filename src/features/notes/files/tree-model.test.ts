@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest'
+import type { NoteIssue, TreeEntry } from '@/vault'
+import {
+  allFolders,
+  ancestorsOf,
+  buildTree,
+  countWithin,
+  findNode,
+  typeAhead,
+  visibleRows,
+  type TreeNode,
+} from './tree-model'
+import { isTypeAheadKey, treeKeyAction, type TreeKey } from './tree-keys'
+
+function file(path: string, size = 10): TreeEntry {
+  return { path, kind: 'file', size, mtime: 1 }
+}
+
+function dir(path: string): TreeEntry {
+  return { path, kind: 'dir', size: 0, mtime: 0 }
+}
+
+function names(nodes: TreeNode[]): string[] {
+  return nodes.map((node) => node.name)
+}
+
+describe('buildTree', () => {
+  it('puts folders first, then names as read: accents and case ignored, numbers by value', () => {
+    const root = buildTree([
+      file('zeta.md'),
+      file('Árvore.md'),
+      file('arvore B.md'),
+      file('Nota 10.md'),
+      file('nota 2.md'),
+      file('imagem.png'),
+      dir('Último'),
+      dir('anexos'),
+      dir('Busca'),
+    ])
+    expect(names(root.children)).toEqual([
+      'anexos',
+      'Busca',
+      'Último',
+      'Árvore',
+      'arvore B',
+      'imagem.png',
+      'nota 2',
+      'Nota 10',
+      'zeta',
+    ])
+    expect(root.children.map((node) => node.kind)).toEqual([
+      'dir',
+      'dir',
+      'dir',
+      'note',
+      'note',
+      'file',
+      'note',
+      'note',
+      'note',
+    ])
+  })
+
+  it('shows notes without .md, other files with their extension, and empty folders', () => {
+    const root = buildTree([dir('vazia'), file('notes/a/b.MD'), file('anexos/x.pdf')])
+    expect(findNode(root, 'notes/a/b.MD')?.name).toBe('b')
+    expect(findNode(root, 'anexos/x.pdf')?.name).toBe('x.pdf')
+    expect(findNode(root, 'vazia')?.children).toEqual([])
+    // Folders implied by a file are made even when the listing leaves them out.
+    expect(findNode(root, 'notes/a')?.kind).toBe('dir')
+  })
+
+  it('marks notes the index could not read fully', () => {
+    const issue: NoteIssue = { code: 'unreadable', message: 'not UTF-8' }
+    const root = buildTree([file('a.md'), file('b.md')], new Map([['b.md', issue]]))
+    expect(findNode(root, 'a.md')?.issue).toBeUndefined()
+    expect(findNode(root, 'b.md')?.issue).toEqual(issue)
+  })
+})
+
+describe('visibleRows', () => {
+  const root = buildTree([
+    file('notes/estruturas/Grafos.md'),
+    file('notes/estruturas/Heaps.md'),
+    file('notes/Índice.md'),
+    file('daily/2026-12-01.md'),
+  ])
+
+  it('lists only the top level when nothing is expanded', () => {
+    const rows = visibleRows(root, new Set())
+    expect(rows.map((row) => row.node.path)).toEqual(['daily', 'notes'])
+    expect(rows.map((row) => [row.level, row.posInSet, row.setSize])).toEqual([
+      [1, 1, 2],
+      [1, 2, 2],
+    ])
+  })
+
+  it('opens expanded folders with their level, position and parent row', () => {
+    const rows = visibleRows(root, new Set(['notes', 'notes/estruturas']))
+    expect(rows.map((row) => row.node.path)).toEqual([
+      'daily',
+      'notes',
+      'notes/estruturas',
+      'notes/estruturas/Grafos.md',
+      'notes/estruturas/Heaps.md',
+      'notes/Índice.md',
+    ])
+    expect(rows[3]).toMatchObject({ level: 3, parent: 2, posInSet: 1, setSize: 2 })
+    expect(rows[5]).toMatchObject({ level: 2, parent: 1, posInSet: 2, setSize: 2 })
+    expect(rows[1]?.expanded).toBe(true)
+  })
+
+  it('ignores expanded folders whose parent is closed', () => {
+    const rows = visibleRows(root, new Set(['notes/estruturas']))
+    expect(rows.map((row) => row.node.path)).toEqual(['daily', 'notes'])
+  })
+})
+
+describe('helpers', () => {
+  it('finds ancestors, folders and counts', () => {
+    const root = buildTree([file('a/b/c.md'), file('a/d.png'), dir('a/e')])
+    expect(ancestorsOf('a/b/c.md')).toEqual(['a', 'a/b'])
+    expect(allFolders(root).map((node) => node.path)).toEqual(['a', 'a/b', 'a/e'])
+    const a = findNode(root, 'A')
+    expect(a?.path).toBe('a')
+    expect(a === null ? null : countWithin(a)).toEqual({ notes: 1, files: 1, folders: 2 })
+    expect(findNode(root, 'a/zz.md')).toBeNull()
+  })
+
+  it('type-ahead jumps to the next name starting with the typed text, ignoring accents', () => {
+    const rows = visibleRows(
+      buildTree([file('Árvore.md'), file('arco.md'), file('busca.md')]),
+      new Set(),
+    )
+    expect(rows.map((row) => row.node.name)).toEqual(['arco', 'Árvore', 'busca'])
+    expect(typeAhead(rows, 0, 'b')).toBe(2)
+    expect(typeAhead(rows, 0, 'a')).toBe(1)
+    expect(typeAhead(rows, 1, 'aa')).toBe(0)
+    expect(typeAhead(rows, 0, 'arv')).toBe(1)
+    expect(typeAhead(rows, 0, 'x')).toBe(-1)
+  })
+})
+
+describe('treeKeyAction', () => {
+  const root = buildTree([file('notes/a/x.md'), file('notes/b.md'), dir('vazia')])
+  const rows = visibleRows(root, new Set(['notes', 'notes/a']))
+  // notes, notes/a, notes/a/x.md, notes/b.md, vazia
+  const key = (name: string, extra: Partial<TreeKey> = {}): TreeKey => ({
+    key: name,
+    shiftKey: false,
+    altKey: false,
+    modKey: false,
+    ...extra,
+  })
+
+  it('moves with the arrows, Home and End', () => {
+    expect(treeKeyAction(key('ArrowDown'), rows, 0)).toEqual({ type: 'focus', index: 1 })
+    expect(treeKeyAction(key('ArrowDown'), rows, 4)).toBeNull()
+    expect(treeKeyAction(key('ArrowUp'), rows, 2)).toEqual({ type: 'focus', index: 1 })
+    expect(treeKeyAction(key('ArrowUp'), rows, 0)).toBeNull()
+    expect(treeKeyAction(key('Home'), rows, 3)).toEqual({ type: 'focus', index: 0 })
+    expect(treeKeyAction(key('End'), rows, 0)).toEqual({ type: 'focus', index: 4 })
+    expect(treeKeyAction(key('ArrowDown'), rows, -1)).toEqual({ type: 'focus', index: 0 })
+  })
+
+  it('opens and closes folders with Right and Left, and goes to the parent', () => {
+    expect(treeKeyAction(key('ArrowRight'), rows, 1)).toEqual({ type: 'focus', index: 2 })
+    expect(treeKeyAction(key('ArrowRight'), rows, 4)).toEqual({ type: 'expand', path: 'vazia' })
+    expect(treeKeyAction(key('ArrowRight'), rows, 2)).toBeNull()
+    expect(treeKeyAction(key('ArrowLeft'), rows, 1)).toEqual({ type: 'collapse', path: 'notes/a' })
+    expect(treeKeyAction(key('ArrowLeft'), rows, 2)).toEqual({ type: 'focus', index: 1 })
+    expect(treeKeyAction(key('ArrowLeft'), rows, 4)).toBeNull()
+  })
+
+  it('opens notes with Enter, in a background tab with the modifier, and toggles folders', () => {
+    expect(treeKeyAction(key('Enter'), rows, 3)).toEqual({
+      type: 'open',
+      path: 'notes/b.md',
+      background: false,
+    })
+    expect(treeKeyAction(key('Enter', { modKey: true }), rows, 3)).toMatchObject({
+      background: true,
+    })
+    expect(treeKeyAction(key('Enter'), rows, 0)).toEqual({ type: 'collapse', path: 'notes' })
+    expect(treeKeyAction(key('Enter'), rows, 4)).toEqual({ type: 'expand', path: 'vazia' })
+  })
+
+  it('renames with F2, deletes with Delete or Mod+Backspace, opens the menu', () => {
+    expect(treeKeyAction(key('F2'), rows, 3)).toEqual({ type: 'rename', path: 'notes/b.md' })
+    expect(treeKeyAction(key('Delete'), rows, 3)).toEqual({ type: 'delete', path: 'notes/b.md' })
+    expect(treeKeyAction(key('Backspace'), rows, 3)).toBeNull()
+    expect(treeKeyAction(key('Backspace', { modKey: true }), rows, 3)).toEqual({
+      type: 'delete',
+      path: 'notes/b.md',
+    })
+    expect(treeKeyAction(key('F10', { shiftKey: true }), rows, 3)).toEqual({
+      type: 'menu',
+      path: 'notes/b.md',
+    })
+    expect(treeKeyAction(key('ContextMenu'), rows, 0)).toEqual({ type: 'menu', path: 'notes' })
+  })
+
+  it('expands every closed sibling folder with *', () => {
+    expect(treeKeyAction(key('*'), rows, 0)).toEqual({ type: 'expand-all', paths: ['vazia'] })
+    expect(treeKeyAction(key('*'), rows, 3)).toBeNull()
+  })
+
+  it('leaves letters to type-ahead and modified keys to the app', () => {
+    expect(isTypeAheadKey(key('a'))).toBe(true)
+    expect(isTypeAheadKey(key('A', { shiftKey: true }))).toBe(true)
+    expect(isTypeAheadKey(key('k', { modKey: true }))).toBe(false)
+    expect(isTypeAheadKey(key('ArrowDown'))).toBe(false)
+    expect(treeKeyAction(key('a'), rows, 0)).toBeNull()
+  })
+})

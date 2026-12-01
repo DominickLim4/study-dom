@@ -3,6 +3,7 @@ import { HomeScreen } from '@/features/home'
 import { SettingsScreen } from '@/features/settings'
 import type { VaultPath } from '@/platform/types'
 import { Button, Spinner } from '@/ui'
+import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { navigate, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
@@ -25,6 +26,8 @@ export function RouteView({ route, headingRef, apple }: RouteViewProps) {
       return <HomeScreen headingRef={headingRef} />
     case 'notes':
     case 'note':
+    case 'trash':
+    case 'file':
       return <NotesRoute route={route} headingRef={headingRef} apple={apple} />
     case 'settings':
       return (
@@ -61,11 +64,12 @@ function NotesRoute({
   headingRef,
   apple,
 }: {
-  route: Extract<Route, { name: 'notes' | 'note' }>
+  route: Extract<Route, { name: 'notes' | 'note' | 'trash' | 'file' }>
   headingRef: Ref<HTMLHeadingElement>
   apple: boolean
 }) {
   const { ensure, loaded } = useNotesHost()
+  const { actions } = useFilesHost()
   const announce = useAnnounce()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -139,8 +143,13 @@ function NotesRoute({
       route={
         route.name === 'note'
           ? { kind: 'note', path: route.path }
-          : { kind: 'list', resume: route.resume }
+          : route.name === 'trash'
+            ? { kind: 'trash' }
+            : route.name === 'file'
+              ? { kind: 'file', path: route.path }
+              : { kind: 'list', resume: route.resume }
       }
+      files={actions}
       noteHref={noteHref}
       listHref={routeHref({ name: 'notes', resume: false })}
       navigate={goTo}

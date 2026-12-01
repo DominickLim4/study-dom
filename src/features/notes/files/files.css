@@ -1,0 +1,414 @@
+/*
+ * The file tree in the sidebar, on the frame tint. Rows share the navigation's left edge (10px in
+ * from the 8px inset) and its neutral pill for the note on screen; each level indents 14px, the
+ * width of the chevron, so a child's icon sits under its parent's name. 28px rows on a 30px pitch.
+ */
+.files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.files-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  padding-left: 10px;
+}
+
+.files-heading {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 500;
+}
+
+.files-tools {
+  display: flex;
+  align-items: center;
+}
+
+.files-tools .ui-icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.files-tools .ui-icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.files-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.files-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 2px 0 12px;
+  border-radius: var(--radius-row);
+}
+
+.files-body[data-drop-target] {
+  background: var(--hover);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.files-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.files-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px 0 calc(8px + var(--files-level, 0) * 14px);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+.files-row:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.files-row[data-current] {
+  background: var(--active);
+  color: var(--text);
+}
+
+.files-row[data-kind='dir'] {
+  color: var(--text);
+}
+
+.files-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.files-row[data-drop-target] {
+  background: var(--active);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.files-row[data-dragging] {
+  opacity: 0.45;
+}
+
+.files-row[data-editing] {
+  align-items: flex-start;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.files-row[data-editing] > svg,
+.files-row[data-editing] > .files-chevron-space {
+  margin-top: 6px;
+}
+
+.files-chevron,
+.files-chevron-space {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.files-chevron {
+  color: var(--muted);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.files-chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+.files-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.files-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.files-meta {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.files-issue {
+  display: inline-flex;
+  flex: none;
+  color: var(--warning);
+}
+
+.files-issue svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* A name typed in place, with what the vault will write under it. */
+.files-name-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.files-name-input {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.files-name-input:focus {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+}
+
+.files-name-input[aria-invalid='true'] {
+  border-color: var(--negative);
+  outline-color: var(--negative);
+}
+
+.files-name-hint {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.files-name-hint[data-tone='negative'] {
+  color: var(--negative);
+}
+
+/* States: reading, failed, empty. */
+.files-status {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-row);
+  background: var(--sheet);
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.files-status p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.files-status svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.files-status-detail {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.files-status[data-tone='negative'] {
+  color: var(--text);
+}
+
+.files-status[data-tone='negative'] svg {
+  color: var(--negative);
+}
+
+.files-status .ui-button {
+  align-self: flex-start;
+}
+
+.files-progress {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--active);
+}
+
+.files-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--duration-panel) var(--ease-out);
+}
+
+.files-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 10px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-row);
+  color: var(--muted);
+}
+
+.files-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 10px;
+}
+
+.files-placeholder span {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--active);
+}
+
+.files-placeholder span:nth-child(2) {
+  width: 70%;
+}
+
+.files-placeholder span:nth-child(3) {
+  width: 45%;
+}
+
+.files-drag-hint {
+  margin-top: auto;
+  padding: 8px 10px 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* The phone menu: the same tree with 44px touch rows. */
+.files[data-variant='sheet'] {
+  margin-top: 16px;
+}
+
+.files[data-variant='sheet'] .files-row {
+  min-height: 44px;
+  padding-left: calc(14px + var(--files-level, 0) * 16px);
+  font-size: 16px;
+}
+
+.files[data-variant='sheet'] .files-head {
+  padding-left: 14px;
+}
+
+.files[data-variant='sheet'] .files-tools .ui-icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+/* "Mover para…" */
+.files-move {
+  gap: 12px;
+}
+
+.files-move-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.files-move-input {
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.files-move-input:focus {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+}
+
+.files-move-list {
+  max-height: min(320px, calc(100dvh - 280px));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.files-move-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-row);
+}
+
+.files-move-item[data-selected='true'] {
+  background: var(--highlight);
+}
+
+.files-move-item svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.files-move-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files-move-here {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.files-move-empty {
+  padding: 10px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .files-chevron,
+  .files-progress span {
+    transition: none;
+  }
+}

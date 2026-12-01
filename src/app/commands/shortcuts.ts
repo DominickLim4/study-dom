@@ -78,12 +78,14 @@ function keyLabel(key: string): string {
   return key.charAt(0).toUpperCase() + key.slice(1)
 }
 
-/** '⌘⇧K' on Apple platforms, 'Ctrl+Shift+K' elsewhere. */
+/** '⇧⌘K' on Apple platforms (in Apple's ⌥⇧⌘ order), 'Ctrl+Shift+K' elsewhere. */
 export function formatShortcut(text: string, apple: boolean): string {
   const shortcut = parseShortcut(text)
+  if (apple) {
+    const symbols = (['alt', 'shift', 'mod'] as const).filter((modifier) => shortcut[modifier])
+    return symbols.map((modifier) => appleSymbols[modifier]).join('') + keyLabel(shortcut.key)
+  }
   const order = (['mod', 'shift', 'alt'] as const).filter((modifier) => shortcut[modifier])
-  if (apple)
-    return order.map((modifier) => appleSymbols[modifier]).join('') + keyLabel(shortcut.key)
   return [...order.map((modifier) => otherNames[modifier]), keyLabel(shortcut.key)].join('+')
 }
 

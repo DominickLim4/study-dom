@@ -5,6 +5,13 @@ import './reset.css'
 export { Button, type ButtonProps, type ButtonVariant } from './Button'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
 export {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from './ContextMenu'
+export {
   Dialog,
   DialogClose,
   DialogContent,

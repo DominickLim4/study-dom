@@ -1,0 +1,198 @@
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { createMemoryPlatform } from '@/platform/memory/memory'
+import type { VaultPath } from '@/platform/types'
+import { SessionProvider, createSession, type Session } from '@/session'
+import { TooltipProvider } from '@/ui'
+import {
+  createIndex,
+  createMemoryIndexCache,
+  createVault,
+  whenIdle,
+  type VaultIndexHandle,
+} from '@/vault'
+import { syntheticVault } from '@/vault/testing/synthetic-vault'
+import { createFileActions, type Feedback } from './actions'
+import { FileTree } from './FileTree'
+import { allFolders, buildTree } from './tree-model'
+
+let root: Root | undefined
+let session: Session | undefined
+
+beforeEach(async () => {
+  await page.viewport(1280, 900)
+})
+
+afterEach(() => {
+  root?.unmount()
+  root = undefined
+  session?.dispose()
+  session = undefined
+  document.body.replaceChildren()
+})
+
+async function mount(files: Record<VaultPath, string>, expanded: 'all' | 'none' = 'none') {
+  const platform = createMemoryPlatform()
+  const fs = await platform.restoreVault()
+  if (fs === null) throw new Error('memory platform always has a vault')
+  const vault = await createVault(fs)
+  for (const [path, text] of Object.entries(files)) await fs.write(path, text)
+  const opened: VaultPath[] = []
+  const reports: Feedback[] = []
+  const made: { index: VaultIndexHandle | null } = { index: null }
+  session = createSession(platform, {
+    save: () => undefined,
+    createIndex: (open) => {
+      made.index = createIndex(open.fs, open.info.vaultId, createMemoryIndexCache())
+      return made.index
+    },
+  })
+  await session.open()
+  const index = session.index()
+  if (index === null || made.index === null) throw new Error('no index')
+  await whenIdle(made.index)
+  if (expanded === 'all') {
+    const folders = allFolders(buildTree(await index.tree())).map((node) => node.path)
+    await platform.local.set(`file-tree-expanded:${vault.info.vaultId}`, folders)
+  }
+  const current = session
+  const actions = createFileActions({
+    fs: vault.fs,
+    flushPending: (path) => current.flushPending(path),
+    workspace: () => Promise.resolve(null),
+    report: (feedback) => reports.push(feedback),
+    open: (path) => opened.push(path),
+    isShown: () => false,
+  })
+  const container = document.createElement('div')
+  container.style.height = '800px'
+  container.style.display = 'flex'
+  container.style.flexDirection = 'column'
+  document.body.append(container)
+  root = createRoot(container)
+  const started = performance.now()
+  root.render(
+    <SessionProvider session={current} storage={platform.storage}>
+      <TooltipProvider>
+        <FileTree
+          vaultId={vault.info.vaultId}
+          local={platform.local}
+          actions={actions}
+          current={null}
+          onOpen={(path) => opened.push(path)}
+          apple={false}
+          formatShortcut={(shortcut) => shortcut.replace('Mod', 'Ctrl')}
+        />
+      </TooltipProvider>
+    </SessionProvider>,
+  )
+  return { opened, reports, started, fs: vault.fs }
+}
+
+function rows(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')]
+}
+
+describe('the file tree in a browser', () => {
+  it('moves with the arrows, opens folders and notes, and keeps one tab stop', async () => {
+    const { opened } = await mount({
+      'notes/estruturas/Grafos.md': 'Grafos.\n',
+      'notes/Índice.md': 'Índice.\n',
+      'daily/2026-12-01.md': 'Hoje.\n',
+    })
+    const notes = page.getByRole('treeitem', { name: 'notes', exact: true })
+    await expect.element(notes).toBeVisible()
+    expect(rows().filter((row) => row.tabIndex === 0)).toHaveLength(1)
+
+    ;(notes.element() as HTMLElement).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(notes).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{ArrowRight}')
+    const estruturas = page.getByRole('treeitem', { name: 'estruturas' })
+    await expect.element(estruturas).toHaveFocus()
+    await expect.element(estruturas).toHaveAttribute('aria-level', '2')
+    await userEvent.keyboard('{End}')
+    await expect.element(page.getByRole('treeitem', { name: 'Índice' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(opened).toEqual(['notes/Índice.md'])
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(notes).toHaveFocus()
+    await userEvent.keyboard('{Home}')
+    await expect.element(page.getByRole('treeitem', { name: 'daily' })).toHaveFocus()
+    // Type-ahead, accents ignored.
+    await userEvent.keyboard('i')
+    await expect.element(page.getByRole('treeitem', { name: 'Índice' })).toHaveFocus()
+    expect(rows().filter((row) => row.tabIndex === 0)).toHaveLength(1)
+  })
+
+  it('shows the file name a rename will write, and refuses a name with nothing usable', async () => {
+    const { fs, reports } = await mount({ 'Grafos.md': 'Grafos.\n' })
+    const row = page.getByRole('treeitem', { name: 'Grafos' })
+    await expect.element(row).toBeVisible()
+    ;(row.element() as HTMLElement).focus()
+    await userEvent.keyboard('{F2}')
+    const field = page.getByRole('textbox', { name: 'Novo nome para Grafos' })
+    await expect.element(field).toHaveFocus()
+
+    await userEvent.fill(field, '[[]]')
+    await expect.element(page.getByText(/nenhum caractere que um arquivo possa ter/)).toBeVisible()
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(field).toBeVisible()
+
+    await userEvent.fill(field, 'C# básico')
+    await expect.element(page.getByText('Vai ficar C básico.md')).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('treeitem', { name: 'C básico' })).toHaveFocus()
+    expect(await fs.stat('C básico.md')).not.toBeNull()
+    expect(reports.at(-1)?.message).toBe(
+      '“Grafos” agora se chama “C básico”. Nenhum link precisou mudar.',
+    )
+  })
+
+  it('renders the 2,000-note vault and answers the keyboard (measured)', async () => {
+    const { files } = syntheticVault(2000)
+    const { started } = await mount(files, 'all')
+    await expect.poll(() => rows().length, { timeout: 20_000 }).toBeGreaterThan(2000)
+    const rendered = performance.now() - started
+    const count = rows().length
+
+    const first = rows()[0]
+    first?.focus()
+    const keyTimes: number[] = []
+    // In-page timing: from the key event to the focus on the next row, which React commits in a
+    // microtask after the event (no frame waited for).
+    for (let step = 0; step < 40; step++) {
+      const target = document.activeElement
+      const start = performance.now()
+      target?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      for (let turn = 0; turn < 50 && document.activeElement === target; turn++) {
+        await Promise.resolve()
+      }
+      keyTimes.push(performance.now() - start)
+      expect(document.activeElement).not.toBe(target)
+    }
+    const collapseStart = performance.now()
+    await userEvent.keyboard('{Home}')
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.poll(() => rows().length).toBeLessThan(10)
+    const collapse = performance.now() - collapseStart
+    const expandStart = performance.now()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.poll(() => rows().length).toBeGreaterThan(2000)
+    const expand = performance.now() - expandStart
+    keyTimes.sort((a, b) => a - b)
+    const median = keyTimes[Math.floor(keyTimes.length / 2)] ?? 0
+
+    console.info(
+      `[tree bench] ${navigator.userAgent.includes('Firefox') ? 'firefox' : navigator.userAgent.includes('Chrome') ? 'chromium' : 'webkit'}: ` +
+        `${String(count)} rows rendered in ${rendered.toFixed(0)} ms (from mount, index already ready); ` +
+        `ArrowDown median ${median.toFixed(1)} ms, max ${(keyTimes.at(-1) ?? 0).toFixed(1)} ms; ` +
+        `collapse all ${collapse.toFixed(0)} ms; expand all ${expand.toFixed(0)} ms`,
+    )
+    // Loose limits: they catch a regression by an order of magnitude, not a slow machine.
+    expect(rendered).toBeLessThan(5000)
+    expect(median).toBeLessThan(250)
+  }, 60_000)
+})

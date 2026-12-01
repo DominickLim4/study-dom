@@ -4,9 +4,10 @@ import { Dialog, DialogContent, DialogTrigger, IconButton } from '@/ui'
 import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
 import { NavList } from './NavList'
+import { SidebarFiles } from './SidebarFiles'
 
 /** On a phone the sidebar folds into this full-screen sheet behind the menu button. */
-export function PhoneMenu({ route }: { route: Route }) {
+export function PhoneMenu({ route, apple }: { route: Route; apple: boolean }) {
   const [open, setOpen] = useState(false)
   const navigated = useRef(false)
   return (
@@ -42,6 +43,15 @@ export function PhoneMenu({ route }: { route: Route }) {
             }}
           />
         </nav>
+        <SidebarFiles
+          route={route}
+          apple={apple}
+          variant="sheet"
+          onNavigate={() => {
+            navigated.current = true
+            setOpen(false)
+          }}
+        />
       </DialogContent>
     </Dialog>
   )

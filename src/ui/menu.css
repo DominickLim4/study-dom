@@ -58,3 +58,14 @@
     transform: scale(0.97);
   }
 }
+
+/* No keyboard hints on a phone: the menu stays narrow enough for the screen. */
+@media (max-width: 640px) {
+  .ui-menu-item .ui-kbd {
+    display: none;
+  }
+
+  .ui-menu-item {
+    height: 44px;
+  }
+}

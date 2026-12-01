@@ -15,14 +15,18 @@ import { registerCommands } from '@/app/commands/registry'
 import { formatShortcut } from '@/app/commands/shortcuts'
 import { useGlobalShortcuts } from '@/app/commands/useShortcuts'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
+import { useFileCommands, usePaletteNotes } from '@/app/files-host'
 import { useNotesCommands } from '@/app/notes-host'
 import { navigate, routeHref, useRoute } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { strings } from '@/app/strings'
 import { useThemeController } from '@/app/theme/ThemeContext'
 import { AnnouncementLine, useAnnounce } from './Announcer'
+import { MoveDialogHost } from '@/features/notes/files'
+import { useFilesHost } from '@/app/files-host'
 import { NavList, routeLabel } from './NavList'
 import { PhoneMenu } from './PhoneMenu'
+import { SidebarFiles } from './SidebarFiles'
 import type { SidebarState } from './sidebar-state'
 import './shell.css'
 
@@ -181,6 +185,12 @@ export function Shell({ sidebar, apple }: ShellProps) {
   )
   useGlobalShortcuts(apple)
   useNotesCommands()
+  const showSidebar = useCallback(() => {
+    void sidebar.setCollapsed(false)
+  }, [sidebar])
+  useFileCommands({ showSidebar })
+  const paletteNotes = usePaletteNotes()
+  const { actions } = useFilesHost()
 
   const sidebarLabel = collapsed ? strings.shell.expandSidebar : strings.shell.collapseSidebar
   const paletteShortcut = formatShortcut('Mod+K', apple)
@@ -192,7 +202,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           <span className="app-brand-name">{strings.appName}</span>
         </div>
         <nav aria-label={strings.nav.label} className="app-nav">
-          <NavList current={route} />
+          <NavList current={route} between={<SidebarFiles route={route} apple={apple} />} />
         </nav>
       </aside>
 
@@ -209,7 +219,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
             onClick={toggle}
           />
           <span className="app-phone-only">
-            <PhoneMenu route={route} />
+            <PhoneMenu route={route} apple={apple} />
           </span>
           {collapsed ? (
             <span className="app-brand-name app-desktop-only">{strings.appName}</span>
@@ -267,7 +277,9 @@ export function Shell({ sidebar, apple }: ShellProps) {
         onOpenChange={setPaletteOpen}
         apple={apple}
         openerRef={paletteOpener}
+        notes={paletteNotes}
       />
+      <MoveDialogHost actions={actions} />
     </div>
   )
 }

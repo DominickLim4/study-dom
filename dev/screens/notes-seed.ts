@@ -139,3 +139,22 @@ export async function leaveDraft(
   })
   await page.close()
 }
+
+/** More of a study vault for the file tree: nested folders, an empty one, files that are not notes. */
+export async function seedTree(fs: VaultFS): Promise<void> {
+  const extra: Record<VaultPath, string> = {
+    'notes/estruturas/árvores/Árvore AVL.md': `${frontmatter('01JF0000000000000000000011')}Rotações mantêm a altura em \`O(log n)\`. Ver [[Heaps]].\n`,
+    'notes/estruturas/árvores/Árvore rubro-negra.md': `${frontmatter('01JF0000000000000000000012')}Cores e rotações. Comparar com [[Árvore AVL]].\n`,
+    'notes/estruturas/árvores/B-tree 2.md': `${frontmatter('01JF0000000000000000000013')}Nós com muitas chaves.\n`,
+    'notes/estruturas/árvores/B-tree 10.md': `${frontmatter('01JF0000000000000000000014')}Variações para disco.\n`,
+    'notes/algoritmos/Ordenação por intercalação.md': `${frontmatter('01JF0000000000000000000015')}Dividir, ordenar e intercalar. Ver [[Grafos]] para outro exemplo de recursão.\n`,
+    'notes/algoritmos/Programação dinâmica.md': '---\ntags: [dp\n---\nSubproblemas sobrepostos.\n',
+    'notes/Rascunho antigo.md': `${frontmatter('01JF0000000000000000000016')}Ideias soltas.\n`,
+    'notes/arquivo morto/Plano de 2025.md': `${frontmatter('01JF0000000000000000000017')}Metas antigas.\n`,
+    'notes/leituras/.keep': '',
+    'notes/Notas de aula.md': `${frontmatter('01JF0000000000000000000018')}Resumo da aula sobre árvores.\n`,
+    'notes/algoritmos/Divisão e conquista.md': `${frontmatter('01JF0000000000000000000019')}Cada nota desta pasta liga a um problema resolvido.\n`,
+  }
+  for (const [path, text] of Object.entries(extra)) await fs.write(path, text)
+  await fs.write('attachments/lista de exercícios.pdf', new Uint8Array(48_213).fill(37))
+}

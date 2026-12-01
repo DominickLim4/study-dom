@@ -12,10 +12,16 @@ export type Route =
   /** The notes area: `resume` shows the note last open, if any; otherwise the recent notes. */
   | { name: 'notes'; resume: boolean }
   | { name: 'note'; path: VaultPath }
+  /** The notes area's Trash: what was deleted, to restore or to empty. */
+  | { name: 'trash' }
+  /** A file of the vault that is not a note (an image, a PDF), shown in the notes area. */
+  | { name: 'file'; path: VaultPath }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
 const RECENT_QUERY = '?recentes'
+const TRASH_QUERY = '?lixeira'
+const FILES_PATH = '/arquivos'
 
 function isSection(value: string): value is SettingsSection {
   return (SETTINGS_SECTIONS as readonly string[]).includes(value)
@@ -29,22 +35,38 @@ function decode(text: string): string | null {
   }
 }
 
-/** A note's path from its encoded segments; null unless it is a valid vault path to a note. */
-function notePath(encoded: string): VaultPath | null {
+/** A vault path from its encoded segments; null unless it is a valid path to a file. */
+function filePath(encoded: string): VaultPath | null {
   const segments = encoded.split('/').map(decode)
   if (segments.some((segment) => segment === null)) return null
   try {
     const path = normalizePath(segments.join('/'))
-    return /\.md$/i.test(path) ? path : null
+    return path === '' ? null : path
   } catch {
     return null
   }
+}
+
+/** A note's path from its encoded segments; null unless it is a valid vault path to a note. */
+function notePath(encoded: string): VaultPath | null {
+  const path = filePath(encoded)
+  return path !== null && /\.md$/i.test(path) ? path : null
+}
+
+function encodePath(path: VaultPath): string {
+  return path.split('/').map(encodeURIComponent).join('/')
 }
 
 /** Unknown paths fall back to Início; '/configuracoes' alone opens its first section. */
 export function parseHash(hash: string): Route {
   const raw = hash.replace(/^#/, '')
   if (raw === NOTES_PATH + RECENT_QUERY) return { name: 'notes', resume: false }
+  if (raw === NOTES_PATH + TRASH_QUERY) return { name: 'trash' }
+  if (raw.startsWith(`${FILES_PATH}/`)) {
+    const path = filePath(raw.slice(FILES_PATH.length + 1))
+    if (path === null) return { name: 'notes', resume: true }
+    return /\.md$/i.test(path) ? { name: 'note', path } : { name: 'file', path }
+  }
   if (raw === NOTES_PATH || raw === `${NOTES_PATH}/`) return { name: 'notes', resume: true }
   if (raw.startsWith(`${NOTES_PATH}/`)) {
     const path = notePath(raw.slice(NOTES_PATH.length + 1))
@@ -68,7 +90,11 @@ export function routeHref(route: Route): string {
     case 'notes':
       return route.resume ? `#${NOTES_PATH}` : `#${NOTES_PATH}${RECENT_QUERY}`
     case 'note':
-      return `#${NOTES_PATH}/${route.path.split('/').map(encodeURIComponent).join('/')}`
+      return `#${NOTES_PATH}/${encodePath(route.path)}`
+    case 'trash':
+      return `#${NOTES_PATH}${TRASH_QUERY}`
+    case 'file':
+      return `#${FILES_PATH}/${encodePath(route.path)}`
   }
 }
 

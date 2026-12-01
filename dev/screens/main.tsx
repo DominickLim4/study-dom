@@ -2,14 +2,16 @@
 // data. Not part of the app build. ?state=
 //   first-run | home (default) | corrupt | newer
 //   notes-empty | notes | note | conflict | missing | save-error
+//   tree | trash | trash-empty | file-image | file-other | large | indexing | index-error
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
 import { createMemoryPlatform, createMemoryRecoveryDevice } from '@/platform/memory/memory'
 import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
-import { createIndex, createMemoryIndexCache, createVault } from '@/vault'
-import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes } from './notes-seed'
+import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@/vault'
+import { syntheticVault } from '@/vault/testing/synthetic-vault'
+import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from './notes-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -34,11 +36,52 @@ function failingWritesTo(base: VaultFS, path: string): VaultFS {
   }
 }
 
+/** What the index sees: reads that hang after the first `fast` notes (a scan in progress). */
+function slowReads(base: VaultFS, fast: number): VaultFS {
+  let reads = 0
+  return {
+    ...base,
+    list: (...args) => base.list(...args),
+    stat: (...args) => base.stat(...args),
+    readBytes: (...args) => base.readBytes(...args),
+    write: (...args) => base.write(...args),
+    rename: (...args) => base.rename(...args),
+    remove: (...args) => base.remove(...args),
+    watch: (...args) => base.watch(...args),
+    readText: (path) => (reads++ < fast ? base.readText(path) : new Promise(() => undefined)),
+  }
+}
+
+/** What the index sees: storage that refuses to list (a broken disk). */
+function brokenListing(base: VaultFS): VaultFS {
+  return {
+    ...base,
+    list: () => Promise.reject(new VaultFsError('unavailable', '')),
+    stat: (...args) => base.stat(...args),
+    readText: (...args) => base.readText(...args),
+    readBytes: (...args) => base.readBytes(...args),
+    write: (...args) => base.write(...args),
+    rename: (...args) => base.rename(...args),
+    remove: (...args) => base.remove(...args),
+    watch: (...args) => base.watch(...args),
+  }
+}
+
 let platform: Platform = memory
+let indexFs: (fs: VaultFS) => VaultFS = (base) => base
+const encode = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 const routes: Record<string, string> = {
   'notes-empty': '#/notes',
   notes: '#/notes?recentes',
-  note: `#/notes/${LONG_NOTE.split('/').map(encodeURIComponent).join('/')}`,
+  note: `#/notes/${encode(LONG_NOTE)}`,
+  tree: `#/notes/${encode(GRAPHS)}`,
+  trash: '#/notes?lixeira',
+  'trash-empty': '#/notes?lixeira',
+  'file-image': '#/arquivos/attachments/bfs-camadas.png',
+  'file-other': '#/arquivos/attachments/lista%20de%20exerc%C3%ADcios.pdf',
+  large: '#/notes?recentes',
+  indexing: '#/notes?recentes',
+  'index-error': '#/notes?recentes',
 }
 
 if (state !== 'first-run') {
@@ -51,7 +94,36 @@ if (state !== 'first-run') {
       JSON.stringify({ schemaVersion: 2, vaultId: 'x', createdAt: 'y' }),
     )
   }
-  if (['notes', 'note', 'conflict', 'missing', 'save-error'].includes(state)) await seedNotes(fs)
+  if (
+    [
+      'notes',
+      'note',
+      'conflict',
+      'missing',
+      'save-error',
+      'tree',
+      'trash',
+      'file-image',
+      'file-other',
+      'index-error',
+    ].includes(state)
+  ) {
+    await seedNotes(fs)
+  }
+  if (['tree', 'trash', 'file-image', 'file-other', 'index-error'].includes(state)) {
+    await seedTree(fs)
+  }
+  if (state === 'trash') {
+    await moveToTrash(fs, 'notes/Rascunho antigo.md', new Date(Date.now() - 3 * 3_600_000))
+    await moveToTrash(fs, 'notes/arquivo morto', new Date(Date.now() - 26 * 3_600_000))
+    await moveToTrash(fs, 'attachments/lista de exercícios.pdf', new Date(Date.now() - 120_000))
+  }
+  if (state === 'large' || state === 'indexing') {
+    const { files } = syntheticVault(2000)
+    for (const [path, text] of Object.entries(files)) await fs.write(path, text)
+  }
+  if (state === 'indexing') indexFs = (base) => slowReads(base, 680)
+  if (state === 'index-error') indexFs = brokenListing
   if (state === 'conflict') {
     await leaveDraft(
       device,
@@ -92,7 +164,8 @@ if (route !== undefined)
 const container = document.getElementById('root')
 if (container === null) throw new Error('Missing #root')
 const props = await bootstrap(platform, {
-  createIndex: (vault) => createIndex(vault.fs, vault.info.vaultId, createMemoryIndexCache()),
+  createIndex: (vault) =>
+    createIndex(indexFs(vault.fs), vault.info.vaultId, createMemoryIndexCache()),
 })
 createRoot(container).render(
   <StrictMode>

@@ -406,3 +406,100 @@ describe('recovering edits a closed page left unsaved (G5)', () => {
     expect((await setupResult.fs.readText('notes/a.md')).text).toBe('A\n')
   })
 })
+
+describe('this page renaming, moving and deleting', () => {
+  it('adds a tab without showing it, after the active one', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('notes/a.md', 'A\n')
+    workspace.show('notes/a.md')
+
+    workspace.addTab('notes/b.md')
+    workspace.addTab('notes/b.md')
+
+    expect(workspace.getSnapshot().tabs).toEqual(['notes/a.md', 'notes/b.md'])
+    expect(workspace.getSnapshot().active).toBe('notes/a.md')
+  })
+
+  it('does not check notes under a held path, and checks them again once released', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('notes/x/a.md', 'A\n')
+    workspace.show('notes/x/a.md')
+    const buffer = await bufferOf(workspace, 'notes/x/a.md')
+
+    const release = workspace.hold('notes/x')
+    await fs.write('notes/x/a.md', 'A mudada em outro lugar\n')
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(buffer.getState().note.body).toBe('A\n')
+
+    release()
+    release()
+    await fs.write('notes/x/a.md', 'A mudada de novo\n')
+    await vi.waitFor(() => {
+      expect(buffer.getState().note.body).toBe('A mudada de novo\n')
+    })
+  })
+
+  it('follows a folder that moved: open notes keep their buffer, unloaded tabs are renamed', async () => {
+    const { fs, workspace, notices } = await setup()
+    await fs.write('notes/x/a.md', 'A\n')
+    await fs.write('notes/x/b.md', 'B\n')
+    workspace.show('notes/x/a.md')
+    const buffer = await bufferOf(workspace, 'notes/x/a.md')
+    workspace.addTab('notes/x/b.md')
+
+    const release = workspace.hold('notes/x')
+    await fs.rename('notes/x', 'arquivo/x')
+    await workspace.relocate('notes/x', 'arquivo/x')
+    release()
+
+    expect(workspace.getSnapshot().tabs).toEqual(['arquivo/x/a.md', 'arquivo/x/b.md'])
+    expect(workspace.getSnapshot().active).toBe('arquivo/x/a.md')
+    expect(buffer.path).toBe('arquivo/x/a.md')
+    expect(notices).toContainEqual({ kind: 'moved', from: 'notes/x', to: 'arquivo/x' })
+  })
+
+  it('lets the disk decide when a note is not where the move says', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('notes/a.md', 'A\n')
+    workspace.show('notes/a.md')
+    const buffer = await bufferOf(workspace, 'notes/a.md')
+    await fs.remove('notes/a.md')
+
+    await workspace.relocate('notes/a.md', 'notes/b.md')
+
+    await vi.waitFor(() => {
+      expect(buffer.getView().status.kind).toBe('missing')
+    })
+  })
+
+  it('closes the tabs under a deleted folder, shows a neighbour, and reopens them on undo', async () => {
+    const { fs, workspace, notices } = await setup()
+    for (const name of ['a', 'x/b', 'x/c', 'd']) await fs.write(`notes/${name}.md`, `${name}\n`)
+    workspace.show('notes/a.md')
+    workspace.show('notes/x/b.md')
+    workspace.show('notes/x/c.md')
+    workspace.show('notes/d.md')
+    workspace.show('notes/x/c.md')
+
+    const result = workspace.closeWithin('notes/x')
+
+    expect(result).toEqual({ closed: ['notes/x/b.md', 'notes/x/c.md'], active: 'notes/x/c.md' })
+    expect(workspace.getSnapshot().tabs).toEqual(['notes/a.md', 'notes/d.md'])
+    expect(workspace.getSnapshot().active).toBe('notes/d.md')
+    expect(notices).toContainEqual({
+      kind: 'closed',
+      paths: ['notes/x/b.md', 'notes/x/c.md'],
+      next: 'notes/d.md',
+    })
+    expect(workspace.closeWithin('notes/nada')).toEqual({ closed: [], active: null })
+
+    workspace.reopen(['notes/x/b.md', 'notes/x/c.md'])
+    workspace.reopen(['notes/x/b.md'])
+    expect(workspace.getSnapshot().tabs).toEqual([
+      'notes/a.md',
+      'notes/d.md',
+      'notes/x/b.md',
+      'notes/x/c.md',
+    ])
+  })
+})

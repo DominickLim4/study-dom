@@ -48,6 +48,18 @@ describe('hash routes', () => {
     expect(parseHash('#/notes/a:b.md')).toEqual({ name: 'notes', resume: true })
   })
 
+  it('reads the trash and files that are not notes', () => {
+    expect(parseHash('#/notes?lixeira')).toEqual({ name: 'trash' })
+    expect(parseHash('#/arquivos/attachments/foto%201.png')).toEqual({
+      name: 'file',
+      path: 'attachments/foto 1.png',
+    })
+    // A note reached through the files path is still a note.
+    expect(parseHash('#/arquivos/notes/a.md')).toEqual({ name: 'note', path: 'notes/a.md' })
+    expect(parseHash('#/arquivos/..%2Fx.png')).toEqual({ name: 'notes', resume: true })
+    expect(parseHash('#/arquivos/')).toEqual({ name: 'notes', resume: true })
+  })
+
   it('writes the links it reads', () => {
     const routes: Route[] = [
       { name: 'home' },
@@ -60,6 +72,9 @@ describe('hash routes', () => {
       { name: 'note', path: 'notes/estudos/Árvore AVL (conflito 2026-12-01 2210).md' },
       { name: 'note', path: "notes/C++ & Rust: 100% {útil}'s ~ 'x'.md".replace(':', ' ') },
       { name: 'note', path: 'Sem pasta.md' },
+      { name: 'trash' },
+      { name: 'file', path: 'attachments/diagrama de camadas.png' },
+      { name: 'file', path: 'anexos/Árvore.PDF' },
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')

@@ -1,5 +1,5 @@
 import { House, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { routeHref, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
 
@@ -28,36 +28,43 @@ export interface NavListProps {
   current: Route
   /** Called after a destination is chosen (the phone menu closes itself). */
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void
+  /** Shown between the destinations and the utilities at the bottom (the file tree). */
+  between?: ReactNode
 }
 
 /** Início and Notas at the top, Configurações with the utilities at the bottom. */
-export function NavList({ current, onNavigate }: NavListProps) {
+export function NavList({ current, onNavigate, between }: NavListProps) {
+  const list = (group: readonly (typeof destinations)[number][]) => (
+    <ul className="app-nav-list">
+      {group.map(({ name, label, icon: Icon, route }) => (
+        <li key={name}>
+          <a
+            href={routeHref(route)}
+            className="app-nav-item"
+            aria-current={areaOf(current) === name ? 'page' : undefined}
+            onClick={onNavigate}
+          >
+            <Icon aria-hidden="true" />
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
   return (
     <div className="app-nav-groups">
-      {[destinations.slice(0, 2), destinations.slice(2)].map((group, index) => (
-        <ul key={index} className="app-nav-list">
-          {group.map(({ name, label, icon: Icon, route }) => (
-            <li key={name}>
-              <a
-                href={routeHref(route)}
-                className="app-nav-item"
-                aria-current={areaOf(current) === name ? 'page' : undefined}
-                onClick={onNavigate}
-              >
-                <Icon aria-hidden="true" />
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ))}
+      {list(destinations.slice(0, 2))}
+      {between}
+      {list(destinations.slice(2))}
     </div>
   )
 }
 
 /** The sidebar destination a route belongs to. */
 function areaOf(route: Route): Route['name'] {
-  return route.name === 'note' ? 'notes' : route.name
+  return route.name === 'note' || route.name === 'trash' || route.name === 'file'
+    ? 'notes'
+    : route.name
 }
 
 export function routeLabel(route: Route): string {

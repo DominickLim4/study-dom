@@ -1,7 +1,7 @@
-import { FilePlus2, FileText } from 'lucide-react'
+import { CalendarDays, FilePlus2, FileText } from 'lucide-react'
 import { useCallback, useState, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { useIndexData } from '@/session'
+import { useIndexData, useVaultIndex } from '@/session'
 import { Button, EmptyState, Notice } from '@/ui'
 import type { IndexStatus, NoteMeta, VaultIndex } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
@@ -42,21 +42,78 @@ export interface RecentNotesProps {
   noteHref: (path: VaultPath) => string
   creating: boolean
   onCreate: () => void
+  onDaily: () => void
 }
 
 /** The notes area with no note open: the notes changed last, and the way to start a new one. */
-export function RecentNotes({ headingRef, noteHref, creating, onCreate }: RecentNotesProps) {
+export function RecentNotes({
+  headingRef,
+  noteHref,
+  creating,
+  onCreate,
+  onDaily,
+}: RecentNotesProps) {
   const read = useCallback(async (index: VaultIndex): Promise<Listing> => {
     const [status, notes] = await Promise.all([index.status(), index.notes()])
     return { status, notes }
   }, [])
   const listing = useIndexData(read)
+  const index = useVaultIndex()
+  const [rebuilding, setRebuilding] = useState(false)
+  const howto = (
+    <section className="notes-howto" aria-labelledby="notes-howto-title">
+      <h2 id="notes-howto-title">{text.howto.title}</h2>
+      <dl>
+        {text.howto.items.map((item) => (
+          <div key={item.key}>
+            <dt>
+              <kbd>{item.key}</kbd>
+            </dt>
+            <dd>{item.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
   // The clock for "há 5 minutos", read once per visit to the list.
   const [now] = useState(() => Date.now())
 
   let content: ReactNode
-  if (listing.status === 'error') {
-    content = <Notice tone="negative">{text.failed}</Notice>
+  const failed =
+    listing.status === 'error' ||
+    (listing.status === 'ready' &&
+      listing.value.status.phase === 'error' &&
+      listing.value.notes.length === 0)
+  if (failed) {
+    content = (
+      <>
+        <Notice
+          tone="negative"
+          action={
+            <Button
+              size="sm"
+              busy={rebuilding}
+              disabled={index === null}
+              onClick={() => {
+                if (index === null) return
+                setRebuilding(true)
+                index
+                  .rebuild()
+                  .catch(() => undefined)
+                  .finally(() => {
+                    setRebuilding(false)
+                  })
+              }}
+            >
+              {text.rebuild}
+            </Button>
+          }
+        >
+          {text.failed}
+        </Notice>
+        {howto}
+      </>
+    )
   } else if (
     listing.status === 'loading' ||
     (listing.value.status.phase !== 'ready' && listing.value.notes.length === 0)
@@ -81,19 +138,7 @@ export function RecentNotes({ headingRef, noteHref, creating, onCreate }: Recent
     content = (
       <>
         <EmptyState>{text.empty}</EmptyState>
-        <section className="notes-howto" aria-labelledby="notes-howto-title">
-          <h2 id="notes-howto-title">{text.howto.title}</h2>
-          <dl>
-            {text.howto.items.map((item) => (
-              <div key={item.key}>
-                <dt>
-                  <kbd>{item.key}</kbd>
-                </dt>
-                <dd>{item.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        {howto}
       </>
     )
   } else {
@@ -136,14 +181,19 @@ export function RecentNotes({ headingRef, noteHref, creating, onCreate }: Recent
               : `${text.count(total)} no vault. ${text.lead}`}
           </p>
         </div>
-        <Button
-          variant="primary"
-          icon={<FilePlus2 aria-hidden="true" />}
-          busy={creating}
-          onClick={onCreate}
-        >
-          {notesStrings.newNote}
-        </Button>
+        <div className="notes-recent-actions">
+          <Button icon={<CalendarDays aria-hidden="true" />} onClick={onDaily}>
+            {notesStrings.dailyNote}
+          </Button>
+          <Button
+            variant="primary"
+            icon={<FilePlus2 aria-hidden="true" />}
+            busy={creating}
+            onClick={onCreate}
+          >
+            {notesStrings.newNote}
+          </Button>
+        </div>
       </header>
       <h2 className="notes-recent-subtitle">{text.title}</h2>
       {content}

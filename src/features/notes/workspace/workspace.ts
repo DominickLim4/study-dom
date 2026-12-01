@@ -54,6 +54,10 @@ export type WorkspaceNotice =
   | { kind: 'closed-gone'; path: VaultPath }
   /** A note open in a tab was renamed or moved elsewhere; the tab followed it. */
   | { kind: 'followed'; from: VaultPath; to: VaultPath }
+  /** This page renamed or moved `from` (a note or a folder); the tabs under it followed. */
+  | { kind: 'moved'; from: VaultPath; to: VaultPath }
+  /** This page deleted something; these tabs closed and `next` is shown instead. */
+  | { kind: 'closed'; paths: VaultPath[]; next: VaultPath | null }
 
 export interface NotesWorkspaceOptions {
   vaultId: string
@@ -107,6 +111,8 @@ export class NotesWorkspace {
   private readonly stopWatching: () => void
   private readonly stopPage: () => void
   private disposed = false
+  /** Paths this page is renaming, moving or deleting: their change notices are not checked. */
+  private readonly held: VaultPath[] = []
 
   constructor(private readonly options: NotesWorkspaceOptions) {
     this.drafts = options.recovery === null ? null : createDraftStore(options.recovery)
@@ -279,6 +285,118 @@ export class NotesWorkspace {
     this.tabs.splice(from, 1)
     this.tabs.splice(target, 0, path)
     this.changed()
+  }
+
+  /** Adds a tab for `path` after the active one without showing it. */
+  addTab(path: VaultPath): void {
+    if (this.tabs.includes(path)) return
+    const at = this.active === null ? -1 : this.tabs.indexOf(this.active)
+    this.tabs.splice(at === -1 ? this.tabs.length : at + 1, 0, path)
+    this.changed()
+  }
+
+  // ---- this page renaming, moving and deleting files -----------------------------------------
+
+  /** The open tabs at `path` or under it (a folder), in tab order. */
+  tabsWithin(path: VaultPath): VaultPath[] {
+    return this.tabs.filter((tab) => isWithin(tab, path))
+  }
+
+  /**
+   * While held, changes reported under `path` do not make its open notes look at the disk: this
+   * page is moving them and makes the tabs follow itself (see relocate and closeWithin), instead
+   * of letting a note that vanished from its old path look deleted.
+   */
+  hold(path: VaultPath): () => void {
+    this.held.push(path)
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      const at = this.held.indexOf(path)
+      if (at !== -1) this.held.splice(at, 1)
+    }
+  }
+
+  /**
+   * `from` (a note or a folder) is now at `to`: every open note under it follows, keeping its
+   * buffer, and tabs not loaded yet are renamed. Call it after the rename, while holding `from`.
+   */
+  async relocate(from: VaultPath, to: VaultPath): Promise<void> {
+    const fromKey = pathKey(from)
+    const moved = (path: VaultPath) =>
+      pathKey(path) === fromKey ? to : `${to}${path.slice(from.length)}`
+    for (const [path, open] of [...this.open]) {
+      if (!isWithin(path, from)) continue
+      try {
+        const note = await readNote(this.options.fs, moved(path))
+        // The buffer's subscription renames the tab and its pending-write registration.
+        await open.buffer.retarget(note)
+      } catch {
+        // Not where it should be: the disk decides (missing, then the usual follow).
+        void open.buffer.checkDisk()
+      }
+      if (this.isDisposed()) return
+    }
+    let changed = false
+    for (const tab of [...this.tabs]) {
+      if (!isWithin(tab, from) || this.open.has(tab)) continue
+      const next = moved(tab)
+      this.tabs = this.tabs.map((other) => (other === tab ? next : other))
+      this.entries.delete(tab)
+      if (this.active === tab) {
+        this.active = next
+        void this.ensure(next)
+      }
+      changed = true
+    }
+    if (changed) this.changed()
+    this.notice({ kind: 'moved', from, to })
+  }
+
+  /**
+   * Closes every tab at `path` or under it without saving (the caller saved them before deleting
+   * the file). Returns the closed tabs, in order, and which of them was shown.
+   */
+  closeWithin(path: VaultPath): { closed: VaultPath[]; active: VaultPath | null } {
+    const closed = this.tabsWithin(path)
+    if (closed.length === 0) return { closed, active: null }
+    const wasActive = this.active !== null && closed.includes(this.active) ? this.active : null
+    const at = wasActive === null ? -1 : this.tabs.indexOf(wasActive)
+    for (const tab of closed) {
+      const open = this.open.get(tab)
+      if (open !== undefined) {
+        open.stop()
+        open.buffer.dispose()
+        this.open.delete(tab)
+      }
+      this.entries.delete(tab)
+    }
+    const remaining = this.tabs.filter((tab) => !closed.includes(tab))
+    if (wasActive !== null) {
+      const after = this.tabs.slice(at + 1).find((tab) => !closed.includes(tab))
+      const before = this.tabs
+        .slice(0, at)
+        .reverse()
+        .find((tab) => !closed.includes(tab))
+      this.active = after ?? before ?? null
+      if (this.active !== null) void this.ensure(this.active)
+    }
+    this.tabs = remaining
+    this.changed()
+    this.notice({ kind: 'closed', paths: closed, next: this.active })
+    return { closed, active: wasActive }
+  }
+
+  /** Puts back tabs closed by closeWithin (after an undo), at the end, without showing them. */
+  reopen(paths: readonly VaultPath[]): void {
+    let changed = false
+    for (const path of paths) {
+      if (this.tabs.includes(path)) continue
+      this.tabs.push(path)
+      changed = true
+    }
+    if (changed) this.changed()
   }
 
   /** The tab `delta` places from the active one, wrapping around; null without tabs. */
@@ -457,6 +575,7 @@ export class NotesWorkspace {
   private onVaultChange(paths: VaultPath[]): void {
     for (const [path, open] of this.open) {
       if (!paths.some((changed) => isWithin(path, changed))) continue
+      if (this.held.some((held) => isWithin(path, held))) continue
       void open.buffer.checkDisk()
     }
   }

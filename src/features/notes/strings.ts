@@ -1,7 +1,193 @@
+const plural = (count: number, one: string, many: string) =>
+  count === 1 ? `1 ${one}` : `${count.toLocaleString('pt-BR')} ${many}`
+
 export const notesStrings = {
   title: 'Notas',
   newNote: 'Nova nota',
+  dailyNote: 'Nota de hoje',
   createFailed: 'Não foi possível criar a nota.',
+
+  files: {
+    heading: 'Arquivos',
+    treeLabel: 'Arquivos do vault',
+    createNote: 'Criar nota',
+    createFolder: 'Criar pasta',
+    collapseAll: 'Recolher pastas',
+    dailyNote: 'Nota de hoje',
+    root: 'Raiz do vault',
+    emptyVault: 'O vault ainda não tem notas.',
+    emptyVaultAction: 'Criar a primeira',
+    emptyFolder: 'Pasta vazia',
+    scanning: (done: number, total: number) =>
+      total === 0
+        ? 'Lendo o vault…'
+        : `Lendo o vault: ${done.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} notas`,
+    indexFailed: 'O índice do vault falhou.',
+    indexFailedDetail: (detail: string) => `Detalhe: ${detail}`,
+    rebuild: 'Reconstruir',
+    issue: {
+      unreadable: 'Não foi possível ler esta nota; ela fica fora da busca e dos backlinks.',
+      'too-large':
+        'Nota grande demais para o índice: aparece pelo título, mas o texto não entra na busca.',
+      frontmatter:
+        'O cabeçalho (frontmatter) desta nota não é YAML válido; o texto foi indexado mesmo assim.',
+    },
+    kind: {
+      dir: 'pasta',
+      note: 'nota',
+      file: 'arquivo',
+    },
+    newNoteName: 'Nome da nova nota',
+    newFolderName: 'Nome da nova pasta',
+    renameLabel: (name: string) => `Novo nome para ${name}`,
+    savesAs: (fileName: string) => `Vai ficar ${fileName}`,
+    nameEmpty: 'Escreva um nome.',
+    nameUnusable:
+      'Esse nome não tem nenhum caractere que um arquivo possa ter. Use letras ou números.',
+    menu: {
+      label: (name: string) => `Ações de ${name}`,
+      open: 'Abrir',
+      openBackground: 'Abrir em nova aba',
+      newNote: 'Nova nota aqui',
+      newFolder: 'Nova pasta aqui',
+      rename: 'Renomear',
+      move: 'Mover para…',
+      delete: 'Mover para a lixeira',
+    },
+    move: {
+      title: (name: string) => `Mover ${name}`,
+      description: 'Escolha a pasta de destino. Os links para o que for movido continuam valendo.',
+      filter: 'Buscar pasta…',
+      empty: 'Nenhuma pasta com esse nome.',
+      here: 'pasta atual',
+    },
+    drag: {
+      hint: 'Solte numa pasta para mover',
+    },
+    status: {
+      renamed: (from: string, to: string) => `${from} agora se chama ${to}.`,
+      moved: (name: string, folder: string) => `${name} foi para ${folder}.`,
+      links: (links: number, notes: number) =>
+        links === 0
+          ? 'Nenhum link precisou mudar.'
+          : `${plural(links, 'link atualizado', 'links atualizados')} em ${plural(notes, 'nota', 'notas')}.`,
+      skipped: (count: number) =>
+        count === 1
+          ? '1 nota não foi atualizada; veja os detalhes.'
+          : `${count.toLocaleString('pt-BR')} notas não foram atualizadas; veja os detalhes.`,
+      skippedTitle: 'Notas com links não atualizados',
+      skippedReason: {
+        changed: 'mudou durante a renomeação; os links nela ainda apontam para o nome antigo',
+        unreadable: 'não pôde ser lida',
+        unlinkable: 'tem um link que não pôde ser reescrito sem ficar ambíguo',
+        failed: 'o armazenamento recusou a gravação',
+      },
+      sameName: 'O nome continua o mesmo.',
+      sameFolder: (name: string) => `${name} já está nessa pasta.`,
+      trashed: (name: string) => `${name} foi para a lixeira.`,
+      restored: (name: string) => `${name} voltou da lixeira.`,
+      restoredAs: (name: string, path: string) =>
+        `${name} voltou da lixeira como ${path}, porque o lugar original estava ocupado.`,
+      created: (name: string) => `${name} criada.`,
+      folderCreated: (name: string) => `Pasta ${name} criada.`,
+      emptied: 'Lixeira esvaziada.',
+      rebuilt: 'Índice reconstruído.',
+      rebuildFailed: 'Não foi possível reconstruir o índice.',
+      undo: 'Desfazer',
+      unsaved: (name: string) =>
+        `${name} tem texto que não pôde ser salvo. Resolva na nota antes de renomear, mover ou excluir.`,
+      exists: (name: string) => `Já existe ${name} nesse lugar. Escolha outro nome.`,
+      notFound: (name: string) => `${name} não existe mais; a lista vai se atualizar.`,
+      intoItself: 'Uma pasta não pode ir para dentro dela mesma.',
+      invalid: 'Esse nome não pode ser usado num arquivo.',
+      failed: (what: string) => `Não foi possível ${what}. Nada foi alterado.`,
+      what: {
+        rename: 'renomear',
+        move: 'mover',
+        trash: 'mover para a lixeira',
+        restore: 'restaurar da lixeira',
+        create: 'criar',
+        empty: 'esvaziar a lixeira',
+      },
+    },
+  },
+
+  trash: {
+    title: 'Lixeira',
+    lead: (count: number) =>
+      count === 0
+        ? 'Nada foi excluído. O que você excluir fica aqui até a lixeira ser esvaziada.'
+        : `${plural(count, 'item', 'itens')}. Restaurar devolve cada um ao lugar de onde saiu.`,
+    empty: 'A lixeira está vazia.',
+    emptyAction: 'Esvaziar lixeira',
+    restore: 'Restaurar',
+    restoreLabel: (name: string) => `Restaurar ${name}`,
+    from: (folder: string) => `Estava em ${folder}`,
+    deletedAt: (when: string) => `Excluído ${when}`,
+    confirmTitle: 'Esvaziar a lixeira?',
+    confirmBody: (count: number) =>
+      count === 1
+        ? '1 item vai ser apagado de vez deste vault. Isso não pode ser desfeito.'
+        : `${count.toLocaleString('pt-BR')} itens vão ser apagados de vez deste vault. Isso não pode ser desfeito.`,
+    confirm: 'Apagar de vez',
+    loadFailed: 'Não foi possível ler a lixeira.',
+    loading: 'Lendo a lixeira…',
+    howto: {
+      title: 'Como a lixeira funciona',
+      items: [
+        {
+          key: 'Excluir',
+          text: 'move a nota ou a pasta para .studydom/trash dentro do vault; nada é apagado de vez.',
+        },
+        {
+          key: 'Links',
+          text: 'para o que foi excluído não são alterados: aparecem como links sem destino até a restauração.',
+        },
+        {
+          key: 'Restaurar',
+          text: 'devolve ao caminho de origem; se o lugar foi ocupado, ganha um número no nome.',
+        },
+        {
+          key: 'Esvaziar',
+          text: 'apaga de vez tudo o que está aqui; isso não pode ser desfeito.',
+        },
+      ],
+    },
+  },
+
+  file: {
+    noPreview: 'Sem visualização para este tipo de arquivo.',
+    size: (text: string) => `Tamanho: ${text}`,
+    loadFailed: 'Não foi possível abrir este arquivo.',
+    loading: 'Abrindo o arquivo…',
+    image: (name: string) => `Imagem ${name}`,
+    notFound: 'Este arquivo não existe mais.',
+  },
+
+  backlinks: {
+    title: 'Backlinks',
+    show: 'Mostrar backlinks',
+    hide: 'Ocultar backlinks',
+    toggle: (count: number | null) =>
+      count === null ? 'Backlinks' : `Backlinks: ${count.toLocaleString('pt-BR')}`,
+    label: 'Notas que apontam para esta',
+    count: (count: number) => plural(count, 'menção', 'menções'),
+    empty: 'Nenhuma nota aponta para esta ainda.',
+    emptyHint: 'Escreva [[ e o nome desta nota em outra nota para ligá-las.',
+    loading: 'Lendo os links…',
+    failed: 'Não foi possível ler os backlinks agora.',
+    unresolvedTitle: 'Links sem destino',
+    unresolvedHint: 'Links desta nota para notas que ainda não existem.',
+    create: 'Criar',
+    createLabel: (target: string) => `Criar a nota ${target}`,
+    resize: 'Largura do painel de backlinks',
+    sheetTitle: 'Backlinks',
+  },
+
+  rename: {
+    label: 'Nome da nota',
+    edit: 'Renomear nota',
+  },
 
   recent: {
     title: 'Notas recentes',
@@ -27,7 +213,9 @@ export const notesStrings = {
     },
     indexing: (done: number, total: number) =>
       total === 0 ? 'Lendo o vault…' : `Lendo o vault: ${String(done)} de ${String(total)} notas.`,
-    failed: 'Não foi possível listar as notas agora. O índice está sendo refeito.',
+    failed:
+      'Não foi possível listar as notas agora. O índice tenta de novo sozinho; se continuar, reconstrua.',
+    rebuild: 'Reconstruir índice',
     root: 'Na raiz do vault',
     changed: (when: string) => `Alterada ${when}`,
     count: (count: number) => (count === 1 ? '1 nota' : `${String(count)} notas`),

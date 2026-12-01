@@ -80,7 +80,8 @@
   flex: 1;
   flex-direction: column;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
+  min-height: 0;
 }
 
 .app-nav-list {
@@ -196,24 +197,32 @@
 }
 
 .app-announcement {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   /* With the bar's own inset, the text ends 16px from the window edge. */
   padding-right: 8px;
+}
+
+.app-announcement-line {
+  min-width: 0;
 }
 
 .app-announcement-text {
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow: hidden;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-small);
   white-space: nowrap;
   animation: ui-fade-in var(--duration-panel) var(--ease-out);
 }
 
-.app-announcement-text span,
-.app-announcement-text {
+.app-announcement-message {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
@@ -229,6 +238,24 @@
 
 .app-announcement-text[data-tone='negative'] svg {
   color: var(--negative);
+}
+
+.app-announcement-action {
+  flex: none;
+}
+
+.app-announcement-details {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow: auto;
+  user-select: text;
+}
+
+.app-announcement-details li {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
 }
 
 /* Sheet */
@@ -258,10 +285,14 @@
   overscroll-behavior: contain;
 }
 
-/* Phone menu sheet */
+/* Phone menu sheet: the destinations, then the file tree, which scrolls on its own. */
+.app-phone-menu {
+  gap: 0;
+}
+
 .app-phone-nav {
   display: flex;
-  flex: 1;
+  flex: none;
   flex-direction: column;
 }
 
@@ -329,8 +360,31 @@
     gap: 2px;
   }
 
+  /* On a phone the status line floats above the sheet's foot, only while it says something. */
   .app-announcement {
     display: none;
+  }
+
+  .app-announcement:has(.app-announcement-text) {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    z-index: 30;
+    display: flex;
+    min-height: 48px;
+    padding: 6px 6px 6px 14px;
+    border-radius: var(--radius-panel);
+    background: var(--raised);
+    box-shadow: var(--shadow-float);
+  }
+
+  .app-announcement:has(.app-announcement-text) .app-announcement-line {
+    flex: 1;
+  }
+
+  .app-announcement:has(.app-announcement-text) .app-announcement-text {
+    white-space: normal;
   }
 
   .app-sheet,
