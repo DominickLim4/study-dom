@@ -8,6 +8,7 @@ docs/
 .codex/
 .cursor/
 .taste-skill/
+.git-private/
 graphify-out/
 
 # Dados pessoais de uso: o vault nunca mora no repositório

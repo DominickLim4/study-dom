@@ -21,3 +21,7 @@ O app é construído primeiro para o navegador e depois portado para desktop (ma
 - No desktop, os dados serão arquivos comuns numa pasta que você escolhe, que pode estar no Google Drive.
 - O app não tem servidor, não tem conta e não envia nenhuma informação de uso.
 - Este repositório contém apenas o código. Dados de estudo nunca fazem parte dele, então atualizar o app não altera o que você guardou.
+
+## Licença
+
+Todos os direitos reservados. O código é público apenas para consulta; veja [LICENSE](LICENSE).
