@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import type { VaultPath } from '@/platform/types'
 import type { ResolvedLink } from '@/vault'
 import type { LinkSuggestion } from '@/features/notes/workspace/link-directory'
@@ -13,6 +14,30 @@ export interface EmbedPreviews {
   /** A preview of the file at `path`, or null when files of its kind have none. */
   create(path: VaultPath, label: string): EmbedPreview | null
 }
+
+/** A fenced code block of a note, as handed to the component the app registered for its language. */
+export interface FencedBlockSource {
+  /** The fence's language word, as written (`quiz`). */
+  language: string
+  /** The text between the fences, as in the document. */
+  source: string
+}
+
+export interface FencedBlockProps extends FencedBlockSource {
+  /** The note the block is in. */
+  path: VaultPath
+  /** False when the block sits inside another block (a list item, a quote). */
+  topLevel: boolean
+  /** The blocks of the note before this one whose language has a component, in order. */
+  earlier: readonly FencedBlockSource[]
+}
+
+/**
+ * Components that draw fenced code blocks instead of their code, by the fence's language; given by
+ * the app. Drawing never changes the document: the source stays in the note, and the block's
+ * toggle shows it for editing.
+ */
+export type FencedBlockRenderers = Readonly<Record<string, ComponentType<FencedBlockProps>>>
 
 /** What the editor needs from the app around it; one per open note. */
 export interface NoteEditorContext {
@@ -47,4 +72,6 @@ export interface NoteEditorContext {
   embeds?: EmbedPreviews
   /** Creates an empty drawing and returns its path; without it the / menu offers none. */
   createDrawing?: () => Promise<VaultPath>
+  /** Components for fenced blocks of some languages; blocks of other languages show their code. */
+  blocks?: FencedBlockRenderers
 }

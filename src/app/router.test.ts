@@ -108,6 +108,8 @@ describe('hash routes', () => {
       { name: 'problems' },
       { name: 'problem', dir: 'problems/Two Sum' },
       { name: 'problem', dir: 'problems/Árvore & grafo (2)' },
+      { name: 'courses' },
+      { name: 'course', dir: 'courses/Grafos em Python' },
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')
@@ -124,5 +126,14 @@ describe('hash routes', () => {
     expect(parseHash('#/problems/..')).toEqual({ name: 'problems' })
     expect(parseHash('#/problems/%E0%A4%A')).toEqual({ name: 'problems' })
     expect(routeHref({ name: 'problem', dir: 'problems/Two Sum' })).toBe('#/problems/Two%20Sum')
+  })
+
+  it('reads course routes, falling back to the list', () => {
+    expect(parseHash('#/courses')).toEqual({ name: 'courses' })
+    expect(parseHash('#/courses/')).toEqual({ name: 'courses' })
+    expect(parseHash('#/courses/grafos')).toEqual({ name: 'course', dir: 'courses/grafos' })
+    expect(parseHash('#/courses/a%2Fb')).toEqual({ name: 'courses' })
+    expect(parseHash('#/courses/..')).toEqual({ name: 'courses' })
+    expect(routeHref({ name: 'course', dir: 'courses/Heaps 2' })).toBe('#/courses/Heaps%202')
   })
 })

@@ -136,4 +136,14 @@ export default defineConfig({
       '@': src,
     },
   },
+  build: {
+    rolldownOptions: {
+      treeshake: {
+        // The vault is pure domain code: importing a module of it does nothing by itself. Saying
+        // so lets the build leave out of the first load what '@/vault' re-exports but the first
+        // screens never use (the YAML library, the event schemas).
+        moduleSideEffects: (id: string) => !id.startsWith(`${src}/vault/`),
+      },
+    },
+  },
 })

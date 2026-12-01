@@ -7,6 +7,7 @@ export const strings = {
     tasks: 'Tarefas',
     notes: 'Notas',
     problems: 'Problemas',
+    courses: 'Cursos',
     settings: 'Configurações',
   },
 
@@ -52,6 +53,7 @@ export const strings = {
       tasks: 'Tarefas',
       panes: 'Painéis',
       problems: 'Problemas',
+      courses: 'Cursos',
     },
     panes: {
       new: 'Novo painel',
@@ -99,6 +101,10 @@ export const strings = {
     newProblem: 'Novo problema',
     runTests: 'Executar testes',
     concludeAttempt: 'Concluir tentativa',
+    goCourses: 'Ir para Cursos',
+    newCourse: 'Novo curso',
+    importPackage: 'Importar pacote',
+    concludeLesson: 'Concluir aula',
   },
 
   problems: {
@@ -108,10 +114,22 @@ export const strings = {
     recovered: (name: string) => `Alterações recuperadas e salvas em ${name}.`,
     recoveryNeedsYou: (name: string) =>
       `${name} tem alterações recuperadas que precisam da sua escolha: abra o problema.`,
+  },
+
+  events: {
     outboxWritten: (count: number) =>
       count === 1
-        ? 'Uma tentativa guardada no dispositivo foi gravada no vault.'
-        : `${String(count)} tentativas guardadas no dispositivo foram gravadas no vault.`,
+        ? 'Um registro de estudo guardado no dispositivo foi gravado no vault.'
+        : `${String(count)} registros de estudo guardados no dispositivo foram gravados no vault.`,
+  },
+
+  courses: {
+    loading: 'Carregando os cursos…',
+    loadFailed: 'Não foi possível carregar os cursos.',
+    lessonDone: (title: string) => `Aula “${title}” concluída.`,
+    lessonDoneQueued: 'Aula concluída. O registro ficou no dispositivo e vai para o vault depois.',
+    recordFailed: 'Não foi possível registrar. Tente de novo.',
+    imported: 'Pacote importado.',
   },
 
   drawings: {

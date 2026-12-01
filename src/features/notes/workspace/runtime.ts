@@ -1,6 +1,7 @@
 import type { LocalStore, VaultFS, VaultPath } from '@/platform/types'
 import { addAttachment } from '@/vault'
-import type { EmbedPreviews } from '@/features/notes/editor/context'
+import type { EmbedPreviews, FencedBlockRenderers } from '@/features/notes/editor/context'
+import type { NoteAccessories, TypedNotes } from '@/features/notes/slots'
 import { LinkDirectory } from './link-directory'
 import { createNotesWorkspace, type NotesWorkspace, type NotesWorkspaceOptions } from './workspace'
 
@@ -180,6 +181,12 @@ export interface NotesRuntime {
   embeds: EmbedPreviews | null
   /** Creates an empty drawing, for the / menu; null when the app offers none. */
   createDrawing: (() => Promise<VaultPath>) | null
+  /** Components the app draws fenced blocks of some languages with; null without any. */
+  blocks: FencedBlockRenderers | null
+  /** Titles of typed notes, from the app; null without them (every note shows its file name). */
+  types: TypedNotes | null
+  /** Components the app shows with notes of a type; empty without any. */
+  accessories: NoteAccessories
   dispose(): void
 }
 
@@ -187,6 +194,9 @@ export interface NotesRuntime {
 export interface NotesRuntimeOptions extends NotesWorkspaceOptions {
   embeds?: EmbedPreviews
   createDrawing?: () => Promise<VaultPath>
+  blocks?: FencedBlockRenderers
+  types?: TypedNotes
+  accessories?: NoteAccessories
 }
 
 export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
@@ -232,6 +242,9 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
     canClose: (path) => handlerFor(path) !== undefined,
     embeds: options.embeds ?? null,
     createDrawing: options.createDrawing ?? null,
+    blocks: options.blocks ?? null,
+    types: options.types ?? null,
+    accessories: options.accessories ?? {},
     async storeAttachment(file) {
       const bytes = new Uint8Array(await file.arrayBuffer())
       return addAttachment(options.fs, bytes, attachmentName(file, now()))

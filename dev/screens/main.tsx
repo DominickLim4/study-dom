@@ -8,6 +8,8 @@
 //   panes-2 | panes-3 | panes-4 | panes-max (side by side; panes-max has one maximized)
 //   drawing | drawing-note (a note embedding it, beside it) | drawing-conflict
 //   problems (the list) | problem (Two Sum's workspace; its statement opens beside it when wide)
+//   courses (the list) | course (a course's outline) | lesson (a lesson with its activities)
+//   lesson-beside (the lesson with a note of one's own beside it)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
@@ -21,6 +23,7 @@ import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from 
 import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
 import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawings-seed'
 import { TWO_SUM_DIR, seedProblems } from './problems-seed'
+import { COURSE_DIR, LESSON_WITH_ACTIVITIES, seedCourses } from './courses-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -101,6 +104,9 @@ const routes: Record<string, string> = {
   'drawing-conflict': `#/desenhos/${encode(BFS_DRAWING)}`,
   problems: '#/problems',
   problem: `#/problems/${encodeURIComponent(TWO_SUM_DIR.slice('problems/'.length))}`,
+  courses: '#/courses',
+  course: `#/courses/${encodeURIComponent(COURSE_DIR.slice('courses/'.length))}`,
+  lesson: `#/notes/${encode(LESSON_WITH_ACTIVITIES)}`,
 }
 
 /** Panes as the device would remember them: each pane's route, and the notes' tab groups. */
@@ -126,6 +132,10 @@ const PANES: Record<string, { routes: string[]; tabs: Record<string, string[]>; 
     routes: [`#/notes/${encode(GRAPHS)}`, '#/tasks/hoje', '#/'],
     tabs: { p1: [GRAPHS] },
     max: true,
+  },
+  'lesson-beside': {
+    routes: [`#/notes/${encode(LESSON_WITH_ACTIVITIES)}`, `#/notes/${encode(GRAPHS)}`],
+    tabs: { p1: [LESSON_WITH_ACTIVITIES], p2: [GRAPHS] },
   },
   'drawing-note': {
     routes: [`#/notes/${encode(BFS_NOTE)}`, `#/desenhos/${encode(BFS_DRAWING)}`],
@@ -202,6 +212,7 @@ if (state !== 'first-run') {
   if (state === 'drawing' || state === 'drawing-conflict') await seedNotes(fs)
   if (state === 'drawing-conflict') await leaveDrawingDraft(device, vaultId, fs)
   if (state === 'problems' || state === 'problem') await seedProblems(fs)
+  if (['courses', 'course', 'lesson', 'lesson-beside'].includes(state)) await seedCourses(fs)
   if (state === 'tasks-indexing') {
     await seedTasks(fs)
     indexFs = (base) => slowReads(base, 1)

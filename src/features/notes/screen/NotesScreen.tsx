@@ -315,6 +315,7 @@ export function NotesScreen({
             navigate(path)
           }}
           end={tabbarEnd}
+          types={runtime.types}
         />
       ) : null}
       {/* One group always, so showing the backlinks never remounts the note's editor. */}

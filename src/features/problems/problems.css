@@ -5,32 +5,6 @@
  * dividers, or as tabs in a narrow pane. Monospace only for code and JSON.
  */
 
-/* Syntax colours, per theme; each reaches AA on the sheet. */
-:root,
-[data-theme='light'] {
-  --code-keyword: #7a3e9d;
-  --code-string: #1f6f43;
-  --code-number: #9a4f00;
-  --code-comment: #6b6b67;
-  --code-function: #1b5e8a;
-  --code-type: #8a4b08;
-  --code-selection: #d7e9e6;
-  --code-active-line: #f7f7f5;
-  --code-bracket: #e3ece9;
-}
-
-[data-theme='dark'] {
-  --code-keyword: #c9a2e4;
-  --code-string: #86c99c;
-  --code-number: #e0a458;
-  --code-comment: #94948e;
-  --code-function: #82bce6;
-  --code-type: #e2b47c;
-  --code-selection: #2d4743;
-  --code-active-line: #1e1f1d;
-  --code-bracket: #33403d;
-}
-
 .prob-code-text,
 .prob-case-io,
 .prob-console,
@@ -61,6 +35,12 @@
   gap: var(--gap);
   padding: 0 12px;
   user-select: none;
+}
+
+.prob-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .prob-list-heading {

@@ -1,4 +1,4 @@
-import { CircleAlert, Plus } from 'lucide-react'
+import { CircleAlert, FileUp, Plus } from 'lucide-react'
 import { useMemo, useState, type MouseEvent, type Ref } from 'react'
 import { Button, EmptyState, Spinner } from '@/ui'
 import type { VaultPath } from '@/platform/types'
@@ -25,10 +25,18 @@ export interface ProblemsScreenProps {
   /** Opens a problem; `beside` when asked with a modifier (in a pane beside this one). */
   onOpen: (dir: VaultPath, beside: boolean) => void
   onNew: () => void
+  /** "Importar pacote": problems (and courses) from a .zip or pasted text. */
+  onImport?: () => void
 }
 
 /** Problemas: every problem of the vault, with filters that combine. */
-export function ProblemsScreen({ headingRef, problemHref, onOpen, onNew }: ProblemsScreenProps) {
+export function ProblemsScreen({
+  headingRef,
+  problemHref,
+  onOpen,
+  onNew,
+  onImport,
+}: ProblemsScreenProps) {
   const { data, refresh } = useProblemsData()
   const [chosen, setFilters] = useState<ProblemFilters>(NO_FILTERS)
   const problems = data.status === 'ready' ? data.problems : null
@@ -52,9 +60,16 @@ export function ProblemsScreen({ headingRef, problemHref, onOpen, onNew }: Probl
             </p>
           )}
         </div>
-        <Button variant="primary" icon={<Plus />} onClick={onNew}>
-          {text.newProblem}
-        </Button>
+        <div className="prob-list-actions">
+          {onImport === undefined ? null : (
+            <Button icon={<FileUp />} onClick={onImport}>
+              {text.importPackage}
+            </Button>
+          )}
+          <Button variant="primary" icon={<Plus />} onClick={onNew}>
+            {text.newProblem}
+          </Button>
+        </div>
       </header>
 
       {problems !== null && problems.length > 0 ? (

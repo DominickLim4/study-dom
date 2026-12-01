@@ -5,6 +5,7 @@ const plural = (count: number, one: string, many: string) =>
   `${count === 0 ? 'nenhum' : String(count)} ${count === 1 ? one : many}`
 
 export const problemsStrings = {
+  importPackage: 'Importar pacote',
   title: 'Problemas',
   newProblem: 'Novo problema',
   count: (shown: number, total: number) =>

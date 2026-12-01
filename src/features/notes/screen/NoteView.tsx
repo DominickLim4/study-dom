@@ -18,6 +18,7 @@ import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import type { NoteEditorContext } from '@/features/notes/editor/context'
 import { NoteEditor } from '@/features/notes/editor/NoteEditor'
 import { notesStrings } from '@/features/notes/strings'
+import { shownTitle, useTypedNote } from '@/features/notes/slots'
 import type { NotesRuntime } from '@/features/notes/workspace/runtime'
 import { ConflictBanner, ConflictComparison } from './ConflictBanner'
 import { MissingBanner } from './MissingBanner'
@@ -56,12 +57,15 @@ function folderOf(path: VaultPath): string {
 
 function NoteHeader({
   path,
+  title,
   headingRef,
   files,
   children,
   banner,
 }: {
   path: VaultPath
+  /** The note's shown name: its typed title, or its file name. */
+  title: string
   headingRef: Ref<HTMLHeadingElement>
   /** Given when the title can be renamed in place. */
   files?: FileActions
@@ -113,7 +117,7 @@ function NoteHeader({
                 }
               }}
             >
-              {noteTitle(path)}
+              {title}
             </h1>
             {files === undefined ? null : (
               <IconButton
@@ -166,11 +170,13 @@ export function NoteView(props: NoteViewProps) {
   const { runtime, path, headingRef } = props
   const snapshot = useSyncExternalStore(runtime.workspace.subscribe, runtime.workspace.getSnapshot)
   const entry = snapshot.entries.get(path)
+  const typed = useTypedNote(runtime.types, path)
+  const title = shownTitle(typed, path)
 
   if (entry === undefined || entry.kind === 'loading') {
     return (
       <article className="note" aria-busy="true">
-        <NoteHeader path={path} headingRef={headingRef}>
+        <NoteHeader path={path} title={title} headingRef={headingRef}>
           <p className="note-status" data-tone="busy">
             {text.note.loading}
           </p>
@@ -188,7 +194,7 @@ export function NoteView(props: NoteViewProps) {
   if (entry.kind === 'failed') {
     return (
       <article className="note">
-        <NoteHeader path={path} headingRef={headingRef} />
+        <NoteHeader path={path} title={title} headingRef={headingRef} />
         <div className="note-problem">
           <Notice tone="negative" role="alert">
             {entry.code === 'not-found' ? text.note.notFound : text.note.unreadable}
@@ -222,6 +228,12 @@ function OpenNote({
   onEditor,
 }: NoteViewProps & { buffer: NoteBuffer }) {
   const view = useSyncExternalStore(buffer.subscribe, buffer.getView)
+  const typed = useTypedNote(runtime.types, view.path)
+  const title = shownTitle(typed, view.path)
+  const Accessory =
+    typed !== null && Object.hasOwn(runtime.accessories, typed.type)
+      ? runtime.accessories[typed.type]
+      : undefined
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   // A note just created takes the keyboard focus, once.
@@ -256,6 +268,7 @@ function OpenNote({
       apple,
       ...(runtime.embeds === null ? {} : { embeds: runtime.embeds }),
       ...(runtime.createDrawing === null ? {} : { createDrawing: runtime.createDrawing }),
+      ...(runtime.blocks === null ? {} : { blocks: runtime.blocks }),
     }),
     [announce, apple, buffer, open, runtime],
   )
@@ -372,7 +385,7 @@ function OpenNote({
       <NoteEditor
         buffer={buffer}
         context={context}
-        title={noteTitle(view.path)}
+        title={title}
         autoFocus={focus}
         onEditor={handleEditor}
       />
@@ -380,14 +393,23 @@ function OpenNote({
   )
 
   return (
-    <article className="note">
-      <NoteHeader path={view.path} headingRef={headingRef} files={files} banner={banner}>
+    <article className="note" data-type={typed?.type}>
+      <NoteHeader
+        path={view.path}
+        title={title}
+        headingRef={headingRef}
+        // A typed note is linked to by its file name (an outline, a track): it is not renamed here.
+        {...(typed === null ? { files } : {})}
+        banner={banner}
+      >
         <div className="note-head-tools">
           <SaveStatus view={view} />
           <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />
         </div>
       </NoteHeader>
+      {Accessory === undefined ? null : <Accessory path={view.path} placement="top" open={open} />}
       <div className="note-body">{body}</div>
+      {Accessory === undefined ? null : <Accessory path={view.path} placement="end" open={open} />}
     </article>
   )
 }

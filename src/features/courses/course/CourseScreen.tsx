@@ -1,0 +1,310 @@
+import { ArrowLeft, CircleAlert, CircleCheck, Circle, FilePen, Sparkles } from 'lucide-react'
+import { useEffect, useState, type MouseEvent, type Ref } from 'react'
+import type { VaultPath } from '@/platform/types'
+import { useOpenVault } from '@/session'
+import { Button, Meter, Notice, Spinner } from '@/ui'
+import { splitFrontmatter, type IndexedCourse, type IndexedLesson } from '@/vault'
+import { courseAt, nextLesson, useCoursesData } from '@/features/courses/data'
+import { coursesStrings } from '@/features/courses/strings'
+
+const text = coursesStrings
+
+export interface CourseScreenProps {
+  dir: VaultPath
+  headingRef?: Ref<HTMLHeadingElement>
+  coursesHref: string
+  noteHref: (path: VaultPath) => string
+  onBack: () => void
+  onOpenLesson: (path: VaultPath, beside: boolean) => void
+  onGenerate: (dir: VaultPath, target: string) => void
+}
+
+function withModifier(event: MouseEvent): boolean {
+  return event.metaKey || event.ctrlKey || event.shiftKey
+}
+
+/**
+ * The paragraphs of a course's presentation: its body before the outline, as plain text (the
+ * content is someone else's, so nothing of it becomes markup here; the note shows it in full).
+ */
+export function presentation(body: string): string[] {
+  const lines: string[] = []
+  for (const line of body.split('\n')) {
+    if (/^ {0,3}##\s/u.test(line)) break
+    lines.push(line)
+  }
+  return lines
+    .join('\n')
+    .split(/\n\s*\n/u)
+    .map((paragraph) =>
+      paragraph
+        .replace(/^ {0,3}#+\s+/gmu, '')
+        .replace(/\s*\n\s*/gu, ' ')
+        .trim(),
+    )
+    .filter((paragraph) => paragraph !== '')
+    .slice(0, 6)
+}
+
+function usePresentation(path: VaultPath | null): string[] | null {
+  const vault = useOpenVault()
+  const [state, setState] = useState<{ path: VaultPath; text: string[] } | null>(null)
+  useEffect(() => {
+    if (path === null) return
+    let alive = true
+    vault.fs.readText(path).then(
+      ({ text: file }) => {
+        if (alive) setState({ path, text: presentation(splitFrontmatter(file).body) })
+      },
+      () => {
+        if (alive) setState({ path, text: [] })
+      },
+    )
+    return () => {
+      alive = false
+    }
+  }, [path, vault])
+  return state !== null && state.path === path ? state.text : null
+}
+
+/** A course: its presentation, progress and the outline by module, with pending lessons. */
+export function CourseScreen(props: CourseScreenProps) {
+  const { dir, headingRef, coursesHref, onBack } = props
+  const { data } = useCoursesData()
+  const course = data.status === 'ready' ? courseAt(data.courses, dir) : null
+  const intro = usePresentation(course?.path ?? null)
+  const folder = dir.slice(dir.indexOf('/') + 1)
+
+  return (
+    <div className="crs-course">
+      <nav className="crs-back">
+        <a
+          href={coursesHref}
+          onClick={(event) => {
+            event.preventDefault()
+            onBack()
+          }}
+        >
+          <ArrowLeft aria-hidden="true" />
+          {text.course.back}
+        </a>
+      </nav>
+      {course === null ? (
+        <>
+          <h1 ref={headingRef} tabIndex={-1} className="crs-course-title">
+            {folder}
+          </h1>
+          {data.status === 'ready' ? (
+            <Notice tone="warning">{text.course.notFound}</Notice>
+          ) : (
+            <p className="crs-state" role="status">
+              <Spinner size={14} label={null} />
+              {text.loading}
+            </p>
+          )}
+        </>
+      ) : (
+        <CourseBody {...props} course={course} intro={intro} />
+      )}
+    </div>
+  )
+}
+
+function CourseBody({
+  course,
+  intro,
+  headingRef,
+  noteHref,
+  onOpenLesson,
+  onGenerate,
+}: CourseScreenProps & { course: IndexedCourse; intro: string[] | null }) {
+  const next = nextLesson(course)
+  const facts = [
+    course.level === undefined ? null : text.level(course.level),
+    course.language === undefined ? null : (text.language[course.language] ?? course.language),
+  ].filter((fact): fact is string => fact !== null)
+  const generated = course.origin !== undefined
+
+  // Lessons grouped by module, in outline order; lessons before the first heading come first.
+  const groups: { title: string; lessons: { lesson: IndexedLesson; number: number }[] }[] = []
+  course.lessons.forEach((lesson, index) => {
+    const title = lesson.module < 0 ? text.course.noModule : (course.modules[lesson.module] ?? '')
+    const last = groups[groups.length - 1]
+    if (last?.title === title) last.lessons.push({ lesson, number: index + 1 })
+    else groups.push({ title, lessons: [{ lesson, number: index + 1 }] })
+  })
+
+  return (
+    <>
+      <header className="crs-course-head">
+        <h1 ref={headingRef} tabIndex={-1} className="crs-course-title">
+          {course.title}
+        </h1>
+        {facts.length === 0 ? null : <p className="crs-course-facts">{facts.join(' · ')}</p>}
+        {generated ? (
+          <p className="crs-quiet crs-course-origin">
+            {text.origin(course.origin?.at)}. {text.originHint}
+          </p>
+        ) : null}
+      </header>
+
+      {course.issues.length > 0 ? (
+        <Notice tone="warning" title={text.course.issues}>
+          <ul className="crs-issues">
+            {course.issues.map((issue, index) => (
+              <li key={index}>
+                {issue.field}: {issue.message}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
+
+      {intro === null || intro.length === 0 ? null : (
+        <div className="crs-course-intro">
+          {intro.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      )}
+
+      <div className="crs-course-progress">
+        <div className="crs-course-meter">
+          <Meter
+            label={text.progressLabel(course.title)}
+            value={course.done}
+            max={course.total}
+            valueText={text.progress(course.done, course.total)}
+          />
+          <span className="crs-row-count">{text.progress(course.done, course.total)}</span>
+        </div>
+        <div className="crs-course-actions">
+          <a
+            className="crs-quiet-link"
+            href={noteHref(course.path)}
+            onClick={(event) => {
+              event.preventDefault()
+              onOpenLesson(course.path, withModifier(event))
+            }}
+          >
+            <FilePen aria-hidden="true" />
+            {text.course.openFile}
+          </a>
+          {next === null ? null : next.path === null ? (
+            <Button
+              size="sm"
+              icon={<Sparkles />}
+              onClick={() => {
+                onGenerate(course.dir, next.target)
+              }}
+            >
+              {text.generateNext}
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={(event) => {
+                if (next.path !== null) onOpenLesson(next.path, withModifier(event))
+              }}
+            >
+              {text.continue}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <section className="crs-outline" aria-labelledby="crs-outline-title">
+        <h2 id="crs-outline-title" className="ui-visually-hidden">
+          {text.course.outline}
+        </h2>
+        {course.lessons.length === 0 ? <p className="crs-quiet">{text.noLessons}</p> : null}
+        {groups.map((group, index) => (
+          <div key={index} className="crs-module">
+            <h3 className="crs-module-title">{group.title}</h3>
+            <ol className="crs-lessons">
+              {group.lessons.map(({ lesson, number }) => (
+                <LessonRow
+                  key={lesson.target}
+                  lesson={lesson}
+                  number={number}
+                  isNext={next?.target === lesson.target}
+                  href={lesson.path === null ? null : noteHref(lesson.path)}
+                  onOpen={onOpenLesson}
+                  onGenerate={() => {
+                    onGenerate(course.dir, lesson.target)
+                  }}
+                />
+              ))}
+            </ol>
+          </div>
+        ))}
+      </section>
+    </>
+  )
+}
+
+function LessonRow({
+  lesson,
+  number,
+  isNext,
+  href,
+  onOpen,
+  onGenerate,
+}: {
+  lesson: IndexedLesson
+  number: number
+  isNext: boolean
+  href: string | null
+  onOpen: (path: VaultPath, beside: boolean) => void
+  onGenerate: () => void
+}) {
+  const Mark = lesson.done ? CircleCheck : Circle
+  const details = [
+    lesson.activities.length === 0 ? null : text.course.activities(lesson.activities.length),
+    lesson.brokenActivities === 0 ? null : text.course.brokenActivities(lesson.brokenActivities),
+  ].filter((detail): detail is string => detail !== null)
+  return (
+    <li
+      className="crs-lesson"
+      data-done={lesson.done || undefined}
+      data-pending={lesson.path === null || undefined}
+      data-next={isNext || undefined}
+    >
+      <Mark
+        className="crs-lesson-mark"
+        aria-label={lesson.done ? text.course.done : undefined}
+        aria-hidden={lesson.done ? undefined : true}
+      />
+      <span className="crs-lesson-number" aria-hidden="true">
+        {text.course.lessonNumber(number)}
+      </span>
+      {href === null || lesson.path === null ? (
+        <span className="crs-lesson-title">
+          {lesson.title}
+          <span className="crs-lesson-pending">{text.course.pending}</span>
+        </span>
+      ) : (
+        <a
+          className="crs-lesson-title"
+          href={href}
+          onClick={(event) => {
+            event.preventDefault()
+            if (lesson.path !== null) onOpen(lesson.path, withModifier(event))
+          }}
+        >
+          {lesson.title}
+          {lesson.issues.length > 0 ? (
+            <CircleAlert className="crs-row-alert" aria-label={text.broken} />
+          ) : null}
+        </a>
+      )}
+      <span className="crs-lesson-details">{details.join(' · ')}</span>
+      {lesson.path === null ? (
+        <Button size="sm" variant="ghost" icon={<Sparkles />} onClick={onGenerate}>
+          {text.course.generate}
+        </Button>
+      ) : null}
+    </li>
+  )
+}

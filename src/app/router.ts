@@ -25,6 +25,10 @@ export type Route =
   | { name: 'problems' }
   /** A problem's workspace; `dir` is 'problems/<folder>'. */
   | { name: 'problem'; dir: VaultPath }
+  /** Cursos: the list of courses. */
+  | { name: 'courses' }
+  /** A course: its presentation and outline; `dir` is 'courses/<folder>'. */
+  | { name: 'course'; dir: VaultPath }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
@@ -35,6 +39,8 @@ const DRAWINGS_PATH = '/desenhos'
 const TASKS_PATH = '/tasks'
 const PROBLEMS_PATH = '/problems'
 const PROBLEMS_DIR = 'problems'
+const COURSES_PATH = '/courses'
+const COURSES_DIR = 'courses'
 
 function isSection(value: string): value is SettingsSection {
   return (SETTINGS_SECTIONS as readonly string[]).includes(value)
@@ -75,12 +81,12 @@ export function routeForFile(path: VaultPath): Route {
   return { name: 'file', path }
 }
 
-/** 'problems/<folder>' from one encoded segment; null unless it is one valid folder name. */
-function problemDir(encoded: string): VaultPath | null {
+/** '<root>/<folder>' from one encoded segment; null unless it is one valid folder name. */
+function folderIn(root: string, encoded: string): VaultPath | null {
   const name = decode(encoded)
   if (name === null || name === '' || name.includes('/')) return null
   try {
-    const dir = normalizePath(`${PROBLEMS_DIR}/${name}`)
+    const dir = normalizePath(`${root}/${name}`)
     return dir.split('/').length === 2 ? dir : null
   } catch {
     return null
@@ -108,8 +114,13 @@ export function parseHash(hash: string): Route {
   }
   if (raw === PROBLEMS_PATH || raw === `${PROBLEMS_PATH}/`) return { name: 'problems' }
   if (raw.startsWith(`${PROBLEMS_PATH}/`)) {
-    const dir = problemDir(raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
+    const dir = folderIn(PROBLEMS_DIR, raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
     return dir === null ? { name: 'problems' } : { name: 'problem', dir }
+  }
+  if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
+  if (raw.startsWith(`${COURSES_PATH}/`)) {
+    const dir = folderIn(COURSES_DIR, raw.slice(COURSES_PATH.length + 1).replace(/\/+$/, ''))
+    return dir === null ? { name: 'courses' } : { name: 'course', dir }
   }
   if (raw === NOTES_PATH || raw === `${NOTES_PATH}/`) return { name: 'notes', resume: true }
   if (raw.startsWith(`${NOTES_PATH}/`)) {
@@ -152,6 +163,10 @@ export function routeHref(route: Route): string {
       return `#${PROBLEMS_PATH}`
     case 'problem':
       return `#${PROBLEMS_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+    case 'courses':
+      return `#${COURSES_PATH}`
+    case 'course':
+      return `#${COURSES_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
   }
 }
 

@@ -18,7 +18,7 @@ import {
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import { notesStrings } from '@/features/notes/strings'
 import type { BufferEntry, NotesWorkspace } from '@/features/notes/workspace/workspace'
-import { noteTitle } from './NoteView'
+import { shownTitle, useTypedNotesVersion, type TypedNotes } from '@/features/notes/slots'
 
 const text = notesStrings.tabs
 const DRAG_TYPE = 'application/x-study-dom-tab'
@@ -49,6 +49,8 @@ export interface NoteTabsProps {
   onAdopt?: (path: VaultPath, index: number) => void
   /** Controls at the end of the strip. */
   end?: ReactNode
+  /** Titles of typed notes (lessons, courses…), shown instead of file names. */
+  types?: TypedNotes | null
 }
 
 function TabState({ buffer }: { buffer: NoteBuffer }) {
@@ -82,6 +84,7 @@ export function NoteTabs({
   onOpenBeside,
   onAdopt,
   end,
+  types,
 }: NoteTabsProps) {
   const snapshot = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot)
   const list = useRef<HTMLDivElement>(null)
@@ -139,7 +142,9 @@ export function NoteTabs({
     return event.clientX < box.left + box.width / 2 ? index : index + 1
   }
 
-  const menuTitle = menuPath === null ? '' : noteTitle(menuPath)
+  useTypedNotesVersion(types ?? null)
+  const titleOf = (path: VaultPath) => shownTitle(types?.get(path) ?? null, path)
+  const menuTitle = menuPath === null ? '' : titleOf(menuPath)
   return (
     <div className="note-tabbar">
       <a
@@ -200,7 +205,7 @@ export function NoteTabs({
             {tabs.map((path, index) => {
               const selected = path === current
               const focusable = selected || (current === null && index === 0)
-              const title = noteTitle(path)
+              const title = titleOf(path)
               return (
                 <div
                   key={path}

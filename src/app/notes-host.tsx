@@ -13,6 +13,7 @@ import type { NotesRuntime } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { registerCommands } from './commands/registry'
+import { useCoursesHost } from './courses-host'
 import { useDrawingsHost } from './drawings-host'
 import { usePanes } from './panes/panes-host'
 import { navigate, useRoute } from './router'
@@ -60,6 +61,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const vault = useOpenVault()
   const announce = useAnnounce()
   const { previews: drawingPreviews, create: createDrawing } = useDrawingsHost()
+  const { slots, catalog } = useCoursesHost()
   const [loaded, setLoaded] = useState<LoadedNotes | null>(null)
   const pending = useRef<{ vault: typeof vault; promise: Promise<LoadedNotes> } | null>(null)
 
@@ -77,6 +79,9 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
         registerPendingWrite: session.registerPendingWrite,
         embeds: drawingPreviews,
         createDrawing: () => createDrawing(),
+        blocks: slots.blocks,
+        accessories: slots.accessories,
+        types: catalog,
       })
       runtime.workspace.onNotice((notice) => {
         if (notice.kind === 'recovered')
@@ -100,7 +105,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
       },
     )
     return promise
-  }, [announce, createDrawing, drawingPreviews, local, session, vault])
+  }, [announce, catalog, createDrawing, drawingPreviews, local, session, slots, vault])
 
   // A new vault: the runtime of the previous one goes.
   useEffect(

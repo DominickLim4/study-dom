@@ -1,7 +1,9 @@
 import type { Platform } from '@/platform/types'
 import { SessionProvider, type Session } from '@/session'
 import { TooltipProvider } from '@/ui'
+import { CoursesHostProvider } from './courses-host'
 import { DrawingsHostProvider } from './drawings-host'
+import { EventsHostProvider } from './events-host'
 import { ErrorBoundary } from './ErrorBoundary'
 import { FilesHostProvider } from './files-host'
 import { NotesHostProvider } from './notes-host'
@@ -33,17 +35,21 @@ export function App({ platform, session, theme, sidebar, apple }: AppProps) {
             <AnnouncerProvider>
               <VaultGate>
                 <PanesProvider local={platform.local}>
-                  <DrawingsHostProvider>
-                    <NotesHostProvider local={platform.local}>
-                      <FilesHostProvider local={platform.local}>
-                        <TasksHostProvider local={platform.local}>
-                          <ProblemsHostProvider local={platform.local}>
-                            <Shell sidebar={sidebar} apple={apple} />
-                          </ProblemsHostProvider>
-                        </TasksHostProvider>
-                      </FilesHostProvider>
-                    </NotesHostProvider>
-                  </DrawingsHostProvider>
+                  <EventsHostProvider local={platform.local}>
+                    <DrawingsHostProvider>
+                      <CoursesHostProvider local={platform.local} apple={apple}>
+                        <NotesHostProvider local={platform.local}>
+                          <FilesHostProvider local={platform.local}>
+                            <TasksHostProvider local={platform.local}>
+                              <ProblemsHostProvider local={platform.local}>
+                                <Shell sidebar={sidebar} apple={apple} />
+                              </ProblemsHostProvider>
+                            </TasksHostProvider>
+                          </FilesHostProvider>
+                        </NotesHostProvider>
+                      </CoursesHostProvider>
+                    </DrawingsHostProvider>
+                  </EventsHostProvider>
                 </PanesProvider>
               </VaultGate>
             </AnnouncerProvider>

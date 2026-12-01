@@ -398,6 +398,10 @@ export const notesStrings = {
     code: {
       language: 'Linguagem do bloco de código',
       none: 'Sem linguagem',
+      showSource: 'Ver código',
+      hideSource: 'Ocultar código',
+      rendering: 'Carregando…',
+      renderFailed: 'Este bloco não pôde ser mostrado. O texto dele:',
     },
     task: (text: string, checked: boolean) =>
       `${checked ? 'Concluída' : 'A fazer'}: ${text === '' ? 'tarefa vazia' : text}`,

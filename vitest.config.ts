@@ -65,6 +65,8 @@ export default mergeConfig(
           'src/features/notes/workspace/{workspace,link-directory}.ts',
           'src/features/notes/screen/line-diff.ts',
           'src/features/notes/files/{actions,names,tree-model,tree-keys}.ts',
+          'src/features/courses/activities/logic.ts',
+          'src/features/courses/import/flow.ts',
         ],
         exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],

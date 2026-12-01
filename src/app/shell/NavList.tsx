@@ -1,4 +1,12 @@
-import { Braces, House, ListChecks, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
+import {
+  Braces,
+  GraduationCap,
+  House,
+  ListChecks,
+  NotebookPen,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 import { routeHref, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
@@ -24,6 +32,12 @@ const destinations = [
     route: { name: 'problems' },
   },
   {
+    name: 'courses',
+    label: strings.nav.courses,
+    icon: GraduationCap,
+    route: { name: 'courses' },
+  },
+  {
     name: 'settings',
     label: strings.nav.settings,
     icon: Settings,
@@ -44,7 +58,7 @@ export interface NavListProps {
   between?: ReactNode
 }
 
-/** Início, Tarefas, Notas and Problemas at the top, Configurações with the utilities at the bottom. */
+/** Início, Tarefas, Notas, Problemas and Cursos at the top, Configurações with the utilities at the bottom. */
 export function NavList({ current, onNavigate, between }: NavListProps) {
   const list = (group: readonly (typeof destinations)[number][]) => (
     <ul className="app-nav-list">
@@ -65,9 +79,9 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
   )
   return (
     <div className="app-nav-groups">
-      {list(destinations.slice(0, 4))}
+      {list(destinations.slice(0, 5))}
       {between}
-      {list(destinations.slice(4))}
+      {list(destinations.slice(5))}
     </div>
   )
 }
@@ -75,6 +89,7 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
 /** The sidebar destination a route belongs to. */
 function areaOf(route: Route): Route['name'] {
   if (route.name === 'problem') return 'problems'
+  if (route.name === 'course') return 'courses'
   return route.name === 'note' ||
     route.name === 'trash' ||
     route.name === 'file' ||
@@ -93,6 +108,8 @@ export function routeLabel(route: Route): string {
       return strings.nav.tasks
     case 'problems':
       return strings.nav.problems
+    case 'courses':
+      return strings.nav.courses
     default:
       return strings.nav.settings
   }

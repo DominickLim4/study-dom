@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
 import { HomeScreen } from '@/features/home'
 import { SettingsScreen } from '@/features/settings'
 import {
@@ -14,6 +14,7 @@ import type { VaultPath } from '@/platform/types'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable } from './commands/registry'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
+import { useCoursesHost } from './courses-host'
 import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
@@ -74,6 +75,10 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           paneChrome={paneChrome}
         />
       )
+    case 'courses':
+      return <CoursesRoute headingRef={headingRef} />
+    case 'course':
+      return <CourseRoute dir={route.dir} headingRef={headingRef} />
     case 'settings':
       return (
         <SettingsScreen
@@ -474,6 +479,7 @@ function ProblemsLoadingView({
 /** Problemas: the list, with "Novo problema" from the app's dialog. */
 function ProblemsRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { openNew } = useProblemsHost()
+  const courses = useCoursesHost()
   const { state, retry } = useProblemsLoaded()
   const pane = usePaneScope()
   const panes = usePaneActions()
@@ -498,6 +504,157 @@ function ProblemsRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) 
         else pane.navigate(route)
       }}
       onNew={openNew}
+      onImport={courses.openImport}
+    />
+  )
+}
+
+type CoursesLoading =
+  | { status: 'loading' }
+  | { status: 'ready'; module: NonNullable<ReturnType<typeof useCoursesHost>['loaded']> }
+  | { status: 'error' }
+
+/** The courses feature, loaded on first use, with a loading state and a retry. */
+function useCoursesLoaded(): { state: CoursesLoading; retry: () => void } {
+  const { ensure, loaded } = useCoursesHost()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    ensure().catch(() => {
+      if (current) setFailed(true)
+    })
+    return () => {
+      current = false
+    }
+  }, [ensure, attempt])
+  const state: CoursesLoading =
+    loaded !== null
+      ? { status: 'ready', module: loaded }
+      : failed
+        ? { status: 'error' }
+        : { status: 'loading' }
+  const retry = useCallback(() => {
+    setFailed(false)
+    setAttempt((value) => value + 1)
+  }, [])
+  return { state, retry }
+}
+
+function CoursesLoadingView({
+  title,
+  status,
+  retry,
+  headingRef,
+}: {
+  title: string
+  status: 'loading' | 'error'
+  retry: () => void
+  headingRef: Ref<HTMLHeadingElement>
+}) {
+  return (
+    <div className="notes-loading" aria-busy={status === 'loading'}>
+      <div className="notes-loading-body">
+        <h1 ref={headingRef} tabIndex={-1}>
+          {title}
+        </h1>
+        {status === 'loading' ? (
+          <p className="notes-loading-status" role="status">
+            <Spinner size={14} label={null} />
+            {strings.courses.loading}
+          </p>
+        ) : (
+          <div className="notes-loading-status" role="alert">
+            <p>{strings.courses.loadFailed}</p>
+            <Button size="sm" onClick={retry}>
+              {strings.notes.retry}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Opens a lesson (a note) or a course here, or beside this pane. */
+function useCourseNavigation() {
+  const pane = usePaneScope()
+  const panes = usePaneActions()
+  return useMemo(
+    () => ({
+      open: (route: Route, beside: boolean) => {
+        if (beside) void panes.openBeside(route)
+        else pane.navigate(route)
+      },
+    }),
+    [pane, panes],
+  )
+}
+
+/** Cursos: the list, with "Novo curso" and "Importar pacote" from the app's dialogs. */
+function CoursesRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
+  const { openNew, openImport, generate } = useCoursesHost()
+  const { state, retry } = useCoursesLoaded()
+  const { open } = useCourseNavigation()
+  if (state.status !== 'ready') {
+    return (
+      <CoursesLoadingView
+        title={strings.nav.courses}
+        status={state.status}
+        retry={retry}
+        headingRef={headingRef}
+      />
+    )
+  }
+  const { CoursesScreen } = state.module
+  return (
+    <CoursesScreen
+      headingRef={headingRef}
+      courseHref={(dir) => routeHref({ name: 'course', dir })}
+      noteHref={noteHref}
+      onOpenCourse={(dir, beside) => {
+        open({ name: 'course', dir }, beside)
+      }}
+      onOpenLesson={(path, beside) => {
+        open({ name: 'note', path }, beside)
+      }}
+      onGenerate={generate}
+      onNew={openNew}
+      onImport={openImport}
+    />
+  )
+}
+
+/** A course: its presentation and outline; lessons open as notes in this pane or beside it. */
+function CourseRoute({ dir, headingRef }: { dir: VaultPath; headingRef: Ref<HTMLHeadingElement> }) {
+  const { generate } = useCoursesHost()
+  const { state, retry } = useCoursesLoaded()
+  const { open } = useCourseNavigation()
+  const pane = usePaneScope()
+  if (state.status !== 'ready') {
+    return (
+      <CoursesLoadingView
+        title={dir.slice(dir.indexOf('/') + 1)}
+        status={state.status}
+        retry={retry}
+        headingRef={headingRef}
+      />
+    )
+  }
+  const { CourseScreen } = state.module
+  return (
+    <CourseScreen
+      dir={dir}
+      headingRef={headingRef}
+      coursesHref={routeHref({ name: 'courses' })}
+      noteHref={noteHref}
+      onBack={() => {
+        pane.navigate({ name: 'courses' })
+      }}
+      onOpenLesson={(path, beside) => {
+        open({ name: 'note', path }, beside)
+      }}
+      onGenerate={generate}
     />
   )
 }

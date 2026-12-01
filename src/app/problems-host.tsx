@@ -12,18 +12,9 @@ import {
 import type { AreaLayout, AreaSizes, ProblemsRuntime, WorkspaceActions } from '@/features/problems'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
-import {
-  createEventOutbox,
-  createProblem,
-  flushOutbox,
-  newAttemptEvent,
-  recordEvent,
-  type AttemptInput,
-  type NewProblem,
-  type RecordResult,
-} from '@/vault'
+import type { AttemptInput, NewProblem, RecordResult } from '@/vault'
 import { registerCommands } from './commands/registry'
-import { deviceId } from './device-id'
+import { useEventsHost } from './events-host'
 import { usePanes } from './panes/panes-host'
 import { navigate } from './router'
 import { useAnnounce } from './shell/Announcer'
@@ -31,8 +22,7 @@ import { strings } from './strings'
 
 // Problems for the whole app. The feature (list, workspace, save pipeline) loads on first use;
 // CodeMirror and the code runner load later still, with a workspace. What must work without it
-// lives here: this device's id and its outbox of attempts (flushed whenever a vault opens), the
-// "Novo problema" dialog, the palette commands, and the remembered sizes of the workspace areas.
+// lives here: the "Novo problema" dialog, the palette commands, and the remembered sizes of the workspace areas.
 
 type ProblemsModule = typeof import('@/features/problems')
 
@@ -169,38 +159,14 @@ export function ProblemsHostProvider({
   const vault = useOpenVault()
   const announce = useAnnounce()
   const panes = usePanes()
-  const vaultId = vault.info.vaultId
 
-  // Attempts are written through an outbox on this device (restriction 31): an attempt that
-  // cannot reach the vault waits there and is written when a vault opens again.
-  const outbox = useMemo(() => createEventOutbox(local, vaultId), [local, vaultId])
-  const device = useMemo(() => {
-    const id = deviceId(local)
-    id.catch(() => undefined)
-    return id
-  }, [local])
+  // Attempts are written through the device's outbox (see events-host).
+  const events = useEventsHost()
   const recordAttempt = useCallback(
-    async (input: AttemptInput): Promise<RecordResult> => {
-      const id = await device
-      return recordEvent(vault.fs, outbox, id, newAttemptEvent(input, id))
-    },
-    [device, outbox, vault],
+    (input: AttemptInput): Promise<RecordResult> =>
+      events.record((log, device) => log.newAttemptEvent(input, device)),
+    [events],
   )
-
-  useEffect(() => {
-    let current = true
-    flushOutbox(vault.fs, outbox).then(
-      (result) => {
-        if (current && result.written > 0) {
-          announce(strings.problems.outboxWritten(result.written), 'positive')
-        }
-      },
-      () => undefined,
-    )
-    return () => {
-      current = false
-    }
-  }, [announce, outbox, vault])
 
   const loader = useMemo(
     () =>
@@ -309,12 +275,14 @@ export function ProblemsHostProvider({
 
   const create = useCallback(
     async (input: NewProblem) => {
-      const created = await createProblem(vault.fs, input)
+      // Through the feature: creating a problem writes YAML, which stays out of the first load.
+      const { module } = await ensure()
+      const created = await module.createProblem(vault.fs, input)
       setNewOpen(false)
       navigate({ name: 'problem', dir: created.dir })
       announce(strings.problems.created(input.title), 'positive')
     },
-    [announce, vault],
+    [announce, ensure, vault],
   )
 
   useEffect(
