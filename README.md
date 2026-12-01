@@ -2,7 +2,13 @@
 
 Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de algoritmos com execução de código, diagramas, tarefas, revisão espaçada e foco, num único aplicativo.
 
-**Estado: em planejamento.** Ainda não há código do app neste repositório.
+**Estado: em construção.** Versão web em https://dominicklim4.github.io/study-dom/
+
+## O que já funciona
+
+- O aplicativo abre no navegador, cria um vault (a pasta dos seus arquivos) e o mantém entre visitas.
+- Exportar o vault como `.zip` e importar de volta.
+- Tema claro e escuro, paleta de comandos (`Ctrl/⌘ K`) e atalhos de teclado.
 
 ## O que está previsto
 
@@ -21,6 +27,18 @@ O app é construído primeiro para o navegador e depois portado para desktop (ma
 - No desktop, os dados serão arquivos comuns numa pasta que você escolhe, que pode estar no Google Drive.
 - O app não tem servidor, não tem conta e não envia nenhuma informação de uso.
 - Este repositório contém apenas o código. Dados de estudo nunca fazem parte dele, então atualizar o app não altera o que você guardou.
+
+## Desenvolvimento
+
+Requer Node 26.
+
+```
+npm ci
+npm run dev        # servidor de desenvolvimento
+npm run build      # build estático em dist/
+npm test           # testes de unidade
+npm run lint && npm run typecheck
+```
 
 ## Licença
 
