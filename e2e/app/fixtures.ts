@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { test as base, type BrowserContext, type Page } from '@playwright/test'
 import { blankPath, startAppServer, type AppServer } from './static-server'
 
@@ -46,10 +47,15 @@ export interface AppFixture {
 export const test = base.extend<{ app: AppFixture }>({
   app: async ({ playwright, browserName, viewport }, use, testInfo) => {
     const server = await startAppServer()
-    const context = await playwright[browserName].launchPersistentContext(
-      testInfo.outputPath('profile'),
-      { viewport: viewport ?? { width: 1280, height: 800 } },
+    // The profile lives under an ASCII-only name: the test's own output folder is named after its
+    // title, and WebKit on Linux refuses to start with a non-ASCII --user-data-dir ("Próximas").
+    const profile = join(
+      testInfo.project.outputDir,
+      `profile-${browserName}-${testInfo.testId}-${String(testInfo.repeatEachIndex)}-${String(testInfo.retry)}`,
     )
+    const context = await playwright[browserName].launchPersistentContext(profile, {
+      viewport: viewport ?? { width: 1280, height: 800 },
+    })
     const page = context.pages()[0] ?? (await context.newPage())
     await page.goto(`${server.origin}${blankPath}`)
     await clearAppStorage(page)

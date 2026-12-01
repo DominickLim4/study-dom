@@ -49,6 +49,14 @@ export function NoteTabs({ workspace, current, noteHref, listHref, onClose }: No
   const list = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState<VaultPath | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
+  // The position the indicator shows, kept in step with every dragover: the drop goes there even
+  // when the browser delivers it to the tab list rather than to a tab (the gap between tabs, or
+  // Firefox targeting the list when the drop follows the first dragover at once).
+  const dropIndex = useRef<number | null>(null)
+  const showDrop = (index: number | null) => {
+    dropIndex.current = index
+    setDropAt(index)
+  }
   const tabs = snapshot.tabs
   const focusTab = (index: number) => {
     list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[index]?.focus()
@@ -108,8 +116,23 @@ export function NoteTabs({ workspace, current, noteHref, listHref, onClose }: No
         className="note-tabs"
         role="tablist"
         aria-label={text.label}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes(DRAG_TYPE) || dropIndex.current === null) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+        }}
         onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null)
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) showDrop(null)
+        }}
+        onDrop={(event) => {
+          const moved = event.dataTransfer.getData(DRAG_TYPE)
+          const at = dropIndex.current
+          if (moved === '' || at === null) return
+          event.preventDefault()
+          const from = tabs.indexOf(moved)
+          workspace.move(moved, from !== -1 && from < at ? at - 1 : at)
+          setDragging(null)
+          showDrop(null)
         }}
       >
         {tabs.map((path, index) => {
@@ -138,23 +161,13 @@ export function NoteTabs({ workspace, current, noteHref, listHref, onClose }: No
               }}
               onDragEnd={() => {
                 setDragging(null)
-                setDropAt(null)
+                showDrop(null)
               }}
               onDragOver={(event) => {
                 if (!event.dataTransfer.types.includes(DRAG_TYPE)) return
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'move'
-                setDropAt(indexFromEvent(event, index))
-              }}
-              onDrop={(event) => {
-                const moved = event.dataTransfer.getData(DRAG_TYPE)
-                if (moved === '') return
-                event.preventDefault()
-                const at = indexFromEvent(event, index)
-                const from = tabs.indexOf(moved)
-                workspace.move(moved, from !== -1 && from < at ? at - 1 : at)
-                setDragging(null)
-                setDropAt(null)
+                showDrop(indexFromEvent(event, index))
               }}
             >
               <a

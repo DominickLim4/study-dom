@@ -36,14 +36,15 @@ function editor(page: Page) {
 
 /**
  * Every vault file, read straight from the browser's storage. A save running meanwhile can
- * remove a temporary file under the walk (Chromium's swap files); the walk is then retried.
+ * remove a temporary file under the walk (Chromium's swap files, NotFoundError) or replace a
+ * file between getFile() and reading it (NotReadableError); the walk is then retried.
  */
 async function filesNow(page: Page): Promise<Record<string, string>> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await vaultFiles(page)
     } catch (error) {
-      if (attempt >= 5 || !String(error).includes('NotFoundError')) throw error
+      if (attempt >= 5 || !/NotFoundError|NotReadableError/.test(String(error))) throw error
       await page.waitForTimeout(100)
     }
   }
