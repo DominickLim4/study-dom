@@ -96,6 +96,12 @@ async function openDrawing(page: Page, path: string): Promise<Locator> {
 async function drawRectangle(page: Page, canvas: Locator, at: { x: number; y: number }) {
   const box = await canvas.locator('canvas.interactive').boundingBox()
   if (box === null) throw new Error('no canvas')
+  // A drag that ends outside the canvas can end outside the window too, where Playwright's Firefox
+  // never delivers the release: Excalidraw would keep the pointer, and the next click would land
+  // on the canvas instead of where it was aimed.
+  if (at.x + 140 > box.width || at.y + 90 > box.height) {
+    throw new Error(`a rectangle at ${String(at.x)},${String(at.y)} leaves the canvas`)
+  }
   await canvas.focus()
   await page.keyboard.press('r')
   await page.mouse.move(box.x + at.x, box.y + at.y)
@@ -222,8 +228,9 @@ test.describe('drawings', () => {
       .toBe(1)
     const conflicted = (await page.getByText(banner).count()) === 1 ? page : other
     const conflictedCanvas = conflicted === page ? first : second
-    // The canvas stays usable meanwhile, and nothing more is written.
-    await drawRectangle(conflicted, conflictedCanvas, { x: 680, y: 440 })
+    // The canvas stays usable meanwhile, and nothing more is written. (The banner makes the
+    // canvas shorter: the rectangle goes beside the others, not below them.)
+    await drawRectangle(conflicted, conflictedCanvas, { x: 280, y: 300 })
     await conflicted.waitForTimeout(1500)
     expect(await rectangles(page, DRAWING)).toBe(2)
 

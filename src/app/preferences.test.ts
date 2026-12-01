@@ -42,6 +42,45 @@ describe('sidebar state', () => {
     expect(await loadSidebarCollapsed(local)).toBe(true)
   })
 
+  it('shows the new state only once it is saved, so a reload brings back what was shown', async () => {
+    const { local } = createMemoryPlatform()
+    const saves: (() => void)[] = []
+    const slow: LocalStore = {
+      get: (key) => local.get(key),
+      set: (key, value) =>
+        new Promise<void>((resolve) => {
+          saves.push(() => {
+            void local.set(key, value).then(resolve)
+          })
+        }),
+      delete: (key) => local.delete(key),
+    }
+    const sidebar = createSidebarState(slow, false)
+
+    const collapsing = sidebar.setCollapsed(true)
+    expect(sidebar.getSnapshot()).toBe(false)
+
+    saves.shift()?.()
+    await collapsing
+    expect(sidebar.getSnapshot()).toBe(true)
+    expect(await loadSidebarCollapsed(local)).toBe(true)
+  })
+
+  it('ends at the last choice when the choices overlap', async () => {
+    const { local } = createMemoryPlatform()
+    const sidebar = createSidebarState(local, false)
+    let notified = 0
+    sidebar.subscribe(() => {
+      notified++
+    })
+
+    await Promise.all([sidebar.setCollapsed(true), sidebar.setCollapsed(false)])
+
+    expect(sidebar.getSnapshot()).toBe(false)
+    expect(await loadSidebarCollapsed(local)).toBe(false)
+    expect(notified).toBe(0)
+  })
+
   it('reads anything but true as expanded, and survives unreadable storage', async () => {
     const { local } = createMemoryPlatform()
     await local.set(SIDEBAR_KEY, 'yes')

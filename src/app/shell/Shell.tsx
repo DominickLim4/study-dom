@@ -34,7 +34,10 @@ function prefersReducedMotion(): boolean {
 
 type SidebarMotion = 'none' | 'collapsing' | 'expanding'
 
-/** Collapses after the sidebar has faded out, and fades it in after it is back in the grid. */
+/**
+ * Collapses after the sidebar has faded out, and fades it in after it is back in the grid. The
+ * state changes once it is saved on the device (see SidebarState), so the motion waits for it.
+ */
 function useSidebar(sidebar: SidebarState) {
   const collapsed = useSyncExternalStore(sidebar.subscribe, sidebar.getSnapshot)
   const [motion, setMotion] = useState<SidebarMotion>('none')
@@ -42,28 +45,28 @@ function useSidebar(sidebar: SidebarState) {
 
   const toggle = useCallback(() => {
     if (busy.current) return
+    busy.current = true
     const reduce = prefersReducedMotion()
+    const done = () => {
+      setMotion('none')
+      busy.current = false
+    }
     if (!sidebar.getSnapshot()) {
       if (reduce) {
-        void sidebar.setCollapsed(true)
+        void sidebar.setCollapsed(true).then(done)
         return
       }
-      busy.current = true
       setMotion('collapsing')
       setTimeout(() => {
-        void sidebar.setCollapsed(true)
-        setMotion('none')
-        busy.current = false
+        void sidebar.setCollapsed(true).then(done)
       }, SIDEBAR_MOTION_MS)
     } else {
-      void sidebar.setCollapsed(false)
-      if (reduce) return
-      busy.current = true
-      setMotion('expanding')
-      setTimeout(() => {
-        setMotion('none')
-        busy.current = false
-      }, SIDEBAR_MOTION_MS)
+      // Set first: while still collapsed it shows nothing, and it is in place when the grid opens.
+      if (!reduce) setMotion('expanding')
+      void sidebar.setCollapsed(false).then(() => {
+        if (reduce) done()
+        else setTimeout(done, SIDEBAR_MOTION_MS)
+      })
     }
   }, [sidebar])
 
