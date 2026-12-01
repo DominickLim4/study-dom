@@ -8,11 +8,22 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      // `npm test -- --coverage`: the storage domain and the memory adapter must stay covered.
+      // `npm test -- --coverage`: the storage domain, the memory adapter, the vault session and
+      // the app's own rules (commands, shortcuts, theme, routes) must stay covered.
       coverage: {
         provider: 'v8',
-        include: ['src/vault/**/*.ts', 'src/platform/memory/**/*.ts'],
-        exclude: ['**/*.test.ts', 'src/vault/testing/**'],
+        include: [
+          'src/vault/**/*.ts',
+          'src/platform/memory/**/*.ts',
+          'src/session/**/*.ts',
+          'src/app/commands/{registry,shortcuts}.ts',
+          'src/app/theme/theme.ts',
+          'src/app/{router,preferences}.ts',
+          'src/app/shell/sidebar-state.ts',
+          'src/features/home/greeting.ts',
+          'src/features/settings/format.ts',
+        ],
+        exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],
         thresholds: { lines: 90 },
       },

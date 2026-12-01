@@ -1,0 +1,144 @@
+.ui-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--scrim);
+  animation: ui-fade-in var(--duration-panel) var(--ease-out);
+}
+
+.ui-dialog-overlay[data-state='closed'] {
+  animation: ui-fade-out 140ms var(--ease-out) forwards;
+}
+
+.ui-dialog-overlay[data-variant='palette'] {
+  background: color-mix(in srgb, var(--scrim) 60%, transparent);
+}
+
+.ui-dialog {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  user-select: none;
+}
+
+.ui-dialog:focus {
+  outline: none;
+}
+
+.ui-dialog[data-variant='center'] {
+  top: 50%;
+  left: 50%;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  transform: translate(-50%, -50%);
+  animation: ui-dialog-in var(--duration-panel) var(--ease-out);
+}
+
+.ui-dialog[data-variant='palette'] {
+  top: min(14vh, 120px);
+  left: 50%;
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(480px, calc(100dvh - 32px));
+  gap: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  transform: translateX(-50%);
+  animation: ui-palette-in var(--duration-panel) var(--ease-out);
+}
+
+.ui-dialog[data-variant='sheet'] {
+  inset: 0;
+  padding: 0 16px 16px;
+  background: var(--frame);
+  box-shadow: none;
+  animation: ui-sheet-in var(--duration-panel) var(--ease-out);
+}
+
+.ui-dialog[data-state='closed'] {
+  animation: ui-fade-out 140ms var(--ease-out) forwards;
+}
+
+.ui-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+
+.ui-dialog[data-variant='sheet'] .ui-dialog-header {
+  height: var(--topbar-height);
+}
+
+.ui-dialog-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.ui-dialog-description {
+  color: var(--muted);
+}
+
+.ui-dialog-close {
+  margin-right: -6px;
+}
+
+.ui-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px)) scale(0.98);
+  }
+}
+
+@keyframes ui-palette-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes ui-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-dialog,
+  .ui-dialog-overlay {
+    animation-name: ui-fade-in;
+  }
+  .ui-dialog[data-state='closed'],
+  .ui-dialog-overlay[data-state='closed'] {
+    animation-name: ui-fade-out;
+  }
+}

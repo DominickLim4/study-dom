@@ -1,0 +1,22 @@
+.ui-spinner {
+  display: inline-flex;
+  flex: none;
+  color: currentColor;
+}
+
+.ui-spinner svg {
+  animation: ui-spin 800ms linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Nothing moves: the partial ring still reads as "in progress". */
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner svg {
+    animation: none;
+  }
+}

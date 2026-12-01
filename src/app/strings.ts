@@ -1,3 +1,111 @@
 export const strings = {
   appName: 'study-dom',
+
+  nav: {
+    label: 'Principal',
+    home: 'Início',
+    settings: 'Configurações',
+  },
+
+  shell: {
+    collapseSidebar: 'Recolher barra lateral',
+    expandSidebar: 'Mostrar barra lateral',
+    openMenu: 'Abrir menu',
+    search: 'Buscar comando',
+    searchHint: 'Buscar comando…',
+  },
+
+  palette: {
+    title: 'Paleta de comandos',
+    placeholder: 'Digite um comando…',
+    empty: 'Nenhum comando com esse nome.',
+    open: 'Abrir a paleta de comandos',
+  },
+
+  commands: {
+    groups: {
+      navigation: 'Navegação',
+      appearance: 'Aparência',
+      vault: 'Vault',
+    },
+    goHome: 'Ir para Início',
+    goSettings: 'Ir para Configurações',
+    toggleTheme: 'Alternar tema',
+    collapseSidebar: 'Recolher barra lateral',
+    expandSidebar: 'Mostrar barra lateral',
+    exportVault: 'Exportar vault',
+  },
+
+  status: {
+    exported: (fileName: string) => `Vault exportado: ${fileName}`,
+    exportFailed: 'A exportação falhou. Abra Configurações › Dados para tentar de novo.',
+  },
+
+  loading: 'Abrindo o vault…',
+
+  firstRun: {
+    title: 'Seus estudos vão morar num vault',
+    lead: 'Um vault é uma pasta de arquivos comuns (Markdown e JSON). Ele fica neste navegador, neste computador, e não é enviado para servidor nenhum.',
+    createTitle: 'Começar do zero',
+    createText: 'Cria um vault vazio neste navegador.',
+    createAction: 'Criar vault',
+    importTitle: 'Trazer um vault',
+    importText: 'Importa o arquivo .zip de uma exportação anterior.',
+    caution:
+      'Limpar os dados deste site no navegador apaga o vault. Exporte uma cópia de vez em quando, em Configurações › Dados.',
+    createFailed: (reason: string) => `Não foi possível criar o vault: ${reason}`,
+  },
+
+  errors: {
+    retry: 'Tentar de novo',
+    reload: 'Recarregar a página',
+    technical: 'Detalhes técnicos',
+    exportAsIs: 'Exportar como está',
+    exportedAsIs: (fileName: string) => `Cópia baixada: ${fileName}`,
+    exportAsIsFailed: 'Não foi possível exportar os arquivos deste vault.',
+    whatToDo: 'O que fazer',
+    unavailable: {
+      title: 'Este navegador não está dando armazenamento ao study-dom',
+      body: 'O vault mora num armazenamento de arquivos do próprio navegador, e ele não está disponível nesta janela. Isso acontece em janelas privadas do Safari e quando o navegador bloqueia dados de sites.',
+      steps: [
+        'Abra o study-dom numa janela normal, fora do modo privado.',
+        'Se já está numa janela normal, confira se o navegador permite que este site guarde dados.',
+      ],
+    },
+    pointer: {
+      title: 'Não foi possível encontrar o vault ativo',
+      body: 'O registro de qual vault está ativo neste navegador está ilegível, ou aponta para uma pasta que não existe mais. O study-dom não apagou nem alterou nada.',
+      steps: [
+        'Recarregue a página. Se o problema continuar, esta versão do study-dom ainda não sabe recuperar o vault sozinha.',
+        'Não limpe os dados do site para tentar resolver: isso apaga o vault de vez.',
+      ],
+    },
+    corrupt: {
+      title: 'O arquivo de identificação do vault está danificado',
+      body: 'O arquivo .studydom/vault.json não pôde ser lido. Para não piorar nada, o study-dom não gravou coisa alguma neste vault.',
+      steps: [
+        'Exporte o vault como está para guardar os seus arquivos antes de qualquer outra coisa.',
+        'Se você tem uma exportação anterior, importe-a para substituir este vault.',
+      ],
+    },
+    newerSchema: {
+      title: 'Este vault é de uma versão mais nova do study-dom',
+      body: (found: number, known: number) =>
+        `O vault usa o formato ${String(found)}, e esta versão do app só conhece até o ${String(known)}. Para não estragar nada, o study-dom não gravou coisa alguma.`,
+      steps: [
+        'Recarregue a página para receber a versão mais recente do app.',
+        'Se ainda assim aparecer esta tela, exporte o vault como está e guarde a cópia.',
+      ],
+    },
+    unexpected: {
+      title: 'Não foi possível abrir o vault',
+      body: 'Algo inesperado falhou ao ler o vault. Nada foi apagado.',
+      steps: ['Tente de novo. Se continuar, recarregue a página.'],
+    },
+  },
+
+  crash: {
+    title: 'Esta tela falhou',
+    body: 'Um erro interrompeu a interface. O vault não foi alterado por isso.',
+  },
 } as const

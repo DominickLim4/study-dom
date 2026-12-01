@@ -1,0 +1,67 @@
+.app-palette {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app-palette-input {
+  height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  font-size: 16px;
+  outline: none;
+  user-select: text;
+}
+
+.app-palette-input::placeholder {
+  color: var(--muted);
+}
+
+.app-palette-list {
+  max-height: min(380px, calc(100dvh - 200px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+
+.app-palette-empty {
+  padding: 16px 12px;
+  color: var(--muted);
+}
+
+.app-palette-group [cmdk-group-heading] {
+  padding: 10px 12px 6px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 500;
+}
+
+.app-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-row);
+}
+
+.app-palette-item[data-selected='true'] {
+  background: var(--highlight);
+}
+
+.app-palette-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .app-palette-item {
+    height: 44px;
+  }
+}

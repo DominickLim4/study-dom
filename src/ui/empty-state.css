@@ -1,0 +1,16 @@
+.ui-empty-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px var(--gap);
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-row);
+  color: var(--muted);
+}
+
+.ui-empty-state p {
+  flex: 1 1 220px;
+}

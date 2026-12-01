@@ -16,6 +16,12 @@ const platformAdapter = {
   regex: '^@/platform/(?!types$)',
   message: 'Only src/app chooses a platform adapter. Depend on @/platform/types instead.',
 }
+// Tests may run against the in-memory adapter and the shared contract helpers, never the browser one.
+const platformAdapterInTests = {
+  regex: '^@/platform/(?!types$|memory/memory$|testing/[^/]+$)',
+  message:
+    'Tests may use the memory adapter and @/platform/testing; only src/app chooses a real one.',
+}
 const appShell = {
   regex: '^@/app(/|$)',
   message: 'Only src/main.tsx and src/app itself may import the app shell.',
@@ -121,6 +127,31 @@ export default defineConfig(
       },
     ],
   ),
+  // The development page of primitives shows src/ui and nothing else of the app.
+  restrictImports(
+    ['dev/primitives/**/*.tsx'],
+    [{ regex: '^@/(?!ui(/|$))', message: 'The primitives page only shows src/ui.' }],
+  ),
+  // The open vault and the hooks features reach it through; src/app injects the platform.
+  restrictImports(
+    ['src/session/**/*.{ts,tsx}'],
+    [
+      {
+        regex: '^@/(?!session(/|$)|vault(/|$)|platform/types$)',
+        message: 'src/session may only import from itself, @/vault and @/platform/types.',
+      },
+    ],
+  ),
+  restrictImports(
+    ['src/session/**/*.test.{ts,tsx}'],
+    [
+      {
+        regex: '^@/(?!session(/|$)|vault(/|$)|platform/(types|memory/memory|testing/[^/]+)$)',
+        message:
+          'Tests in src/session may also use the memory adapter and @/platform/testing, nothing else.',
+      },
+    ],
+  ),
   {
     files: ['src/vault/**/*.{ts,tsx}'],
     rules: {
@@ -154,8 +185,26 @@ export default defineConfig(
       ],
     ),
   ),
+  ...featureNames.map((name) =>
+    restrictImports(
+      [`src/features/${name}/**/*.test.{ts,tsx}`],
+      [
+        {
+          regex: `^@/features/(?!${escapeRegExp(name)}(/|$))`,
+          message: 'Features must not import other features. Integrate through src/app.',
+        },
+        platformAdapterInTests,
+        appShell,
+      ],
+    ),
+  ),
   {
-    files: ['src/ui/**/*.{ts,tsx}', 'src/vault/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}'],
+    files: [
+      'src/ui/**/*.{ts,tsx}',
+      'src/vault/**/*.{ts,tsx}',
+      'src/session/**/*.{ts,tsx}',
+      'src/features/**/*.{ts,tsx}',
+    ],
     rules: noDynamicProjectImports,
   },
 )

@@ -1,0 +1,45 @@
+.app-crash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 72px 24px;
+}
+
+.app-crash h1 {
+  font-size: var(--fs-title);
+  line-height: 32px;
+  font-weight: 600;
+}
+
+.app-crash p {
+  color: var(--muted);
+}
+
+.app-crash details,
+.setup-details {
+  align-self: stretch;
+  color: var(--muted);
+}
+
+.app-crash summary,
+.setup-details summary {
+  width: fit-content;
+  border-radius: 6px;
+  user-select: none;
+}
+
+.app-crash pre,
+.setup-details pre {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

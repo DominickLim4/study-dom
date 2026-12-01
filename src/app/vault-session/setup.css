@@ -1,0 +1,141 @@
+/* Before a vault is open: the frame keeps its top bar and the sheet holds one centred column. */
+.setup-frame {
+  display: grid;
+  grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+  height: 100%;
+  background: var(--frame);
+  user-select: none;
+}
+
+.setup-topbar {
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+}
+
+.setup-sheet {
+  display: flex;
+  min-height: 0;
+  margin: 0 var(--sheet-inset) var(--sheet-inset);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  user-select: text;
+}
+
+.setup-scroll {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: calc(8 * 77px + 7 * 16px + 48px);
+  /* Centred in the sheet both ways: a setup screen has one block, not a page to read down. */
+  margin: auto;
+  padding: 48px 24px;
+}
+
+.setup-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setup-header h1 {
+  font-size: var(--fs-title);
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.setup-header h1:focus {
+  outline: none;
+}
+
+.setup-header p,
+.setup-muted {
+  color: var(--muted);
+}
+
+.setup-muted {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setup-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.setup-choices .ui-panel {
+  justify-content: flex-start;
+}
+
+.setup-action {
+  display: flex;
+}
+
+.setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--pad);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.setup-steps h2 {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.setup-steps ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.setup-steps li::marker {
+  color: var(--muted);
+}
+
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.setup-loading {
+  min-height: 200px;
+}
+
+@media (max-width: 640px) {
+  .setup-topbar {
+    padding: 0 16px;
+  }
+  .setup-sheet {
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .setup {
+    padding: 28px 16px 32px;
+  }
+  .setup-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

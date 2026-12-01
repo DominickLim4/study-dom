@@ -1,0 +1,47 @@
+.ui-segmented {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--active);
+  user-select: none;
+}
+
+.ui-segmented-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-height-sm);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+.ui-segmented-item svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ui-segmented-item:hover {
+  color: var(--text);
+}
+
+.ui-segmented-item[data-state='checked'] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .ui-segmented-item {
+    height: 40px;
+  }
+}

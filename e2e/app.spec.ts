@@ -17,9 +17,9 @@ test('the built app loads under a subpath with all of its assets', async ({ page
 
   await expect(page).toHaveTitle('study-dom')
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
-  await expect(
-    page.getByRole('main').getByRole('heading', { level: 1, name: 'study-dom' }),
-  ).toBeVisible()
+  // Whatever the browser's storage allows here, the app opens on a real screen with its title.
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByText('study-dom').first()).toBeVisible()
 
   const scriptSources = await page
     .locator('script[src]')

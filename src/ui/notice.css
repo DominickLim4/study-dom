@@ -1,0 +1,61 @@
+.ui-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.ui-notice[data-tone='warning'] {
+  border-color: var(--pill-warning-edge);
+  background: var(--pill-warning-bg);
+}
+
+.ui-notice-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.ui-notice[data-tone='positive'] .ui-notice-icon {
+  color: var(--positive);
+}
+.ui-notice[data-tone='warning'] .ui-notice-icon {
+  color: var(--warning);
+}
+.ui-notice[data-tone='negative'] .ui-notice-icon {
+  color: var(--negative);
+}
+
+.ui-notice-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-notice-title {
+  font-weight: 600;
+}
+
+.ui-notice[data-tone='warning'] .ui-notice-title,
+.ui-notice[data-tone='warning'] .ui-notice-text {
+  color: var(--pill-warning-ink);
+}
+
+.ui-notice-text {
+  color: var(--muted);
+}
+
+.ui-notice-text p + p {
+  margin-top: 6px;
+}
+
+.ui-notice-action {
+  flex: none;
+}

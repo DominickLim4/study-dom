@@ -1,0 +1,111 @@
+/*
+ * Início: a centred 1100px column on a 12-column grid (77px columns, 16px gutters:
+ * 12 × 77 + 11 × 16 = 1100). The panels span 6 + 6, so their inner edges meet on one column line.
+ */
+.home {
+  width: 100%;
+  max-width: calc(1100px + 48px);
+  margin: 0 auto;
+  padding: 72px 24px 48px;
+}
+
+.home-greeting {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: calc(9 * 77px + 8 * 16px);
+}
+
+.home-greeting h1 {
+  font-family: var(--font-serif);
+  /* 48px where the sheet is wide; narrower sheets (a tablet beside the sidebar) step it down. */
+  font-size: clamp(36px, 3.4vw + 12px, var(--fs-greeting));
+  line-height: 1.08;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.home-greeting h1:focus {
+  outline: none;
+}
+
+.home-date {
+  color: var(--muted);
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gap);
+  margin-top: 50px;
+}
+
+.home-panel {
+  grid-column: span 6;
+}
+
+.home-facts {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-height: 32px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.home-facts > div:first-child {
+  border-top: 0;
+}
+
+.home-facts dt {
+  color: var(--muted);
+}
+
+.home-facts dd {
+  text-align: right;
+}
+
+.home-muted {
+  color: var(--muted);
+}
+
+.home-action {
+  display: flex;
+  margin-top: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.home-action > .ui-notice {
+  align-self: stretch;
+}
+
+@media (max-width: 900px) {
+  .home {
+    padding-top: 48px;
+  }
+  .home-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .home {
+    padding: 28px 16px 32px;
+  }
+  .home-greeting h1 {
+    font-size: 30px;
+    line-height: 1.12;
+  }
+  .home-grid {
+    margin-top: 32px;
+  }
+}

@@ -1,0 +1,80 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  getCommands,
+  isAvailable,
+  registerCommands,
+  subscribeCommands,
+  type Command,
+} from './registry'
+
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup()
+})
+
+function command(id: string, extra: Partial<Command> = {}): Command {
+  return { id, title: id, run: () => undefined, ...extra }
+}
+
+function register(commands: Command[]) {
+  const unregister = registerCommands(commands)
+  cleanups.push(unregister)
+  return unregister
+}
+
+describe('command registry', () => {
+  it('adds commands until they are unregistered', () => {
+    const unregister = register([command('a'), command('b')])
+    register([command('c')])
+
+    expect(getCommands().map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
+
+    unregister()
+    expect(getCommands().map((entry) => entry.id)).toEqual(['c'])
+  })
+
+  it('ignores a second unregister', () => {
+    const unregister = register([command('a')])
+    register([command('b')])
+
+    unregister()
+    unregister()
+
+    expect(getCommands().map((entry) => entry.id)).toEqual(['b'])
+  })
+
+  it('refuses a duplicate id', () => {
+    register([command('nav.home')])
+
+    expect(() => registerCommands([command('nav.home')])).toThrow(/already registered/)
+    expect(getCommands()).toHaveLength(1)
+  })
+
+  it('notifies subscribers on every change', () => {
+    const listener = vi.fn()
+    const stop = subscribeCommands(listener)
+
+    const unregister = register([command('a')])
+    unregister()
+    stop()
+    register([command('b')])
+
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the same list between changes, so React can compare it', () => {
+    register([command('a')])
+
+    expect(getCommands()).toBe(getCommands())
+  })
+
+  it('offers a command only while its condition holds', () => {
+    let ready = false
+    const exportVault = command('vault.export', { when: () => ready })
+
+    expect(isAvailable(command('always'))).toBe(true)
+    expect(isAvailable(exportVault)).toBe(false)
+    ready = true
+    expect(isAvailable(exportVault)).toBe(true)
+  })
+})

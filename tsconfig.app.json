@@ -26,5 +26,11 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "e2e/harness/main.ts", "e2e/harness/harness-api.ts"]
+  "include": [
+    "src",
+    "dev/primitives/main.tsx",
+    "dev/screens/main.tsx",
+    "e2e/harness/main.ts",
+    "e2e/harness/harness-api.ts"
+  ]
 }

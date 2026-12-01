@@ -1,0 +1,46 @@
+.ui-icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  user-select: none;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.ui-icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ui-icon-button:hover:not(:disabled) {
+  background: var(--hover-sheet);
+  color: var(--text);
+}
+.ui-icon-button[data-ground='frame']:hover:not(:disabled) {
+  background: var(--active);
+}
+.ui-icon-button:active:not(:disabled) {
+  background: var(--pressed);
+  transform: scale(0.96);
+}
+.ui-icon-button:disabled {
+  opacity: 0.55;
+}
+
+/* Touch targets of at least 44px on a phone. */
+@media (max-width: 640px) {
+  .ui-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}

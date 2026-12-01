@@ -1,0 +1,123 @@
+/* The development page scrolls like a document: it is a catalogue, not the app window. */
+html,
+body,
+#root {
+  height: auto;
+  overflow: visible;
+}
+
+.dev-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+}
+
+.dev-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.dev-header h1 {
+  margin-right: auto;
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.dev-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.dev-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-sheet);
+  background: var(--frame);
+  color: var(--text);
+}
+
+.dev-column-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.dev-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.dev-sheet h3 {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+.dev-greeting {
+  font-family: var(--font-serif);
+  font-size: var(--fs-greeting);
+  line-height: 1.08;
+}
+
+.dev-title {
+  font-size: var(--fs-title);
+  line-height: 32px;
+  font-weight: 600;
+}
+
+.dev-small {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.dev-sheet pre {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dev-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.dev-swatches li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dev-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}

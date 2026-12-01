@@ -1,0 +1,134 @@
+/*
+ * Design tokens. Colours are set per theme on [data-theme]; the app writes the resolved theme
+ * ('light' or 'dark') on <html>, and any element may carry its own data-theme.
+ * Every text/background pair used by the interface reaches WCAG AA (4.5:1) in both themes.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Grounds: the tonal frame (sidebar and top bar), the white sheet, panels, floating layers. */
+  --frame: #f6f6f4;
+  --sheet: #ffffff;
+  --surface: #f9f9f9;
+  --raised: #ffffff;
+
+  /* Neutral fills for navigation and controls. */
+  --active: #ebebe8;
+  --hover: #efefec;
+  --hover-sheet: #f3f3f1;
+  --pressed: #e6e6e3;
+  /* The chosen segment of a segmented control, on --active. */
+  --selected: #ffffff;
+  /* The highlighted row of a menu or the command palette, on --raised. */
+  --highlight: #ebebe8;
+
+  /* Lines in three steps: panel edges, row rules, control outlines. */
+  --border: #eaeaea;
+  --rule: #f3f3f3;
+  --control: #d9d9d6;
+
+  --text: #1f201d;
+  --muted: #636361;
+
+  --accent: #1b6e66;
+  --accent-hover: #175f58;
+  --accent-pressed: #13504a;
+  --on-accent: #ffffff;
+
+  --positive: #2e7d32;
+  --negative: #b42318;
+  --warning: #92400e;
+  --pill-positive-bg: #dcfae5;
+  --pill-positive-ink: #04250e;
+  --pill-negative-bg: #fdecea;
+  --pill-negative-ink: #7a1d14;
+  --pill-warning-bg: #fffbeb;
+  --pill-warning-ink: #92400e;
+  --pill-warning-edge: #fde68a;
+
+  --focus: #1b6e66;
+  --scrim: rgb(31 32 29 / 0.32);
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Elevation by lightness alone: each layer one step lighter than the one below it. */
+  --frame: #121311;
+  --sheet: #191a18;
+  --surface: #20211f;
+  --raised: #262725;
+
+  --active: #2c2d2a;
+  --hover: #1f201e;
+  --hover-sheet: #232422;
+  --pressed: #30312e;
+  --selected: #3d3e3b;
+  --highlight: #383936;
+
+  --border: #2c2d2a;
+  --rule: #232421;
+  --control: #3a3b38;
+
+  --text: #ecece8;
+  --muted: #a3a39d;
+
+  --accent: #4fb3a8;
+  --accent-hover: #5fc0b5;
+  --accent-pressed: #45a095;
+  --on-accent: #121311;
+
+  --positive: #6cc070;
+  --negative: #f0736a;
+  --warning: #e0a458;
+  --pill-positive-bg: #17291a;
+  --pill-positive-ink: #6cc070;
+  --pill-negative-bg: #2c1a18;
+  --pill-negative-ink: #f0736a;
+  --pill-warning-bg: #2a2116;
+  --pill-warning-ink: #e0a458;
+  --pill-warning-edge: #4a3820;
+
+  --focus: #4fb3a8;
+  --scrim: rgb(0 0 0 / 0.56);
+  --shadow-float: 0 16px 40px rgb(0 0 0 / 0.48), 0 2px 8px rgb(0 0 0 / 0.32);
+}
+
+:root {
+  --font-sans: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  /* Only for literal code (code, pre). */
+  --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --fs-greeting: 48px;
+  --fs-title: 24px;
+  --fs-kpi: 32px;
+  --fs-body: 14px;
+  --fs-small: 12px;
+  --lh-body: 20px;
+  --lh-small: 16px;
+
+  --radius-card: 22px;
+  --radius-sheet: 16px;
+  --radius-panel: 16px;
+  --radius-row: 8px;
+  --radius-control: 999px;
+
+  /* One gutter, horizontal and vertical. */
+  --gap: 16px;
+  --pad: 20px;
+  --control-height: 38px;
+  --control-height-sm: 32px;
+  --row-height: 63px;
+
+  --sidebar-width: 224px;
+  --topbar-height: 48px;
+  --sheet-inset: 8px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-press: 120ms;
+  --duration-panel: 200ms;
+}

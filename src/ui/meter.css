@@ -1,0 +1,15 @@
+.ui-meter {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--active);
+}
+
+.ui-meter-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+}

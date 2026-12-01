@@ -1,0 +1,324 @@
+import {
+  isVaultFsError,
+  type Platform,
+  type VaultFS,
+  type VaultFsErrorCode,
+} from '@/platform/types'
+import {
+  ArchiveError,
+  createVault,
+  exportFileName,
+  exportVault,
+  inspectArchive,
+  openVault,
+  replaceVault,
+  type ArchiveProblem,
+  type ArchiveReport,
+  type OpenResult,
+  type Vault,
+} from '@/vault'
+
+/** Why the vault could not be opened; each one gets its own screen. */
+export type SessionProblem =
+  /** The browser gives this page no file storage (a private window in Safari, for example). */
+  | { kind: 'unavailable' }
+  /** The record of which vault is active cannot be read, or names a folder that is gone. */
+  | { kind: 'pointer' }
+  | { kind: 'corrupt'; reason: string }
+  | { kind: 'newer-schema'; found: number }
+  | { kind: 'unexpected'; detail: string }
+
+export type SessionState =
+  | { status: 'loading' }
+  /** Storage works and holds no vault yet. */
+  | { status: 'first-run' }
+  | { status: 'ready'; vault: Vault }
+  | { status: 'error'; problem: SessionProblem }
+
+/** Whether the browser promised not to evict the vault under storage pressure. */
+export type Persistence = 'unknown' | 'asking' | 'granted' | 'not-granted'
+
+export type SessionTask = 'creating' | 'importing' | 'exporting'
+
+export interface SessionSnapshot {
+  state: SessionState
+  persistence: Persistence
+  /** The last export of the open vault from this device; null when there was none. */
+  lastExportAt: Date | null
+  /** A task that blocks the others while it runs. */
+  task: SessionTask | null
+}
+
+export type ActionFailure =
+  | { kind: 'busy' }
+  | { kind: 'not-ready' }
+  | { kind: 'archive'; problem: ArchiveProblem }
+  | { kind: 'storage'; code: VaultFsErrorCode }
+  | { kind: 'unexpected'; detail: string }
+
+export type ActionResult<T extends object = object> =
+  ({ ok: true } & T) | { ok: false; failure: ActionFailure }
+
+export interface SessionOptions {
+  /** Hands the exported archive to the person (a download on the web). */
+  save: (bytes: Uint8Array, fileName: string) => void
+  now?: () => Date
+}
+
+export interface Session {
+  getSnapshot: () => SessionSnapshot
+  subscribe: (listener: () => void) => () => void
+  /** Opens the vault from scratch, showing the loading state; also the "try again" of error screens. */
+  open: () => Promise<void>
+  /** First run only: creates the vault, then asks the browser to keep it. */
+  create: () => Promise<ActionResult>
+  /** Reads an archive without writing anything, to show what an import would bring. */
+  inspect: (zip: Uint8Array) => Promise<ActionResult<{ report: ArchiveReport }>>
+  /** Replaces the whole vault with the archive; the current one is untouched if anything fails. */
+  importArchive: (zip: Uint8Array) => Promise<ActionResult>
+  /** The open vault as a zip, handed to `save`; also works on a vault that opened with a problem. */
+  exportArchive: () => Promise<ActionResult<{ fileName: string; at: Date }>>
+  /** Whether there is a vault to export (open, or found with a problem). */
+  canExport: () => boolean
+  /** Asks the browser for persistent storage without waiting: Firefox may never answer. */
+  requestPersistence: () => void
+  /** The open vault's file system, for features that read it; null unless ready. */
+  vaultFs: () => VaultFS | null
+  dispose: () => void
+}
+
+const lastExportKey = (vaultId: string) => `last-export:${vaultId}`
+
+function describe(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+}
+
+function toFailure(error: unknown): ActionFailure {
+  if (error instanceof ArchiveError) return { kind: 'archive', problem: error.problem }
+  if (isVaultFsError(error)) return { kind: 'storage', code: error.code }
+  return { kind: 'unexpected', detail: describe(error) }
+}
+
+function restoreProblem(error: unknown): SessionProblem {
+  if (isVaultFsError(error, 'unavailable')) return { kind: 'unavailable' }
+  if (isVaultFsError(error, 'io')) return { kind: 'pointer' }
+  return { kind: 'unexpected', detail: describe(error) }
+}
+
+function stateOf(result: OpenResult): SessionState {
+  switch (result.status) {
+    case 'ok':
+      return { status: 'ready', vault: result.vault }
+    case 'empty':
+      return { status: 'first-run' }
+    case 'corrupt':
+      return { status: 'error', problem: { kind: 'corrupt', reason: result.reason } }
+    case 'newer-schema':
+      return { status: 'error', problem: { kind: 'newer-schema', found: result.found } }
+  }
+}
+
+export function createSession(platform: Platform, options: SessionOptions): Session {
+  const now = options.now ?? (() => new Date())
+  const listeners = new Set<() => void>()
+  let snapshot: SessionSnapshot = {
+    state: { status: 'loading' },
+    persistence: 'unknown',
+    lastExportAt: null,
+    task: null,
+  }
+  /** The file system behind 'first-run' or 'ready'. */
+  let fs: VaultFS | null = null
+  let stopWatching: (() => void) | null = null
+  /** Each load gets a number; a load that finishes after a newer one started is dropped. */
+  let generation = 0
+  let disposed = false
+
+  function update(patch: Partial<SessionSnapshot>): void {
+    if (disposed) return
+    snapshot = { ...snapshot, ...patch }
+    for (const listener of [...listeners]) listener()
+  }
+
+  function watch(target: VaultFS, status: 'first-run' | 'ready'): void {
+    stopWatching = target.watch((paths) => {
+      // Creating and importing reload the vault themselves when they finish.
+      if (snapshot.task === 'creating' || snapshot.task === 'importing') return
+      // [''] means the whole vault was replaced (an import in another tab): this handle is dead.
+      // Before a vault exists, any change means another tab created or imported one.
+      if (status === 'first-run' ? paths.length > 0 : paths.includes('')) void load()
+    })
+  }
+
+  async function loadVaultDetails(vault: Vault, mine: number): Promise<void> {
+    const [stored, persisted] = await Promise.all([
+      platform.local.get<string>(lastExportKey(vault.info.vaultId)).catch(() => undefined),
+      platform.storage.persisted().catch(() => false),
+    ])
+    if (mine !== generation) return
+    const at = typeof stored === 'string' ? new Date(stored) : null
+    update({
+      lastExportAt: at === null || Number.isNaN(at.getTime()) ? null : at,
+      ...(snapshot.persistence === 'asking'
+        ? {}
+        : { persistence: persisted ? 'granted' : 'not-granted' }),
+    })
+  }
+
+  /** restoreVault + openVault. Never writes to the vault, whatever it finds. */
+  async function load(): Promise<void> {
+    const mine = ++generation
+    let next: SessionState | undefined
+    let nextFs: VaultFS | null = null
+    try {
+      nextFs = await platform.restoreVault()
+    } catch (error) {
+      next = { status: 'error', problem: restoreProblem(error) }
+    }
+    if (nextFs !== null) {
+      try {
+        next = stateOf(await openVault(nextFs))
+      } catch (error) {
+        next = { status: 'error', problem: restoreProblem(error) }
+      }
+    }
+    next ??= { status: 'error', problem: { kind: 'unavailable' } }
+    if (mine !== generation || disposed) return
+
+    stopWatching?.()
+    stopWatching = null
+    // Kept for a vault that opened with a problem too, so it can still be exported as it is.
+    fs = nextFs
+    const sameVault =
+      next.status === 'ready' &&
+      snapshot.state.status === 'ready' &&
+      snapshot.state.vault.info.vaultId === next.vault.info.vaultId
+    update({ state: next, ...(sameVault ? {} : { lastExportAt: null }) })
+    if (next.status === 'ready') {
+      watch(next.vault.fs, 'ready')
+      await loadVaultDetails(next.vault, mine)
+    } else if (next.status === 'first-run' && nextFs !== null) {
+      watch(nextFs, 'first-run')
+    }
+  }
+
+  function requestPersistence(): void {
+    if (snapshot.persistence === 'granted' || snapshot.persistence === 'asking') return
+    update({ persistence: 'asking' })
+    platform.storage.requestPersist().then(
+      (granted) => {
+        update({ persistence: granted ? 'granted' : 'not-granted' })
+      },
+      () => {
+        update({ persistence: 'not-granted' })
+      },
+    )
+  }
+
+  async function runTask<T extends object>(
+    task: SessionTask,
+    work: () => Promise<ActionResult<T>>,
+  ): Promise<ActionResult<T>> {
+    if (snapshot.task !== null) return { ok: false, failure: { kind: 'busy' } }
+    update({ task })
+    try {
+      return await work()
+    } catch (error) {
+      return { ok: false, failure: toFailure(error) }
+    } finally {
+      update({ task: null })
+    }
+  }
+
+  return {
+    getSnapshot: () => snapshot,
+
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+
+    async open() {
+      update({ state: { status: 'loading' } })
+      await load()
+    },
+
+    create() {
+      return runTask('creating', async (): Promise<ActionResult> => {
+        const target = fs
+        if (snapshot.state.status !== 'first-run' || target === null) {
+          return { ok: false, failure: { kind: 'not-ready' } }
+        }
+        try {
+          await createVault(target, now())
+        } catch (error) {
+          // Another tab created it a moment ago: open that one.
+          if (!isVaultFsError(error, 'exists')) throw error
+        }
+        await load()
+        requestPersistence()
+        return { ok: true }
+      })
+    },
+
+    async inspect(zip) {
+      try {
+        return { ok: true, report: await inspectArchive(zip) }
+      } catch (error) {
+        return { ok: false, failure: toFailure(error) }
+      }
+    },
+
+    importArchive(zip) {
+      return runTask('importing', async (): Promise<ActionResult> => {
+        await replaceVault(platform, zip)
+        await load()
+        requestPersistence()
+        return { ok: true }
+      })
+    },
+
+    exportArchive() {
+      return runTask(
+        'exporting',
+        async (): Promise<ActionResult<{ fileName: string; at: Date }>> => {
+          const state = snapshot.state
+          const source = fs
+          // A damaged vault can be exported as it is, to repair it or keep it before replacing it.
+          if (source === null || (state.status !== 'ready' && state.status !== 'error')) {
+            return { ok: false, failure: { kind: 'not-ready' } }
+          }
+          const bytes = await exportVault(source)
+          const at = now()
+          const fileName = exportFileName(at)
+          options.save(bytes, fileName)
+          if (state.status === 'ready') {
+            update({ lastExportAt: at })
+            // The download already happened; failing to remember its date is not a failed export.
+            await platform.local
+              .set(lastExportKey(state.vault.info.vaultId), at.toISOString())
+              .catch(() => undefined)
+          }
+          return { ok: true, fileName, at }
+        },
+      )
+    },
+
+    requestPersistence,
+
+    canExport: () =>
+      fs !== null && (snapshot.state.status === 'ready' || snapshot.state.status === 'error'),
+
+    vaultFs: () => (snapshot.state.status === 'ready' ? fs : null),
+
+    dispose() {
+      disposed = true
+      generation++
+      stopWatching?.()
+      stopWatching = null
+      listeners.clear()
+    },
+  }
+}

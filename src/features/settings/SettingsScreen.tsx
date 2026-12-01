@@ -1,0 +1,49 @@
+import type { Ref } from 'react'
+import { SETTINGS_SECTIONS, type SettingsSection } from './sections'
+import { AboutSection } from './AboutSection'
+import { AppearanceSection, type AppearanceControls } from './AppearanceSection'
+import { DataSection } from './DataSection'
+import { settingsStrings } from './strings'
+import './settings.css'
+
+export interface SettingsScreenProps {
+  section: SettingsSection
+  sectionHref: (section: SettingsSection) => string
+  appearance: AppearanceControls
+  /** The screen's h1, so the shell can move focus to it after navigating. */
+  headingRef?: Ref<HTMLHeadingElement>
+}
+
+/** One view per area, each with its own name as the h1; the tabs are links to the other areas. */
+export function SettingsScreen({
+  section,
+  sectionHref,
+  appearance,
+  headingRef,
+}: SettingsScreenProps) {
+  return (
+    <div className="settings">
+      <nav className="settings-tabs" aria-label={settingsStrings.sectionsLabel}>
+        {SETTINGS_SECTIONS.map((candidate) => (
+          <a
+            key={candidate}
+            href={sectionHref(candidate)}
+            className="settings-tab"
+            aria-current={candidate === section ? 'page' : undefined}
+          >
+            {settingsStrings.sections[candidate]}
+          </a>
+        ))}
+      </nav>
+      <header className="settings-title-row">
+        <h1 ref={headingRef} tabIndex={-1} className="settings-title">
+          {settingsStrings.sections[section]}
+        </h1>
+        <p className="settings-lead">{settingsStrings.leads[section]}</p>
+      </header>
+      {section === 'aparencia' ? <AppearanceSection controls={appearance} /> : null}
+      {section === 'dados' ? <DataSection /> : null}
+      {section === 'sobre' ? <AboutSection /> : null}
+    </div>
+  )
+}

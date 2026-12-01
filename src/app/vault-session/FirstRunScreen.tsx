@@ -1,0 +1,80 @@
+import { Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ImportVault } from '@/features/settings'
+import { useSession, useSessionSnapshot } from '@/session'
+import { Button, Notice, Panel } from '@/ui'
+import { strings } from '@/app/strings'
+import { SetupFrame } from './SetupFrame'
+
+const text = strings.firstRun
+
+/** Storage works and holds no vault: create one here, or bring one in from an export. */
+export function FirstRunScreen() {
+  const session = useSession()
+  const { task } = useSessionSnapshot()
+  const [failure, setFailure] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+  }, [])
+
+  async function create() {
+    setFailure(null)
+    const result = await session.create()
+    if (!result.ok) {
+      const reason =
+        result.failure.kind === 'storage' && result.failure.code === 'quota'
+          ? 'não há espaço livre neste navegador.'
+          : result.failure.kind === 'storage'
+            ? `o navegador recusou a gravação (${result.failure.code}).`
+            : result.failure.kind === 'unexpected'
+              ? result.failure.detail
+              : 'tente de novo.'
+      setFailure(text.createFailed(reason))
+    }
+  }
+
+  return (
+    <SetupFrame>
+      <div className="setup">
+        <header className="setup-header">
+          <h1 ref={heading} tabIndex={-1}>
+            {text.title}
+          </h1>
+          <p>{text.lead}</p>
+        </header>
+        <div className="setup-choices">
+          <Panel title={text.createTitle}>
+            <p className="setup-muted">{text.createText}</p>
+            <div className="setup-action">
+              <Button
+                variant="primary"
+                icon={<Plus aria-hidden="true" />}
+                busy={task === 'creating'}
+                disabled={task !== null}
+                onClick={() => {
+                  void create()
+                }}
+              >
+                {text.createAction}
+              </Button>
+            </div>
+            {failure === null ? null : (
+              <Notice tone="negative" role="alert">
+                {failure}
+              </Notice>
+            )}
+          </Panel>
+          <Panel title={text.importTitle}>
+            <p className="setup-muted">{text.importText}</p>
+            <ImportVault />
+          </Panel>
+        </div>
+        <Notice tone="warning" role="none">
+          {text.caution}
+        </Notice>
+      </div>
+    </SetupFrame>
+  )
+}

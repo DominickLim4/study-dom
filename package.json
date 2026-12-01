@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:pages": "vite --config dev/vite.config.ts",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0 && prettier --check .",
@@ -16,8 +17,14 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource/instrument-serif": "^5.3.0",
+    "cmdk": "^1.1.1",
     "fflate": "^0.8.3",
     "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.84.0",
+    "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ulid": "^3.0.2",

@@ -1,0 +1,339 @@
+/*
+ * Tinted frame, white sheet. The sidebar (224px) and the 48px top bar share the frame tint with no
+ * rule between them; the screens live on a white sheet inset 8px from the right and bottom edges.
+ * The document never scrolls: the sheet's own scroller does.
+ */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar topbar'
+    'sidebar sheet';
+  height: 100%;
+  background: var(--frame);
+  user-select: none;
+}
+
+.app-shell[data-sidebar='collapsed'] {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+/* Sidebar */
+.app-sidebar {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    opacity var(--duration-panel) var(--ease-out),
+    transform var(--duration-panel) var(--ease-out);
+}
+
+.app-shell[data-sidebar='collapsing'] .app-sidebar {
+  opacity: 0;
+  transform: translateX(-12px);
+}
+
+.app-shell[data-sidebar='expanding'] .app-sidebar {
+  animation: app-sidebar-in var(--duration-panel) var(--ease-out);
+}
+
+.app-shell[data-sidebar='collapsed'] .app-sidebar {
+  visibility: hidden;
+}
+
+@keyframes app-sidebar-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+.app-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--topbar-height);
+  padding: 0 18px;
+}
+
+.app-brand-name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.app-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px 8px 16px;
+}
+
+.app-nav-groups {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.app-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+.app-nav-item svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.app-nav-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.app-nav-item[aria-current='page'] {
+  background: var(--active);
+  color: var(--text);
+}
+
+.app-nav-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Top bar */
+.app-topbar {
+  grid-area: topbar;
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, 548px) minmax(min-content, 1fr);
+  align-items: center;
+  gap: var(--gap);
+  min-width: 0;
+  padding: 0 var(--sheet-inset) 0 0;
+}
+
+.app-shell[data-sidebar='collapsed'] .app-topbar {
+  padding-left: var(--sheet-inset);
+}
+
+.app-topbar-start,
+.app-topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.app-topbar-end {
+  justify-content: flex-end;
+}
+
+.app-topbar-title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--muted);
+  transition:
+    border-color var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) var(--ease-out);
+}
+
+.app-search:hover {
+  border-color: var(--control);
+}
+
+.app-search svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.app-search-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-announcement {
+  min-width: 0;
+}
+
+.app-announcement-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  animation: ui-fade-in var(--duration-panel) var(--ease-out);
+}
+
+.app-announcement-text span,
+.app-announcement-text {
+  text-overflow: ellipsis;
+}
+
+.app-announcement-text svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.app-announcement-text[data-tone='positive'] svg {
+  color: var(--positive);
+}
+
+.app-announcement-text[data-tone='negative'] svg {
+  color: var(--negative);
+}
+
+/* Sheet */
+.app-sheet {
+  grid-area: sheet;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 var(--sheet-inset) var(--sheet-inset) 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  user-select: text;
+}
+
+.app-shell[data-sidebar='collapsed'] .app-sheet {
+  margin-left: var(--sheet-inset);
+}
+
+.app-sheet-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Phone menu sheet */
+.app-phone-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.app-phone-nav .app-nav-groups {
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.app-phone-nav .app-nav-item {
+  height: 48px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.app-phone-nav .app-nav-item svg {
+  width: 18px;
+  height: 18px;
+}
+
+.app-phone-only {
+  display: none !important;
+}
+
+/* Phone: the frame disappears and the sheet is the screen, under a 48px bar on the frame tint. */
+@media (max-width: 640px) {
+  .app-shell,
+  .app-shell[data-sidebar] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'topbar'
+      'sheet';
+  }
+
+  .app-sidebar {
+    display: none;
+  }
+
+  .app-desktop-only {
+    display: none !important;
+  }
+
+  .app-phone-only {
+    display: unset !important;
+  }
+
+  span.app-phone-only {
+    display: contents !important;
+  }
+
+  .ui-icon-button.app-phone-only {
+    display: inline-flex !important;
+  }
+
+  p.app-phone-only {
+    display: block !important;
+  }
+
+  .app-topbar,
+  .app-shell[data-sidebar='collapsed'] .app-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0 2px 0 2px;
+  }
+
+  .app-topbar-start {
+    gap: 2px;
+  }
+
+  .app-announcement {
+    display: none;
+  }
+
+  .app-sheet,
+  .app-shell[data-sidebar='collapsed'] .app-sheet {
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}

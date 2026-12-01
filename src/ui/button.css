@@ -1,0 +1,89 @@
+.ui-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control-height);
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.ui-button[data-size='sm'] {
+  height: var(--control-height-sm);
+  padding: 0 12px;
+  gap: 6px;
+}
+
+.ui-button svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ui-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ui-button[data-variant='primary'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ui-button[data-variant='primary']:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.ui-button[data-variant='primary']:active:not(:disabled) {
+  background: var(--accent-pressed);
+}
+
+.ui-button[data-variant='secondary'] {
+  background: var(--raised);
+  border-color: var(--control);
+}
+.ui-button[data-variant='secondary']:hover:not(:disabled) {
+  background: var(--hover-sheet);
+}
+.ui-button[data-variant='secondary']:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.ui-button[data-variant='ghost']:hover:not(:disabled) {
+  background: var(--hover-sheet);
+}
+.ui-button[data-variant='ghost']:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.ui-button[data-variant='danger'] {
+  background: var(--raised);
+  border-color: var(--control);
+  color: var(--negative);
+}
+.ui-button[data-variant='danger']:hover:not(:disabled) {
+  background: var(--pill-negative-bg);
+}
+.ui-button[data-variant='danger']:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+/* Disabled stays legible: the label keeps its ink, only the fill steps back. */
+.ui-button:disabled {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--muted);
+}
+.ui-button[aria-busy='true'] {
+  color: var(--text);
+}

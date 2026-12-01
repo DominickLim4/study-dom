@@ -1,0 +1,24 @@
+.ui-tooltip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  box-shadow: var(--shadow-float);
+  user-select: none;
+  z-index: 60;
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+  animation: ui-tooltip-in var(--duration-press) var(--ease-out);
+}
+
+@keyframes ui-tooltip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}

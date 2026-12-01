@@ -1,0 +1,154 @@
+import type { ActionFailure } from '@/session'
+import type { VaultFsErrorCode } from '@/platform/types'
+import { ARCHIVE_LIMITS, type ArchiveProblem } from '@/vault'
+import { formatBytes } from './format'
+
+const importLimits = `${new Intl.NumberFormat('pt-BR').format(ARCHIVE_LIMITS.maxFiles)} arquivos ou ${formatBytes(ARCHIVE_LIMITS.maxTotalBytes)} descompactados`
+
+const archiveProblems: Record<ArchiveProblem, string> = {
+  'not-a-zip': 'Este arquivo não é um .zip válido.',
+  'no-vault':
+    'Este .zip não é um vault do study-dom: falta o arquivo .studydom/vault.json, ou ele está danificado.',
+  'newer-schema':
+    'Este vault foi exportado por uma versão mais nova do study-dom. Recarregue a página para receber a versão mais recente e tente de novo.',
+  'unsafe-path': 'O .zip tem caminhos de arquivo inseguros ou inválidos e foi recusado.',
+  'too-large': `O .zip passa do limite de importação (${importLimits}).`,
+}
+
+const importStorage: Partial<Record<VaultFsErrorCode, string>> = {
+  changed:
+    'O vault foi alterado (em outra aba, por exemplo) durante a importação. Nada foi substituído; tente de novo.',
+  quota: 'Não há espaço suficiente neste navegador para importar este vault. Nada foi substituído.',
+  unavailable:
+    'O armazenamento do navegador ficou indisponível durante a importação. Nada foi substituído.',
+  io: 'O navegador falhou ao gravar os arquivos. Nada foi substituído.',
+}
+
+const busy = 'Já há uma importação ou exportação em andamento. Espere ela terminar.'
+
+export function importFailureMessage(failure: ActionFailure): string {
+  switch (failure.kind) {
+    case 'archive':
+      return archiveProblems[failure.problem]
+    case 'storage':
+      return (
+        importStorage[failure.code] ??
+        `A importação falhou (${failure.code}). Nada foi substituído.`
+      )
+    case 'busy':
+      return busy
+    case 'not-ready':
+      return 'Não há vault aberto para substituir.'
+    case 'unexpected':
+      return `A importação falhou: ${failure.detail}. Nada foi substituído.`
+  }
+}
+
+export function exportFailureMessage(failure: ActionFailure): string {
+  switch (failure.kind) {
+    case 'busy':
+      return busy
+    case 'storage':
+      return failure.code === 'unavailable'
+        ? 'O vault deixou de estar disponível (foi substituído em outra aba?). Recarregue e tente de novo.'
+        : `A exportação falhou (${failure.code}). O vault não foi alterado.`
+    case 'not-ready':
+      return 'Não há vault aberto para exportar.'
+    case 'archive':
+    case 'unexpected':
+      return 'A exportação falhou. O vault não foi alterado.'
+  }
+}
+
+export const settingsStrings = {
+  title: 'Configurações',
+  sectionsLabel: 'Seções das configurações',
+  sections: {
+    aparencia: 'Aparência',
+    dados: 'Dados',
+    sobre: 'Sobre',
+  },
+  leads: {
+    aparencia: 'Como o study-dom aparece neste dispositivo.',
+    dados: 'Onde o vault fica, quanto ocupa e como guardar uma cópia.',
+    sobre: 'Versão e compromissos do app.',
+  },
+
+  appearance: {
+    themeTitle: 'Tema',
+    themeText: 'Salvo neste dispositivo.',
+    themeLabel: 'Tema',
+    system: 'Sistema',
+    light: 'Claro',
+    dark: 'Escuro',
+    systemNow: (dark: boolean) =>
+      `Seguindo o sistema operacional, que agora está no tema ${dark ? 'escuro' : 'claro'}.`,
+  },
+
+  data: {
+    whereTitle: 'Onde ficam',
+    whereText: 'Num armazenamento de arquivos do próprio navegador, só neste computador.',
+    whereBody:
+      'Nenhum dado sai deste navegador. Outro navegador, outro computador ou outro endereço deste app têm um vault separado; para levar o vault, exporte aqui e importe lá.',
+    whereCaution: 'Limpar os dados deste site no navegador apaga o vault.',
+    usageTitle: 'Uso',
+    usageText: 'O que o navegador informa para este site.',
+    vaultSize: 'Este vault',
+    siteUsage: 'Armazenamento do site',
+    usageOf: (used: string, quota: string) => `${used} de ${quota}`,
+    usageUnknown: 'O navegador não informa o uso.',
+    measuring: 'Medindo…',
+    measureFailed: 'Não foi possível medir.',
+    persistence: 'Persistência',
+    persistenceStates: {
+      unknown: '—',
+      asking: 'Aguardando resposta do navegador',
+      granted: 'Concedida: o navegador não apaga o vault para liberar espaço.',
+      'not-granted':
+        'Não concedida: se faltar espaço no disco, o navegador pode apagar os dados deste site.',
+    },
+    askPersistence: 'Pedir de novo',
+    overLimits: `Este vault passa do limite de importação (${importLimits}). A exportação funciona, mas o .zip não poderá ser importado de volta nesta versão.`,
+    exportTitle: 'Cópia de segurança',
+    exportText: 'Um .zip com todos os arquivos do vault.',
+    exportAction: 'Exportar vault',
+    lastExport: 'Última exportação',
+    never: 'Nunca',
+    exported: (fileName: string) => `Exportado: ${fileName}`,
+    importTitle: 'Importar',
+    importText: 'Substitui o vault inteiro por um .zip exportado.',
+    vaultTitle: 'Este vault',
+    vaultText: 'Gravado no próprio vault, em .studydom/vault.json.',
+    createdAt: 'Criado em',
+    vaultId: 'Identificador',
+    schema: 'Formato',
+  },
+
+  import: {
+    action: 'Importar vault…',
+    reading: 'Lendo o arquivo…',
+    fileLabel: 'Arquivo .zip do vault',
+    confirmTitle: 'Substituir o vault?',
+    confirmBody:
+      'O vault atual será apagado e substituído pelo conteúdo deste arquivo. Se quiser guardar o atual, cancele e exporte antes.',
+    confirmAction: 'Substituir vault',
+    importing: 'Importando…',
+    file: 'Arquivo',
+    contents: 'Conteúdo',
+    createdAt: 'Vault criado em',
+    busyNote: 'Arquivos grandes levam alguns segundos; não feche esta aba.',
+    done: (files: string) => `Vault importado: ${files}.`,
+    readFailed: 'Não foi possível ler este arquivo.',
+  },
+
+  about: {
+    versionTitle: 'Versão',
+    versionText: 'A versão deste app.',
+    privacyTitle: 'Privacidade',
+    privacyText: 'O que o app faz com os seus dados.',
+    privacy: [
+      'Sem contas, sem servidor e sem telemetria: o app não envia nada sobre o seu uso.',
+      'Fontes e ícones vêm junto com o app; nenhuma página externa é carregada.',
+    ],
+  },
+} as const

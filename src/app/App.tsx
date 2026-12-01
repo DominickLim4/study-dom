@@ -1,9 +1,37 @@
-import { strings } from './strings'
+import type { Platform } from '@/platform/types'
+import { SessionProvider, type Session } from '@/session'
+import { TooltipProvider } from '@/ui'
+import { ErrorBoundary } from './ErrorBoundary'
+import { AnnouncerProvider } from './shell/Announcer'
+import { Shell } from './shell/Shell'
+import type { SidebarState } from './shell/sidebar-state'
+import { ThemeProvider } from './theme/ThemeContext'
+import type { ThemeController } from './theme/theme'
+import { VaultGate } from './vault-session/VaultGate'
 
-export function App() {
+export interface AppProps {
+  platform: Platform
+  session: Session
+  theme: ThemeController
+  sidebar: SidebarState
+  /** ⌘ instead of Ctrl in shortcuts. */
+  apple: boolean
+}
+
+export function App({ platform, session, theme, sidebar, apple }: AppProps) {
   return (
-    <main>
-      <h1>{strings.appName}</h1>
-    </main>
+    <ErrorBoundary>
+      <ThemeProvider controller={theme}>
+        <SessionProvider session={session} storage={platform.storage}>
+          <TooltipProvider>
+            <AnnouncerProvider>
+              <VaultGate>
+                <Shell sidebar={sidebar} apple={apple} />
+              </VaultGate>
+            </AnnouncerProvider>
+          </TooltipProvider>
+        </SessionProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   )
 }
