@@ -1,5 +1,5 @@
 import { ListPlus, PanelLeft, Search } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { IconButton, Kbd } from '@/ui'
 import { useSession } from '@/session'
 import { CommandPalette } from '@/app/commands/CommandPalette'
@@ -87,7 +87,9 @@ export function Shell({ sidebar, apple }: ShellProps) {
   const paletteOpener = useRef<HTMLElement | null>(null)
   const sidebarId = useId()
 
-  useEffect(
+  // A layout effect, like the global shortcut listener: a shortcut pressed as soon as the screen
+  // appears must find its command already registered.
+  useLayoutEffect(
     () =>
       registerCommands([
         {

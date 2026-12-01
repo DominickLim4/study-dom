@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -169,7 +170,9 @@ export function useNotesCommands(): void {
   const { store } = usePanes()
   const notePath = route.name === 'note' ? route.path : null
 
-  useEffect(() => {
+  // A layout effect, like the global shortcut listener: a shortcut pressed as soon as the screen
+  // appears must find its command already registered.
+  useLayoutEffect(() => {
     const runtime = loaded?.runtime ?? null
     // The tabs of the focused pane: each pane has the group of tabs with its own id.
     const group = () => store.getSnapshot().focused

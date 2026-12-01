@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -245,7 +246,9 @@ export function useFileCommands({ showSidebar }: { showSidebar: () => void }): v
   const route = useRoute()
   const notePath = route.name === 'note' ? route.path : null
 
-  useEffect(() => {
+  // A layout effect, like the global shortcut listener: a shortcut pressed as soon as the screen
+  // appears must find its command already registered.
+  useLayoutEffect(() => {
     const onNote = () => notePath !== null
     const desktop = () => !matchMedia(PHONE_QUERY).matches
     const group = strings.commands.groups.notes
