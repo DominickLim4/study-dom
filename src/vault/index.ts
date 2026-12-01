@@ -9,6 +9,54 @@ export {
   type VaultInfo,
 } from './vault'
 export {
+  FOLDER_PLACEHOLDER,
+  MAX_NAME_BYTES,
+  attachmentFileName,
+  folderName,
+  isFolderPlaceholder,
+  isInMetaDir,
+  isLinkableName,
+  noteFileName,
+} from './names'
+export {
+  createNote,
+  dailyNotePath,
+  frontmatterYaml,
+  joinFrontmatter,
+  keepBoth,
+  openDailyNote,
+  readNote,
+  saveNoteBody,
+  splitFrontmatter,
+  type NoteFile,
+  type SaveResult,
+} from './notes'
+export {
+  createLinkResolver,
+  extractWikiLinks,
+  isLinkTarget,
+  rewriteWikiLinks,
+  type LinkResolver,
+  type ResolvedLink,
+  type WikiLink,
+} from './links'
+export {
+  ATTACHMENTS_DIR,
+  addAttachment,
+  createFolder,
+  renameEntry,
+  type RenameResult,
+  type RenameSkipReason,
+} from './files'
+export {
+  TRASH_DIR,
+  emptyTrash,
+  listTrash,
+  moveToTrash,
+  restoreFromTrash,
+  type TrashItem,
+} from './trash'
+export {
   ARCHIVE_LIMITS,
   ArchiveError,
   exportFileName,

@@ -1,0 +1,366 @@
+import { decodeTime } from 'ulid'
+import { describe, expect, it } from 'vitest'
+import { createMemoryPlatform, createMemoryVaultFS } from '@/platform/memory/memory'
+import { expectVaultFsError } from '@/platform/testing/vaultfs-contract'
+import { VaultFsError, type VaultFS, type VaultPath } from '@/platform/types'
+import { expectUntouched, files, twoTabs, withHooks } from './testing/fs-helpers'
+import {
+  TRASH_DIR,
+  emptyTrash,
+  listTrash,
+  moveToTrash,
+  restoreFromTrash,
+  type TrashItem,
+} from './trash'
+
+const first = new Date('2026-12-01T10:00:00.000Z')
+const second = new Date('2026-12-01T11:00:00.000Z')
+const ORPHAN_ID = '01JE5Z1AXRQ2N4V6B8D0F2H4K6'
+
+async function vault(contents: Record<VaultPath, string>): Promise<VaultFS> {
+  const fs = createMemoryVaultFS()
+  for (const [path, content] of Object.entries(contents)) await fs.write(path, content)
+  return fs
+}
+
+function outsideTrash(all: Record<VaultPath, string>): Record<VaultPath, string> {
+  return Object.fromEntries(Object.entries(all).filter(([path]) => !path.startsWith('.studydom/')))
+}
+
+describe('moveToTrash', () => {
+  it('moves a file under .studydom/trash/<id>/files/, keeping its path, with a manifest', async () => {
+    const fs = await vault({ 'notes/a.md': 'conteúdo\n', 'outra.md': 'x' })
+
+    const item = await moveToTrash(fs, 'notes/a.md', first)
+
+    expect(item).toEqual<TrashItem>({
+      id: item.id,
+      originalPath: 'notes/a.md',
+      deletedAt: '2026-12-01T10:00:00.000Z',
+      kind: 'file',
+    })
+    expect(decodeTime(item.id)).toBe(first.getTime())
+    expect(TRASH_DIR).toBe('.studydom/trash')
+    const all = await files(fs)
+    expect(outsideTrash(all)).toEqual({ 'outra.md': 'x' })
+    expect(all[`.studydom/trash/${item.id}/files/notes/a.md`]).toBe('conteúdo\n')
+    expect(JSON.parse(all[`.studydom/trash/${item.id}/manifest.json`] ?? '')).toEqual({
+      v: 1,
+      ...item,
+    })
+  })
+
+  it('moves a folder with everything in it', async () => {
+    const fs = await vault({ 'pasta/a.md': 'a', 'pasta/sub/b.md': 'b' })
+
+    const item = await moveToTrash(fs, 'pasta', first)
+
+    expect(item.kind).toBe('dir')
+    expect(await fs.stat('pasta')).toBeNull()
+    expect(await files(fs)).toMatchObject({
+      [`.studydom/trash/${item.id}/files/pasta/a.md`]: 'a',
+      [`.studydom/trash/${item.id}/files/pasta/sub/b.md`]: 'b',
+    })
+  })
+
+  it('does not rewrite links to the deleted note', async () => {
+    const fs = await vault({ 'a.md': 'a', 'ref.md': '[[a]] e ![[a]]\n' })
+
+    await moveToTrash(fs, 'a.md', first)
+
+    expect((await fs.readText('ref.md')).text).toBe('[[a]] e ![[a]]\n')
+  })
+
+  it('refuses the root, the metadata folder, anything inside it, and a missing path', async () => {
+    const fs = await vault({ '.studydom/vault.json': '{}', 'a.md': 'a' })
+
+    await expectUntouched(fs, async () => {
+      await expectVaultFsError(moveToTrash(fs, '', first), 'invalid-path')
+      await expectVaultFsError(moveToTrash(fs, '.studydom', first), 'invalid-path')
+      await expectVaultFsError(moveToTrash(fs, '.studydom/vault.json', first), 'invalid-path')
+      await expectVaultFsError(moveToTrash(fs, 'nada.md', first), 'not-found')
+      await expectVaultFsError(moveToTrash(fs, 'nada/a.md', first), 'not-found')
+    })
+  })
+
+  it('trashes the stored spelling of a path given in another case', async () => {
+    const fs = await vault({ 'notes/Nota.md': 'n' })
+
+    const item = await moveToTrash(fs, 'notes/nota.md', first)
+
+    expect(item.originalPath).toBe('notes/Nota.md')
+    expect(await restoreFromTrash(fs, item.id)).toBe('notes/Nota.md')
+  })
+
+  it('still returns a usable item when the manifest cannot be written', async () => {
+    const base = await vault({ 'a.md': 'a' })
+    const fs = withHooks(base, {
+      beforeWrite: (path) => {
+        if (path.endsWith('manifest.json')) throw new VaultFsError('quota', path)
+      },
+    })
+
+    const item = await moveToTrash(fs, 'a.md', first)
+
+    expect(await listTrash(base)).toEqual([item])
+    expect(await restoreFromTrash(base, item.id)).toBe('a.md')
+  })
+})
+
+describe('listTrash', () => {
+  it('is empty when nothing was ever deleted', async () => {
+    expect(await listTrash(createMemoryVaultFS())).toEqual([])
+  })
+
+  it('lists items newest first and reads them without writing', async () => {
+    const fs = await vault({ 'a.md': 'a', 'b.md': 'b' })
+    const older = await moveToTrash(fs, 'a.md', first)
+    const newer = await moveToTrash(fs, 'b.md', second)
+
+    expect(await expectUntouched(fs, () => listTrash(fs))).toEqual([newer, older])
+  })
+
+  it('shows an item whose manifest is missing, from where its payload sits', async () => {
+    const fs = await vault({
+      [`.studydom/trash/${ORPHAN_ID}/files/notes/sub/a.md`]: 'a',
+      'b.md': 'b',
+    })
+    const intact = await moveToTrash(fs, 'b.md', second)
+
+    expect(await listTrash(fs)).toEqual([
+      intact,
+      {
+        id: ORPHAN_ID,
+        originalPath: 'notes/sub/a.md',
+        deletedAt: new Date(decodeTime(ORPHAN_ID)).toISOString(),
+        kind: 'file',
+      },
+    ])
+  })
+
+  it.each([
+    ['not JSON', '{ quebrado'],
+    ['another schema', '{"v":1,"id":"x"}'],
+    [
+      'a newer version',
+      '{"v":2,"originalPath":"a.md","deletedAt":"2026-12-01T10:00:00Z","kind":"file"}',
+    ],
+    [
+      'a path that is not where the payload is',
+      '{"v":1,"id":"x","originalPath":"outro.md","deletedAt":"2026-12-01T10:00:00Z","kind":"file"}',
+    ],
+    [
+      'an invalid path',
+      '{"v":1,"id":"x","originalPath":"../a.md","deletedAt":"2026-12-01T10:00:00Z","kind":"file"}',
+    ],
+    [
+      'the wrong kind',
+      '{"v":1,"id":"x","originalPath":"notes/a.md","deletedAt":"2026-12-01T10:00:00Z","kind":"dir"}',
+    ],
+  ])('shows an item whose manifest is %s, without deleting anything', async (_name, manifest) => {
+    const fs = await vault({
+      [`.studydom/trash/${ORPHAN_ID}/manifest.json`]: manifest,
+      [`.studydom/trash/${ORPHAN_ID}/files/notes/a.md`]: 'a',
+    })
+
+    const items = await expectUntouched(fs, () => listTrash(fs))
+
+    expect(items).toEqual([
+      {
+        id: ORPHAN_ID,
+        originalPath: 'notes/a.md',
+        deletedAt: new Date(decodeTime(ORPHAN_ID)).toISOString(),
+        kind: 'file',
+      },
+    ])
+    expect(await restoreFromTrash(fs, ORPHAN_ID)).toBe('notes/a.md')
+  })
+
+  it('shows a manifest that is not UTF-8 as missing', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(`.studydom/trash/${ORPHAN_ID}/manifest.json`, new Uint8Array([0xff, 0xfe]))
+    await fs.write(`.studydom/trash/${ORPHAN_ID}/files/a.md`, 'a')
+
+    expect(await listTrash(fs)).toMatchObject([{ id: ORPHAN_ID, originalPath: 'a.md' }])
+  })
+
+  it('works out a folder from a payload without manifest', async () => {
+    const fs = await vault({
+      [`.studydom/trash/${ORPHAN_ID}/files/pasta/a.md`]: 'a',
+      [`.studydom/trash/${ORPHAN_ID}/files/pasta/b.md`]: 'b',
+      '.studydom/trash/01JE5Z1AXRQ2N4V6B8D0F2H4K7/files/vazia/.keep': '',
+    })
+
+    expect(await listTrash(fs)).toMatchObject([
+      { id: '01JE5Z1AXRQ2N4V6B8D0F2H4K7', originalPath: 'vazia', kind: 'dir' },
+      { id: ORPHAN_ID, originalPath: 'pasta', kind: 'dir' },
+    ])
+  })
+
+  it('dates an item whose folder name is not an id at the epoch, and lists it', async () => {
+    const fs = await vault({ '.studydom/trash/copiado-à-mão/files/a.md': 'a' })
+
+    expect(await listTrash(fs)).toEqual([
+      {
+        id: 'copiado-à-mão',
+        originalPath: 'a.md',
+        deletedAt: '1970-01-01T00:00:00.000Z',
+        kind: 'file',
+      },
+    ])
+  })
+
+  it('leaves out, without deleting, what cannot be restored', async () => {
+    const fs = await vault({
+      '.studydom/trash/sem-conteudo/manifest.json': '{}',
+      '.studydom/trash/solto.json': '{}',
+      '.studydom/trash/dentro-do-meta/files/.studydom/vault.json': '{}',
+      '.studydom/trash/varios/files/a.md': 'a',
+      '.studydom/trash/varios/files/b.md': 'b',
+    })
+
+    expect(await expectUntouched(fs, () => listTrash(fs))).toEqual([])
+    await expectVaultFsError(restoreFromTrash(fs, 'sem-conteudo'), 'not-found')
+    await expectVaultFsError(restoreFromTrash(fs, 'dentro-do-meta'), 'not-found')
+  })
+})
+
+describe('restoreFromTrash', () => {
+  it('puts a file back where it was and removes the item', async () => {
+    const fs = await vault({ 'notes/a.md': 'a\n' })
+    const item = await moveToTrash(fs, 'notes/a.md', first)
+
+    expect(await restoreFromTrash(fs, item.id)).toBe('notes/a.md')
+    expect(await files(fs)).toEqual({ 'notes/a.md': 'a\n' })
+    expect(await listTrash(fs)).toEqual([])
+  })
+
+  it('puts a folder back with everything in it, recreating its parent', async () => {
+    const fs = await vault({ 'notes/pasta/a.md': 'a', 'notes/pasta/sub/b.md': 'b' })
+    const item = await moveToTrash(fs, 'notes/pasta', first)
+
+    expect(await restoreFromTrash(fs, item.id)).toBe('notes/pasta')
+    expect(await files(fs)).toEqual({ 'notes/pasta/a.md': 'a', 'notes/pasta/sub/b.md': 'b' })
+  })
+
+  it('picks a free name when the place was taken meanwhile, never replacing anything', async () => {
+    const fs = await vault({ 'notes/a.md': 'velha', 'pasta/x.md': 'x' })
+    const file = await moveToTrash(fs, 'notes/a.md', first)
+    const folder = await moveToTrash(fs, 'pasta', first)
+    await fs.write('notes/A.md', 'nova')
+    await fs.write('pasta/y.md', 'y')
+
+    expect(await restoreFromTrash(fs, file.id)).toBe('notes/a 2.md')
+    expect(await restoreFromTrash(fs, folder.id)).toBe('pasta 2')
+    expect(await files(fs)).toEqual({
+      'notes/A.md': 'nova',
+      'notes/a 2.md': 'velha',
+      'pasta/y.md': 'y',
+      'pasta 2/x.md': 'x',
+    })
+  })
+
+  it('restores two deletions of the same path side by side', async () => {
+    const fs = await vault({ 'a.md': 'primeira' })
+    const one = await moveToTrash(fs, 'a.md', first)
+    await fs.write('a.md', 'segunda')
+    const two = await moveToTrash(fs, 'a.md', second)
+
+    await restoreFromTrash(fs, one.id)
+    await restoreFromTrash(fs, two.id)
+
+    expect(await files(fs)).toEqual({ 'a.md': 'primeira', 'a 2.md': 'segunda' })
+  })
+
+  it('throws not-found for an unknown or malformed id, writing nothing', async () => {
+    const fs = await vault({ 'a.md': 'a' })
+    await moveToTrash(fs, 'a.md', first)
+
+    await expectUntouched(fs, async () => {
+      await expectVaultFsError(restoreFromTrash(fs, ORPHAN_ID), 'not-found')
+      await expectVaultFsError(restoreFromTrash(fs, '../a'), 'not-found')
+      await expectVaultFsError(restoreFromTrash(fs, 'a/b'), 'not-found')
+      await expectVaultFsError(restoreFromTrash(fs, ''), 'not-found')
+    })
+  })
+
+  it('from two tabs at once, restores the item once', async () => {
+    const [tab1, tab2] = await twoTabs(createMemoryPlatform())
+    await tab1.write('a.md', 'a')
+    const item = await moveToTrash(tab1, 'a.md', first)
+
+    const results = await Promise.allSettled([
+      restoreFromTrash(tab1, item.id),
+      restoreFromTrash(tab2, item.id),
+    ])
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    const failure = results.find((result) => result.status === 'rejected')
+    expect((failure?.reason as VaultFsError).code).toBe('not-found')
+    expect(await files(tab1)).toEqual({ 'a.md': 'a' })
+  })
+})
+
+describe('emptyTrash', () => {
+  it('deletes every item for good and leaves the rest of the vault', async () => {
+    const fs = await vault({ 'a.md': 'a', 'b.md': 'b', '.studydom/vault.json': '{}' })
+    await moveToTrash(fs, 'a.md', first)
+
+    await emptyTrash(fs)
+
+    expect(await files(fs)).toEqual({ '.studydom/vault.json': '{}', 'b.md': 'b' })
+    expect(await listTrash(fs)).toEqual([])
+  })
+
+  it('does nothing when the trash does not exist', async () => {
+    const fs = await vault({ 'a.md': 'a' })
+
+    await expectUntouched(fs, () => emptyTrash(fs))
+  })
+
+  it('passes on storage errors', async () => {
+    const base = await vault({ 'a.md': 'a' })
+    await moveToTrash(base, 'a.md', first)
+    const fs = withHooks(base, {
+      beforeRemove: () => {
+        throw new VaultFsError('io', TRASH_DIR)
+      },
+    })
+
+    await expectVaultFsError(emptyTrash(fs), 'io')
+  })
+})
+
+describe('interruptions', () => {
+  it('a deletion cut after the move leaves an item the trash still lists and restores', async () => {
+    const base = await vault({ 'notes/a.md': 'a' })
+    const fs = withHooks(base, {
+      beforeWrite: (path) => {
+        if (path.endsWith('manifest.json')) throw new Error('the tab was closed')
+      },
+    })
+
+    await expect(moveToTrash(fs, 'notes/a.md', first)).rejects.toThrow('the tab was closed')
+
+    const [item] = await listTrash(base)
+    expect(item).toMatchObject({ originalPath: 'notes/a.md', kind: 'file' })
+    expect(await restoreFromTrash(base, item?.id ?? '')).toBe('notes/a.md')
+    expect(outsideTrash(await files(base))).toEqual({ 'notes/a.md': 'a' })
+  })
+
+  it('a restore cut before the item is cleaned up still restored the file, and the leftover is hidden', async () => {
+    const base = await vault({ 'a.md': 'a' })
+    const item = await moveToTrash(base, 'a.md', first)
+    const fs = withHooks(base, {
+      beforeRemove: () => {
+        throw new VaultFsError('io', TRASH_DIR)
+      },
+    })
+
+    expect(await restoreFromTrash(fs, item.id)).toBe('a.md')
+    expect(await listTrash(base)).toEqual([])
+    expect(outsideTrash(await files(base))).toEqual({ 'a.md': 'a' })
+    await emptyTrash(base)
+    expect(await files(base)).toEqual({ 'a.md': 'a' })
+  })
+})
