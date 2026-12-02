@@ -16,13 +16,16 @@ Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de alg
 - **Problemas:** enunciado próprio, editor de código, casos de teste e execução de JavaScript, TypeScript e Python no próprio navegador, isolada do resto do app; cada tentativa fica registrada.
 - **Cursos:** aulas curtas com perguntas, exercícios de código e cartões interativos; o conteúdo é gerado fora do app (você copia um pedido, cola a resposta) e importado sem nunca sobrescrever o que já existe.
 - **Revisão espaçada:** cartões de pergunta e resposta escritos nas notas e problemas já resolvidos voltam na hora certa, numa sessão só com o teclado.
+- **Foco e progresso:** timer de foco que sobrevive a recarregar, a linha de retenção na tela inicial (dias estudados para trás, revisões previstas para a frente), totais da semana e trilhas de estudo com avanço.
+- **Código que roda nas notas:** blocos de JavaScript, TypeScript e Python têm "Executar".
 - Tema claro e escuro; tudo operável pelo teclado.
 
 ## O que está previsto
 
-- **Foco**: timer e acompanhamento do que foi estudado.
+- App instalável, com uso offline.
+- App de desktop para macOS e Windows, com os arquivos numa pasta sincronizada.
 
-O app é construído primeiro para o navegador e depois portado para desktop (macOS e Windows) a partir do mesmo código.
+O app é construído primeiro para o navegador e depois portado para desktop a partir do mesmo código.
 
 ## Seus dados ficam com você
 
