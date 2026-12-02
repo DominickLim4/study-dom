@@ -166,6 +166,19 @@
 }
 
 /*
+ * Its floating panels (toolbar, menus) in the theme's own tones in either scheme. The canvas
+ * keeps Excalidraw's light or dark rendering, which belongs to the file and to its exports.
+ */
+.drawing-canvas .excalidraw,
+.drawing-canvas .excalidraw.theme--dark {
+  --island-bg-color: var(--raised);
+  --popup-bg-color: var(--raised);
+  --color-surface-low: var(--surface);
+  --color-surface-mid: var(--hover-sheet);
+  --color-surface-high: var(--active);
+}
+
+/*
  * What does not apply to a private vault on this device: the library (its browser and sharing
  * are online), web embeds and diagram generation (they reach other sites), and the links of the
  * help dialog's header to sites about Excalidraw.
@@ -213,9 +226,9 @@
   height: auto;
 }
 
-/* Dark: the same inversion Excalidraw applies to its canvas, so a preview matches the editor. */
-:root[data-theme='dark'] .drawing-embed svg {
-  filter: invert(93%) hue-rotate(180deg);
+/* On a dark theme: the inversion Excalidraw applies to its canvas, so a preview matches the editor. */
+.drawing-embed svg {
+  filter: var(--drawing-filter);
 }
 
 .drawing-embed[data-state='loading'],

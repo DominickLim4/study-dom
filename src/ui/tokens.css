@@ -1,9 +1,18 @@
 /*
- * Design tokens. Colours are set per theme on [data-theme]; the app writes the resolved theme
- * ('light' or 'dark') on <html>, and any element may carry its own data-theme.
- * Every text/background pair used by the interface reaches WCAG AA (4.5:1) in both themes.
+ * Design tokens. Every theme is one complete set of the colour tokens below, on
+ * [data-theme='<id>']; the app writes the active theme on <html> (with data-scheme='light' or
+ * 'dark' beside it), and any element may carry its own data-theme, which is how the theme samples
+ * in Configurações show each theme for real. The list of themes, their names and schemes is in
+ * themes.ts; themes.test.ts checks that each block here is complete and that every
+ * text/background pair the interface uses reaches WCAG AA in every theme.
+ *
+ * Roles shared by all themes:
+ *   frame (sidebar and top bar) < sheet (where screens live) < surface (tonal panels) and raised
+ *   (menus, dialogs). On dark themes each layer is one step lighter than the one below it.
+ *   The accent goes on data, state and the one primary action, never on the frame.
  */
 
+/* ---- Papel: claro neutro, o original. White sheet, a warm-grey frame, deep teal. ---------- */
 :root,
 [data-theme='light'] {
   color-scheme: light;
@@ -37,6 +46,18 @@
   --accent-pressed: #13504a;
   --on-accent: #ffffff;
 
+  /*
+   * The theme's named hues: one coherent set that code highlighting, activity marks and tags
+   * draw from. Each one reads as text on the sheet and on panels.
+   */
+  --red: #b42318;
+  --orange: #9a4f00;
+  --yellow: #7a5900;
+  --green: #2e7d32;
+  --teal: #1b6e66;
+  --blue: #1b5e8a;
+  --purple: #7a3e9d;
+
   --positive: #2e7d32;
   --negative: #b42318;
   --warning: #92400e;
@@ -49,10 +70,156 @@
   --pill-warning-edge: #fde68a;
 
   --focus: #1b6e66;
+  /* Selected text, everywhere but the code editor. */
+  --selection: #cfe6e2;
+  --scroll-thumb: #cfcfcb;
   --scrim: rgb(31 32 29 / 0.32);
   --shadow-float: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06);
+  /* Drawing previews in notes: what Excalidraw does to its canvas in this scheme. */
+  --drawing-filter: none;
+
+  /* Code: the editor and the code blocks of notes. Each colour reaches AA on the sheet. */
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #6b6b67;
+  --code-selection: #d7e9e6;
+  --code-active-line: #f7f7f5;
+  --code-bracket: #e3ece9;
 }
 
+/* ---- Aurora: claro quente. Rose-tinted paper, plum ink, a rose accent; hues of a dawn sky. -- */
+[data-theme='aurora'] {
+  color-scheme: light;
+
+  --frame: #f4ebee;
+  --sheet: #fffbfc;
+  --surface: #faf3f5;
+  --raised: #fffbfc;
+
+  --active: #ede0e5;
+  --hover: #efe4e8;
+  --hover-sheet: #f8eff2;
+  --pressed: #e8d9df;
+  --selected: #fffbfc;
+  --highlight: #eee1e6;
+
+  --border: #ede0e5;
+  --rule: #f4ebee;
+  --control: #dcc9d0;
+
+  --text: #43354d;
+  --muted: #6b5c71;
+
+  --accent: #a63c69;
+  --accent-hover: #8f3159;
+  --accent-pressed: #79284b;
+  --on-accent: #ffffff;
+
+  --red: #b0342b;
+  --orange: #a3511b;
+  --yellow: #85600c;
+  --green: #367246;
+  --teal: #2a6d72;
+  --blue: #2f5f88;
+  --purple: #7b4d97;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #e4eee0;
+  --pill-positive-ink: #224529;
+  --pill-negative-bg: #f9e2dd;
+  --pill-negative-ink: #7b2219;
+  --pill-warning-bg: #f8e9d9;
+  --pill-warning-ink: #773d0f;
+  --pill-warning-edge: #e9cba8;
+
+  --focus: #a63c69;
+  --selection: #f2d5e1;
+  --scroll-thumb: #d9c7ce;
+  --scrim: rgb(67 53 77 / 0.3);
+  --shadow-float: 0 12px 32px rgb(80 44 60 / 0.13), 0 2px 6px rgb(80 44 60 / 0.06);
+  --drawing-filter: none;
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #76687c;
+  --code-selection: #f1dae3;
+  --code-active-line: #fcf5f7;
+  --code-bracket: #ecdfe4;
+}
+
+/* ---- Geada: claro frio. Frost-blue grounds, slate ink, a fjord-blue accent. ---------------- */
+[data-theme='geada'] {
+  color-scheme: light;
+
+  --frame: #e9edf3;
+  --sheet: #fcfdfe;
+  --surface: #f3f6f9;
+  --raised: #fcfdfe;
+
+  --active: #dce3ec;
+  --hover: #e2e8ef;
+  --hover-sheet: #eef2f6;
+  --pressed: #d6dde7;
+  --selected: #fcfdfe;
+  --highlight: #dfe5ee;
+
+  --border: #dee4ec;
+  --rule: #ecf0f5;
+  --control: #c6cfdb;
+
+  --text: #2a313e;
+  --muted: #545e70;
+
+  --accent: #2c5f96;
+  --accent-hover: #244f7e;
+  --accent-pressed: #1d4168;
+  --on-accent: #ffffff;
+
+  --red: #a8323a;
+  --orange: #9d4c1c;
+  --yellow: #7e5d09;
+  --green: #386b3a;
+  --teal: #246b74;
+  --blue: #2c5f96;
+  --purple: #744b8c;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #e0ece0;
+  --pill-positive-ink: #1f4221;
+  --pill-negative-bg: #f6e2e4;
+  --pill-negative-ink: #74202a;
+  --pill-warning-bg: #f6eadc;
+  --pill-warning-ink: #6e3a10;
+  --pill-warning-edge: #e2cdae;
+
+  --focus: #2c5f96;
+  --selection: #d3e0f0;
+  --scroll-thumb: #c4cdd9;
+  --scrim: rgb(42 49 62 / 0.32);
+  --shadow-float: 0 12px 32px rgb(24 38 60 / 0.13), 0 2px 6px rgb(24 38 60 / 0.06);
+  --drawing-filter: none;
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #5d6779;
+  --code-selection: #d8e3f1;
+  --code-active-line: #f5f7fa;
+  --code-bracket: #dfe6ee;
+}
+/* ---- Grafite: escuro neutro, o original. Near-black greys, the teal lifted for the dark. ---- */
 [data-theme='dark'] {
   color-scheme: dark;
 
@@ -81,35 +248,210 @@
   --accent-pressed: #45a095;
   --on-accent: #121311;
 
+  --red: #f6857c;
+  --orange: #e0a458;
+  --yellow: #dcc17a;
+  --green: #6cc070;
+  --teal: #4fb3a8;
+  --blue: #82bce6;
+  --purple: #c9a2e4;
+
   --positive: #6cc070;
-  --negative: #f0736a;
+  --negative: #f6857c;
   --warning: #e0a458;
   --pill-positive-bg: #17291a;
   --pill-positive-ink: #6cc070;
   --pill-negative-bg: #2c1a18;
-  --pill-negative-ink: #f0736a;
+  --pill-negative-ink: #f6857c;
   --pill-warning-bg: #2a2116;
   --pill-warning-ink: #e0a458;
   --pill-warning-edge: #4a3820;
 
   --focus: #4fb3a8;
+  --selection: #2d4a46;
+  --scroll-thumb: #3e3f3c;
   --scrim: rgb(0 0 0 / 0.56);
   --shadow-float: 0 16px 40px rgb(0 0 0 / 0.48), 0 2px 8px rgb(0 0 0 / 0.32);
+  --drawing-filter: invert(93%) hue-rotate(180deg);
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #94948e;
+  --code-selection: #2d4743;
+  --code-active-line: #1e1f1d;
+  --code-bracket: #33403d;
 }
 
+/* ---- Madrugada: escuro frio. Blue-violet night, lavender ink, a periwinkle accent. ---------- */
+[data-theme='madrugada'] {
+  color-scheme: dark;
+
+  --frame: #13141f;
+  --sheet: #191a28;
+  --surface: #1f2132;
+  --raised: #25283b;
+
+  --active: #2c2f45;
+  --hover: #1c1e2d;
+  --hover-sheet: #222437;
+  --pressed: #31344c;
+  --selected: #3b3f5b;
+  --highlight: #363a54;
+
+  --border: #2c2f45;
+  --rule: #222437;
+  --control: #3e4262;
+
+  --text: #d6dcf5;
+  --muted: #a3abd0;
+
+  --accent: #89a9f6;
+  --accent-hover: #a0bbf8;
+  --accent-pressed: #7495ea;
+  --on-accent: #13141f;
+
+  --red: #f3869b;
+  --orange: #f2a46e;
+  --yellow: #e6c47f;
+  --green: #a6d48b;
+  --teal: #79d0c4;
+  --blue: #89a9f6;
+  --purple: #bc9ff4;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #1f2b29;
+  --pill-positive-ink: #a6d48b;
+  --pill-negative-bg: #33202e;
+  --pill-negative-ink: #f3869b;
+  --pill-warning-bg: #322722;
+  --pill-warning-ink: #f2a46e;
+  --pill-warning-edge: #54402f;
+
+  --focus: #89a9f6;
+  --selection: #34406c;
+  --scroll-thumb: #41466a;
+  --scrim: rgb(5 6 14 / 0.6);
+  --shadow-float: 0 16px 40px rgb(3 4 12 / 0.55), 0 2px 8px rgb(3 4 12 / 0.36);
+  --drawing-filter: invert(93%) hue-rotate(180deg);
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #8f98c0;
+  --code-selection: #33406a;
+  --code-active-line: #1e2031;
+  --code-bracket: #343a5a;
+}
+
+/* ---- Cerrado: escuro quente. Dry-earth browns, cream ink, ochre; the hues of a retro desk. -- */
+[data-theme='cerrado'] {
+  color-scheme: dark;
+
+  --frame: #1c1915;
+  --sheet: #23201b;
+  --surface: #2a2620;
+  --raised: #312c25;
+
+  --active: #39332a;
+  --hover: #26221d;
+  --hover-sheet: #2d2923;
+  --pressed: #3d362d;
+  --selected: #4a4234;
+  --highlight: #443c31;
+
+  --border: #3a342b;
+  --rule: #2e2a23;
+  --control: #4e4639;
+
+  --text: #ecdfc2;
+  --muted: #b9a98b;
+
+  --accent: #e4b24c;
+  --accent-hover: #efc266;
+  --accent-pressed: #d09e38;
+  --on-accent: #1c1915;
+
+  --red: #f58c77;
+  --orange: #f39c55;
+  --yellow: #e4b24c;
+  --green: #b9c15f;
+  --teal: #8fc29c;
+  --blue: #8ab6c6;
+  --purple: #d59eb6;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #2c2d1c;
+  --pill-positive-ink: #b9c15f;
+  --pill-negative-bg: #3a231d;
+  --pill-negative-ink: #f58c77;
+  --pill-warning-bg: #3a2a1b;
+  --pill-warning-ink: #f39c55;
+  --pill-warning-edge: #5e4128;
+
+  --focus: #e4b24c;
+  --selection: #554325;
+  --scroll-thumb: #51483b;
+  --scrim: rgb(8 6 3 / 0.6);
+  --shadow-float: 0 16px 40px rgb(8 6 3 / 0.55), 0 2px 8px rgb(8 6 3 / 0.36);
+  --drawing-filter: invert(93%) hue-rotate(180deg);
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #a8997e;
+  --code-selection: #4f4026;
+  --code-active-line: #27231e;
+  --code-bracket: #463d30;
+}
 :root {
-  --font-sans: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, serif;
-  /* Only for literal code (code, pre). */
+  /*
+   * Type: Jost for the interface and the text of notes, Bodoni Moda for the greeting and the
+   * headings of what is read, JetBrains Mono only for literal code (code, pre).
+   */
+  --font-sans: 'Jost Variable', 'Jost', system-ui, sans-serif;
+  --font-serif: 'Study Figures', 'Bodoni Moda Variable', 'Bodoni Moda', Didot, Georgia, serif;
   --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
 
-  --fs-greeting: 48px;
-  --fs-title: 24px;
-  --fs-kpi: 32px;
-  --fs-body: 14px;
-  --fs-small: 12px;
-  --lh-body: 20px;
-  --lh-small: 16px;
+  /*
+   * The scale: sizes in rem (the reader's browser size still applies), line-heights unitless.
+   * Each role below is one decision (weight, size, line-height, face), set with `font: var(--type-…)`.
+   */
+  --fs-greeting: 3rem; /* 48px */
+  --fs-title: 1.5rem; /* 24px */
+  --fs-kpi: 2rem; /* 32px */
+  --fs-heading: 1.0625rem; /* 17px: a panel's or a dialog's title */
+  --fs-body: 0.9375rem; /* 15px: Jost runs small, so the interface sits one step above 14 */
+  --fs-small: 0.8125rem; /* 13px: captions, meta, axis labels; the floor */
+  --lh-body: 1.5;
+  --lh-small: 1.4;
+  /* The text of a note: a reading size, its lines held to about 65 characters. */
+  --fs-prose: 1.0625rem; /* 17px */
+  --lh-prose: 1.65;
+  --measure-prose: 34em;
+
+  --type-greeting: 400 var(--fs-greeting) / 1.1 var(--font-serif);
+  --type-reading-title: 500 2.125rem / 1.15 var(--font-serif); /* a note's title, 34px */
+  --type-reading-h1: 500 1.75rem / 1.2 var(--font-serif); /* 28px */
+  --type-reading-h2: 500 1.375rem / 1.25 var(--font-serif); /* 22px */
+  --type-reading-h3: 600 1.125rem / 1.35 var(--font-sans); /* 18px */
+  --type-title: 600 var(--fs-title) / 1.25 var(--font-sans);
+  --type-kpi: 400 var(--fs-kpi) / 1.15 var(--font-sans);
+  --type-heading: 600 var(--fs-heading) / 1.35 var(--font-sans);
+  --type-body: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
+  --type-label: 500 var(--fs-body) / 1.2 var(--font-sans); /* buttons, segments, tabs */
+  --type-small: 400 var(--fs-small) / var(--lh-small) var(--font-sans);
+  --type-prose: 400 var(--fs-prose) / var(--lh-prose) var(--font-sans);
 
   --radius-card: 22px;
   --radius-sheet: 16px;
@@ -122,6 +464,8 @@
   --pad: 20px;
   --control-height: 38px;
   --control-height-sm: 32px;
+  /* The least a control is tall on a phone. */
+  --touch-target: 44px;
   --row-height: 63px;
 
   --sidebar-width: 224px;

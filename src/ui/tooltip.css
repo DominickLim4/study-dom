@@ -7,8 +7,7 @@
   border-radius: 8px;
   background: var(--raised);
   color: var(--text);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
+  font: var(--type-small);
   box-shadow: var(--shadow-float);
   user-select: none;
   z-index: 60;

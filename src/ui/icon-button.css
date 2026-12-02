@@ -33,14 +33,32 @@
   background: var(--pressed);
   transform: scale(0.96);
 }
+.ui-icon-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  color: var(--text);
+}
+/* Disabled: no hover, and the icon fades to half (the tooltip still names it). */
 .ui-icon-button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
+}
+
+/* While the menu it opened is open, the active fill stays. */
+.ui-icon-button[data-state='open'] {
+  background: var(--active);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-icon-button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* Touch targets of at least 44px on a phone. */
 @media (max-width: 640px) {
   .ui-icon-button {
-    width: 44px;
-    height: 44px;
+    width: var(--touch-target);
+    height: var(--touch-target);
   }
 }

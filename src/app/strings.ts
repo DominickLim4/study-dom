@@ -82,6 +82,8 @@ export const strings = {
     goHome: 'Ir para Início',
     goSettings: 'Ir para Configurações',
     toggleTheme: 'Alternar tema',
+    useTheme: (name: string) => `Usar o tema ${name}`,
+    followSystemTheme: 'Seguir o tema do sistema',
     collapseSidebar: 'Recolher barra lateral',
     expandSidebar: 'Mostrar barra lateral',
     exportVault: 'Exportar vault',

@@ -526,6 +526,19 @@ a.crs-lesson-title:focus-visible {
   line-height: 1.55;
 }
 
+/* Each kind of activity keeps one of the theme's hues on its edge, so they read apart at a glance. */
+.crs-act[data-kind='quiz'] {
+  border-left-color: var(--blue);
+}
+
+.crs-act[data-kind='exercise'] {
+  border-left-color: var(--purple);
+}
+
+.crs-act[data-kind='card'] {
+  border-left-color: var(--teal);
+}
+
 .crs-act[data-broken] {
   border-left-color: var(--warning);
 }
@@ -661,7 +674,7 @@ a.crs-lesson-title:focus-visible {
   background: var(--surface);
   font-family: var(--font-code);
   font-size: 13px;
-  line-height: 20px;
+  line-height: 1.538;
   white-space: pre-wrap;
 }
 
@@ -753,7 +766,7 @@ a.crs-lesson-title:focus-visible {
   margin-left: 16px;
   color: var(--negative);
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
   white-space: pre-wrap;
 }
 
@@ -763,7 +776,7 @@ a.crs-lesson-title:focus-visible {
   border-radius: 6px;
   background: var(--surface);
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
   white-space: pre-wrap;
 }
 
@@ -905,8 +918,8 @@ textarea.crs-input {
 
 .crs-code-area {
   font-family: var(--font-code);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
   font-variant-ligatures: none;
 }
 
@@ -989,7 +1002,7 @@ textarea.crs-input {
 .crs-group-files code,
 .crs-flow-more code {
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }
 

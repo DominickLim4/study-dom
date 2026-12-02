@@ -16,11 +16,17 @@ export interface TooltipProps {
   /** One focusable element; it keeps its own accessible name. */
   children: ReactElement
   side?: 'top' | 'right' | 'bottom' | 'left'
+  /** Controlled, for a tooltip that shows only in some states. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
-export function Tooltip({ content, children, side = 'bottom' }: TooltipProps) {
+export function Tooltip({ content, children, side = 'bottom', open, onOpenChange }: TooltipProps) {
   return (
-    <RadixTooltip.Root>
+    <RadixTooltip.Root
+      {...(open === undefined ? {} : { open })}
+      {...(onOpenChange === undefined ? {} : { onOpenChange })}
+    >
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content className="ui-tooltip" side={side} sideOffset={6}>

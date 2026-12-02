@@ -5,8 +5,10 @@ import type { Page } from '@playwright/test'
 import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
 
 // The rules a tool can decide (names, roles, contrast, labels, landmarks), checked by axe on the
-// screens added since the first release, in both themes. Keyboard walks and what only a person
-// can judge are not here.
+// screens added since the first release: in the light and dark themes the system picks, and in
+// one more light and one more dark theme chosen in Configurações (A11Y_THEMES=all runs all six;
+// every token pair of every theme is also checked by src/ui/themes.test.ts). Keyboard walks and
+// what only a person can judge are not here.
 
 const greeting = /^Bo(m dia|a tarde|a noite)\./
 
@@ -193,6 +195,27 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   },
 ]
 
+const chosen: { id: string; name: string }[] = [
+  { id: 'aurora', name: 'Aurora' },
+  { id: 'madrugada', name: 'Madrugada' },
+  ...(process.env['A11Y_THEMES'] === 'all'
+    ? [
+        { id: 'geada', name: 'Geada' },
+        { id: 'cerrado', name: 'Cerrado' },
+      ]
+    : []),
+]
+
+async function checkScreens(page: Page): Promise<string[]> {
+  const found: string[] = []
+  for (const screen of screens) {
+    await screen.open(page)
+    found.push(...(await violations(page)).map((line) => `${screen.name} — ${line}`))
+    await page.keyboard.press('Escape')
+  }
+  return found
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`accessibility checks, ${scheme} theme`, () => {
     test('the screens added since the first release have no violations a tool can find', async ({
@@ -202,12 +225,25 @@ for (const scheme of ['light', 'dark'] as const) {
       await app.page.emulateMedia({ colorScheme: scheme })
       const page = await setUp(app)
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
-      const found: string[] = []
-      for (const screen of screens) {
-        await screen.open(page)
-        found.push(...(await violations(page)).map((line) => `${screen.name} — ${line}`))
-        await page.keyboard.press('Escape')
-      }
+      expect(await checkScreens(page)).toEqual([])
+    })
+  })
+}
+
+for (const theme of chosen) {
+  test.describe(`accessibility checks, theme ${theme.name}`, () => {
+    test('the theme picker and the screens have no violations a tool can find', async ({ app }) => {
+      test.setTimeout(150_000)
+      const page = await setUp(app)
+      await go(page, '#/configuracoes/aparencia')
+      const option = page
+        .getByRole('radiogroup', { name: 'Tema', exact: true })
+        .getByRole('radio', { name: theme.name })
+      await option.click()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id)
+      await expect(option).toBeChecked()
+      const found = (await violations(page)).map((line) => `Aparência — ${line}`)
+      found.push(...(await checkScreens(page)))
       expect(found).toEqual([])
     })
   })

@@ -18,12 +18,10 @@
 }
 
 .home-greeting h1 {
-  font-family: var(--font-serif);
+  font: var(--type-greeting);
   /* 48px where the sheet is wide; narrower sheets (a tablet beside the sidebar) step it down. */
-  font-size: clamp(36px, 3.4vw + 12px, var(--fs-greeting));
-  line-height: 1.08;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-size: clamp(2.25rem, 3.4vw + 0.75rem, var(--fs-greeting));
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
@@ -272,7 +270,7 @@
 }
 
 .retention-caption {
-  min-height: var(--lh-body);
+  min-height: 1lh;
   color: var(--muted);
 }
 

@@ -79,13 +79,22 @@ export const settingsStrings = {
 
   appearance: {
     themeTitle: 'Tema',
-    themeText: 'Salvo neste dispositivo.',
+    themeText:
+      'As cores do app inteiro, do texto ao código e aos desenhos. Salvo neste dispositivo.',
     themeLabel: 'Tema',
     system: 'Sistema',
-    light: 'Claro',
-    dark: 'Escuro',
-    systemNow: (dark: boolean) =>
-      `Seguindo o sistema operacional, que agora está no tema ${dark ? 'escuro' : 'claro'}.`,
+    systemDescription: 'Segue o claro ou o escuro do sistema operacional.',
+    lightGroup: 'Claros',
+    darkGroup: 'Escuros',
+    sampleGreeting: 'Boa noite.',
+    sampleLine: 'Doze revisões hoje',
+    sampleButton: 'Revisar',
+    pairTitle: 'Claro e escuro do sistema',
+    pairText: 'Os temas que o Sistema usa, e entre os quais “Alternar tema” troca.',
+    pairLight: 'Quando o sistema estiver claro',
+    pairDark: 'Quando o sistema estiver escuro',
+    systemNow: (dark: boolean, name: string) =>
+      `O sistema operacional está ${dark ? 'escuro' : 'claro'} agora, então o app usa ${name}.`,
   },
 
   review: {

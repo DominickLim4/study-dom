@@ -10,7 +10,7 @@
 
 .app-crash h1 {
   font-size: var(--fs-title);
-  line-height: 32px;
+  line-height: 1.333;
   font-weight: 600;
 }
 

@@ -57,12 +57,7 @@ export function DialogContent({
             {hideTitle ? <VisuallyHidden.Root>{titleNode}</VisuallyHidden.Root> : titleNode}
             {closeButton ? (
               <RadixDialog.Close asChild>
-                <IconButton
-                  label={uiStrings.close}
-                  icon={<X />}
-                  tooltip={false}
-                  className="ui-dialog-close"
-                />
+                <IconButton label={uiStrings.close} icon={<X />} className="ui-dialog-close" />
               </RadixDialog.Close>
             ) : null}
           </header>

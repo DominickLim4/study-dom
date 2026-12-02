@@ -18,6 +18,15 @@ body {
   overscroll-behavior: none;
 }
 
+/* Font smoothing once, on the root; every component inherits it. */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  /* Scrollbars in the theme's own tones, in every pane. */
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
 body {
   background: var(--frame);
   color: var(--text);
@@ -25,9 +34,17 @@ body {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   font-weight: 400;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 h1,
@@ -67,9 +84,11 @@ a {
 
 code,
 pre,
-samp {
+samp,
+kbd {
   font-family: var(--font-code);
   font-size: 0.93em;
+  font-variant-ligatures: none;
 }
 
 :focus-visible {
@@ -78,7 +97,13 @@ samp {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--selection);
+  color: var(--text);
+}
+
+a {
+  text-underline-position: from-font;
+  text-decoration-thickness: from-font;
 }
 
 .ui-visually-hidden {
@@ -95,6 +120,24 @@ samp {
 
 .ui-num {
   font-variant-numeric: tabular-nums;
+}
+
+/* Status-bar items (counters, timers, key hints, paths), sparingly: the code face, small. */
+.ui-mono {
+  font-family: var(--font-code);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+}
+
+/*
+ * A phone zooms the page into any field whose text is under 16px. Fields that inherit the
+ * interface size get 16px there; a field that sets its own size keeps it (no specificity here).
+ */
+@media (max-width: 640px) {
+  :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) {
+    font-size: max(1rem, 1em);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

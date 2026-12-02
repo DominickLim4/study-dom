@@ -11,7 +11,10 @@ describe('device preferences', () => {
     await local.set(THEME_KEY, 'dark')
     await local.set(SIDEBAR_KEY, true)
 
-    expect(await loadDevicePreferences(local)).toEqual({ theme: 'dark', sidebarCollapsed: true })
+    expect(await loadDevicePreferences(local)).toEqual({
+      theme: { choice: 'dark', light: 'light', dark: 'dark' },
+      sidebarCollapsed: true,
+    })
   })
 
   it('opens with the defaults when device storage does not answer in time', async () => {

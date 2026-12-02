@@ -15,6 +15,7 @@ import { AnnouncerProvider } from './shell/Announcer'
 import { TasksHostProvider } from './tasks-host'
 import { Shell } from './shell/Shell'
 import type { SidebarState } from './shell/sidebar-state'
+import { ThemeCommands } from './theme/ThemeCommands'
 import { ThemeProvider } from './theme/ThemeContext'
 import type { ThemeController } from './theme/theme'
 import { VaultGate } from './vault-session/VaultGate'
@@ -52,6 +53,8 @@ export function App({ platform, session, theme, sidebar, apple, offline }: AppPr
                                   <FocusHostProvider local={platform.local}>
                                     <OfflineProvider controller={offline ?? inactiveOffline}>
                                       <Shell sidebar={sidebar} apple={apple} />
+                                      {/* After the shell, so its commands come first in the palette. */}
+                                      <ThemeCommands />
                                     </OfflineProvider>
                                   </FocusHostProvider>
                                 </ProblemsHostProvider>

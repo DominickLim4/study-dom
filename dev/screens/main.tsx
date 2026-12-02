@@ -14,11 +14,13 @@
 //   review-empty (no cards) | review-none-today (everything reviewed yesterday)
 //   home-study (the retention line and Progresso with weeks of history)
 //   focus-running | focus-paused (a focus session in the top bar) | track | code-run
+// &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
 import { layoutKey } from '@/app/panes/store'
+import { THEME_KEY } from '@/app/theme/theme'
 import { createMemoryPlatform, createMemoryRecoveryDevice } from '@/platform/memory/memory'
 import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
 import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@/vault'
@@ -304,6 +306,9 @@ if (state !== 'first-run') {
 const route = routes[state]
 if (route !== undefined)
   history.replaceState(null, '', `${location.pathname}${location.search}${route}`)
+
+const theme = new URL(location.href).searchParams.get('theme')
+if (theme !== null) await platform.local.set(THEME_KEY, theme)
 
 const container = document.getElementById('root')
 if (container === null) throw new Error('Missing #root')

@@ -6,6 +6,7 @@
   background: var(--raised);
   color: var(--text);
   box-shadow: var(--shadow-float);
+  max-width: min(360px, calc(100vw - 16px));
   user-select: none;
   transform-origin: var(--radix-dropdown-menu-content-transform-origin);
   animation: ui-menu-in var(--duration-press) var(--ease-out);
@@ -30,6 +31,10 @@
 
 .ui-menu-label {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ui-menu-item[data-highlighted] {
@@ -46,12 +51,19 @@
 .ui-menu-item[data-disabled] {
   color: var(--muted);
 }
+.ui-menu-item[data-disabled] svg {
+  opacity: 0.5;
+}
+
+.ui-menu-item[data-tone='danger'][data-highlighted] {
+  background: var(--pill-negative-bg);
+}
 
 .ui-menu-group-label {
   padding: 6px 10px 4px;
   color: var(--muted);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
+  font: var(--type-small);
+  font-weight: 500;
 }
 
 .ui-menu-separator {

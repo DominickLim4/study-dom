@@ -20,7 +20,6 @@ import {
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import './code-editor.css'
 
 // The app's code editor: CodeMirror 6. Never exported from '@/ui': it is heavy, so each screen that
 // shows one loads this module on demand. Colours come from the app's tokens (CSS variables), so the

@@ -47,7 +47,7 @@ export interface RouteViewProps {
  */
 export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewProps) {
   const theme = useThemeController()
-  const { preference, resolved } = useTheme()
+  const { setting, theme: shown, systemDark } = useTheme()
   const offline = useOfflineControls()
 
   switch (route.name) {
@@ -100,10 +100,14 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           headingRef={headingRef}
           offline={offline}
           appearance={{
-            preference,
-            systemDark: preference === 'system' && resolved === 'dark',
+            setting,
+            shown,
+            systemDark,
+            onChoose: (choice) => {
+              void theme.choose(choice)
+            },
             onChange: (next) => {
-              void theme.setPreference(next)
+              void theme.setSetting(next)
             },
           }}
         />

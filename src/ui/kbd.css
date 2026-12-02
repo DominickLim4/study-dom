@@ -7,10 +7,12 @@
   border-radius: 6px;
   background: var(--active);
   color: var(--muted);
-  font-family: var(--font-sans);
-  font-size: var(--fs-small);
+  /* A key hint is a status-bar item: the code face, small. */
+  font-family: var(--font-code);
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
   white-space: nowrap;
 }
