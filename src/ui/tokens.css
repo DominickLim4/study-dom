@@ -416,8 +416,8 @@
 }
 :root {
   /*
-   * Type: Jost for the interface and the text of notes, Bodoni Moda for the greeting and the
-   * headings of what is read, JetBrains Mono only for literal code (code, pre).
+   * Type: Jost for the interface and, by default, for what is read; Bodoni Moda when a note or the
+   * device picks it (loaded on demand); JetBrains Mono only for literal code (code, pre).
    */
   --font-sans: 'Jost Variable', 'Jost', system-ui, sans-serif;
   --font-serif: 'Study Figures', 'Bodoni Moda Variable', 'Bodoni Moda', Didot, Georgia, serif;

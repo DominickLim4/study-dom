@@ -16,7 +16,7 @@ describe('device preferences', () => {
       theme: { choice: 'dark', light: 'light', dark: 'dark' },
       sidebarCollapsed: true,
       musicEnabled: false,
-      noteFaces: { title: 'bodoni', text: 'jost' },
+      noteFaces: { title: 'jost', text: 'jost' },
     })
   })
 

@@ -11,10 +11,14 @@ export interface NoteFaces {
   text: FaceId
 }
 
-/** Today's look: Bodoni Moda titles over Jost text. */
-export const DEFAULT_NOTE_FACES: NoteFaces = { title: 'bodoni', text: 'jost' }
+/** Jost for titles and for text, unless the device chose otherwise. */
+export const DEFAULT_NOTE_FACES: NoteFaces = { title: 'jost', text: 'jost' }
 
-/** Anything unreadable falls back, part by part, to the default. */
+/**
+ * Anything unreadable falls back, part by part, to the default. A device that never chose has
+ * nothing stored and follows the default; one that chose has both parts stored (`set` always
+ * saves the pair), so a choice made under an earlier default is kept as it was.
+ */
 export function parseNoteFaces(stored: unknown): NoteFaces {
   if (typeof stored !== 'object' || stored === null) return DEFAULT_NOTE_FACES
   const record = stored as Record<string, unknown>

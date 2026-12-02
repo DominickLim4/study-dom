@@ -249,8 +249,20 @@
   user-select: none;
 }
 
+.note-head-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-width: 0;
+}
+
 .note-folder {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-small);
   line-height: var(--lh-small);
 }
@@ -267,13 +279,6 @@
   flex: none;
   align-items: center;
   gap: 8px;
-}
-
-.note-head-tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 12px;
 }
 
 .note-title-line {

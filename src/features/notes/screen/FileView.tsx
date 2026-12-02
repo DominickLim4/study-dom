@@ -73,16 +73,18 @@ export function FileView({ runtime, path, headingRef }: FileViewProps) {
   return (
     <article className="note file-view">
       <header className="note-head">
-        <p className="note-folder" title={folder}>
-          {folderTrail(folder)}
-        </p>
+        <div className="note-head-meta">
+          <p className="note-folder" title={folder}>
+            {folderTrail(folder)}
+          </p>
+          {loaded.status === 'ready' ? (
+            <p className="note-status">{text.size(formatSize(loaded.size))}</p>
+          ) : null}
+        </div>
         <div className="note-title-row">
           <h1 ref={headingRef} tabIndex={-1} className="note-title">
             {name}
           </h1>
-          {loaded.status === 'ready' ? (
-            <p className="note-status">{text.size(formatSize(loaded.size))}</p>
-          ) : null}
         </div>
       </header>
       {loaded.status === 'loading' ? (

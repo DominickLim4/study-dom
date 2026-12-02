@@ -2,7 +2,7 @@
  * The faces of what is read: titles (the greeting, a note's title and its headings) and the text
  * of notes. The device default sits on <html> (data-title-face, data-text-face); a note that picks
  * its own sets the same attributes on its root, and everything inside follows. Without either,
- * :root gives today's pair, Bodoni Moda over Jost.
+ * :root gives the app's default, Jost for titles and for text.
  *
  * Each face is tuned so every pair looks deliberate: serifs set titles at 500 (the greeting at its
  * display weight, 400), sans faces at 600 so they hold the same rank; text faces are sized to a
@@ -31,7 +31,14 @@
   --type-prose: 400 var(--text-size) / var(--text-leading) var(--text-family);
 }
 
+/* The default first: :root weighs as much as a face's attribute, so a later rule wins on <html>. */
 :root,
+[data-title-face='jost'] {
+  --title-family: var(--face-jost);
+  --title-weight: 600;
+  --title-display-weight: 500;
+}
+
 [data-title-face='bodoni'] {
   --title-family: var(--face-bodoni);
   --title-weight: 500;
@@ -48,12 +55,6 @@
   --title-family: var(--face-newsreader);
   --title-weight: 500;
   --title-display-weight: 400;
-}
-
-[data-title-face='jost'] {
-  --title-family: var(--face-jost);
-  --title-weight: 600;
-  --title-display-weight: 500;
 }
 
 [data-title-face='bricolage'] {

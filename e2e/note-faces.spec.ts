@@ -25,7 +25,7 @@ const ORIGINAL = [
 ].join('\r\n')
 const WITH_TITLE_FACE = ORIGINAL.replace('à mão\r\n---', 'à mão\r\nfont-title: fraunces\r\n---')
 
-const FACE_FILES = /fraunces|newsreader|bricolage/u
+const FACE_FILES = /bodoni|fraunces|newsreader|bricolage/u
 
 async function createVault(app: AppFixture, files: Record<string, string>): Promise<void> {
   const { page } = app
@@ -126,7 +126,7 @@ test.describe('fonts and sizes of a note', () => {
 
     // A heading: the bar offers the font of the note's titles.
     const bar = await selectBlock(page, 'h1', 'Fontes')
-    await bar.getByRole('button', { name: 'Fonte dos títulos desta nota: Bodoni Moda' }).click()
+    await bar.getByRole('button', { name: 'Fonte dos títulos desta nota: Jost' }).click()
     const menu = page.getByRole('menu')
     await expect(menu.getByText('Vale para todos os títulos da nota.')).toBeVisible()
     await menu.getByRole('menuitemradio', { name: 'Fraunces' }).click()
@@ -199,6 +199,45 @@ test.describe('fonts and sizes of a note', () => {
     await page.keyboard.press('Enter')
     await expect(editor(page)).toBeFocused()
     await expect.poll(() => fileText(page, 'notes/Teclado.md')).toBe('# Linha um.\n\nLinha dois.\n')
+  })
+
+  test('the title keeps its lines while the save state changes under typing', async ({ app }) => {
+    // Jost titles are wide enough that "teste da fiap dominick" fit beside "Não salvo" and
+    // wrapped beside "Salvo às 14:32": the title jumped between one and two lines as one typed.
+    const { page } = app
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await createVault(app, {
+      'notes/teste da fiap dominick.md':
+        '---\nfont-title: jost\nfont-text: jost\n---\nUm texto qualquer.\n',
+    })
+    await openNote(page, 'notes/teste da fiap dominick.md')
+    const title = page.locator('h1.note-title')
+    await expect(title).toHaveCSS('font-family', /Jost/u)
+    await page.evaluate(() => {
+      const element = document.querySelector('h1.note-title')
+      if (element === null) throw new Error('no title')
+      const heights = new Set<number>()
+      Object.assign(window, { titleHeights: heights })
+      new ResizeObserver(() => {
+        heights.add(Math.round(element.getBoundingClientRect().height))
+      }).observe(element)
+    })
+    const status = page.locator('.note-status')
+    await editor(page).locator('p').click()
+    // From "Salvo" through "Não salvo" and "Salvando…" to "Salvo às 14:32".
+    await page.keyboard.type(' mais', { delay: 30 })
+    await expect(status).toHaveText(/^Salvo às /u)
+    await expect.poll(() => fileText(page, 'notes/teste da fiap dominick.md')).toContain('mais')
+
+    const heights = await page.evaluate(() => [
+      ...(window as unknown as { titleHeights: Set<number> }).titleHeights,
+    ])
+    // One height the whole time, and it is one line of the title.
+    expect(heights).toHaveLength(1)
+    const lineHeight = await title.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    )
+    expect(heights[0]).toBeLessThan(lineHeight * 1.5)
   })
 
   test('a face a note picked works offline after "Baixar tudo"', async ({ app }) => {

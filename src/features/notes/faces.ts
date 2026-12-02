@@ -18,7 +18,7 @@ export type NoteFaceChoice = Record<FacePart, FaceId | null>
 
 export type FaceSet = Record<FacePart, FaceId>
 
-export const APP_FACES: FaceSet = { title: 'bodoni', text: 'jost' }
+export const APP_FACES: FaceSet = { title: 'jost', text: 'jost' }
 
 /** The faces of notes that pick none, as the device has them (the app's own pair by default). */
 export interface DefaultFaces {

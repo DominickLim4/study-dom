@@ -1,7 +1,7 @@
 /**
- * The faces a note can be read in, for its titles and for its text. Bodoni Moda and Jost are the
- * app's own and come with the first load; the others are fetched the first time a note or the
- * device default uses them (their stylesheets, and through them their files, are loaded on demand).
+ * The faces a note can be read in, for its titles and for its text. Jost is the app's own and comes
+ * with the first load; the others are fetched the first time a note or the device default uses
+ * them (their stylesheets, and through them their files, are loaded on demand).
  */
 export const FACES = [
   { id: 'bodoni', name: 'Bodoni Moda', kind: 'serif' },
@@ -34,8 +34,13 @@ export function faceFamily(id: FaceId): string {
 // Upright and italic: the browser fetches an italic file only when italic text is on screen.
 // Bricolage Grotesque has no italic; its emphasis is the browser's slant of the upright.
 const LOADERS: Record<FaceId, (() => Promise<unknown>) | null> = {
-  bodoni: null,
   jost: null,
+  // Its figures stay Jost's ('Study Figures', in fonts.css, first in --font-serif).
+  bodoni: () =>
+    Promise.all([
+      import('@fontsource-variable/bodoni-moda/opsz.css'),
+      import('@fontsource-variable/bodoni-moda/opsz-italic.css'),
+    ]),
   fraunces: () =>
     Promise.all([
       import('@fontsource-variable/fraunces/opsz.css'),

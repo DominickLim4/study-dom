@@ -11,8 +11,14 @@ import {
 } from './note-faces'
 
 describe('the default faces of notes on the device', () => {
-  it('starts as today: Bodoni Moda titles over Jost text', async () => {
+  it('starts with Jost for titles and for text', async () => {
     const { local } = createMemoryPlatform()
+    expect(await loadNoteFaces(local)).toEqual({ title: 'jost', text: 'jost' })
+  })
+
+  it('keeps a pair the device chose under the earlier default', async () => {
+    const { local } = createMemoryPlatform()
+    await local.set(NOTE_FACES_KEY, { title: 'bodoni', text: 'jost' })
     expect(await loadNoteFaces(local)).toEqual({ title: 'bodoni', text: 'jost' })
   })
 

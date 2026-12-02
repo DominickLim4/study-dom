@@ -88,6 +88,7 @@ function NoteHeader({
   title,
   headingRef,
   files,
+  status,
   children,
   banner,
   faces,
@@ -98,6 +99,11 @@ function NoteHeader({
   headingRef: Ref<HTMLHeadingElement>
   /** Given when the title can be renamed in place. */
   files?: FileActions
+  /**
+   * The save state, on the line of the folder: it changes while the person types, so it never
+   * shares a line with the title, whose wrapping would follow it.
+   */
+  status?: ReactNode
   children?: ReactNode
   /** A state that waits for the person (a conflict, a missing file), under the title. */
   banner?: ReactNode
@@ -116,9 +122,12 @@ function NoteHeader({
 
   return (
     <header className="note-head">
-      <p className="note-folder" title={folder === '' ? undefined : folder}>
-        {folderTrail(folder)}
-      </p>
+      <div className="note-head-meta">
+        <p className="note-folder" title={folder === '' ? undefined : folder}>
+          {folderTrail(folder)}
+        </p>
+        {status}
+      </div>
       <div className="note-title-row">
         {renaming && files !== undefined ? (
           <NameField
@@ -241,7 +250,7 @@ function BacklinksToggle({
   )
 }
 
-/** Fetches the faces a note picked (the app's own are always there). */
+/** Fetches the faces a note picked (Jost, the app's own, is always there). */
 function useFacesLoaded(title: FaceId | null, body: FaceId | null): void {
   useEffect(() => {
     if (title !== null) void loadFace(title)
@@ -260,11 +269,16 @@ export function NoteView(props: NoteViewProps) {
   if (entry === undefined || entry.kind === 'loading') {
     return (
       <article className="note" aria-busy="true">
-        <NoteHeader path={path} title={title} headingRef={headingRef}>
-          <p className="note-status" data-tone="busy">
-            {text.note.loading}
-          </p>
-        </NoteHeader>
+        <NoteHeader
+          path={path}
+          title={title}
+          headingRef={headingRef}
+          status={
+            <p className="note-status" data-tone="busy">
+              {text.note.loading}
+            </p>
+          }
+        />
         <div className="note-skeleton" aria-hidden="true">
           <span />
           <span />
@@ -513,11 +527,9 @@ function OpenNote({
         {...(typed === null ? { files } : {})}
         banner={banner}
         faces={faces}
+        status={<SaveStatus view={view} />}
       >
-        <div className="note-head-tools">
-          <SaveStatus view={view} />
-          <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />
-        </div>
+        <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />
       </NoteHeader>
       {Accessory === undefined ? null : <Accessory path={view.path} placement="top" open={open} />}
       <div className="note-body">{body}</div>
