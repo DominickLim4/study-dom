@@ -60,6 +60,12 @@ export function SettingsScreen({
           >
             {music.player}
           </SettingRow>
+          <SettingRow
+            title={settingsStrings.music.libraryTitle}
+            text={settingsStrings.music.libraryText}
+          >
+            {music.library}
+          </SettingRow>
           {music.accounts === undefined ? null : (
             <SettingRow
               title={settingsStrings.music.accountsTitle}
@@ -68,12 +74,6 @@ export function SettingsScreen({
               {music.accounts}
             </SettingRow>
           )}
-          <SettingRow
-            title={settingsStrings.music.libraryTitle}
-            text={settingsStrings.music.libraryText}
-          >
-            {music.library}
-          </SettingRow>
         </>
       ) : null}
       {section === 'dados' ? <DataSection offline={offline} /> : null}

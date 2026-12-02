@@ -87,13 +87,14 @@ function ProviderPlaylists({
   } else {
     body = (
       <>
-        <div className="music-field">
-          <label htmlFor={`${id}-filter`} className="music-visually-hidden">
+        <div className="ui-field music-filter">
+          <label htmlFor={`${id}-filter`} className="ui-visually-hidden">
             {text.filter(provider)}
           </label>
           <input
             id={`${id}-filter`}
-            className="music-input"
+            name={`music-filter-${provider}`}
+            className="ui-input"
             type="search"
             autoComplete="off"
             spellCheck={false}

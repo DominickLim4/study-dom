@@ -1,4 +1,4 @@
-import { Copy, LogIn, LogOut } from 'lucide-react'
+import { ChevronRight, Copy, LogIn, LogOut } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button, Notice } from '@/ui'
 import type { MusicProvider } from '@/vault'
@@ -20,8 +20,10 @@ export function MusicAccountSettings() {
     <div className="music-setting">
       <OutcomeNotice controller={controller} />
       {music.enabled ? null : <p className="music-muted">{text.playerOff}</p>}
-      <ProviderAccount controller={controller} provider="spotify" />
-      <ProviderAccount controller={controller} provider="youtube" />
+      <div className="music-accounts">
+        <ProviderAccount controller={controller} provider="spotify" />
+        <ProviderAccount controller={controller} provider="youtube" />
+      </div>
     </div>
   )
 }
@@ -88,16 +90,51 @@ function ProviderAccount({
   }
   const linked = view.status === 'linked'
   const ended = view.status === 'ended'
+  const needsId = view.clientId === null
   return (
     <section className="music-account" aria-labelledby={`${id}-title`}>
       <header className="music-account-head">
-        <h3 id={`${id}-title`} className="music-account-title">
-          {text.title(provider)}
-        </h3>
-        <span className="music-account-status" data-status={view.status}>
-          {text.status[view.status]}
-        </span>
+        <div className="music-account-name">
+          <h3 id={`${id}-title`} className="music-account-title">
+            {text.title(provider)}
+          </h3>
+          <span className="music-account-status ui-mono" data-status={view.status}>
+            {text.status[view.status]}
+          </span>
+        </div>
+        <div className="music-account-actions">
+          {/* Desconectar comes before the one primary action, and is the only one once linked. */}
+          {linked || ended ? (
+            <Button
+              size="sm"
+              variant="danger"
+              icon={<LogOut aria-hidden="true" />}
+              busy={busy}
+              onClick={() => void disconnect()}
+            >
+              {text.disconnect}
+            </Button>
+          ) : null}
+          {linked ? null : (
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<LogIn aria-hidden="true" />}
+              busy={busy || view.status === 'linking'}
+              disabled={!music.enabled || needsId}
+              aria-describedby={needsId ? `${id}-needs-id` : undefined}
+              onClick={() => void connect()}
+            >
+              {ended ? text.reconnect : text.connect(provider)}
+            </Button>
+          )}
+        </div>
       </header>
+      {needsId ? (
+        <p id={`${id}-needs-id`} className="music-muted">
+          {text.clientIdMissing}
+        </p>
+      ) : null}
       {provider === 'youtube' && linked ? <p className="music-muted">{text.youtubeLasts}</p> : null}
       {ended ? <p className="music-muted">{text.youtubeEnded}</p> : null}
       {view.problem === null ? null : (
@@ -108,41 +145,6 @@ function ProviderAccount({
         </p>
       )}
       <ClientIdField controller={controller} provider={provider} />
-      <div className="music-actions">
-        {linked ? (
-          <Button
-            size="sm"
-            variant="danger"
-            icon={<LogOut aria-hidden="true" />}
-            busy={busy}
-            onClick={() => void disconnect()}
-          >
-            {text.disconnect}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="primary"
-            icon={<LogIn aria-hidden="true" />}
-            busy={busy || view.status === 'linking'}
-            disabled={!music.enabled || view.clientId === null}
-            aria-describedby={view.clientId === null ? `${id}-needs-id` : undefined}
-            onClick={() => void connect()}
-          >
-            {ended ? text.reconnect : text.connect(provider)}
-          </Button>
-        )}
-        {ended ? (
-          <Button size="sm" variant="ghost" busy={busy} onClick={() => void disconnect()}>
-            {text.disconnect}
-          </Button>
-        ) : null}
-      </div>
-      {view.clientId === null ? (
-        <p id={`${id}-needs-id`} className="music-muted">
-          {text.clientIdMissing}
-        </p>
-      ) : null}
       <HowTo controller={controller} provider={provider} />
     </section>
   )
@@ -176,20 +178,24 @@ function ClientIdField({
   }
   return (
     <form
-      className="music-field music-client-id"
+      className="ui-field music-client-id"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
-      <label htmlFor={`${id}-input`}>{text.clientId(provider)}</label>
-      <div className="music-client-id-row">
+      <label className="ui-field-label" htmlFor={`${id}-input`}>
+        {text.clientId(provider)}
+      </label>
+      <div className="music-inline">
         <input
           id={`${id}-input`}
-          className="music-input music-mono"
+          name={`music-client-id-${provider}`}
+          className="ui-input"
           autoComplete="off"
           spellCheck={false}
+          translate="no"
           maxLength={128}
           placeholder={text.clientIdPlaceholder(provider)}
           value={value}
@@ -200,11 +206,15 @@ function ClientIdField({
             setMessage(null)
           }}
         />
-        <Button type="submit" size="sm" busy={busy} disabled={value.trim() === saved}>
+        <Button type="submit" busy={busy} disabled={value.trim() === saved}>
           {text.saveClientId}
         </Button>
       </div>
-      <p id={`${id}-hint`} className={message?.bad === true ? 'music-error' : 'music-muted'}>
+      <p
+        id={`${id}-hint`}
+        className={message?.bad === true ? 'ui-field-error' : 'ui-field-hint'}
+        aria-live="polite"
+      >
         {message?.text ?? ''}
       </p>
     </form>
@@ -227,20 +237,22 @@ function CopyValue({ label, value }: { label: string; value: string }) {
       <span id={`${id}-label`} className="music-copy-label">
         {label}
       </span>
-      <div className="music-copy-row">
-        <code className="music-copy-value" aria-labelledby={`${id}-label`}>
-          {value}
-        </code>
-        <Button
-          size="sm"
-          icon={<Copy aria-hidden="true" />}
-          aria-label={text.copyLabel(label)}
-          onClick={() => void copy()}
-        >
-          {state === 'copied' ? text.copied : text.copy}
-        </Button>
-      </div>
-      {state === 'failed' ? <p className="music-error">{text.copyFailed}</p> : null}
+      <code className="music-copy-value" translate="no" aria-labelledby={`${id}-label`}>
+        {value}
+      </code>
+      <Button
+        size="sm"
+        icon={<Copy aria-hidden="true" />}
+        aria-label={state === 'copied' ? text.copiedLabel(label) : text.copyLabel(label)}
+        onClick={() => void copy()}
+      >
+        {state === 'copied' ? text.copied : text.copy}
+      </Button>
+      {state === 'failed' ? (
+        <p className="music-copy-failed ui-field-error" role="alert">
+          {text.copyFailed}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -266,14 +278,19 @@ function HowTo({
   })()
   return (
     <details className="music-howto">
-      <summary>{text.howTo(provider)}</summary>
+      <summary>
+        <ChevronRight aria-hidden="true" className="music-howto-chevron" />
+        {text.howTo(provider)}
+      </summary>
       <ol className="music-howto-steps">
         {steps.map((step) => (
           <li key={step}>{step}</li>
         ))}
       </ol>
-      {provider === 'youtube' ? <CopyValue label={text.originLabel} value={origin} /> : null}
-      <CopyValue label={text.redirectLabel} value={redirectUri} />
+      <div className="music-copies">
+        {provider === 'youtube' ? <CopyValue label={text.originLabel} value={origin} /> : null}
+        <CopyValue label={text.redirectLabel} value={redirectUri} />
+      </div>
       {provider === 'spotify' ? (
         <p className={isLocalhostName(host) ? 'music-error' : 'music-muted'}>
           {isLocalhostName(host) ? text.spotifyOnLocalhost(loopback) : text.spotifyLoopback}

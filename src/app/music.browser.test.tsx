@@ -9,7 +9,7 @@ import { createMusicEnabledState } from './music-enabled'
 import { navigate } from './router'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
-import { createThemeController } from './theme/theme'
+import { DEFAULT_THEME_SETTING, createThemeController } from './theme/theme'
 
 // The music dock is mounted once by the shell: navigating, changing the theme or collapsing the
 // sidebar never replaces the player's frame (which would stop the music). The providers are never
@@ -56,7 +56,7 @@ async function mount() {
       },
       apply: applyThemeToDocument,
     },
-    'system',
+    DEFAULT_THEME_SETTING,
   )
   const sidebar = createSidebarState(platform.local, false)
   const music = createMusicEnabledState(platform.local, true)

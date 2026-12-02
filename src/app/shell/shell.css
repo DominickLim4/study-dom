@@ -158,8 +158,11 @@
 .app-topbar {
   grid-area: topbar;
   display: grid;
-  /* The right cluster may shrink: a long status line is cut, never the search. */
-  grid-template-columns: minmax(min-content, 1fr) minmax(0, 548px) minmax(0, 1fr);
+  /*
+   * The end cluster is never narrower than its modules (folded first, see below), so none of them
+   * slides under the search; the status line counts for nothing there and is cut to the room left.
+   */
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, 548px) minmax(min-content, 1fr);
   align-items: center;
   gap: var(--gap);
   min-width: 0;
@@ -232,6 +235,24 @@
   min-width: 0;
   /* With the bar's own inset, the text ends 16px from the window edge. */
   padding-right: 8px;
+}
+
+/*
+ * In the top bar the status line takes only the room the modules leave: from zero (so it never
+ * widens the cluster) up to its natural width, and it is cut sideways, never over a neighbour.
+ */
+@media (min-width: 641px) {
+  .app-topbar-end > .app-announcement {
+    flex: 1 1 auto;
+    width: 0;
+    max-width: max-content;
+    overflow-x: clip;
+  }
+
+  /* While it speaks, at least its edge and its icon (the message is in its title), never a sliver. */
+  .app-topbar-end > .app-announcement:has(.app-announcement-text) {
+    min-width: 36px;
+  }
 }
 
 .app-announcement-line {

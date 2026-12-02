@@ -30,7 +30,7 @@ export function MusicPlayerSetting({ onEnabledChange }: MusicPlayerSettingProps)
   }
   return (
     <div className="music-setting">
-      <div className="music-switch-row">
+      <div className="music-switch-field">
         <button
           type="button"
           role="switch"
@@ -46,20 +46,25 @@ export function MusicPlayerSetting({ onEnabledChange }: MusicPlayerSettingProps)
           </span>
           <span>{text.toggle}</span>
         </button>
+        <p id={`${id}-state`} className="music-switch-state">
+          {music.enabled ? text.on : text.off}
+        </p>
       </div>
-      <p id={`${id}-state`} className="music-muted">
-        {music.enabled ? text.on : text.off}
-      </p>
       {failure === null ? null : (
         <p className="music-error" role="alert">
           {failure}
         </p>
       )}
-      <ul className="music-explain">
-        {text.whatLeaves.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      <section className="music-leaves" aria-labelledby={`${id}-leaves`}>
+        <h3 id={`${id}-leaves`} className="music-subtitle">
+          {text.whatLeavesTitle}
+        </h3>
+        <ul className="music-explain">
+          {text.whatLeaves.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }

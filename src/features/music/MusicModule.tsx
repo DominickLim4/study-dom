@@ -41,7 +41,7 @@ export function MusicModule({ className }: { className?: string }) {
           onClick={music.toggleDock}
         >
           {online ? <Music aria-hidden="true" /> : <WifiOff aria-hidden="true" />}
-          <span className="music-module-name">{shown}</span>
+          <span className="music-module-name ui-mono">{shown}</span>
         </button>
       </Tooltip>
       {control ? (

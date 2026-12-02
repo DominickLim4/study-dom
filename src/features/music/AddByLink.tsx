@@ -27,7 +27,11 @@ export function AddByLink({ andPlay, onDone }: { andPlay: boolean; onDone: () =>
 
   const submit = async () => {
     setTried(true)
-    if (!result.ok || cleanName === null) return
+    if (!result.ok || cleanName === null) {
+      // The first field that needs fixing, as its message says.
+      document.getElementById(result.ok ? `${id}-name` : `${id}-link`)?.focus()
+      return
+    }
     const item: MusicItem = { ...result.source, name: cleanName }
     setBusy(true)
     const ok = await music.change({ op: 'add', item })
@@ -57,12 +61,15 @@ export function AddByLink({ andPlay, onDone }: { andPlay: boolean; onDone: () =>
       <h3 id={`${id}-title`} className="music-add-title">
         {text.title}
       </h3>
-      <div className="music-field">
-        <label htmlFor={`${id}-link`}>{text.link}</label>
+      <div className="ui-field">
+        <label className="ui-field-label" htmlFor={`${id}-link`}>
+          {text.link}
+        </label>
         <input
           id={`${id}-link`}
           ref={setAddField}
-          className="music-input"
+          name="music-link"
+          className="ui-input"
           type="url"
           inputMode="url"
           autoComplete="off"
@@ -78,7 +85,7 @@ export function AddByLink({ andPlay, onDone }: { andPlay: boolean; onDone: () =>
         />
         <p
           id={`${id}-link-hint`}
-          className={linkProblem === null ? 'music-muted' : 'music-error'}
+          className={linkProblem === null ? 'ui-field-hint' : 'ui-field-error'}
           aria-live="polite"
         >
           {result.ok
@@ -86,11 +93,14 @@ export function AddByLink({ andPlay, onDone }: { andPlay: boolean; onDone: () =>
             : (linkProblem ?? '')}
         </p>
       </div>
-      <div className="music-field">
-        <label htmlFor={`${id}-name`}>{text.name}</label>
+      <div className="ui-field">
+        <label className="ui-field-label" htmlFor={`${id}-name`}>
+          {text.name}
+        </label>
         <input
           id={`${id}-name`}
-          className="music-input"
+          name="music-name"
+          className="ui-input"
           autoComplete="off"
           placeholder={text.namePlaceholder}
           maxLength={MUSIC_LIMITS.name * 2}
@@ -102,7 +112,7 @@ export function AddByLink({ andPlay, onDone }: { andPlay: boolean; onDone: () =>
           }}
         />
         {nameProblem === null ? null : (
-          <p id={`${id}-name-hint`} className="music-error">
+          <p id={`${id}-name-hint`} className="ui-field-error">
             {nameProblem}
           </p>
         )}

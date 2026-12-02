@@ -102,7 +102,7 @@ export const musicStrings = {
     linkPlaceholder: 'https://open.spotify.com/playlist/…',
     recognized: (label: string) => `Reconhecido: ${label}`,
     name: 'Nome',
-    namePlaceholder: 'Como você quer chamar',
+    namePlaceholder: 'Como você quer chamar…',
     save: 'Salvar',
     saveAndPlay: 'Salvar e tocar',
     cancel: 'Cancelar',
@@ -116,6 +116,7 @@ export const musicStrings = {
     saveFailed: 'Não foi possível guardar a escolha neste aparelho; o player continua desligado.',
     offSaveFailed:
       'O player foi desligado, mas a escolha não pôde ser guardada: ao recarregar ele pode voltar ligado.',
+    whatLeavesTitle: 'O que sai do app',
     whatLeaves: [
       'O player é a página oficial do Spotify ou do YouTube, carregada dentro do app. Ao abrir uma música, o seu navegador conecta direto com esse serviço, que vê o que veria em qualquer site com um player incorporado: o seu endereço de internet, o navegador, o endereço deste app e o que você toca.',
       'Nada do vault é enviado: nem notas, nem tarefas, nem nomes de arquivos. Nenhum código desses serviços roda dentro do app.',
@@ -165,10 +166,11 @@ export const musicStrings = {
     copy: 'Copiar',
     copied: 'Copiado',
     copyLabel: (what: string) => `Copiar ${what}`,
+    copiedLabel: (what: string) => `Copiado: ${what}`,
     copyFailed: 'Não foi possível copiar; selecione o texto e copie à mão.',
     spotifySteps: [
       'Abra developer.spotify.com/dashboard e entre com a sua conta. O Spotify exige que o dono do app tenha Premium.',
-      'Crie um app (Create app). Em "Which API/SDKs", marque Web API.',
+      'Crie um app (Create app). Em “Which API/SDKs”, marque Web API.',
       'Em Redirect URIs, registre exatamente o endereço abaixo e salve.',
       'Em User Management, adicione o e-mail da sua conta do Spotify: em modo de desenvolvimento só contas da lista (até 5) entram.',
       'Copie o Client ID (em Settings do app) e cole no campo acima.',
@@ -213,7 +215,7 @@ export const musicStrings = {
         'O navegador não deixou guardar o pedido de login nesta aba (armazenamento da sessão bloqueado).',
       denied: 'O acesso não foi autorizado na página do serviço. Nada foi guardado.',
       'invalid-client':
-        'O serviço recusou o Client ID ou a URI de retorno. Confira o Client ID nesta tela e se a URI registrada no painel é exatamente a mostrada em "Como criar".',
+        'O serviço recusou o Client ID ou a URI de retorno. Confira o Client ID nesta tela e se a URI registrada no painel é exatamente a mostrada em “Como criar”.',
       'code-rejected': 'O código de login venceu ou já foi usado. Tente conectar de novo.',
       expired: 'O acesso à conta venceu ou foi retirado. Conecte de novo.',
       'not-allowed':
@@ -236,7 +238,7 @@ export const musicStrings = {
     loadMore: 'Carregar mais',
     retry: 'Tentar de novo',
     filter: (provider: MusicProvider) => `Filtrar playlists do ${providers[provider]}`,
-    filterPlaceholder: 'Filtrar por nome',
+    filterPlaceholder: 'Filtrar por nome…',
     empty: 'Nenhuma playlist nesta conta.',
     noMatch: 'Nenhuma playlist com esse nome.',
     capped: (cap: number) => `Mostrando as primeiras ${String(cap)} playlists.`,

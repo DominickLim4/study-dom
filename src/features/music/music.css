@@ -3,17 +3,19 @@
  * the panes' border, radius and gap, and the shadow of things that really float. The players sit
  * inside it with a gap all round, so nothing of the app (not even the tile's rounded corner) is
  * drawn over them. YouTube's player keeps 16:9 and never goes below 200 by 200; Spotify's uses the
- * embed's compact height.
+ * embed's compact height. Only theme tokens set colours, so every theme draws it right.
  */
 .music-dock {
   position: fixed;
+  /* Inside the sheet (or the tiles), clear of their edge and of the focused tile's ring. */
   right: calc(var(--sheet-inset) * 2);
   bottom: calc(var(--sheet-inset) * 2);
-  /* Between the panes and the app's dialogs and menus. */
+  /* Above the panes, below the app's dialogs, menus and tooltips. */
   z-index: 35;
   display: flex;
   flex-direction: column;
   width: 376px;
+  /* Never over the top bar. */
   max-height: calc(100dvh - var(--topbar-height) - var(--sheet-inset) * 4);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -21,6 +23,7 @@
   background: var(--sheet);
   box-shadow: var(--shadow-float);
   color: var(--text);
+  font: var(--type-body);
   user-select: none;
 }
 
@@ -41,13 +44,14 @@
   }
 }
 
+/* The head: a compact bar, as a pane's head. */
 .music-dock-head {
   display: flex;
   flex: none;
   align-items: center;
   gap: 2px;
-  height: 44px;
-  padding: 0 6px 0 16px;
+  height: 40px;
+  padding: 0 4px 0 14px;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -55,7 +59,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--fs-small);
+  font: var(--type-small);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -66,10 +70,10 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--rule);
   color: var(--muted);
-  font-size: var(--fs-small);
+  font: var(--type-small);
 }
 
 .music-dock-note svg {
@@ -78,6 +82,7 @@
   height: 14px;
 }
 
+/* The chooser scrolls on its own and gives way first: the player keeps its size. */
 .music-dock-list {
   display: flex;
   flex: 0 1 auto;
@@ -91,14 +96,24 @@
   overscroll-behavior: contain;
 }
 
-.music-dock-list > .music-library,
-.music-dock-list > .music-add {
+.music-dock-list > * {
   align-self: stretch;
 }
 
-.music-dock-list > .music-library > p,
+.music-dock-list > .ui-button {
+  align-self: flex-start;
+}
+
+.music-dock-list .music-library > p,
+.music-dock-list .music-account-list > p,
+.music-dock-list .music-account-list-title,
 .music-dock-list > .music-add {
-  padding: 4px 8px;
+  padding: 0 8px;
+}
+
+.music-dock-list > .music-add {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
 .music-dock[data-provider] .music-dock-list {
@@ -114,6 +129,8 @@
   display: block;
   width: 100%;
   border: 0;
+  border-radius: var(--radius-row);
+  background: var(--surface);
 }
 
 .music-dock-player[data-provider='youtube'] .music-frame {
@@ -127,11 +144,25 @@
   border-radius: 12px;
 }
 
-/* The saved list: one row per item, the name in front, its kind behind, an actions button. */
-.music-library {
+/* A list of things to play: one row each, the name in front, what it is behind, its actions. */
+.music-library,
+.music-account-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+}
+
+.music-library > .ui-button,
+.music-account-list > .ui-button,
+.music-account-failure > .ui-button {
+  align-self: flex-start;
+}
+
+.music-account-failure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .music-list {
@@ -160,7 +191,7 @@
   border-radius: var(--radius-row);
   background: transparent;
   color: var(--text);
-  font: inherit;
+  font: var(--type-body);
   text-align: left;
 }
 
@@ -188,8 +219,13 @@ button.music-row-main:focus-visible {
   color: var(--muted);
 }
 
+/* What is in the player: its play mark in the accent, its row named "No player". */
 .music-row[data-loaded] .music-row-icon {
   color: var(--accent);
+}
+
+.music-row[data-loaded] .music-row-kind {
+  color: var(--text);
 }
 
 .music-row-name {
@@ -203,295 +239,7 @@ button.music-row-main:focus-visible {
 .music-row-kind {
   flex: none;
   color: var(--muted);
-  font-size: var(--fs-small);
-}
-
-.music-rename {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 4px 0;
-}
-
-.music-rename .music-input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Adding by link */
-.music-add {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.music-add-title {
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.music-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.music-field label {
-  font-weight: 500;
-}
-
-.music-input {
-  width: 100%;
-  min-height: var(--control-height-sm);
-  padding: 6px 12px;
-  border: 1px solid var(--control);
-  border-radius: 10px;
-  background: var(--sheet);
-  color: var(--text);
-  font: inherit;
-  user-select: text;
-}
-
-.music-input[aria-invalid='true'] {
-  border-color: var(--negative);
-}
-
-.music-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.music-muted {
-  color: var(--muted);
-}
-
-.music-error {
-  color: var(--negative);
-}
-
-.music-field p:empty {
-  display: none;
-}
-
-.music-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* Settings › Música */
-.music-setting {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  align-self: stretch;
-}
-
-.music-setting > .music-library,
-.music-setting > .music-add {
-  align-self: stretch;
-}
-
-.music-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
-}
-
-.music-switch:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-.music-switch-track {
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 20px;
-  border-radius: var(--radius-control);
-  background: var(--control);
-  transition: background-color var(--duration-press) var(--ease-out);
-}
-
-.music-switch-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--sheet);
-  transition: transform var(--duration-press) var(--ease-out);
-}
-
-.music-switch[aria-checked='true'] .music-switch-track {
-  background: var(--accent);
-}
-
-.music-switch[aria-checked='true'] .music-switch-thumb {
-  transform: translateX(16px);
-}
-
-.music-explain {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-left: 18px;
-  color: var(--muted);
-  list-style: disc;
-}
-
-/* Linked accounts: one block per provider in Settings, and the "Da sua conta" lists. */
-.music-account,
-.music-account-list {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  align-self: stretch;
-}
-
-.music-account + .music-account {
-  padding-top: 16px;
-  border-top: 1px solid var(--rule);
-}
-
-.music-account-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-
-.music-account-title,
-.music-account-list-title {
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.music-account-status {
-  color: var(--muted);
-  font-family: var(--font-code);
-  font-size: var(--fs-small);
-}
-
-.music-account-status[data-status='linked'] {
-  color: var(--positive);
-}
-
-.music-account-outcome {
-  align-self: stretch;
-}
-
-.music-account-list .music-field,
-.music-account-list .music-list,
-.music-client-id {
-  align-self: stretch;
-}
-
-.music-dock-list .music-account-list-title,
-.music-dock-list .music-account-list > p {
-  padding: 0 8px;
-}
-
-.music-account-failure {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.music-client-id-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.music-client-id-row .music-input {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.music-mono {
-  font-family: var(--font-code);
-  font-size: var(--fs-small);
-}
-
-.music-howto {
-  align-self: stretch;
-}
-
-.music-howto summary {
-  width: fit-content;
-  border-radius: var(--radius-row);
-  color: var(--text);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.music-howto summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.music-howto[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.music-howto-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-left: 20px;
-  color: var(--muted);
-  list-style: decimal;
-}
-
-.music-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.music-copy-label {
-  font-weight: 500;
-}
-
-.music-copy-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.music-copy-value {
-  min-width: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-row);
-  background: var(--surface);
-  font-family: var(--font-code);
-  font-size: var(--fs-small);
-  overflow-wrap: anywhere;
-  user-select: all;
+  font: var(--type-small);
 }
 
 .music-row-text {
@@ -505,7 +253,7 @@ button.music-row-main:focus-visible {
 .music-row-detail {
   overflow: hidden;
   color: var(--muted);
-  font-size: var(--fs-small);
+  font: var(--type-small);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -517,7 +265,7 @@ button.music-row-main:focus-visible {
   gap: 4px;
   padding: 0 8px;
   color: var(--muted);
-  font-size: var(--fs-small);
+  font: var(--type-small);
 }
 
 .music-row-saved svg {
@@ -525,8 +273,376 @@ button.music-row-main:focus-visible {
   height: 14px;
 }
 
-/* The module in the top bar: a note, the loaded item's name in the monospaced face, play/pause. */
-.music-module {
+.music-rename {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.music-rename .ui-input {
+  flex: 1;
+}
+
+/* Adding by link */
+.music-add {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.music-add-title,
+.music-account-list-title,
+.music-subtitle {
+  font: var(--type-body);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.music-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-muted,
+.music-error {
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+.music-muted {
+  color: var(--muted);
+}
+
+.music-error {
+  color: var(--negative);
+}
+
+.music-add .ui-field > p:empty,
+.music-client-id > p:empty {
+  display: none;
+}
+
+.music-filter .ui-input {
+  height: var(--control-height-sm);
+}
+
+/* Settings › Música */
+.music-setting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  align-self: stretch;
+}
+
+.music-setting > * {
+  align-self: stretch;
+}
+
+.music-setting > .ui-button {
+  align-self: flex-start;
+}
+
+/* The switch, with what it is set to right under its label. */
+.music-switch-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.music-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  font: var(--type-label);
+  text-align: left;
+}
+
+.music-switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.music-switch:disabled {
+  color: var(--muted);
+}
+
+.music-switch-track {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out);
+}
+
+.music-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) var(--ease-out);
+}
+
+.music-switch[aria-checked='true'] .music-switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.music-switch[aria-checked='true'] .music-switch-thumb {
+  background: var(--on-accent);
+  transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-switch-thumb {
+    transition: background-color var(--duration-press) var(--ease-out);
+  }
+}
+
+.music-switch-state {
+  padding-left: 46px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.music-leaves {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.music-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 68ch;
+  padding-left: 18px;
+  color: var(--muted);
+  font: var(--type-small);
+  list-style: disc;
+  text-wrap: pretty;
+}
+
+/* Linked accounts: one compact card per provider. */
+.music-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.music-account {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-panel) - 4px);
+  background: var(--sheet);
+}
+
+.music-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.music-account-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.music-account-title {
+  font: var(--type-heading);
+}
+
+.music-account-status {
+  color: var(--muted);
+}
+
+.music-account-status[data-status='linked'] {
+  color: var(--positive);
+}
+
+.music-account-status[data-status='ended'] {
+  color: var(--warning);
+}
+
+.music-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-inline > .ui-input {
+  flex: 1 1 240px;
+}
+
+.music-client-id .ui-input {
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+}
+
+/* How to set it up: collapsed behind its labelled disclosure. */
+.music-howto {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.music-howto summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 32px;
+  margin-left: -8px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font: var(--type-label);
+  list-style: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.music-howto summary::-webkit-details-marker {
+  display: none;
+}
+
+.music-howto summary:hover {
+  background: var(--hover-sheet);
+}
+
+.music-howto summary:active {
+  background: var(--pressed);
+}
+
+.music-howto summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.music-howto-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .music-howto-chevron {
+    transition: transform var(--duration-press) var(--ease-out);
+  }
+}
+
+.music-howto[open] .music-howto-chevron {
+  transform: rotate(90deg);
+}
+
+.music-howto-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 68ch;
+  padding-left: 20px;
+  color: var(--muted);
+  list-style: decimal;
+  text-wrap: pretty;
+}
+
+.music-howto > .music-muted,
+.music-howto > .music-error {
+  max-width: 68ch;
+}
+
+/* The addresses to register: one row each, label, value and its copy button. */
+.music-copies {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+}
+
+.music-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label button'
+    'value button'
+    'failed failed';
+  align-items: center;
+  gap: 2px 12px;
+  padding: 8px 8px 8px 12px;
+}
+
+.music-copy + .music-copy {
+  border-top: 1px solid var(--rule);
+}
+
+.music-copy-label {
+  grid-area: label;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.music-copy-value {
+  grid-area: value;
+  min-width: 0;
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.music-copy > .ui-button {
+  grid-area: button;
+}
+
+.music-copy-failed {
+  grid-area: failed;
+}
+
+/*
+ * The module in the top bar: a note, the loaded item's name in the monospaced face, play/pause.
+ * Doubled to win over the top bar's segment padding: its buttons fill the segment.
+ */
+.music-module.music-module {
   gap: 0;
   padding: 0;
   overflow: hidden;
@@ -549,7 +665,7 @@ button.music-row-main:focus-visible {
 .music-module-trigger {
   gap: 6px;
   min-width: 0;
-  max-width: 140px;
+  max-width: 160px;
   padding: 0 10px;
 }
 
@@ -560,6 +676,12 @@ button.music-row-main:focus-visible {
   color: var(--text);
 }
 
+.music-module-trigger:active,
+.music-module-play:active {
+  background: var(--pressed);
+}
+
+/* The ring is drawn inside, where the module's rounded edge does not cut it. */
 .music-module-trigger:focus-visible,
 .music-module-play:focus-visible {
   outline: 2px solid var(--focus);
@@ -576,8 +698,6 @@ button.music-row-main:focus-visible {
 .music-module-name {
   min-width: 0;
   overflow: hidden;
-  font-family: var(--font-code);
-  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -603,10 +723,11 @@ button.music-row-main:focus-visible {
 }
 
 /*
- * The top bar's end column is narrow below about 1360px (the search keeps its 548px): there the
- * module folds to its note, and the name stays in the tooltip and the accessible name.
+ * The top bar folds its modules in order as the window narrows: the music's name first (below
+ * 1360px), then Foco's label (below 1100px, in shell.css). Folded, the name stays the trigger's
+ * accessible name and its tooltip.
  */
-@media (max-width: 1360px) and (min-width: 641px) {
+@media (max-width: 1360px) {
   .music-module-name {
     position: absolute;
     width: 1px;
@@ -620,29 +741,39 @@ button.music-row-main:focus-visible {
 @media (max-width: 640px) {
   /* Doubled to win over the top bar's segment style, as the other modules do on a phone. */
   .music-module.music-module {
+    height: var(--touch-target);
     border-color: transparent;
     background: transparent;
   }
 
-  .music-module-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .music-module-trigger {
+    min-width: var(--touch-target);
+    justify-content: center;
   }
 
-  /* A sheet over the bottom of the screen; it never reaches the top bar. */
+  .music-module-play {
+    width: var(--touch-target);
+    border-left: 0;
+  }
+
+  /* A sheet over the bottom of the screen, under the top bar and never over it. */
   .music-dock {
     right: var(--sheet-inset);
-    bottom: var(--sheet-inset);
+    bottom: max(var(--sheet-inset), env(safe-area-inset-bottom));
     left: var(--sheet-inset);
     width: auto;
     max-height: calc(100dvh - var(--topbar-height) - var(--sheet-inset) * 2);
   }
 
+  .music-dock-head {
+    height: var(--touch-target);
+  }
+
   .music-dock-list {
     max-height: none;
+  }
+
+  .music-row-main {
+    min-height: var(--touch-target);
   }
 }

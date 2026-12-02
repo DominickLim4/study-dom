@@ -1,11 +1,13 @@
-import type { BrowserContext, Page } from '@playwright/test'
-import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
+import type { Page } from '@playwright/test'
+import { writeVaultFile, type AppFixture } from './app/fixtures'
+import { expect, test, type NetworkGuard } from './app/network-guard'
 
 // The music player in the built app. The providers are never reached: their embed pages are
 // replaced by small local fakes that speak the same messages. With the player off (the default,
 // and after importing a vault that has a music list) no request leaves the app's address. Turned
 // on in Settings, a link is recognized, saved in the vault and played in the dock; the list and
-// the device switch survive a reload.
+// the device switch survive a reload. Every test fails if a request to any other host is even
+// attempted (see network-guard).
 
 const YOUTUBE = 'https://www.youtube-nocookie.com'
 const SPOTIFY = 'https://open.spotify.com'
@@ -46,13 +48,13 @@ addEventListener('message', (event) => {
 })
 </script>`
 
-async function fakeProviders(context: BrowserContext): Promise<string[]> {
+async function fakeProviders(net: NetworkGuard): Promise<string[]> {
   const served: string[] = []
-  await context.route(`${YOUTUBE}/**`, (route) => {
+  await net.fake(YOUTUBE, (route) => {
     served.push(route.request().url())
     return route.fulfill({ contentType: 'text/html', body: FAKE_YOUTUBE })
   })
-  await context.route(`${SPOTIFY}/**`, (route) => {
+  await net.fake(SPOTIFY, (route) => {
     served.push(route.request().url())
     return route.fulfill({ contentType: 'text/html', body: FAKE_SPOTIFY })
   })
@@ -135,9 +137,9 @@ test.describe('music player', () => {
     expect(outside).toEqual([])
   })
 
-  test('turned on, a link is saved and played, and both survive a reload', async ({ app }) => {
+  test('turned on, a link is saved and played, and both survive a reload', async ({ app, net }) => {
     const outside = outsideRequests(app)
-    const served = await fakeProviders(app.context)
+    const served = await fakeProviders(net)
     const { page } = app
     await createVault(app)
     await page.goto(`${app.server.url}#/configuracoes/musica`)

@@ -1,14 +1,16 @@
 import { readFile } from 'node:fs/promises'
-import type { BrowserContext, Page, Route } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
+import { vaultFiles, type AppFixture } from './app/fixtures'
+import { expect, test, type NetworkGuard } from './app/network-guard'
 import { blankPath } from './app/static-server'
-import { expect, test, vaultFiles, type AppFixture } from './app/fixtures'
 
 // Linking a Spotify or YouTube account in the built app. No provider is ever reached: the login
 // pages, the token endpoint and the APIs are fakes served by the test. The fake login pages send
 // the browser back to the app exactly as the providers do (Spotify with `?code=…&state=…`, Google
 // with `#access_token=…&state=…`). The tokens below are fake and distinctive, so the test can look
-// for them in the address, the vault and an export.
+// for them in the address, the vault and an export. Every test fails if a request to any other
+// host is even attempted (see network-guard).
 
 const SPOTIFY_ID = '0123456789abcdef0123456789abcdef'
 const GOOGLE_ID = '123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com'
@@ -60,22 +62,16 @@ async function fulfillJson(route: Route, body: unknown, status = 200): Promise<v
 }
 
 async function fakeProviders(
-  context: BrowserContext,
+  net: NetworkGuard,
   options: { beforeLogin?: () => Promise<void> } = {},
 ): Promise<Fakes> {
   const fakes: Fakes = { tokenBodies: [], apiAuth: [], hits: [] }
-  // WebKit does not route the requests of a page that a service worker controls: they would go
-  // to the real hosts. These tests run the app without one (it works as in a private window).
-  await context.addInitScript(() => {
-    ServiceWorkerContainer.prototype.register = () =>
-      Promise.reject(new Error('service workers are off in this test'))
-  })
   const preflight = async (route: Route) => {
     if (route.request().method() !== 'OPTIONS') return false
     await route.fulfill({ status: 204, headers: CORS })
     return true
   }
-  await context.route('https://accounts.spotify.com/**', async (route) => {
+  await net.fake('https://accounts.spotify.com', async (route) => {
     const request = route.request()
     fakes.hits.push(request.url())
     if (await preflight(route)) return
@@ -93,12 +89,12 @@ async function fakeProviders(
     await options.beforeLogin?.()
     await route.fulfill({ contentType: 'text/html', body: fakeLoginPage('spotify', SPOTIFY_CODE) })
   })
-  await context.route('https://accounts.google.com/**', async (route) => {
+  await net.fake('https://accounts.google.com', async (route) => {
     fakes.hits.push(route.request().url())
     await options.beforeLogin?.()
     await route.fulfill({ contentType: 'text/html', body: fakeLoginPage('google', GOOGLE_TOKEN) })
   })
-  await context.route('https://api.spotify.com/**', async (route) => {
+  await net.fake('https://api.spotify.com', async (route) => {
     fakes.hits.push(route.request().url())
     if (await preflight(route)) return
     fakes.apiAuth.push((await route.request().allHeaders())['authorization'] ?? '')
@@ -125,7 +121,7 @@ async function fakeProviders(
       ],
     })
   })
-  await context.route('https://www.googleapis.com/**', async (route) => {
+  await net.fake('https://www.googleapis.com', async (route) => {
     fakes.hits.push(route.request().url())
     if (await preflight(route)) return
     fakes.apiAuth.push((await route.request().allHeaders())['authorization'] ?? '')
@@ -143,7 +139,7 @@ async function fakeProviders(
   })
   // The embedded players: blank pages, enough to see which address was loaded.
   for (const host of ['https://open.spotify.com', 'https://www.youtube-nocookie.com']) {
-    await context.route(`${host}/**`, (route) =>
+    await net.fake(host, (route) =>
       route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>player</title>' }),
     )
   }
@@ -219,8 +215,8 @@ function expectNoSecret(text: string): void {
 }
 
 test.describe('linked music accounts', () => {
-  test('Spotify: link, list, play, keep across a reload, and disconnect', async ({ app }) => {
-    const fakes = await fakeProviders(app.context)
+  test('Spotify: link, list, play, keep across a reload, and disconnect', async ({ app, net }) => {
+    const fakes = await fakeProviders(net)
     const { page } = app
     await createVault(app)
     await openMusicSettings(app)
@@ -291,8 +287,8 @@ test.describe('linked music accounts', () => {
     expectNoSecret(await deviceStore(page))
   })
 
-  test('a forged return is rejected and nothing is stored', async ({ app }) => {
-    const fakes = await fakeProviders(app.context)
+  test('a forged return is rejected and nothing is stored', async ({ app, net }) => {
+    const fakes = await fakeProviders(net)
     const { page } = app
     await createVault(app)
     await openMusicSettings(app)
@@ -323,12 +319,13 @@ test.describe('linked music accounts', () => {
 
   test('a note edited right before "Conectar" is on disk before the page leaves', async ({
     app,
+    net,
   }) => {
     const { page } = app
     const disk: { files: Record<string, string> | null } = { files: null }
     const watcher = await app.context.newPage()
     await watcher.goto(`${app.server.origin}${blankPath}`)
-    await fakeProviders(app.context, {
+    await fakeProviders(net, {
       beforeLogin: async () => {
         // The app's page is leaving: read the vault straight from storage, from another tab.
         disk.files ??= await vaultFiles(watcher)
@@ -355,8 +352,9 @@ test.describe('linked music accounts', () => {
 
   test('YouTube: link by redirect, list, play, and an export carries no token', async ({
     app,
+    net,
   }, testInfo) => {
-    const fakes = await fakeProviders(app.context)
+    const fakes = await fakeProviders(net)
     const { page } = app
     await createVault(app)
     await openMusicSettings(app)

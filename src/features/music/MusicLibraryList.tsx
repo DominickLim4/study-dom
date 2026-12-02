@@ -113,12 +113,7 @@ function MusicRow({
       )}
       <Menu>
         <MenuTrigger asChild>
-          <IconButton
-            ref={actionsRef}
-            label={text.actions(item.name)}
-            icon={<MoreHorizontal />}
-            tooltip={false}
-          />
+          <IconButton ref={actionsRef} label={text.actions(item.name)} icon={<MoreHorizontal />} />
         </MenuTrigger>
         <MenuContent align="end">
           <MenuItem
@@ -192,12 +187,14 @@ function RenameField({ item, onDone }: { item: MusicItem; onDone: () => void }) 
         }
       }}
     >
-      <label htmlFor={id} className="music-visually-hidden">
+      <label htmlFor={id} className="ui-visually-hidden">
         {text.renameLabel(item.name)}
       </label>
       <input
         id={id}
-        className="music-input"
+        name="music-rename"
+        className="ui-input"
+        autoComplete="off"
         value={name}
         maxLength={MUSIC_LIMITS.name * 2}
         autoFocus
