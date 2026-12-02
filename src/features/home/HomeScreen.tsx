@@ -71,6 +71,11 @@ export interface HomeScreenProps {
   tasksHref: string
   noteHref: (path: VaultPath) => string
   openNote: (path: VaultPath) => void
+  /**
+   * Where a note sits as the person's notes name it ("Minhas notas", "estruturas", "Diário"); null
+   * for a note that is not theirs (a lesson, a problem's statement, a track), left out of the list.
+   */
+  notePlace: (path: VaultPath) => string | null
   /** Changes whenever the app wrote to the event log. */
   logVersion?: number
   /** The first steps after the vault was created, under the greeting, while they are wanted. */
@@ -89,6 +94,7 @@ export function HomeScreen({
   tasksHref,
   noteHref,
   openNote,
+  notePlace,
   logVersion = 0,
   start,
 }: HomeScreenProps) {
@@ -105,6 +111,19 @@ export function HomeScreen({
   )
   const activity = useIndexData(readActivity)
   const files = tree.status === 'ready' ? tree.value.filter((entry) => entry.kind === 'file') : null
+  const recent = useMemo(
+    () =>
+      notes.status === 'ready'
+        ? notes.value
+            .flatMap((note) => {
+              const place = notePlace(note.path)
+              return place === null ? [] : [{ note, place }]
+            })
+            .sort((a, b) => b.note.mtime - a.note.mtime)
+            .slice(0, RECENT_LIMIT)
+        : [],
+    [notes, notePlace],
+  )
 
   const fact =
     files === null
@@ -169,38 +188,30 @@ export function HomeScreen({
             </p>
           ) : notes.status === 'error' ? (
             <EmptyState>{text.notesFailed}</EmptyState>
-          ) : notes.value.length === 0 ? (
+          ) : recent.length === 0 ? (
             <EmptyState>{text.noNotes}</EmptyState>
           ) : (
             <ul className="home-recent-list">
-              {[...notes.value]
-                .sort((a, b) => b.mtime - a.mtime)
-                .slice(0, RECENT_LIMIT)
-                .map((note) => {
-                  const folder = note.path.includes('/')
-                    ? note.path.slice(0, note.path.lastIndexOf('/'))
-                    : text.root
-                  return (
-                    <li key={note.path}>
-                      <a
-                        className="home-recent-item"
-                        href={noteHref(note.path)}
-                        onClick={(event) => {
-                          if (event.button !== 0 || event.metaKey || event.ctrlKey) return
-                          if (event.shiftKey) return
-                          event.preventDefault()
-                          openNote(note.path)
-                        }}
-                      >
-                        <span className="home-recent-title">{note.title}</span>
-                        <span className="home-recent-meta">
-                          <span className="home-recent-folder">{folder}</span>
-                          <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>
-                        </span>
-                      </a>
-                    </li>
-                  )
-                })}
+              {recent.map(({ note, place }) => (
+                <li key={note.path}>
+                  <a
+                    className="home-recent-item"
+                    href={noteHref(note.path)}
+                    onClick={(event) => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey) return
+                      if (event.shiftKey) return
+                      event.preventDefault()
+                      openNote(note.path)
+                    }}
+                  >
+                    <span className="home-recent-title">{note.title}</span>
+                    <span className="home-recent-meta">
+                      <span className="home-recent-folder">{place}</span>
+                      <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
             </ul>
           )}
         </Panel>

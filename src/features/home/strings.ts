@@ -53,7 +53,6 @@ export const homeStrings = {
   noNotes: 'Nenhuma nota ainda.',
   notesLoading: 'Lendo as notas…',
   notesFailed: 'Não foi possível ler as notas do índice.',
-  root: 'raiz do vault',
   backupNever:
     'Este vault nunca foi exportado. Ele existe só neste navegador; um .zip exportado é a cópia que sobrevive a uma limpeza dos dados do site.',
   backupOld: (days: number) =>

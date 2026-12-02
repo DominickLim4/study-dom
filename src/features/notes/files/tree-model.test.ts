@@ -7,6 +7,7 @@ import {
   countWithin,
   findNode,
   isHiddenIn,
+  notesViewFolderName,
   placeIn,
   revealFolders,
   typeAhead,
@@ -351,5 +352,23 @@ describe('the notes view', () => {
       background: false,
     })
     expect(typeAhead(rows, 0, 'h')).toBe(4)
+  })
+})
+
+describe('notesViewFolderName', () => {
+  it('names folders as the notes view shows them', () => {
+    expect(notesViewFolderName('notes')).toBe('Minhas notas')
+    expect(notesViewFolderName('')).toBe('Minhas notas')
+    expect(notesViewFolderName('notes/estruturas/árvores')).toBe('estruturas/árvores')
+    expect(notesViewFolderName('daily')).toBe('Diário')
+    expect(notesViewFolderName('drawings/rascunhos')).toBe('Desenhos/rascunhos')
+    expect(notesViewFolderName('arquivo/2025')).toBe('arquivo/2025')
+  })
+
+  it('has no name for the areas the view leaves out', () => {
+    expect(notesViewFolderName('courses/grafos')).toBeNull()
+    expect(notesViewFolderName('problems/Ilhas')).toBeNull()
+    expect(notesViewFolderName('tracks')).toBeNull()
+    expect(notesViewFolderName('attachments')).toBeNull()
   })
 })

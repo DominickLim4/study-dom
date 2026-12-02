@@ -1,6 +1,6 @@
 import { Pause, Play, Square, Timer, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, Popover, PopoverContent, PopoverTrigger } from '@/ui'
+import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/ui'
 import type { FocusSubject } from '@/vault'
 import {
   FOCUS_PRESETS_MIN,
@@ -57,6 +57,11 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
   const [next, setNext] = useState<FocusTopic | null>(null)
   const [withTopic, setWithTopic] = useState(true)
   const [busy, setBusy] = useState(false)
+  // Folded to its icon (a narrow window, a phone), the timer says its name in a tooltip; with its
+  // name or its clock on screen it needs none. Focus given back by the closing panel shows none.
+  const nameShown = useRef<HTMLSpanElement>(null)
+  const [tip, setTip] = useState(false)
+  const returning = useRef(false)
 
   // The time left comes from the session's timestamps; this only asks to look again.
   useEffect(() => {
@@ -143,27 +148,56 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="focus-trigger"
-          data-running={running || undefined}
-          data-paused={paused || undefined}
-          aria-label={
-            clock === null ? text.open : paused ? text.pausedLabel(clock) : text.runningLabel(clock)
-          }
-        >
-          <Timer aria-hidden="true" />
-          {clock === null ? (
-            <span className="focus-trigger-label">{text.short}</span>
-          ) : (
-            <span className="focus-trigger-clock">
-              {paused ? `${text.pausedShort} ${clock}` : clock}
-            </span>
-          )}
-        </button>
-      </PopoverTrigger>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        setTip(false)
+        if (!next) returning.current = true
+      }}
+    >
+      <Tooltip
+        content={text.short}
+        open={tip}
+        onOpenChange={(next) => {
+          const folded = (nameShown.current?.getBoundingClientRect().width ?? 0) <= 1
+          setTip(next && clock === null && folded && !open && !returning.current)
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="focus-trigger"
+            data-running={running || undefined}
+            data-paused={paused || undefined}
+            aria-label={
+              clock === null
+                ? text.open
+                : paused
+                  ? text.pausedLabel(clock)
+                  : text.runningLabel(clock)
+            }
+            onPointerEnter={() => {
+              returning.current = false
+            }}
+            onBlur={() => {
+              returning.current = false
+            }}
+          >
+            <Timer aria-hidden="true" />
+            {clock === null ? (
+              <span ref={nameShown} className="focus-trigger-label">
+                {text.short}
+              </span>
+            ) : (
+              <span className="focus-trigger-clock">
+                {paused ? `${text.pausedShort} ` : null}
+                <span className="ui-mono">{clock}</span>
+              </span>
+            )}
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
       <PopoverContent label={text.title} className="focus-panel">
         {session !== null && progress !== null ? (
           <div className="focus-running">

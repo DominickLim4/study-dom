@@ -29,8 +29,12 @@ export {
   MenuGroup,
   MenuItem,
   MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
+  type MenuRadioGroupProps,
+  type MenuRadioItemProps,
 } from './Menu'
 export { Meter, type MeterProps } from './Meter'
 export { Notice, type NoticeProps, type NoticeTone } from './Notice'

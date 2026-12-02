@@ -108,6 +108,22 @@ export function viewTree(root: TreeNode, view: TreeView): TreeNode {
 }
 
 /**
+ * A folder's name as the notes view shows it: its top ('notes' and the vault's root, whose notes
+ * it lists at the top level) is "Minhas notas", a folder inside notes/ loses the 'notes/', and the
+ * daily notes and drawings folders go by their names ('daily/2026' is 'Diário/2026'). Null for a
+ * folder the view leaves out (a course's, a problem's, a track's, the attachments).
+ */
+export function notesViewFolderName(folder: VaultPath): string | null {
+  if (isHiddenIn('notes', folder)) return null
+  const strings = notesStrings.files
+  if (folder === '' || pathKey(folder) === pathKey(NOTES_DIR)) return strings.heading.notes
+  const [top = '', ...rest] = folder.split('/')
+  if (pathKey(top) === pathKey(NOTES_DIR)) return rest.join('/')
+  const fixed = FIXED[pathKey(top)]
+  return fixed === undefined ? folder : [strings.fixed[fixed], ...rest].join('/')
+}
+
+/**
  * The folder something created or dropped at `folder` goes to in `view`: the vault's root stands
  * for notes/ in the notes view, and an area the view leaves out is never chosen from it.
  */

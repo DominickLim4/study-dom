@@ -22,8 +22,7 @@
 
 .files-heading {
   color: var(--muted);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
+  font: var(--type-small);
   font-weight: 500;
 }
 
@@ -35,41 +34,6 @@
 .files-head .ui-icon-button svg {
   width: 15px;
   height: 15px;
-}
-
-/* The view choice in the tree's options: a check before the chosen one, a grey line under each. */
-.ui-menu-item.files-view-item {
-  align-items: flex-start;
-  height: auto;
-  max-width: 280px;
-  padding-top: 7px;
-  padding-bottom: 7px;
-}
-
-.files-view-check {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 16px;
-  height: 20px;
-}
-
-.files-view-check svg {
-  width: 14px;
-  height: 14px;
-}
-
-.files-view-label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.files-view-hint {
-  color: var(--muted);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
-  white-space: normal;
 }
 
 .files-scroll {
@@ -186,7 +150,7 @@
 .files-meta {
   flex: none;
   color: var(--muted);
-  font-size: var(--fs-small);
+  font: var(--type-small);
 }
 
 .files-issue {
@@ -233,8 +197,7 @@
 
 .files-name-hint {
   color: var(--muted);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
+  font: var(--type-small);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -254,8 +217,7 @@
   border-radius: var(--radius-row);
   background: var(--sheet);
   color: var(--muted);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
+  font: var(--type-small);
 }
 
 .files-status p {
@@ -341,7 +303,7 @@
   margin-top: auto;
   padding: 8px 10px 0;
   color: var(--muted);
-  font-size: var(--fs-small);
+  font: var(--type-small);
 }
 
 /* The phone menu: the same tree with 44px touch rows. */
@@ -352,11 +314,13 @@
 .files[data-variant='sheet'] .files-row {
   min-height: 44px;
   padding-left: calc(14px + var(--files-level, 0) * 16px);
-  font-size: 16px;
+  font: var(--type-body);
+  font-size: 1rem;
 }
 
 .files[data-variant='sheet'] .files-head {
-  padding-left: 14px;
+  /* Level with the menu's group labels (Hoje, Biblioteca, Prática). */
+  padding-left: 10px;
 }
 
 .files[data-variant='sheet'] .files-tools .ui-icon-button {
@@ -428,7 +392,17 @@
 .files-move-here {
   flex: none;
   color: var(--muted);
-  font-size: var(--fs-small);
+  font: var(--type-small);
+}
+
+/* "Todos os arquivos": the vault's root and the app's other areas, apart from the person's folders. */
+.files-move-group [cmdk-group-heading] {
+  margin-top: 6px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
 }
 
 .files-move-empty {

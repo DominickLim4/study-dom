@@ -1,28 +1,19 @@
 import type { Editor } from '@tiptap/core'
-import { Ellipsis, FolderInput, Link2, Pencil, Trash2 } from 'lucide-react'
+import { Link2, Pencil } from 'lucide-react'
 import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
   type Ref,
 } from 'react'
 import type { VaultPath } from '@/platform/types'
-import {
-  Button,
-  IconButton,
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuTrigger,
-  Notice,
-} from '@/ui'
+import { Button, IconButton, Notice } from '@/ui'
 import { useBacklinks } from '@/features/notes/backlinks/BacklinksPanel'
 import type { FileActions } from '@/features/notes/files/actions'
+import { EntryMenu } from '@/features/notes/files/EntryMenu'
 import { NameField } from '@/features/notes/files/NameField'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import type { NoteEditorContext } from '@/features/notes/editor/context'
@@ -71,69 +62,6 @@ export function folderTrail(folder: string): string {
   const [top = '', ...rest] = folder.split('/')
   const area = text.note.areas[top.toLowerCase()]
   return [area ?? top, ...rest].join(' / ')
-}
-
-/** "Mais ações" of a note: what the tree's menu does to it, where the note is. */
-function NoteActions({
-  path,
-  title,
-  files,
-  onRename,
-}: {
-  path: VaultPath
-  title: string
-  files: FileActions
-  onRename: () => void
-}) {
-  // A choice runs once the menu has closed and let go of the focus (the name field, the picker).
-  const after = useRef<(() => void) | null>(null)
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <IconButton label={text.noteMenu.label(title)} icon={<Ellipsis />} />
-      </MenuTrigger>
-      <MenuContent
-        align="end"
-        onCloseAutoFocus={(event) => {
-          const run = after.current
-          after.current = null
-          if (run === null) return
-          event.preventDefault()
-          run()
-        }}
-      >
-        <MenuItem
-          icon={<Pencil aria-hidden="true" />}
-          shortcut="F2"
-          onSelect={() => {
-            after.current = onRename
-          }}
-        >
-          {text.noteMenu.rename}
-        </MenuItem>
-        <MenuItem
-          icon={<FolderInput aria-hidden="true" />}
-          onSelect={() => {
-            after.current = () => {
-              files.request({ type: 'move', path, kind: 'note' })
-            }
-          }}
-        >
-          {text.noteMenu.move}
-        </MenuItem>
-        <MenuSeparator />
-        <MenuItem
-          icon={<Trash2 aria-hidden="true" />}
-          tone="danger"
-          onSelect={() => {
-            void files.trash(path, 'note')
-          }}
-        >
-          {text.noteMenu.trash}
-        </MenuItem>
-      </MenuContent>
-    </Menu>
-  )
 }
 
 function NoteHeader({
@@ -216,8 +144,9 @@ function NoteHeader({
         <div className="note-head-end">
           {children}
           {files === undefined || renaming ? null : (
-            <NoteActions
+            <EntryMenu
               path={path}
+              kind="note"
               title={title}
               files={files}
               onRename={() => {

@@ -24,6 +24,9 @@ import {
   Menu,
   MenuContent,
   MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
   Meter,
@@ -202,8 +205,11 @@ function Column({ theme }: { theme: ThemeId }) {
   )
 }
 
+const DENSITIES = ['confortavel', 'compacta', 'lista'] as const
+
 function Overlays() {
   const [confirm, setConfirm] = useState(false)
+  const [density, setDensity] = useState<(typeof DENSITIES)[number]>('confortavel')
   return (
     <div className="dev-row">
       <Dialog>
@@ -248,6 +254,25 @@ function Overlays() {
           <MenuItem tone="danger" icon={<Trash2 aria-hidden="true" />}>
             Apagar
           </MenuItem>
+        </MenuContent>
+      </Menu>
+      <Menu>
+        <MenuTrigger asChild>
+          <Button>Menu com escolha</Button>
+        </MenuTrigger>
+        <MenuContent>
+          <MenuItem icon={<Download aria-hidden="true" />}>Uma ação antes</MenuItem>
+          <MenuSeparator />
+          <MenuRadioGroup value={density} values={DENSITIES} onValueChange={setDensity}>
+            <MenuLabel>Densidade</MenuLabel>
+            <MenuRadioItem value="confortavel" hint="Linhas altas, com a data de cada item.">
+              Confortável
+            </MenuRadioItem>
+            <MenuRadioItem value="compacta" hint="Mais itens na tela, só o nome.">
+              Compacta
+            </MenuRadioItem>
+            <MenuRadioItem value="lista">Lista simples, sem segunda linha</MenuRadioItem>
+          </MenuRadioGroup>
         </MenuContent>
       </Menu>
       <Tooltip content="Uma dica">

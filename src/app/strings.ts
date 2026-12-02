@@ -193,6 +193,7 @@ export const strings = {
 
   drawings: {
     loading: 'Carregando os desenhos…',
+    renameLabel: 'Nome do desenho',
     loadFailed: 'Não foi possível carregar os desenhos.',
     createFailed: 'Não foi possível criar o desenho.',
     previewFailed: 'Não foi possível mostrar o desenho.',

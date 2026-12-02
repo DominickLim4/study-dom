@@ -59,6 +59,56 @@
   background: var(--pill-negative-bg);
 }
 
+/* A radio item: a check column, then the label and an optional second line. */
+.ui-menu-check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.ui-menu-item .ui-menu-check svg {
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
+
+.ui-menu-radio[data-hint] {
+  align-items: flex-start;
+  height: auto;
+  min-height: 34px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.ui-menu-radio[data-hint] .ui-menu-check {
+  /* Level with the label's first line. */
+  height: 1lh;
+}
+
+.ui-menu-radio[data-hint] .ui-menu-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+
+.ui-menu-hint {
+  max-width: 34ch;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.ui-menu-radio[data-state='checked'] .ui-menu-label {
+  font-weight: 500;
+}
+
+.ui-menu-radio[data-disabled] .ui-menu-check {
+  opacity: 0.5;
+}
+
 .ui-menu-group-label {
   padding: 6px 10px 4px;
   color: var(--muted);
@@ -86,5 +136,9 @@
 
   .ui-menu-item {
     height: 44px;
+  }
+
+  .ui-menu-radio[data-hint] {
+    min-height: 44px;
   }
 }

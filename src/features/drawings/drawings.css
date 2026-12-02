@@ -49,6 +49,29 @@
   margin-left: auto;
 }
 
+/* The drawing's own "⋯" goes at the end of the header, just before the pane's controls. */
+.drawing-menu {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.drawing-menu + .drawing-chrome {
+  margin-left: 0;
+}
+
+/* Renaming: the name field takes the title's place; its hint may add a line under it. */
+.drawing-head:has(.drawing-title-field) {
+  height: auto;
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.drawing-title-field {
+  flex: 0 1 320px;
+}
+
 .drawing-status {
   display: inline-flex;
   flex: none;

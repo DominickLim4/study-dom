@@ -10,7 +10,17 @@ export {
   type FollowingWorkspace,
   type Outcome,
 } from './actions'
+export { EntryMenu, type EntryMenuProps } from './EntryMenu'
 export { DEFAULT_NOTE_DIR, FileTree, type FileTreeProps } from './FileTree'
 export { MoveDialogHost } from './MoveDialog'
+export { NameField } from './NameField'
 export { checkName } from './names'
-export { displayName, isNotePath, isWithin, type TreeKind, type TreeView } from './tree-model'
+export {
+  displayName,
+  isNotePath,
+  isWithin,
+  notesViewFolderName,
+  parentPath,
+  type TreeKind,
+  type TreeView,
+} from './tree-model'

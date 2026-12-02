@@ -152,7 +152,11 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'uma aula com atividades',
     open: async (page) => {
       await go(page, '#/notes/courses/grafos/01-introducao.md')
-      await expect(page.getByText('Do que um grafo é feito?')).toBeVisible({ timeout: 15_000 })
+      // The rendered quiz, not the block's source: the editor keeps the source in the page
+      // (clipped from sight), and it matches the same words before the quiz has loaded.
+      await expect(
+        page.locator('.crs-act[data-kind="quiz"]').getByText('Do que um grafo é feito?'),
+      ).toBeVisible({ timeout: 15_000 })
       await expect(page.locator('[data-kind="exercise"]')).toBeVisible()
     },
   },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
 import { HomeScreen } from '@/features/home'
+import { EntryMenu, NameField, notesViewFolderName, parentPath } from '@/features/notes/files'
 import { SettingsScreen } from '@/features/settings'
 import {
   CaptureField,
@@ -125,6 +126,9 @@ const readReviewCount = (index: VaultIndex): Promise<number> =>
     .reviewQueue(new Date().toISOString(), TIME_ZONE)
     .then((queue) => queue.counts.due + queue.fresh.length)
 
+/** Where a note sits in "Minhas notas"; null for a lesson, a statement or a track. */
+const notePlace = (path: VaultPath): string | null => notesViewFolderName(parentPath(path))
+
 function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { actions, today } = useTasksHost()
   const { local } = useFilesHost()
@@ -144,6 +148,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       tasksHref={routeHref({ name: 'tasks', view: 'hoje' })}
       noteHref={noteHref}
       openNote={actions.openNote}
+      notePlace={notePlace}
       start={<FirstSteps local={local} />}
     />
   )
@@ -330,6 +335,8 @@ type DrawingsLoading =
   { status: 'loading' } | { status: 'ready'; loaded: LoadedDrawings } | { status: 'error' }
 
 /** A drawing, with the drawings feature loaded on first use. */
+const DRAWING_FILE = /\.excalidraw$/i
+
 function DrawingRoute({
   path,
   headingRef,
@@ -346,8 +353,11 @@ function DrawingRoute({
   const pane = usePaneScope()
   const panes = usePanes()
   const announce = useAnnounce()
+  const { actions: files } = useFilesHost()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  /** The drawing being renamed in its title; another path (after the rename) is not. */
+  const [renaming, setRenaming] = useState<VaultPath | null>(null)
 
   useEffect(() => {
     let current = true
@@ -440,6 +450,8 @@ function DrawingRoute({
 
   const { module, runtime } = state.loaded
   const DrawingScreen = module.DrawingScreen
+  const fileName = path.slice(path.lastIndexOf('/') + 1)
+  const title = fileName.replace(DRAWING_FILE, '')
   return (
     <DrawingScreen
       runtime={runtime}
@@ -447,6 +459,42 @@ function DrawingRoute({
       theme={resolved}
       headingRef={headingRef}
       {...(paneChrome === null || paneChrome === undefined ? {} : { chrome: paneChrome })}
+      fileMenu={
+        renaming === path ? null : (
+          <EntryMenu
+            path={path}
+            kind="file"
+            title={title}
+            files={files}
+            onRename={() => {
+              setRenaming(path)
+            }}
+          />
+        )
+      }
+      renameField={
+        renaming === path ? (
+          <NameField
+            kind="file"
+            className="drawing-title-field"
+            initial={title}
+            label={strings.drawings.renameLabel}
+            onCommit={async (typed) => {
+              // The name is typed without '.excalidraw', which the file keeps: it stays a drawing.
+              const name = DRAWING_FILE.test(typed.trim()) ? typed : `${typed.trim()}.excalidraw`
+              const outcome = await files.rename(path, 'file', name)
+              if (outcome.ok) setRenaming(null)
+              return outcome.ok
+            }}
+            onCancel={() => {
+              setRenaming(null)
+            }}
+          />
+        ) : null
+      }
+      onRename={() => {
+        setRenaming(path)
+      }}
       onAppShortcut={onAppShortcut}
       announce={announceDrawing}
       onFollow={(next) => {

@@ -52,12 +52,15 @@ const dayMonthYear = new Intl.DateTimeFormat('pt-BR', {
   year: 'numeric',
 })
 
+/** Binds a number to its noun, so a narrow line never breaks between them ("1 / revisão"). */
+const NBSP = '\u00a0'
+
 function tasks(value: number): string {
-  return `${count.format(value)} ${value === 1 ? 'tarefa' : 'tarefas'}`
+  return `${count.format(value)}${NBSP}${value === 1 ? 'tarefa' : 'tarefas'}`
 }
 
 function reviews(value: number): string {
-  return `${count.format(value)} ${value === 1 ? 'revisão' : 'revisões'}`
+  return `${count.format(value)}${NBSP}${value === 1 ? 'revisão' : 'revisões'}`
 }
 
 function when(date: string, today: string): string {
@@ -71,12 +74,12 @@ function when(date: string, today: string): string {
 export function greetingFact(facts: GreetingFacts, today: string): string {
   const { files, tasks: counts } = facts
   const due = facts.reviews ?? 0
-  if (files === 0) return 'O vault está vazio.'
+  if (files === 0) return `O${NBSP}vault está vazio.`
   if (counts.today > 0) {
     const overdue =
       counts.overdue === 0
         ? ''
-        : `, ${count.format(counts.overdue)} ${counts.overdue === 1 ? 'atrasada' : 'atrasadas'}`
+        : `, ${count.format(counts.overdue)}${NBSP}${counts.overdue === 1 ? 'atrasada' : 'atrasadas'}`
     if (due > 0) {
       return `${tasks(counts.today)} para hoje${overdue === '' ? '' : `${overdue},`} e ${reviews(due)}.`
     }
