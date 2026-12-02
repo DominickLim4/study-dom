@@ -1,0 +1,43 @@
+/* The update notice sits in the top bar's status area, quieter than an announcement. */
+.app-update {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.app-update-message {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-update[data-tone='negative'] .app-update-message {
+  color: var(--negative);
+}
+
+.app-update-action {
+  flex: none;
+}
+
+.app-offline-hint {
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+/* On a phone the bar has room for the button only; the message stays for screen readers. */
+@media (max-width: 640px) {
+  .app-update-message {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

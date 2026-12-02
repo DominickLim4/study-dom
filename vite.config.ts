@@ -3,10 +3,15 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { build, defineConfig, type Plugin } from 'vite'
+import { serviceWorker } from './build/service-worker.ts'
 
-const { version } = JSON.parse(
-  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-) as { version: string }
+const packageVersion = (
+  JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+    version: string
+  }
+).version
+// The end-to-end test of updates builds the app a second time under another version.
+const version = process.env['STUDY_DOM_VERSION'] ?? packageVersion
 
 /**
  * Excalidraw's fonts, served by the app itself under `excalidraw/fonts/` (the drawings feature
@@ -127,7 +132,7 @@ function sandboxScripts(): Plugin {
 export default defineConfig({
   // Relative asset URLs let one build run under any subpath (GitHub Pages) or a desktop shell.
   base: './',
-  plugins: [react(), excalidrawFonts(), sandboxScripts()],
+  plugins: [react(), excalidrawFonts(), sandboxScripts(), serviceWorker({ version })],
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },

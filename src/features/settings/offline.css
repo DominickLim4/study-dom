@@ -1,0 +1,23 @@
+.settings-offline-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-offline-parts li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+
+.settings-offline-parts li > span:last-child {
+  color: var(--muted);
+}
+
+.settings-offline-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+}

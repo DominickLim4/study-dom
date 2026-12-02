@@ -3,6 +3,7 @@ import { SETTINGS_SECTIONS, type SettingsSection } from './sections'
 import { AboutSection } from './AboutSection'
 import { AppearanceSection, type AppearanceControls } from './AppearanceSection'
 import { DataSection } from './DataSection'
+import { NO_OFFLINE, type OfflineControls } from './OfflineRows'
 import { settingsStrings } from './strings'
 import './settings.css'
 
@@ -10,6 +11,8 @@ export interface SettingsScreenProps {
   section: SettingsSection
   sectionHref: (section: SettingsSection) => string
   appearance: AppearanceControls
+  /** Offline use and updates; without it the settings say they are unavailable. */
+  offline?: OfflineControls
   /** The screen's h1, so the shell can move focus to it after navigating. */
   headingRef?: Ref<HTMLHeadingElement>
 }
@@ -19,6 +22,7 @@ export function SettingsScreen({
   section,
   sectionHref,
   appearance,
+  offline = NO_OFFLINE,
   headingRef,
 }: SettingsScreenProps) {
   return (
@@ -42,8 +46,8 @@ export function SettingsScreen({
         <p className="settings-lead">{settingsStrings.leads[section]}</p>
       </header>
       {section === 'aparencia' ? <AppearanceSection controls={appearance} /> : null}
-      {section === 'dados' ? <DataSection /> : null}
-      {section === 'sobre' ? <AboutSection /> : null}
+      {section === 'dados' ? <DataSection offline={offline} /> : null}
+      {section === 'sobre' ? <AboutSection offline={offline} /> : null}
     </div>
   )
 }

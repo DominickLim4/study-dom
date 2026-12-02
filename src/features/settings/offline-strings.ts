@@ -1,0 +1,53 @@
+import type { FileGroup } from '@/service-worker/protocol'
+
+export const offlineSettingsStrings = {
+  title: 'Uso offline',
+  text: 'O app fica guardado neste navegador e abre sem rede. O vault não depende disso.',
+  states: {
+    off: 'Indisponível nesta versão de desenvolvimento.',
+    starting: 'Preparando…',
+    on: 'Ativo: o app abre sem rede, com o que já foi baixado.',
+    failed:
+      'Indisponível neste navegador ou nesta janela (por exemplo, numa janela privada). O app funciona normalmente com rede.',
+  },
+  status: 'Situação',
+  parts: 'Partes do app',
+  groups: {
+    shell: 'Base do app (sempre baixada)',
+    notes: 'Editor de notas',
+    code: 'Editor de código e JavaScript',
+    python: 'Python',
+    drawings: 'Desenhos (Excalidraw e fontes)',
+    other: 'Problemas, cursos, revisão e trilhas',
+  } satisfies Record<FileGroup, string>,
+  downloaded: 'baixado',
+  partly: (have: string, total: string) => `${have} de ${total}`,
+  notYet: 'não baixado',
+  measuring: 'Consultando…',
+  unknown: 'O navegador não informou o que está guardado.',
+  missing: (size: string) => `Falta baixar ${size}.`,
+  allThere: 'Tudo baixado: todas as partes funcionam sem rede.',
+  downloadAll: (size: string) => `Baixar tudo para uso offline (${size})`,
+  progressLabel: 'Download para uso offline',
+  progress: (loaded: string, total: string) => `${loaded} de ${total}`,
+  cancel: 'Cancelar',
+  cancelled: 'Download interrompido. O que já veio fica guardado; continue quando quiser.',
+  failed:
+    'O download parou (sem conexão?). O que já veio fica guardado; tente de novo com a rede de volta.',
+  done: 'Tudo baixado.',
+  clear: 'Limpar o cache do app',
+  clearNote: 'Apaga só os arquivos do app guardados para uso offline. O vault não é tocado.',
+  cleared: 'Cache do app limpo. O vault não foi alterado.',
+  clearFailed: 'Não foi possível limpar o cache do app.',
+  install:
+    'Instalar: no Chrome ou no Edge, pelo ícone de instalar na barra de endereço; no Safari, em Arquivo › Adicionar ao Dock (Mac) ou Compartilhar › Adicionar à Tela de Início (iPhone).',
+  update: {
+    current: 'Esta é a versão mais recente que o app encontrou.',
+    available: (version: string | null) =>
+      version === null ? 'Há uma versão nova pronta.' : `A versão ${version} está pronta.`,
+    applying: 'Salvando e atualizando…',
+    blocked: 'A atualização esperou: há texto não salvo.',
+    action: 'Atualizar',
+    unsupported: 'Sem verificação de versão nova neste navegador.',
+  },
+} as const

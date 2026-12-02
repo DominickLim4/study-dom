@@ -30,7 +30,8 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "e2e",
-    "dev/vite.config.ts"
+    "dev/vite.config.ts",
+    "build"
   ],
   "exclude": ["e2e/harness/main.ts"]
 }

@@ -1,0 +1,306 @@
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import type { Locator, Page } from '@playwright/test'
+import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
+
+// The installed app with its service worker active, on the production build: it opens and works
+// offline after one visit (W2), a part never downloaded says so in place and loads once the
+// network is back, "Baixar tudo" makes drawings and Python work offline, clearing the app's cache
+// keeps the vault, and a new version waits for "Atualizar", saves the open edit first and reloads
+// every tab onto it (W1, W3).
+
+const greeting = /^Bo(m dia|a tarde|a noite)\./
+const NOT_DOWNLOADED = /ainda não foi baixada neste navegador/
+
+async function press(page: Page, shortcut: string): Promise<void> {
+  const announced = await page.locator('.app-search').getAttribute('aria-keyshortcuts')
+  const mod = announced?.startsWith('Meta') === true ? 'Meta' : 'Control'
+  await page.keyboard.press(shortcut.replace('Mod', mod))
+}
+
+async function createVault(app: AppFixture, files: Record<string, string> = {}): Promise<void> {
+  const { page } = app
+  await app.open()
+  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+  for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
+  if (Object.keys(files).length > 0) await app.open()
+}
+
+/** Waits until the service worker has installed (the shell is stored) and controls the page. */
+async function workerInControl(page: Page): Promise<void> {
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+    timeout: 30_000,
+  })
+}
+
+/** Files of the app this page loaded that no cache of the worker holds yet. */
+function notCachedYet(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const folder = new URL('./', document.baseURI).href
+    const cached = new Set<string>()
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('study-dom-app-')) continue
+      for (const request of await (await caches.open(name)).keys()) cached.add(request.url)
+    }
+    return performance
+      .getEntriesByType('resource')
+      .map((entry) => entry.name.split(/[?#]/u)[0] ?? '')
+      .filter((url) => url.startsWith(folder) && !url.endsWith('/sw.js') && !cached.has(url))
+  })
+}
+
+async function go(page: Page, hash: string): Promise<void> {
+  await page.evaluate((target) => {
+    location.hash = target
+  }, hash)
+}
+
+function editor(page: Page): Locator {
+  return page.getByRole('textbox', { name: /^Texto da nota/ })
+}
+
+async function openNote(page: Page, path: string): Promise<void> {
+  await go(page, `#/notes/${path.split('/').map(encodeURIComponent).join('/')}`)
+  const title = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/u, '')
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  await expect(editor(page)).toBeVisible()
+}
+
+async function fileText(page: Page, path: string): Promise<string | undefined> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const entry = Object.entries(await vaultFiles(page)).find(
+        ([name]) => name.normalize('NFC') === path,
+      )?.[1]
+      return entry?.slice(entry.indexOf(' ') + 1)
+    } catch (error) {
+      if (attempt >= 5 || !/NotFoundError|NotReadableError/u.test(String(error))) throw error
+      await page.waitForTimeout(100)
+    }
+  }
+}
+
+async function typeAtEnd(page: Page, text: string): Promise<void> {
+  const last = editor(page).locator('p').last()
+  await last.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(text)
+}
+
+async function openData(page: Page): Promise<void> {
+  await go(page, '#/configuracoes/dados')
+  await expect(page.getByRole('heading', { level: 1, name: 'Dados' })).toBeVisible()
+  await expect(
+    page.getByText('Ativo: o app abre sem rede, com o que já foi baixado.'),
+  ).toBeVisible()
+}
+
+test.describe('offline', () => {
+  test('after one visit the app opens offline, and notes and tasks work', async ({ app }) => {
+    test.setTimeout(90_000)
+    const { page, context } = app
+    await createVault(app, { 'notes/Antes.md': 'Escrita com rede.\n' })
+    await workerInControl(page)
+    await openNote(page, 'notes/Antes.md')
+    await expect(editor(page)).toContainText('Escrita com rede.')
+    await expect.poll(() => notCachedYet(page), { timeout: 20_000 }).toEqual([])
+
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await openNote(page, 'notes/Antes.md')
+    await expect(editor(page)).toContainText('Escrita com rede.')
+
+    // A new note, written without network, survives a reload.
+    await press(page, 'Mod+k')
+    await page.keyboard.type('Sem rede')
+    const palette = page.getByRole('dialog', { name: 'Paleta de comandos' })
+    const create = palette.getByRole('option', { name: 'Criar nota “Sem rede”' })
+    await expect(create).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1, name: 'Sem rede' })).toBeVisible()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('Escrita offline.')
+    await expect.poll(() => fileText(page, 'notes/Sem rede.md')).toContain('Escrita offline.')
+
+    // A task captured offline lands in today's note and in Tarefas.
+    await page.getByRole('button', { name: 'Anotar tarefa' }).click()
+    const field = page.getByRole('textbox', { name: 'Tarefa' })
+    await field.fill('revisar sem rede')
+    await field.press('Enter')
+    await go(page, '#/tasks/proximas')
+    await expect(page.getByRole('checkbox', { name: 'revisar sem rede' })).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await openNote(page, 'notes/Sem rede.md')
+    await expect(editor(page)).toContainText('Escrita offline.')
+    await go(page, '#/tasks/proximas')
+    await expect(page.getByRole('checkbox', { name: 'revisar sem rede' })).toBeVisible()
+  })
+
+  test('clearing the app cache keeps the vault; offline, a part never downloaded says so and loads when the network is back', async ({
+    app,
+  }) => {
+    test.setTimeout(90_000)
+    const { page, context } = app
+    await createVault(app, { 'notes/Guardada.md': 'Nada se perde.\n' })
+    await workerInControl(page)
+    await openNote(page, 'notes/Guardada.md')
+    await expect.poll(() => notCachedYet(page), { timeout: 20_000 }).toEqual([])
+    const before = await vaultFiles(page)
+
+    await openData(page)
+    await page.getByRole('button', { name: 'Limpar o cache do app' }).click()
+    await expect(page.getByText('Cache do app limpo. O vault não foi alterado.')).toBeVisible()
+    expect(await vaultFiles(page)).toEqual(before)
+
+    // Only the shell is left: it is enough to open the app without network.
+    await go(page, '#/')
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    expect(await vaultFiles(page)).toEqual(before)
+
+    // The notes editor was cleared away: the notes area says why, in place.
+    await page.getByRole('navigation').getByRole('link', { name: 'Notas' }).click()
+    await expect(page.getByText('Não foi possível carregar o editor de notas.')).toBeVisible()
+    await expect(page.getByText(NOT_DOWNLOADED)).toBeVisible()
+
+    // Back online, it loads by itself.
+    await context.setOffline(false)
+    await expect(page.getByText('Não foi possível carregar o editor de notas.')).toBeHidden({
+      timeout: 20_000,
+    })
+    await openNote(page, 'notes/Guardada.md')
+    await expect(editor(page)).toContainText('Nada se perde.')
+  })
+
+  test('"Baixar tudo" makes a drawing and a Python run work offline', async ({ app }) => {
+    test.setTimeout(180_000)
+    const { page, context } = app
+    const drawing = JSON.stringify({
+      type: 'excalidraw',
+      version: 2,
+      source: 'test',
+      elements: [],
+      appState: { viewBackgroundColor: '#ffffff' },
+      files: {},
+    })
+    await createVault(app, { 'drawings/Mapa.excalidraw': drawing })
+    await workerInControl(page)
+
+    await openData(page)
+    const download = page.getByRole('button', { name: /^Baixar tudo para uso offline/u })
+    await expect(download).toBeVisible()
+    await download.click()
+    await expect(page.getByText('Tudo baixado.', { exact: true })).toBeVisible({ timeout: 90_000 })
+    await expect(page.getByText('Tudo baixado: todas as partes funcionam sem rede.')).toBeVisible({
+      timeout: 10_000,
+    })
+
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+    await go(page, '#/desenhos/drawings/Mapa.excalidraw')
+    await expect(page.locator('.drawing-canvas .excalidraw canvas.interactive')).toBeVisible({
+      timeout: 20_000,
+    })
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Problemas' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Problemas' })).toBeVisible()
+    await page.getByRole('button', { name: 'Novo problema' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Novo problema' })
+    await dialog.getByLabel('Título').fill('Dobro')
+    await dialog.getByLabel('Função dos casos').fill('double')
+    await dialog.getByRole('button', { name: 'Criar problema' }).click()
+    await expect(dialog).toBeHidden()
+    const pane = page
+      .locator('.prob-ws')
+      .filter({ has: page.getByRole('heading', { name: 'Dobro' }) })
+    await pane.getByRole('button', { name: 'Adicionar caso' }).click()
+    const form = pane.locator('.prob-case-form')
+    await form.getByLabel('Argumentos (lista JSON)').fill('[21]')
+    await form.getByLabel('Esperado (JSON)').fill('42')
+    await form.getByRole('button', { name: 'Salvar caso' }).click()
+    await expect(form).toBeHidden()
+    await pane.getByRole('button', { name: 'Adicionar caso' }).click()
+    await form.getByLabel('Argumentos (lista JSON)').fill('[0]')
+    await form.getByLabel('Esperado (JSON)').fill('0')
+    await form.getByRole('button', { name: 'Salvar caso' }).click()
+    await expect(form).toBeHidden()
+    await pane.getByRole('button', { name: 'Python' }).click()
+    await pane.locator('.cm-content').click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.insertText('def double(n):\n    return n * 2\n')
+    await pane.getByRole('button', { name: 'Executar', exact: true }).click()
+    await expect(pane.locator('.prob-run-headline')).toContainText('Todos os 2 casos passaram.', {
+      timeout: 120_000,
+    })
+  })
+})
+
+test.describe('updates', () => {
+  let nextBuild = ''
+
+  test.beforeAll(({ browserName }, workerInfo) => {
+    test.setTimeout(180_000)
+    // The same app under another version: what a new deploy puts at the same address.
+    nextBuild = join(
+      workerInfo.project.outputDir,
+      `dist-next-${browserName}-${String(workerInfo.workerIndex)}`,
+    )
+    execFileSync(
+      'npx',
+      ['vite', 'build', '--outDir', nextBuild, '--emptyOutDir', '--logLevel', 'error'],
+      { env: { ...process.env, STUDY_DOM_VERSION: '9.9.9-next' }, stdio: 'pipe' },
+    )
+  })
+
+  test('a new version waits for "Atualizar", saves the open edit and reloads every tab', async ({
+    app,
+  }) => {
+    test.setTimeout(120_000)
+    const { page } = app
+    await createVault(app, { 'notes/Rascunho.md': 'Primeira linha.\n' })
+    await workerInControl(page)
+    const other = await app.newTab()
+    await workerInControl(other)
+    const entryOf = (tab: Page) =>
+      tab.evaluate(() => document.querySelector('script[type="module"]')?.getAttribute('src'))
+    const oldEntry = await entryOf(page)
+
+    app.server.serve(nextBuild)
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.getRegistration())?.update()
+    })
+    for (const tab of [page, other]) {
+      await expect(tab.locator('.app-update')).toContainText('Versão nova disponível.', {
+        timeout: 30_000,
+      })
+    }
+    // Nothing switched by itself: both tabs still run the version they opened with.
+    expect(await entryOf(page)).toBe(oldEntry)
+    expect(await entryOf(other)).toBe(oldEntry)
+
+    await openNote(page, 'notes/Rascunho.md')
+    await typeAtEnd(page, ' Antes de atualizar.')
+    await page.locator('.app-update').getByRole('button', { name: 'Atualizar' }).click()
+
+    for (const tab of [page, other]) {
+      await expect
+        .poll(() => entryOf(tab).catch(() => oldEntry), { timeout: 30_000 })
+        .not.toBe(oldEntry)
+      await expect(tab.getByRole('heading', { level: 1 })).toBeVisible()
+      await go(tab, '#/configuracoes/sobre')
+      await expect(tab.locator('.settings-figure')).toHaveText('9.9.9-next')
+      await expect(tab.getByText('Esta é a versão mais recente que o app encontrou.')).toBeVisible()
+    }
+    expect(await fileText(page, 'notes/Rascunho.md')).toContain(
+      'Primeira linha. Antes de atualizar.',
+    )
+  })
+})

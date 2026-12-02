@@ -18,6 +18,8 @@ import type { SidebarState } from './shell/sidebar-state'
 import { ThemeProvider } from './theme/ThemeContext'
 import type { ThemeController } from './theme/theme'
 import { VaultGate } from './vault-session/VaultGate'
+import { inactiveOffline, type OfflineController } from './offline/controller'
+import { OfflineProvider } from './offline/OfflineContext'
 
 export interface AppProps {
   platform: Platform
@@ -26,9 +28,11 @@ export interface AppProps {
   sidebar: SidebarState
   /** ⌘ instead of Ctrl in shortcuts. */
   apple: boolean
+  /** The service worker's side in the page; absent in development and tests. */
+  offline?: OfflineController
 }
 
-export function App({ platform, session, theme, sidebar, apple }: AppProps) {
+export function App({ platform, session, theme, sidebar, apple, offline }: AppProps) {
   return (
     <ErrorBoundary>
       <ThemeProvider controller={theme}>
@@ -46,7 +50,9 @@ export function App({ platform, session, theme, sidebar, apple }: AppProps) {
                               <TasksHostProvider local={platform.local}>
                                 <ProblemsHostProvider local={platform.local}>
                                   <FocusHostProvider local={platform.local}>
-                                    <Shell sidebar={sidebar} apple={apple} />
+                                    <OfflineProvider controller={offline ?? inactiveOffline}>
+                                      <Shell sidebar={sidebar} apple={apple} />
+                                    </OfflineProvider>
                                   </FocusHostProvider>
                                 </ProblemsHostProvider>
                               </TasksHostProvider>

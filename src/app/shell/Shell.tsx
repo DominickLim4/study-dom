@@ -19,6 +19,7 @@ import { navigate, useRoute } from '@/app/router'
 import { strings } from '@/app/strings'
 import { useTasksHost } from '@/app/tasks-host'
 import { useThemeController } from '@/app/theme/ThemeContext'
+import { UpdateNotice } from '@/app/offline/OfflineContext'
 import { AnnouncementLine, useAnnounce } from './Announcer'
 import { CaptureDialog } from './CaptureDialog'
 import { MoveDialogHost } from '@/features/notes/files'
@@ -241,6 +242,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
 
         <div className="app-topbar-end">
           <AnnouncementLine />
+          <UpdateNotice />
           <FocusSlot />
           <span className="app-phone-only">
             <PaneSwitcher />

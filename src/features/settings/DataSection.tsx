@@ -10,12 +10,13 @@ import {
 import { Button, Meter, Notice } from '@/ui'
 import { formatBytes, formatCount, formatDate, formatDateTime } from './format'
 import { ImportVault } from './ImportVault'
+import { OfflineRow, type OfflineControls } from './OfflineRows'
 import { SettingRow } from './SettingRow'
 import { exportFailureMessage, settingsStrings } from './strings'
 
 const text = settingsStrings.data
 
-export function DataSection() {
+export function DataSection({ offline }: { offline: OfflineControls }) {
   return (
     <>
       <SettingRow title={text.whereTitle} text={text.whereText}>
@@ -36,6 +37,7 @@ export function DataSection() {
       <SettingRow title={text.vaultTitle} text={text.vaultText}>
         <VaultFacts />
       </SettingRow>
+      <OfflineRow controls={offline} />
     </>
   )
 }

@@ -70,6 +70,8 @@ export default mergeConfig(
           'src/features/review/session.ts',
           'src/features/focus/controller.ts',
           'src/features/home/retention.ts',
+          'src/service-worker/{routing,caches}.ts',
+          'src/app/offline/update.ts',
         ],
         exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],

@@ -27,6 +27,7 @@ import { usePaneActions } from './panes/pane-actions'
 import { usePaneScope, usePanes } from './panes/panes-host'
 import { useProblemsHost, type LoadedProblems } from './problems-host'
 import { routeForFile, routeHref, type Route } from './router'
+import { OfflineHint, useOfflineControls } from './offline/OfflineContext'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 import { useTasksHost } from './tasks-host'
@@ -47,6 +48,7 @@ export interface RouteViewProps {
 export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewProps) {
   const theme = useThemeController()
   const { preference, resolved } = useTheme()
+  const offline = useOfflineControls()
 
   switch (route.name) {
     case 'home':
@@ -96,6 +98,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           section={route.section}
           sectionHref={(section) => routeHref({ name: 'settings', section })}
           headingRef={headingRef}
+          offline={offline}
           appearance={{
             preference,
             systemDark: preference === 'system' && resolved === 'dark',
@@ -255,6 +258,12 @@ function NotesRoute({
           ) : (
             <div className="notes-loading-status" role="alert">
               <p>{strings.notes.loadFailed}</p>
+              <OfflineHint
+                onOnline={() => {
+                  setFailed(false)
+                  setAttempt((value) => value + 1)
+                }}
+              />
               <Button
                 size="sm"
                 onClick={() => {
@@ -397,6 +406,12 @@ function DrawingRoute({
           ) : (
             <div className="notes-loading-status" role="alert">
               <p>{strings.drawings.loadFailed}</p>
+              <OfflineHint
+                onOnline={() => {
+                  setFailed(false)
+                  setAttempt((value) => value + 1)
+                }}
+              />
               <Button
                 size="sm"
                 onClick={() => {
@@ -490,6 +505,7 @@ function ProblemsLoadingView({
         ) : (
           <div className="notes-loading-status" role="alert">
             <p>{strings.problems.loadFailed}</p>
+            <OfflineHint onOnline={retry} />
             <Button size="sm" onClick={retry}>
               {strings.notes.retry}
             </Button>
@@ -590,6 +606,7 @@ function CoursesLoadingView({
         ) : (
           <div className="notes-loading-status" role="alert">
             <p>{strings.courses.loadFailed}</p>
+            <OfflineHint onOnline={retry} />
             <Button size="sm" onClick={retry}>
               {strings.notes.retry}
             </Button>
@@ -728,6 +745,7 @@ function TracksLoadingView({
         {failed ? (
           <div className="notes-loading-status" role="alert">
             <p>{strings.tracks.loadFailed}</p>
+            <OfflineHint onOnline={retry} />
             <Button size="sm" onClick={retry}>
               {strings.notes.retry}
             </Button>
@@ -888,6 +906,12 @@ function ReviewRoute({
           {failed ? (
             <div className="notes-loading-status" role="alert">
               <p>{strings.review.loadFailed}</p>
+              <OfflineHint
+                onOnline={() => {
+                  setFailed(false)
+                  setAttempt((value) => value + 1)
+                }}
+              />
               <Button
                 size="sm"
                 onClick={() => {

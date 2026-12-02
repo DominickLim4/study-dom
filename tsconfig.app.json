@@ -39,5 +39,6 @@
     "dev/screens/study-seed.ts",
     "e2e/harness/main.ts",
     "e2e/harness/harness-api.ts"
-  ]
+  ],
+  "exclude": ["src/service-worker/sw.ts"]
 }

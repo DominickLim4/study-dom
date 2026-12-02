@@ -21,12 +21,16 @@ const types: Record<string, string> = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
+  '.wasm': 'application/wasm',
+  '.zip': 'application/zip',
 }
 
 export interface AppServer {
   origin: string
   /** The app's address, under the same subpath as on GitHub Pages. */
   url: string
+  /** Serves another build from now on, at the same address (a new version being published). */
+  serve: (dir: string) => void
   close: () => Promise<void>
 }
 
@@ -36,6 +40,7 @@ export interface AppServer {
  * storage no other test can touch, in every browser.
  */
 export async function startAppServer(): Promise<AppServer> {
+  let root = distDir
   const server: Server = createServer((request, response) => {
     void (async () => {
       const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)
@@ -49,8 +54,8 @@ export async function startAppServer(): Promise<AppServer> {
         return
       }
       const relative = path.slice(basePath.length) || 'index.html'
-      const file = normalize(join(distDir, relative))
-      if (!file.startsWith(distDir + sep)) {
+      const file = normalize(join(root, relative))
+      if (!file.startsWith(root + sep)) {
         response.writeHead(403).end()
         return
       }
@@ -74,6 +79,9 @@ export async function startAppServer(): Promise<AppServer> {
   return {
     origin,
     url: `${origin}${basePath}`,
+    serve: (dir) => {
+      root = normalize(dir)
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections()
