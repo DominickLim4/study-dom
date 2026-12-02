@@ -21,6 +21,7 @@ import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
 import { useEventsHost, useLogVersion } from './events-host'
 import { loadReviewModule, type ReviewModule } from './review-host'
 import { useTracksHost } from './tracks-host'
+import { musicSettingsSlots } from './music-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
@@ -100,6 +101,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           sectionHref={(section) => routeHref({ name: 'settings', section })}
           headingRef={headingRef}
           offline={offline}
+          music={musicSettingsSlots()}
           appearance={{
             preference,
             systemDark: preference === 'system' && resolved === 'dark',

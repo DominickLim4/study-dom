@@ -1,10 +1,11 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { SETTINGS_SECTIONS, type SettingsSection } from './sections'
 import { AboutSection } from './AboutSection'
 import { AppearanceSection, type AppearanceControls } from './AppearanceSection'
 import { DataSection } from './DataSection'
 import { NO_OFFLINE, type OfflineControls } from './OfflineRows'
 import { ReviewSection } from './ReviewSection'
+import { SettingRow } from './SettingRow'
 import { settingsStrings } from './strings'
 import './settings.css'
 
@@ -14,6 +15,8 @@ export interface SettingsScreenProps {
   appearance: AppearanceControls
   /** Offline use and updates; without it the settings say they are unavailable. */
   offline?: OfflineControls
+  /** Música: the player's switch and the saved list, from the music feature. */
+  music?: { player: ReactNode; library: ReactNode }
   /** The screen's h1, so the shell can move focus to it after navigating. */
   headingRef?: Ref<HTMLHeadingElement>
 }
@@ -24,6 +27,7 @@ export function SettingsScreen({
   sectionHref,
   appearance,
   offline = NO_OFFLINE,
+  music,
   headingRef,
 }: SettingsScreenProps) {
   return (
@@ -48,6 +52,22 @@ export function SettingsScreen({
       </header>
       {section === 'aparencia' ? <AppearanceSection controls={appearance} /> : null}
       {section === 'revisao' ? <ReviewSection /> : null}
+      {section === 'musica' && music !== undefined ? (
+        <>
+          <SettingRow
+            title={settingsStrings.music.playerTitle}
+            text={settingsStrings.music.playerText}
+          >
+            {music.player}
+          </SettingRow>
+          <SettingRow
+            title={settingsStrings.music.libraryTitle}
+            text={settingsStrings.music.libraryText}
+          >
+            {music.library}
+          </SettingRow>
+        </>
+      ) : null}
       {section === 'dados' ? <DataSection offline={offline} /> : null}
       {section === 'sobre' ? <AboutSection offline={offline} /> : null}
     </div>

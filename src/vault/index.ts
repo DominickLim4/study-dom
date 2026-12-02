@@ -275,6 +275,28 @@ export {
   type ReviewSettings,
 } from './settings'
 export {
+  MUSIC_LIMITS,
+  MUSIC_PROVIDERS,
+  MusicLibraryError,
+  SPOTIFY_KINDS,
+  YOUTUBE_KINDS,
+  changeMusicLibrary,
+  cleanMusicName,
+  isMusicLibraryError,
+  isValidSourceId,
+  musicKey,
+  readMusicLibrary,
+  sourceOf,
+  type MusicChange,
+  type MusicItem,
+  type MusicLibrary,
+  type MusicLibraryErrorCode,
+  type MusicProvider,
+  type MusicSource,
+  type SpotifyKind,
+  type YoutubeKind,
+} from './music'
+export {
   courseFolder,
   coursePrompt,
   lessonPrompt,

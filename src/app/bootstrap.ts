@@ -2,6 +2,7 @@ import type { Platform } from '@/platform/types'
 import { createSession, type SessionOptions } from '@/session'
 import { isApplePlatform } from './commands/shortcuts'
 import { downloadFile } from './download'
+import { createMusicEnabledState } from './music-enabled'
 import { loadDevicePreferences } from './preferences'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
@@ -36,6 +37,7 @@ export async function bootstrap(
     session,
     theme,
     sidebar: createSidebarState(platform.local, preferences.sidebarCollapsed),
+    music: createMusicEnabledState(platform.local, preferences.musicEnabled),
     apple: isApplePlatform(navigator),
   }
 }

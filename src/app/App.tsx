@@ -19,6 +19,8 @@ import { ThemeProvider } from './theme/ThemeContext'
 import type { ThemeController } from './theme/theme'
 import { VaultGate } from './vault-session/VaultGate'
 import { inactiveOffline, type OfflineController } from './offline/controller'
+import { createMusicEnabledState, type MusicEnabledState } from './music-enabled'
+import { MusicHostProvider } from './music-host'
 import { OfflineProvider } from './offline/OfflineContext'
 
 export interface AppProps {
@@ -30,9 +32,21 @@ export interface AppProps {
   apple: boolean
   /** The service worker's side in the page; absent in development and tests. */
   offline?: OfflineController
+  /** The music player's switch on this device; without it the player stays off. */
+  music?: MusicEnabledState
 }
 
-export function App({ platform, session, theme, sidebar, apple, offline }: AppProps) {
+/** For callers that do not load the device preferences (tests, development pages): off. */
+const musicOff = createMusicEnabledState(
+  {
+    get: () => Promise.resolve(undefined),
+    set: () => Promise.resolve(),
+    delete: () => Promise.resolve(),
+  },
+  false,
+)
+
+export function App({ platform, session, theme, sidebar, apple, offline, music }: AppProps) {
   return (
     <ErrorBoundary>
       <ThemeProvider controller={theme}>
@@ -50,9 +64,11 @@ export function App({ platform, session, theme, sidebar, apple, offline }: AppPr
                               <TasksHostProvider local={platform.local}>
                                 <ProblemsHostProvider local={platform.local}>
                                   <FocusHostProvider local={platform.local}>
-                                    <OfflineProvider controller={offline ?? inactiveOffline}>
-                                      <Shell sidebar={sidebar} apple={apple} />
-                                    </OfflineProvider>
+                                    <MusicHostProvider state={music ?? musicOff}>
+                                      <OfflineProvider controller={offline ?? inactiveOffline}>
+                                        <Shell sidebar={sidebar} apple={apple} />
+                                      </OfflineProvider>
+                                    </MusicHostProvider>
                                   </FocusHostProvider>
                                 </ProblemsHostProvider>
                               </TasksHostProvider>

@@ -5,8 +5,8 @@ import { REVIEW_SETTINGS } from './review-format'
 import { META_DIR } from './vault'
 
 // The vault's shared settings, `.studydom/settings.json`: what follows the vault to every device
-// (device preferences stay on the device). Only the review settings are read today; any other key
-// in the file is kept as it is when the file is written.
+// (device preferences stay on the device). The review settings live here, and the saved music list
+// (see music.ts); any other key in the file is kept as it is when the file is written.
 
 export const SETTINGS_PATH = joinPath(META_DIR, 'settings.json')
 /** A settings file far larger than this is not worth parsing. */
@@ -42,25 +42,35 @@ const retentionSchema = z
   .max(REVIEW_LIMITS.desiredRetention.max)
 const objectSchema = z.record(z.string(), z.unknown())
 
-type JsonObject = Record<string, unknown>
+export type JsonObject = Record<string, unknown>
 
-/** The file's top-level object; an absent, unreadable or non-object file reads as empty. */
-function objectOf(text: string | null): JsonObject {
-  if (text === null || text.length > MAX_SETTINGS_BYTES) return {}
+/** The file's top-level object; null when the text is not a JSON object or is far too large. */
+function parseSettings(text: string): JsonObject | null {
+  if (text.length > MAX_SETTINGS_BYTES) return null
   let value: unknown
   try {
     value = JSON.parse(text)
   } catch {
-    return {}
+    return null
   }
   const parsed = objectSchema.safeParse(value)
-  return parsed.success ? parsed.data : {}
+  return parsed.success ? parsed.data : null
+}
+
+/** The file's top-level object; an absent, unreadable or non-object file reads as empty. */
+function objectOf(text: string | null): JsonObject {
+  return text === null ? {} : (parseSettings(text) ?? {})
+}
+
+/** A key of the file as an object; anything else (absent, a list, a number) reads as empty. */
+export function sectionOf(file: JsonObject, key: string): JsonObject {
+  const section = objectSchema.safeParse(file[key])
+  return section.success ? section.data : {}
 }
 
 /** Each field on its own: a missing or invalid one takes its default, the others still count. */
 export function reviewSettingsOf(file: JsonObject): ReviewSettings {
-  const review = objectSchema.safeParse(file['review'])
-  const fields = review.success ? review.data : {}
+  const fields = sectionOf(file, 'review')
   const newPerDay = newPerDaySchema.safeParse(fields['newPerDay'])
   const retention = retentionSchema.safeParse(fields['desiredRetention'])
   return {
@@ -78,6 +88,19 @@ async function readFile(fs: VaultFS): Promise<{ text: string; stat: Stat } | nul
   }
 }
 
+/**
+ * The file as an object: empty when it is absent; `unreadable` when it exists but is not a JSON
+ * object (it is then read as empty). Storage errors are passed on.
+ */
+export async function readSettingsFile(
+  fs: VaultFS,
+): Promise<{ file: JsonObject; unreadable: boolean }> {
+  const read = await readFile(fs)
+  if (read === null) return { file: {}, unreadable: false }
+  const file = parseSettings(read.text)
+  return file === null ? { file: {}, unreadable: true } : { file, unreadable: false }
+}
+
 /** The review settings of the vault; the defaults when the file is absent or a field invalid. */
 export async function readReviewSettings(fs: VaultFS): Promise<ReviewSettings> {
   let read: { text: string } | null
@@ -87,6 +110,32 @@ export async function readReviewSettings(fs: VaultFS): Promise<ReviewSettings> {
     return { ...DEFAULT_REVIEW_SETTINGS }
   }
   return reviewSettingsOf(objectOf(read?.text ?? null))
+}
+
+/**
+ * Rewrites the file from the version just read: `apply` gets that version (and whether it was
+ * unreadable) and returns the whole next object and a result. The write is conditional on that
+ * version (`ifUnchanged`); when another device or tab changed the file meanwhile, it is read again
+ * and `apply` runs on the new version, so neither change is lost. Errors thrown by `apply` stop it.
+ */
+export async function updateSettingsFile<T>(
+  fs: VaultFS,
+  apply: (file: JsonObject, unreadable: boolean) => { next: JsonObject; result: T },
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    const read = await readFile(fs)
+    const parsed = read === null ? {} : parseSettings(read.text)
+    const { next, result } = apply(parsed ?? {}, parsed === null)
+    try {
+      await fs.write(SETTINGS_PATH, `${JSON.stringify(next, null, 2)}\n`, {
+        ifUnchanged: read?.stat ?? null,
+      })
+      return result
+    } catch (error) {
+      const conflict = isVaultFsError(error, 'changed') || isVaultFsError(error, 'exists')
+      if (!conflict || attempt >= MAX_ATTEMPTS) throw error
+    }
+  }
 }
 
 /**
@@ -108,23 +157,11 @@ export async function writeReviewSettings(
   ) {
     throw new RangeError(`desiredRetention out of bounds: ${String(patch.desiredRetention)}`)
   }
-  for (let attempt = 1; ; attempt++) {
-    const read = await readFile(fs)
-    const file = objectOf(read?.text ?? null)
-    const review = objectSchema.safeParse(file['review'])
+  return updateSettingsFile(fs, (file) => {
     const settings = { ...reviewSettingsOf(file), ...patch }
-    const next: JsonObject = {
-      ...file,
-      review: { ...(review.success ? review.data : {}), ...settings },
+    return {
+      next: { ...file, review: { ...sectionOf(file, 'review'), ...settings } },
+      result: settings,
     }
-    try {
-      await fs.write(SETTINGS_PATH, `${JSON.stringify(next, null, 2)}\n`, {
-        ifUnchanged: read?.stat ?? null,
-      })
-      return settings
-    } catch (error) {
-      const conflict = isVaultFsError(error, 'changed') || isVaultFsError(error, 'exists')
-      if (!conflict || attempt >= MAX_ATTEMPTS) throw error
-    }
-  }
+  })
 }

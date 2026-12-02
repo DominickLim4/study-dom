@@ -66,6 +66,7 @@ export const settingsStrings = {
   sections: {
     aparencia: 'Aparência',
     revisao: 'Revisão',
+    musica: 'Música',
     dados: 'Dados',
     sobre: 'Sobre',
   },
@@ -73,6 +74,8 @@ export const settingsStrings = {
     aparencia: 'Como o study-dom aparece neste dispositivo.',
     revisao:
       'Quantos cartões novos entram por dia e quanto lembrar. Vale para todos os dispositivos.',
+    musica:
+      'Um player do Spotify ou do YouTube dentro do app. Desligado até você ligar, em cada aparelho.',
     dados: 'Onde o vault fica, quanto ocupa e como guardar uma cópia.',
     sobre: 'Versão e compromissos do app.',
   },
@@ -86,6 +89,13 @@ export const settingsStrings = {
     dark: 'Escuro',
     systemNow: (dark: boolean) =>
       `Seguindo o sistema operacional, que agora está no tema ${dark ? 'escuro' : 'claro'}.`,
+  },
+
+  music: {
+    playerTitle: 'Player de música',
+    playerText: 'Ligado ou desligado só neste aparelho.',
+    libraryTitle: 'Minhas músicas',
+    libraryText: 'Guardado no vault: segue para os outros aparelhos.',
   },
 
   review: {
@@ -164,7 +174,7 @@ export const settingsStrings = {
     privacyText: 'O que o app faz com os seus dados.',
     privacy: [
       'Sem contas, sem servidor e sem telemetria: o app não envia nada sobre o seu uso.',
-      'Fontes e ícones vêm junto com o app; nenhuma página externa é carregada.',
+      'Fontes e ícones vêm junto com o app; nenhuma página externa é carregada, a não ser o player de música, se você o ligar em Música.',
     ],
   },
 } as const

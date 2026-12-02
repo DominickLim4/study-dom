@@ -20,6 +20,7 @@ import { strings } from '@/app/strings'
 import { useTasksHost } from '@/app/tasks-host'
 import { useThemeController } from '@/app/theme/ThemeContext'
 import { UpdateNotice } from '@/app/offline/OfflineContext'
+import { MusicDockSlot, MusicTopBarSlot } from '@/app/music-host'
 import { AnnouncementLine, useAnnounce } from './Announcer'
 import { CaptureDialog } from './CaptureDialog'
 import { MoveDialogHost } from '@/features/notes/files'
@@ -248,6 +249,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           <div className="app-module app-module-focus">
             <FocusSlot />
           </div>
+          <MusicTopBarSlot />
           <span className="app-phone-only">
             <PaneSwitcher />
           </span>
@@ -279,6 +281,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
         openerRef={paletteOpener}
         notes={paletteNotes}
       />
+      {/* Mounted once, here, so no navigation, pane change or theme change ever remounts it. */}
+      <MusicDockSlot />
       <MoveDialogHost actions={actions} />
       <CaptureDialog />
     </div>

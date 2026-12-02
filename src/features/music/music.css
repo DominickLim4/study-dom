@@ -1,0 +1,480 @@
+/*
+ * The music player. The dock is a tile of the layout floating over the panes' bottom right corner:
+ * the panes' border, radius and gap, and the shadow of things that really float. The players sit
+ * inside it with a gap all round, so nothing of the app (not even the tile's rounded corner) is
+ * drawn over them. YouTube's player keeps 16:9 and never goes below 200 by 200; Spotify's uses the
+ * embed's compact height.
+ */
+.music-dock {
+  position: fixed;
+  right: calc(var(--sheet-inset) * 2);
+  bottom: calc(var(--sheet-inset) * 2);
+  /* Between the panes and the app's dialogs and menus. */
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  width: 376px;
+  max-height: calc(100dvh - var(--topbar-height) - var(--sheet-inset) * 4);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  user-select: none;
+}
+
+.music-dock[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .music-dock {
+    animation: music-dock-in var(--duration-panel) var(--ease-out);
+  }
+}
+
+@keyframes music-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.music-dock-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 6px 0 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.music-dock-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-dock-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.music-dock-note svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.music-dock-list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+  max-height: 320px;
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.music-dock-list > .music-library,
+.music-dock-list > .music-add {
+  align-self: stretch;
+}
+
+.music-dock-list > .music-library > p,
+.music-dock-list > .music-add {
+  padding: 4px 8px;
+}
+
+.music-dock[data-provider] .music-dock-list {
+  border-bottom: 1px solid var(--rule);
+}
+
+.music-dock-player {
+  flex: none;
+  padding: 8px;
+}
+
+.music-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.music-dock-player[data-provider='youtube'] .music-frame {
+  min-width: 200px;
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
+}
+
+.music-dock-player[data-provider='spotify'] .music-frame {
+  height: 152px;
+  border-radius: 12px;
+}
+
+/* The saved list: one row per item, the name in front, its kind behind, an actions button. */
+.music-library {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.music-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.music-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  border-radius: var(--radius-row);
+}
+
+.music-row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.music-row-main {
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+button.music-row-main:hover {
+  background: var(--hover-sheet);
+}
+
+button.music-row-main:active {
+  background: var(--pressed);
+}
+
+button.music-row-main:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.music-row-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.music-row[data-loaded] .music-row-icon {
+  color: var(--accent);
+}
+
+.music-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-row-kind {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.music-rename {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.music-rename .music-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Adding by link */
+.music-add {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.music-add-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.music-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.music-field label {
+  font-weight: 500;
+}
+
+.music-input {
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 6px 12px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.music-input[aria-invalid='true'] {
+  border-color: var(--negative);
+}
+
+.music-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-muted {
+  color: var(--muted);
+}
+
+.music-error {
+  color: var(--negative);
+}
+
+.music-field p:empty {
+  display: none;
+}
+
+.music-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Settings › Música */
+.music-setting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  align-self: stretch;
+}
+
+.music-setting > .music-library,
+.music-setting > .music-add {
+  align-self: stretch;
+}
+
+.music-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+}
+
+.music-switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.music-switch-track {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-control);
+  background: var(--control);
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.music-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sheet);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.music-switch[aria-checked='true'] .music-switch-track {
+  background: var(--accent);
+}
+
+.music-switch[aria-checked='true'] .music-switch-thumb {
+  transform: translateX(16px);
+}
+
+.music-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 18px;
+  color: var(--muted);
+  list-style: disc;
+}
+
+/* The module in the top bar: a note, the loaded item's name in the monospaced face, play/pause. */
+.music-module {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.music-module-trigger,
+.music-module-play {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+.music-module-trigger {
+  gap: 6px;
+  min-width: 0;
+  max-width: 140px;
+  padding: 0 10px;
+}
+
+.music-module-trigger:hover,
+.music-module-play:hover,
+.music-module-trigger[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.music-module-trigger:focus-visible,
+.music-module-play:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+}
+
+.music-module svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.music-module-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-module-play {
+  justify-content: center;
+  width: 30px;
+  border-left: 1px solid var(--border);
+}
+
+.music-module-play svg {
+  width: 14px;
+  height: 14px;
+}
+
+.music-module[data-playing] .music-module-trigger {
+  color: var(--text);
+}
+
+/* The one sign of playback, shown only when the player said so: the note in the accent. */
+.music-module[data-playing] .music-module-trigger svg {
+  color: var(--accent);
+}
+
+/*
+ * The top bar's end column is narrow below about 1360px (the search keeps its 548px): there the
+ * module folds to its note, and the name stays in the tooltip and the accessible name.
+ */
+@media (max-width: 1360px) and (min-width: 641px) {
+  .music-module-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Doubled to win over the top bar's segment style, as the other modules do on a phone. */
+  .music-module.music-module {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .music-module-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* A sheet over the bottom of the screen; it never reaches the top bar. */
+  .music-dock {
+    right: var(--sheet-inset);
+    bottom: var(--sheet-inset);
+    left: var(--sheet-inset);
+    width: auto;
+    max-height: calc(100dvh - var(--topbar-height) - var(--sheet-inset) * 2);
+  }
+
+  .music-dock-list {
+    max-height: none;
+  }
+}
