@@ -1,17 +1,17 @@
 import type { LocalStore } from '@/platform/types'
 import { loadMusicEnabled } from './music-enabled'
 import { loadSidebarCollapsed } from './shell/sidebar-state'
-import { loadThemePreference, type ThemePreference } from './theme/theme'
+import { DEFAULT_THEME_SETTING, loadThemeSetting, type ThemeSetting } from './theme/theme'
 
 export interface DevicePreferences {
-  theme: ThemePreference
+  theme: ThemeSetting
   sidebarCollapsed: boolean
   /** The music player, off unless turned on on this device. */
   musicEnabled: boolean
 }
 
 export const DEFAULT_PREFERENCES: DevicePreferences = {
-  theme: 'system',
+  theme: DEFAULT_THEME_SETTING,
   sidebarCollapsed: false,
   musicEnabled: false,
 }
@@ -25,7 +25,7 @@ export async function loadDevicePreferences(
   timeoutMs = 400,
 ): Promise<DevicePreferences> {
   const loaded = Promise.all([
-    loadThemePreference(local),
+    loadThemeSetting(local),
     loadSidebarCollapsed(local),
     loadMusicEnabled(local),
   ]).then(([theme, sidebarCollapsed, musicEnabled]) => ({ theme, sidebarCollapsed, musicEnabled }))

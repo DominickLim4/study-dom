@@ -13,7 +13,7 @@ describe('device preferences', () => {
     await local.set(SIDEBAR_KEY, true)
 
     expect(await loadDevicePreferences(local)).toEqual({
-      theme: 'dark',
+      theme: { choice: 'dark', light: 'light', dark: 'dark' },
       sidebarCollapsed: true,
       musicEnabled: false,
     })

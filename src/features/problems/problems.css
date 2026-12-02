@@ -11,7 +11,7 @@
 .prob-result-diff code,
 .prob-area-meta code {
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
   font-variant-ligatures: none;
 }
 
@@ -876,7 +876,7 @@ textarea.prob-input {
 .prob-problem-detail {
   color: var(--muted);
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 
 /* ---- output -------------------------------------------------------------------------------- */
@@ -940,7 +940,7 @@ textarea.prob-input {
 
 .prob-run-detail {
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1030,7 +1030,7 @@ textarea.prob-input {
   padding-left: 16px;
   color: var(--negative);
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 
 .prob-result-output {

@@ -107,6 +107,17 @@ export function OfflineHint({ onOnline }: { onOnline?: () => void }) {
     if (online && !wasOnline.current) latest.current?.()
     wasOnline.current = online
   }, [online])
+  // The browser can say it is online before requests get through (Chromium tells the page before
+  // its service worker): that attempt fails, the part is reported missing again and no further
+  // change of network state will come. While that is so, keep trying.
+  const missingWhileOnline = online && snapshot.missing !== null
+  useEffect(() => {
+    if (!missingWhileOnline) return
+    const timer = setTimeout(() => latest.current?.(), ONLINE_RECHECK_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [missingWhileOnline])
   if (online && snapshot.missing === null) return null
   return <p className="app-offline-hint">{text.notDownloaded}</p>
 }

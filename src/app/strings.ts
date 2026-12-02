@@ -102,6 +102,8 @@ export const strings = {
     goHome: 'Ir para Início',
     goSettings: 'Ir para Configurações',
     toggleTheme: 'Alternar tema',
+    useTheme: (name: string) => `Usar o tema ${name}`,
+    followSystemTheme: 'Seguir o tema do sistema',
     collapseSidebar: 'Recolher barra lateral',
     expandSidebar: 'Mostrar barra lateral',
     exportVault: 'Exportar vault',
@@ -191,6 +193,7 @@ export const strings = {
 
   drawings: {
     loading: 'Carregando os desenhos…',
+    renameLabel: 'Nome do desenho',
     loadFailed: 'Não foi possível carregar os desenhos.',
     createFailed: 'Não foi possível criar o desenho.',
     previewFailed: 'Não foi possível mostrar o desenho.',

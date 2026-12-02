@@ -43,8 +43,7 @@ body,
 }
 
 .dev-column-title {
-  font-size: var(--fs-body);
-  font-weight: 600;
+  font: var(--type-heading);
 }
 
 .dev-sheet {
@@ -65,15 +64,27 @@ body,
 }
 
 .dev-greeting {
-  font-family: var(--font-serif);
-  font-size: var(--fs-greeting);
-  line-height: 1.08;
+  font: var(--type-greeting);
+  letter-spacing: -0.025em;
 }
 
 .dev-title {
-  font-size: var(--fs-title);
-  line-height: 32px;
-  font-weight: 600;
+  font: var(--type-title);
+}
+
+.dev-reading {
+  font: var(--type-reading-h1);
+}
+
+/* A narrow pane, to show what a collapsible button does there. */
+.dev-narrow {
+  display: flex;
+  gap: 8px;
+  width: 200px;
+  padding: 8px;
+  border: 1px dashed var(--control);
+  border-radius: 12px;
+  container: pane / inline-size;
 }
 
 .dev-small {

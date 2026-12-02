@@ -42,6 +42,8 @@ export function PhoneMenu({
           navigated.current = false
         }}
       >
+        {/* As in the sidebar: the destinations, the tree in the height that is left (it scrolls on
+            its own), and Configurações at the foot, always in reach. */}
         <nav aria-label={strings.nav.label} className="app-phone-nav">
           <NavList
             current={route}
@@ -50,17 +52,19 @@ export function PhoneMenu({
               navigated.current = event.currentTarget.getAttribute('aria-current') !== 'page'
               setOpen(false)
             }}
+            between={
+              <SidebarFiles
+                route={route}
+                apple={apple}
+                variant="sheet"
+                onNavigate={() => {
+                  navigated.current = true
+                  setOpen(false)
+                }}
+              />
+            }
           />
         </nav>
-        <SidebarFiles
-          route={route}
-          apple={apple}
-          variant="sheet"
-          onNavigate={() => {
-            navigated.current = true
-            setOpen(false)
-          }}
-        />
       </DialogContent>
     </Dialog>
   )

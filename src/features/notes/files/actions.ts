@@ -14,7 +14,14 @@ import {
 } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 import { checkName } from './names'
-import { baseName, displayName, isWithin, parentPath, type TreeKind } from './tree-model'
+import {
+  baseName,
+  displayName,
+  isWithin,
+  notesViewFolderName,
+  parentPath,
+  type TreeKind,
+} from './tree-model'
 
 // Every file operation the notes area offers (create, rename, move, delete, restore), done through
 // the vault's own functions and followed by the open tabs. Each one reports its result in words,
@@ -100,8 +107,9 @@ function nameOf(path: VaultPath, kind: TreeKind): string {
   return path === '' ? notesStrings.files.root : displayName(path, kind)
 }
 
+/** A folder as the notes view names it ("Minhas notas", "estruturas"), or its path elsewhere. */
 function folderLabel(path: VaultPath): string {
-  return path === '' ? notesStrings.files.root : path
+  return path === '' ? notesStrings.files.root : (notesViewFolderName(path) ?? path)
 }
 
 /** The words for a finished rename or move: what changed, the links, and any note skipped. */

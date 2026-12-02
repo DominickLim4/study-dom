@@ -40,6 +40,12 @@ export interface DrawingScreenProps {
   headingRef: Ref<HTMLHeadingElement>
   /** The pane's own controls, at the end of the header. */
   chrome?: ReactNode
+  /** The drawing's "⋯" menu (Renomear, Mover para…, Mover para a lixeira), before the pane's controls. */
+  fileMenu?: ReactNode
+  /** Shown in place of the title while the drawing is renamed. */
+  renameField?: ReactNode
+  /** F2 on the title: rename the drawing in place. */
+  onRename?: () => void
   /** Runs an app command for a key pressed in the canvas; false when the key is not the app's. */
   onAppShortcut: (event: KeyboardEvent) => boolean
   announce: Announce
@@ -61,7 +67,7 @@ function nameOf(path: VaultPath): string {
 
 /** A drawing of the vault in a pane: its header, its save state and Excalidraw below. */
 export function DrawingScreen(props: DrawingScreenProps) {
-  const { runtime, path, headingRef, chrome } = props
+  const { runtime, path, headingRef, chrome, fileMenu, renameField, onRename } = props
   const [opening, setOpening] = useState<Opening>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [holder] = useState(() => Symbol('drawing screen'))
@@ -96,10 +102,25 @@ export function DrawingScreen(props: DrawingScreenProps) {
 
   const head = (status: ReactNode = null) => (
     <header className="drawing-head">
-      <h1 ref={headingRef} className="drawing-title" tabIndex={-1}>
-        {nameOf(path)}
-      </h1>
+      {renameField ?? (
+        <h1
+          ref={headingRef}
+          className="drawing-title"
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key === 'F2' && onRename !== undefined) {
+              event.preventDefault()
+              onRename()
+            }
+          }}
+        >
+          {nameOf(path)}
+        </h1>
+      )}
       {status}
+      {fileMenu === undefined || fileMenu === null ? null : (
+        <span className="drawing-menu">{fileMenu}</span>
+      )}
       {chrome === undefined || chrome === null ? null : (
         <span className="drawing-chrome">{chrome}</span>
       )}

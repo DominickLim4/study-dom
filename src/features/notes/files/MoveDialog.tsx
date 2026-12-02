@@ -1,5 +1,5 @@
 import { Command as Cmdk } from 'cmdk'
-import { Folder, House } from 'lucide-react'
+import { CalendarDays, Folder, House, NotebookPen, Shapes } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Dialog, DialogContent } from '@/ui'
@@ -7,9 +7,42 @@ import { foldText } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 import type { FileActions } from './actions'
 import { useTreeData } from './tree-data'
-import { allFolders, displayName, isWithin, parentPath, type TreeKind } from './tree-model'
+import {
+  NOTES_DIR,
+  allFolders,
+  displayName,
+  isHiddenIn,
+  isWithin,
+  notesViewFolderName,
+  parentPath,
+  viewTree,
+  type FixedFolder,
+  type TreeKind,
+} from './tree-model'
 
 const text = notesStrings.files.move
+
+interface FolderOption {
+  path: VaultPath
+  label: string
+  /** The notes view's own folders (Diário, Desenhos) and its top, drawn by their icons. */
+  icon: 'notes' | FixedFolder | 'root' | 'folder'
+}
+
+function OptionIcon({ icon }: { icon: FolderOption['icon'] }) {
+  switch (icon) {
+    case 'notes':
+      return <NotebookPen aria-hidden="true" />
+    case 'daily':
+      return <CalendarDays aria-hidden="true" />
+    case 'drawings':
+      return <Shapes aria-hidden="true" />
+    case 'root':
+      return <House aria-hidden="true" />
+    case 'folder':
+      return <Folder aria-hidden="true" />
+  }
+}
 
 interface Target {
   path: VaultPath
@@ -18,7 +51,8 @@ interface Target {
 
 /**
  * "Mover para…": a folder picker for whatever asked to move (the tree's menu, the palette).
- * Typing filters the folders; arrows and Enter choose; the vault root is always offered.
+ * Typing filters the folders; arrows and Enter choose. The person's folders come first, by the
+ * names "Minhas notas" gives them; the vault's root and the app's other areas follow, apart.
  */
 export function MoveDialogHost({ actions }: { actions: FileActions }) {
   const [target, setTarget] = useState<Target | null>(null)
@@ -38,22 +72,54 @@ export function MoveDialogHost({ actions }: { actions: FileActions }) {
     [actions],
   )
 
-  const folders = useMemo(() => {
-    if (data.kind !== 'ready' || target === null) return []
-    const options = [
-      { path: '', label: notesStrings.files.root },
-      ...allFolders(data.root).map((node) => ({ path: node.path, label: node.path })),
+  // First the folders as "Minhas notas" names them; then, apart, the vault's root and the folders
+  // of the areas that view leaves out (courses, problems, tracks, attachments) by their paths.
+  const groups = useMemo(() => {
+    if (data.kind !== 'ready' || target === null) return { notes: [], rest: [] }
+    const notes: FolderOption[] = [
+      { path: NOTES_DIR, label: notesStrings.files.heading.notes, icon: 'notes' },
+      ...allFolders(viewTree(data.root, 'notes')).map((node): FolderOption => ({
+        path: node.path,
+        label: notesViewFolderName(node.path) ?? node.path,
+        icon: node.fixed ?? 'folder',
+      })),
+    ]
+    const rest: FolderOption[] = [
+      { path: '', label: notesStrings.files.root, icon: 'root' },
+      ...allFolders(data.root)
+        .filter((node) => isHiddenIn('notes', node.path))
+        .map((node): FolderOption => ({ path: node.path, label: node.path, icon: 'folder' })),
     ]
     const folded = foldText(query.trim())
-    return options.filter(
-      (option) =>
-        !(target.kind === 'dir' && isWithin(option.path, target.path) && option.path !== '') &&
-        (folded === '' || foldText(option.label).includes(folded)),
-    )
+    const offered = (option: FolderOption) =>
+      !(target.kind === 'dir' && isWithin(option.path, target.path) && option.path !== '') &&
+      (folded === '' || foldText(option.label).includes(folded))
+    return { notes: notes.filter(offered), rest: rest.filter(offered) }
   }, [data, query, target])
 
   const name = target === null ? '' : displayName(target.path, target.kind)
   const here = target === null ? null : parentPath(target.path)
+
+  const option = (folder: FolderOption) => (
+    <Cmdk.Item
+      key={folder.path === '' ? '/' : folder.path}
+      value={folder.path === '' ? '/' : folder.path}
+      className="files-move-item"
+      onSelect={() => {
+        const moving = target
+        chosen.current = true
+        setTarget(null)
+        if (moving === null) return
+        void actions.move(moving.path, moving.kind, folder.path).then((outcome) => {
+          if (outcome.ok) actions.request({ type: 'reveal', path: outcome.to })
+        })
+      }}
+    >
+      <OptionIcon icon={folder.icon} />
+      <span className="files-move-label">{folder.label}</span>
+      {folder.path === here ? <span className="files-move-here">{text.here}</span> : null}
+    </Cmdk.Item>
+  )
 
   return (
     <Dialog
@@ -92,26 +158,12 @@ export function MoveDialogHost({ actions }: { actions: FileActions }) {
           />
           <Cmdk.List className="files-move-list">
             <Cmdk.Empty className="files-move-empty">{text.empty}</Cmdk.Empty>
-            {folders.map((folder) => (
-              <Cmdk.Item
-                key={folder.path === '' ? '/' : folder.path}
-                value={folder.path === '' ? '/' : folder.path}
-                className="files-move-item"
-                onSelect={() => {
-                  const moving = target
-                  chosen.current = true
-                  setTarget(null)
-                  if (moving === null) return
-                  void actions.move(moving.path, moving.kind, folder.path).then((outcome) => {
-                    if (outcome.ok) actions.request({ type: 'reveal', path: outcome.to })
-                  })
-                }}
-              >
-                {folder.path === '' ? <House aria-hidden="true" /> : <Folder aria-hidden="true" />}
-                <span className="files-move-label">{folder.label}</span>
-                {folder.path === here ? <span className="files-move-here">{text.here}</span> : null}
-              </Cmdk.Item>
-            ))}
+            {groups.notes.map(option)}
+            {groups.rest.length === 0 ? null : (
+              <Cmdk.Group heading={notesStrings.files.heading.all} className="files-move-group">
+                {groups.rest.map(option)}
+              </Cmdk.Group>
+            )}
           </Cmdk.List>
         </Cmdk>
       </DialogContent>

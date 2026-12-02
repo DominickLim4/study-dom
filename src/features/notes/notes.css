@@ -233,11 +233,11 @@
 /* A note */
 .note {
   width: 100%;
-  /* 32em of Instrument Sans at 16px holds 65 to 74 characters per full line (measured). */
-  max-width: calc(32em + 2 * 40px);
+  /* The measure is set in the note's own reading size: about 65 characters per full line. */
+  max-width: calc(var(--measure-prose) + 2 * 40px);
   margin: 0 auto;
   padding: 36px 40px 96px;
-  font-size: 16px;
+  font-size: var(--fs-prose);
 }
 
 .note-head {
@@ -299,12 +299,11 @@
 }
 
 .note-title-field .files-name-input {
-  height: 40px;
+  height: 48px;
   padding: 0 8px;
   margin-left: -9px;
   border-radius: 8px;
-  font-size: 28px;
-  font-weight: 600;
+  font: var(--type-reading-title);
   letter-spacing: -0.015em;
 }
 
@@ -347,9 +346,7 @@
 
 .note-title {
   min-width: 0;
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 600;
+  font: var(--type-reading-title);
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
   user-select: text;
@@ -456,7 +453,7 @@
   border-radius: 12px;
   background: var(--surface);
   font-size: 13px;
-  line-height: 20px;
+  line-height: 1.538;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -469,8 +466,7 @@
 .note-prose {
   min-height: 40vh;
   color: var(--text);
-  font-size: 16px;
-  line-height: 26px;
+  font: var(--type-prose);
   white-space: pre-wrap;
   overflow-wrap: break-word;
   outline: none;
@@ -481,39 +477,46 @@
   margin-top: 12px;
 }
 
+/*
+ * Reading headings: the two upper levels in the serif of the greeting, the rest in the text face,
+ * each a step below its parent and never below the text.
+ */
 .note-prose h1,
 .note-prose h2,
 .note-prose h3,
 .note-prose h4,
 .note-prose h5,
 .note-prose h6 {
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .note-prose h1 {
-  margin-top: 32px;
-  font-size: 24px;
-  line-height: 32px;
+  margin-top: 36px;
+  font: var(--type-reading-h1);
+  letter-spacing: -0.01em;
 }
 
 .note-prose h2 {
-  margin-top: 28px;
-  font-size: 20px;
-  line-height: 28px;
+  margin-top: 30px;
+  font: var(--type-reading-h2);
+  letter-spacing: -0.005em;
 }
 
 .note-prose h3 {
   margin-top: 24px;
-  font-size: 17px;
-  line-height: 26px;
+  font: var(--type-reading-h3);
 }
 
 .note-prose h4,
 .note-prose h5,
 .note-prose h6 {
   margin-top: 20px;
-  font-size: 16px;
+  font-size: var(--fs-prose);
+  font-weight: 600;
+}
+
+.note-prose p {
+  text-wrap: pretty;
 }
 
 .note-prose > :first-child {
@@ -583,8 +586,10 @@
 .note-prose blockquote {
   margin-right: 0;
   margin-left: 0;
-  padding-left: 16px;
-  border-left: 3px solid var(--border);
+  padding-left: 18px;
+  border-left: 3px solid var(--control);
+  color: var(--muted);
+  font-style: italic;
 }
 
 .note-prose hr {
@@ -597,6 +602,7 @@
 .note-prose a {
   color: var(--accent);
   text-decoration: underline;
+  text-decoration-thickness: from-font;
   text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
   text-underline-offset: 3px;
 }
@@ -621,7 +627,7 @@
   background: var(--surface);
   color: var(--muted);
   font-size: 13px;
-  line-height: 20px;
+  line-height: 1.538;
   white-space: pre-wrap;
 }
 
@@ -711,7 +717,7 @@
   border-radius: 6px;
   background: var(--surface);
   font-size: 13px;
-  line-height: 22px;
+  line-height: 1.692;
   white-space: nowrap;
 }
 
@@ -843,8 +849,8 @@
 .note-code-output-text {
   margin: 0;
   font-family: var(--font-code);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -860,7 +866,7 @@
 .note-code-output-error {
   color: var(--negative);
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--fs-small);
   white-space: pre-wrap;
 }
 
@@ -965,7 +971,7 @@
   padding: 4px 16px 14px;
   overflow-x: auto;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 1.538;
   white-space: pre;
   tab-size: 4;
 }
@@ -979,30 +985,42 @@
 
 .note-code .hljs-keyword,
 .note-code .hljs-selector-tag,
-.note-code .hljs-built_in,
-.note-code .hljs-type,
 .note-code .hljs-meta .hljs-keyword,
 .note-code .hljs-doctag {
-  color: var(--accent);
+  color: var(--code-keyword);
+}
+
+.note-code .hljs-built_in,
+.note-code .hljs-type,
+.note-code .hljs-class .hljs-title {
+  color: var(--code-type);
 }
 
 .note-code .hljs-string,
+.note-code .hljs-regexp,
+.note-code .hljs-template-variable,
+.note-code .hljs-addition,
+.note-code .hljs-attr,
+.note-code .hljs-attribute {
+  color: var(--code-string);
+}
+
 .note-code .hljs-number,
 .note-code .hljs-literal,
-.note-code .hljs-regexp,
-.note-code .hljs-symbol,
-.note-code .hljs-attr,
-.note-code .hljs-attribute,
-.note-code .hljs-template-variable,
-.note-code .hljs-addition {
-  color: var(--code-literal);
+.note-code .hljs-symbol {
+  color: var(--code-number);
+}
+
+.note-code .hljs-title.function_,
+.note-code .hljs-function .hljs-title {
+  color: var(--code-function);
 }
 
 .note-code .hljs-comment,
 .note-code .hljs-quote,
 .note-code .hljs-deletion,
 .note-code .hljs-meta {
-  color: var(--muted);
+  color: var(--code-comment);
 }
 
 .note-code .hljs-comment {
@@ -1023,8 +1041,8 @@
 .note-prose table {
   border-collapse: collapse;
   min-width: 50%;
-  font-size: 15px;
-  line-height: 22px;
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
 }
 
 .note-prose th,
@@ -1283,7 +1301,7 @@
   border-radius: 12px;
   background: var(--surface);
   font-size: 13px;
-  line-height: 20px;
+  line-height: 1.538;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1326,7 +1344,7 @@
 
 .notes-recent-head h1 {
   font-size: var(--fs-title);
-  line-height: 32px;
+  line-height: 1.333;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -1510,16 +1528,6 @@ a.notes-recent-row:hover {
   color: var(--muted);
 }
 
-/* Token colours for literal values in code; the accent does keywords. */
-:root,
-[data-theme='light'] {
-  --code-literal: #8a4b0f;
-}
-
-[data-theme='dark'] {
-  --code-literal: #e0a458;
-}
-
 @container pane (max-width: 666px) {
   .note,
   .notes-recent {
@@ -1543,8 +1551,8 @@ a.notes-recent-row:hover {
   }
 
   .note-title {
-    font-size: 22px;
-    line-height: 30px;
+    font-size: 1.625rem;
+    line-height: 1.2;
   }
 
   .note-title-row {
@@ -1592,8 +1600,8 @@ a.notes-recent-row:hover {
   }
 
   .note-title {
-    font-size: 22px;
-    line-height: 30px;
+    font-size: 1.625rem;
+    line-height: 1.2;
   }
 
   .note-title-row {

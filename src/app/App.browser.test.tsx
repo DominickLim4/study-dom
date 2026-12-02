@@ -7,7 +7,7 @@ import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
-import { createThemeController } from './theme/theme'
+import { DEFAULT_THEME_SETTING, createThemeController } from './theme/theme'
 
 let root: Root | undefined
 
@@ -39,7 +39,7 @@ async function mount(options: { prefersDark?: boolean } = {}) {
       },
       apply: applyThemeToDocument,
     },
-    'system',
+    DEFAULT_THEME_SETTING,
   )
   const sidebar = createSidebarState(platform.local, false)
   const container = document.createElement('div')

@@ -1,24 +1,39 @@
+/*
+ * Buttons. A labelled button is the default; the hierarchy reads without colour:
+ *   primary   filled with the accent (one per screen)
+ *   secondary outlined, on the raised fill
+ *   ghost     no fill or edge until hovered (quiet actions)
+ *   danger    outlined, its label in the negative colour
+ * States: hover steps the fill, pressed steps it again and shrinks the button a little, focus
+ * draws a ring two pixels out, busy shows a spinner in place of the icon, disabled drops the fill
+ * and the edge goes dashed.
+ */
 .ui-button {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  max-width: 100%;
   height: var(--control-height);
   padding: 0 16px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
-  font-size: var(--fs-body);
-  font-weight: 500;
-  line-height: 1;
+  font: var(--type-label);
   white-space: nowrap;
   user-select: none;
   transition:
     background-color var(--duration-press) var(--ease-out),
     border-color var(--duration-press) var(--ease-out),
     transform var(--duration-press) var(--ease-out);
+}
+
+.ui-button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ui-button[data-size='sm'] {
@@ -34,7 +49,7 @@
 }
 
 .ui-button:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .ui-button[data-variant='primary'] {
@@ -54,6 +69,7 @@
 }
 .ui-button[data-variant='secondary']:hover:not(:disabled) {
   background: var(--hover-sheet);
+  border-color: var(--muted);
 }
 .ui-button[data-variant='secondary']:active:not(:disabled) {
   background: var(--pressed);
@@ -73,17 +89,89 @@
 }
 .ui-button[data-variant='danger']:hover:not(:disabled) {
   background: var(--pill-negative-bg);
+  border-color: var(--negative);
 }
 .ui-button[data-variant='danger']:active:not(:disabled) {
   background: var(--pressed);
 }
 
-/* Disabled stays legible: the label keeps its ink, only the fill steps back. */
+.ui-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Disabled stays legible: the label keeps a readable grey, the fill steps back, the edge dashes. */
 .ui-button:disabled {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--control);
+  border-style: dashed;
   color: var(--muted);
 }
+
+/* Busy is not disabled-looking: the button keeps its variant, the spinner says it is working. */
 .ui-button[aria-busy='true'] {
+  border-style: solid;
+  cursor: progress;
+}
+.ui-button[data-variant='primary'][aria-busy='true'] {
+  background: var(--accent-pressed);
+  color: var(--on-accent);
+}
+.ui-button[data-variant='secondary'][aria-busy='true'],
+.ui-button[data-variant='danger'][aria-busy='true'] {
+  background: var(--raised);
+}
+.ui-button[aria-busy='true']:not([data-variant='primary']) {
   color: var(--text);
+}
+
+/*
+ * A collapsible button folds to its icon where its pane is narrow or on a phone. The label is
+ * only hidden from sight: it still names the button, and its tooltip shows it.
+ */
+@container pane (max-width: 480px) {
+  .ui-button[data-collapsible] {
+    width: var(--control-height);
+    padding: 0;
+  }
+  .ui-button[data-collapsible][data-size='sm'] {
+    width: var(--control-height-sm);
+  }
+  .ui-button[data-collapsible] .ui-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Touch targets of at least 44px on a phone. */
+@media (max-width: 640px) {
+  .ui-button,
+  .ui-button[data-size='sm'] {
+    min-height: var(--touch-target);
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-button[data-collapsible] {
+    width: var(--touch-target);
+    padding: 0;
+  }
+  .ui-button[data-collapsible] .ui-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-button:active:not(:disabled) {
+    transform: none;
+  }
 }

@@ -57,6 +57,8 @@ function NavItem({
   onNavigate: NavListProps['onNavigate']
 }) {
   const Icon = icons[name]
+  const label = destinationLabel(name)
+  const counted = count !== null && (name === 'tasks' || name === 'review') ? { name, count } : null
   return (
     <li>
       <a
@@ -66,12 +68,21 @@ function NavItem({
         onClick={onNavigate}
       >
         <Icon aria-hidden="true" />
-        <span className="app-nav-label">{destinationLabel(name)}</span>
-        {count === null || (name !== 'tasks' && name !== 'review') ? null : (
-          <span className="app-nav-count">
-            <span aria-hidden="true">{count.toLocaleString('pt-BR')}</span>
-            <span className="ui-visually-hidden">{countLabel(name, count)}</span>
-          </span>
+        {/* With a count the name is one phrase ("Revisão, 2 revisões para hoje"): composed from
+            the label and the number's own spans, a browser puts a space before the comma. */}
+        <span className="app-nav-label" aria-hidden={counted === null ? undefined : true}>
+          {label}
+        </span>
+        {counted === null ? null : (
+          <>
+            <span className="app-nav-count" aria-hidden="true">
+              {counted.count.toLocaleString('pt-BR')}
+            </span>
+            <span className="ui-visually-hidden">
+              {label}
+              {countLabel(counted.name, counted.count)}
+            </span>
+          </>
         )}
       </a>
     </li>

@@ -17,11 +17,13 @@
 //   full (a vault with notes, daily notes, drawings, problems, a course, a track and cards: the
 //   sidebar's notes view next to everything it leaves out; add &tree=all for every file)
 //   started (Início right after the vault was created, with the first steps)
+// &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
 import { layoutKey } from '@/app/panes/store'
+import { THEME_KEY } from '@/app/theme/theme'
 import { createMemoryPlatform, createMemoryRecoveryDevice } from '@/platform/memory/memory'
 import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
 import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@/vault'
@@ -321,6 +323,9 @@ if (state !== 'first-run') {
 const route = routes[state]
 if (route !== undefined)
   history.replaceState(null, '', `${location.pathname}${location.search}${route}`)
+
+const theme = new URL(location.href).searchParams.get('theme')
+if (theme !== null) await platform.local.set(THEME_KEY, theme)
 
 const container = document.getElementById('root')
 if (container === null) throw new Error('Missing #root')

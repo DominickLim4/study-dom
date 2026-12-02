@@ -1,6 +1,5 @@
 import {
   CalendarDays,
-  Check,
   ChevronRight,
   ChevronsDownUp,
   CircleAlert,
@@ -20,7 +19,6 @@ import {
   Shapes,
   Trash2,
 } from 'lucide-react'
-import { DropdownMenu } from 'radix-ui'
 import {
   memo,
   useCallback,
@@ -48,6 +46,9 @@ import {
   Menu,
   MenuContent,
   MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
 } from '@/ui'
@@ -82,6 +83,7 @@ const OPEN_ON_HOVER_MS = 700
 export const DEFAULT_NOTE_DIR = NOTES_DIR
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const DRAWING = /\.excalidraw$/i
+const TREE_VIEWS: readonly TreeView[] = ['notes', 'all']
 
 export interface FileTreeProps {
   vaultId: string
@@ -1000,40 +1002,17 @@ function TreeMenu({
   )
 }
 
-/**
- * The choice between the person's notes and every file, as radio items of the tree's options menu
- * (composed here: the menu primitive has no radio item yet).
- */
+/** The choice between the person's notes and every file, in the tree's options menu. */
 function ViewChoice({ view, onChange }: { view: TreeView; onChange: (view: TreeView) => void }) {
-  const choices = [
-    { value: 'notes', label: text.view.notes, hint: text.view.notesHint },
-    { value: 'all', label: text.view.all, hint: text.view.allHint },
-  ] as const
   return (
-    <DropdownMenu.RadioGroup
-      value={view}
-      onValueChange={(value) => {
-        if (value === 'notes' || value === 'all') onChange(value)
-      }}
-    >
-      <DropdownMenu.Label className="ui-menu-group-label">{text.view.label}</DropdownMenu.Label>
-      {choices.map((choice) => (
-        <DropdownMenu.RadioItem
-          key={choice.value}
-          value={choice.value}
-          className="ui-menu-item files-view-item"
-        >
-          <span className="files-view-check" aria-hidden="true">
-            <DropdownMenu.ItemIndicator>
-              <Check />
-            </DropdownMenu.ItemIndicator>
-          </span>
-          <span className="ui-menu-label files-view-label">
-            {choice.label}
-            <span className="files-view-hint">{choice.hint}</span>
-          </span>
-        </DropdownMenu.RadioItem>
-      ))}
-    </DropdownMenu.RadioGroup>
+    <MenuRadioGroup value={view} values={TREE_VIEWS} onValueChange={onChange}>
+      <MenuLabel>{text.view.label}</MenuLabel>
+      <MenuRadioItem value="notes" hint={text.view.notesHint}>
+        {text.view.notes}
+      </MenuRadioItem>
+      <MenuRadioItem value="all" hint={text.view.allHint}>
+        {text.view.all}
+      </MenuRadioItem>
+    </MenuRadioGroup>
   )
 }

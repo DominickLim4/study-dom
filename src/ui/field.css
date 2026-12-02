@@ -1,0 +1,71 @@
+/*
+ * Text fields, for any screen: `.ui-field` holds a label above its input, an optional hint and
+ * the error once there is one. The input keeps the sheet's fill on any panel; hover darkens its
+ * edge, focus draws the focus colour on the edge and a ring, an invalid value turns the edge to
+ * the negative colour and the error says why in words.
+ */
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ui-field-label {
+  font: var(--type-body);
+  font-weight: 500;
+}
+
+.ui-field-hint {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.ui-field-error {
+  color: var(--negative);
+  font: var(--type-small);
+}
+
+.ui-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  font: var(--type-body);
+  transition: border-color var(--duration-press) var(--ease-out);
+}
+
+.ui-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.ui-input:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.ui-input:focus-visible {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+  outline-offset: 0;
+}
+
+.ui-input[aria-invalid='true'] {
+  border-color: var(--negative);
+}
+
+.ui-input:disabled {
+  border-style: dashed;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .ui-input {
+    height: var(--touch-target);
+  }
+}

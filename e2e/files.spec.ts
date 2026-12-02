@@ -135,7 +135,7 @@ test.describe('the file tree', () => {
     await page.keyboard.press('Enter')
     await expect(picker).toBeHidden()
     await expect.poll(() => paths(page)).toContain('notes/temas/estruturas/Teoria grafos 1.md')
-    await expect(status(page)).toContainText('foi para “notes/temas/estruturas”')
+    await expect(status(page)).toContainText('foi para “temas/estruturas”')
 
     // Delete moves to the trash.
     await row(page, 'Teoria grafos 1').focus()

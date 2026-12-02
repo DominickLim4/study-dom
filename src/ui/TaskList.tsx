@@ -263,7 +263,6 @@ export function TaskRow({
             className="ui-task-more"
             label={menuLabel}
             icon={<Ellipsis />}
-            tooltip={false}
             tabIndex={-1}
           />
         </MenuTrigger>
