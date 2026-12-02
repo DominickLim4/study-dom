@@ -8,6 +8,8 @@ docs/
 .codex/
 .cursor/
 .taste-skill/
+.agents/
+skills-lock.json
 .git-private/
 graphify-out/
 
