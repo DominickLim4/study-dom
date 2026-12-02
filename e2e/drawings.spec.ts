@@ -1,5 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
+import {
+  expect,
+  holdVaultFileLock,
+  test,
+  vaultFiles,
+  writeVaultFile,
+  type AppFixture,
+} from './app/fixtures'
 
 // Drawings in the built app, on real browser storage: drawing and finding it after a reload,
 // opening without writing (D1), two tabs on one drawing (D2), an unreadable file (D3), closing
@@ -102,6 +109,8 @@ async function drawRectangle(page: Page, canvas: Locator, at: { x: number; y: nu
   if (at.x + 140 > box.width || at.y + 90 > box.height) {
     throw new Error(`a rectangle at ${String(at.x)},${String(at.y)} leaves the canvas`)
   }
+  // A tab in the background may not run its animation frames, where Excalidraw applies the drag.
+  await page.bringToFront()
   await canvas.focus()
   await page.keyboard.press('r')
   await page.mouse.move(box.x + at.x, box.y + at.y)
@@ -162,6 +171,8 @@ test.describe('drawings', () => {
     const box = await canvas.locator('canvas.interactive').boundingBox()
     if (box === null) throw new Error('no canvas')
     await page.mouse.click(box.x + 560, box.y + 400)
+    // Keys typed before the text box exists would reach the canvas as tool shortcuts.
+    await expect(canvas.locator('textarea.excalidraw-wysiwyg')).toBeFocused()
     await page.keyboard.type('Pilha')
     await page.keyboard.press('Escape')
 
@@ -214,9 +225,15 @@ test.describe('drawings', () => {
     const other = await app.newTab()
     const second = await openDrawing(other, DRAWING)
 
-    // Both draw before either saves (a save waits a second after the last change).
+    // Both draw before either saves. A save waits a second after the last change, which a slow
+    // machine can spend between the two drawings (the second tab would then just follow the
+    // first): the file is held as a write in progress would hold it until both have drawn.
+    const release = await holdVaultFileLock(page, DRAWING)
     await drawRectangle(page, first, { x: 480, y: 300 })
     await drawRectangle(other, second, { x: 680, y: 300 })
+    await expect(page.locator('.drawing-status')).not.toHaveText(/^Salvo/)
+    await expect(other.locator('.drawing-status')).not.toHaveText(/^Salvo/)
+    await release()
 
     const banner = 'Este desenho mudou em outro lugar'
     await expect

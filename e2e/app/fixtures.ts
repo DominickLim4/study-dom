@@ -114,6 +114,36 @@ export async function vaultFiles(page: Page): Promise<Record<string, string>> {
   }, STORAGE_FOLDER)
 }
 
+/**
+ * Holds the storage's exclusive lock on one file of the open vault, as a write in progress would:
+ * every read and write of that file, in any tab, waits until the returned function is called.
+ * The lock's name follows the storage adapter's (namespace:path:vault:key).
+ */
+export async function holdVaultFileLock(page: Page, path: string): Promise<() => Promise<void>> {
+  await page.evaluate(
+    async ([folder, filePath]) => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder)
+      const id = (await (await (await root.getFileHandle('current')).getFile()).text()).trim()
+      const key = filePath.normalize('NFC').toLowerCase().normalize('NFC')
+      const name = [folder, 'path', id, key].join(':')
+      await new Promise<void>((granted) => {
+        void navigator.locks.request(name, { mode: 'exclusive' }, () => {
+          granted()
+          return new Promise<void>((release) => {
+            ;(window as unknown as { releaseTestLock: () => void }).releaseTestLock = release
+          })
+        })
+      })
+    },
+    [STORAGE_FOLDER, path] as const,
+  )
+  return async () => {
+    await page.evaluate(() => {
+      ;(window as unknown as { releaseTestLock: () => void }).releaseTestLock()
+    })
+  }
+}
+
 /** Writes a file into the open vault behind the app's back, as another program would. */
 export async function writeVaultFile(page: Page, path: string, text: string): Promise<void> {
   await page.evaluate(

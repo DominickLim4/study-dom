@@ -65,11 +65,14 @@ export const settingsStrings = {
   sectionsLabel: 'Seções das configurações',
   sections: {
     aparencia: 'Aparência',
+    revisao: 'Revisão',
     dados: 'Dados',
     sobre: 'Sobre',
   },
   leads: {
     aparencia: 'Como o study-dom aparece neste dispositivo.',
+    revisao:
+      'Quantos cartões novos entram por dia e quanto lembrar. Vale para todos os dispositivos.',
     dados: 'Onde o vault fica, quanto ocupa e como guardar uma cópia.',
     sobre: 'Versão e compromissos do app.',
   },
@@ -83,6 +86,19 @@ export const settingsStrings = {
     dark: 'Escuro',
     systemNow: (dark: boolean) =>
       `Seguindo o sistema operacional, que agora está no tema ${dark ? 'escuro' : 'claro'}.`,
+  },
+
+  review: {
+    title: 'Ritmo da revisão',
+    text: 'Guardado no vault, junto com as notas.',
+    loading: 'Lendo os ajustes…',
+    newPerDay: 'Cartões novos por dia',
+    newPerDayHint: 'Contados em todos os dispositivos. 0 pausa os cartões novos.',
+    retention: 'Retenção desejada',
+    retentionHint: 'Mais alta, revisões mais frequentes. O padrão é 90%.',
+    outOfRange: (min: number, max: number) =>
+      `Use um número inteiro de ${String(min)} a ${String(max)}.`,
+    saveFailed: 'Não foi possível salvar no vault. O valor anterior continua valendo.',
   },
 
   data: {

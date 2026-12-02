@@ -7,6 +7,7 @@ import { wikiLinkParts } from '@/features/notes/markdown/nodes'
 import { splitWikiLink } from '@/features/notes/markdown/syntax'
 import { notesStrings } from '@/features/notes/strings'
 import type { EmbedPreview, NoteEditorContext } from './context'
+import type { MarkdownPasteState } from './markdown-paste'
 import { embedChip } from './dom'
 
 const text = notesStrings.editor
@@ -25,7 +26,7 @@ function attributesOf(match: RegExpMatchArray): Record<string, unknown> | null {
  * Typing or pasting `[[x]]` makes a link node, as the codec would read it, instead of text that
  * would be saved escaped. Enter on a selected link opens it.
  */
-export function wikiLinkRules(context: NoteEditorContext) {
+export function wikiLinkRules(context: NoteEditorContext, paste: MarkdownPasteState) {
   return Extension.create({
     name: 'wikiLinkRules',
     // Before the paragraph and list keymaps, which would replace a selected link on Enter.
@@ -50,7 +51,14 @@ export function wikiLinkRules(context: NoteEditorContext) {
     addPasteRules() {
       const type = this.editor.schema.nodes['wikiLink']
       if (type === undefined) return []
-      return [nodePasteRule({ find: PASTED, type, getAttributes: (match) => attributesOf(match) })]
+      // Not for text the codec read (its links are nodes already) nor for text pasted as plain.
+      return [
+        nodePasteRule({
+          find: PASTED,
+          type,
+          getAttributes: (match) => (paste.rulesOff ? null : attributesOf(match)),
+        }),
+      ]
     },
 
     addKeyboardShortcuts() {

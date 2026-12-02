@@ -1,0 +1,37 @@
+/* A link between notes inside short formatted text: reads as a link, behaves as a button. */
+.ui-inline-note {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  user-select: text;
+}
+
+button.ui-inline-note {
+  cursor: pointer;
+}
+
+button.ui-inline-note:hover {
+  color: var(--accent-hover);
+}
+
+button.ui-inline-note:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+span.ui-inline-note {
+  color: inherit;
+}
+
+.ui-inline-address {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

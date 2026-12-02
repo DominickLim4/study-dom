@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { useCallback, useEffect, useRef, type KeyboardEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { Button, Kbd, Notice, Spinner } from '@/ui'
+import { Button, InlineMarkdown, Kbd, Notice, Spinner } from '@/ui'
 import {
   REVIEW_RATINGS,
   type RecordResult,
@@ -40,6 +40,8 @@ export interface ReviewScreenProps {
   recordReview: (input: ReviewInput, at: Date) => Promise<RecordResult>
   /** Opens a note in the pane beside this one. */
   openSource: (path: VaultPath) => void
+  /** Opens the note a link between notes in a card points to, from note `from`, beside this one. */
+  openLink: (target: string, from: VaultPath) => void
   /** Opens a problem's workspace in the pane beside this one. */
   openProblem: (dir: VaultPath) => void
   announce: (message: string, tone?: 'positive' | 'negative') => void
@@ -270,6 +272,7 @@ function Session({
   recordReview,
   openSource,
   openProblem,
+  openLink,
   announce,
 }: ReviewScreenProps & {
   state: SessionState
@@ -306,6 +309,14 @@ function Session({
     )
   }
   const source = item?.card?.sources[0] ?? null
+  const linkProps =
+    source === null
+      ? {}
+      : {
+          onOpenLink: (target: string) => {
+            openLink(target, source.path)
+          },
+        }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -422,11 +433,15 @@ function Session({
               </>
             )}
           </p>
-          <p className="rev-front">{item.card?.front}</p>
+          <p className="rev-front">
+            <InlineMarkdown text={item.card?.front ?? ''} {...linkProps} />
+          </p>
           {state.phase === 'back' ? (
             <div className="rev-back">
               <p className="rev-kind">{text.session.answer}</p>
-              <p>{item.card?.back}</p>
+              <p>
+                <InlineMarkdown text={item.card?.back ?? ''} {...linkProps} />
+              </p>
             </div>
           ) : null}
           {(item.card?.sources.length ?? 0) > 1 ? (
@@ -457,7 +472,6 @@ function Session({
                       className="rev-rating"
                       data-rating={rating}
                       aria-keyshortcuts={String(rating)}
-                      aria-label={text.session.ratingLabel(name, interval)}
                       onClick={() => {
                         rateWith(rating)
                       }}
@@ -465,7 +479,9 @@ function Session({
                       <span className="rev-rating-name">
                         <Kbd>{String(rating)}</Kbd> {name}
                       </span>
-                      <span className="rev-rating-interval">{interval}</span>
+                      <span className="rev-rating-interval">
+                        {text.session.ratingInterval(interval)}
+                      </span>
                     </button>
                   )
                 })}

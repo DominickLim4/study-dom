@@ -260,11 +260,18 @@ export function NoteTabs({
                       return buffer === null ? null : <TabState buffer={buffer} />
                     })()}
                   </a>
+                  {/* For the pointer only: a tab list holds only tabs, and the keyboard and
+                      assistive technology close a tab with Delete (announced on the tab) or its
+                      menu. It never takes the focus. */}
                   <button
                     type="button"
                     className="note-tab-close"
-                    aria-label={text.close(title)}
+                    aria-hidden="true"
+                    title={text.close(title)}
                     tabIndex={-1}
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                    }}
                     onClick={() => {
                       onClose(path)
                     }}

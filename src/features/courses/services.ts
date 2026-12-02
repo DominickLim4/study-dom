@@ -14,6 +14,8 @@ export interface CoursesServices {
   courseHref: (dir: VaultPath) => string
   /** Shows a course in the pane of the caller (or beside it). */
   openCourse: (dir: VaultPath, beside?: boolean) => void
+  /** Opens the note a link between notes in an activity's text points to, from note `from`. */
+  openLink: (target: string, from: VaultPath, beside: boolean) => void
   /** Mod+Enter as the app shows it ('⌘↵'), for the exercise's run hint. */
   runShortcut: { label: string; aria: string }
 }

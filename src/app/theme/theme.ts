@@ -43,7 +43,10 @@ export interface ThemeEnvironment {
 export interface ThemeController {
   getSnapshot: () => ThemeSnapshot
   subscribe: (listener: () => void) => () => void
-  /** Applies at once and saves on the device; a failed save keeps the choice for this session. */
+  /**
+   * Saves on the device, then applies: what the screen shows is what a reload brings back. A
+   * failed save still applies, for this session. Overlapping calls end at the last one.
+   */
   setPreference: (preference: ThemePreference) => Promise<void>
   toggle: () => Promise<void>
   dispose: () => void
@@ -83,9 +86,13 @@ export function createThemeController(
   }
   environment.systemQuery?.addEventListener('change', onSystemChange)
 
+  /** The preference asked for last; it differs from the snapshot while its save is in flight. */
+  let wanted = initial
+
   async function setPreference(preference: ThemePreference): Promise<void> {
-    set(preference)
+    wanted = preference
     await environment.local.set(THEME_KEY, preference).catch(() => undefined)
+    if (wanted === preference) set(preference)
   }
 
   return {
@@ -97,7 +104,7 @@ export function createThemeController(
       }
     },
     setPreference,
-    toggle: () => setPreference(toggledPreference(snapshot.resolved)),
+    toggle: () => setPreference(toggledPreference(resolveTheme(wanted, systemDark()))),
     dispose() {
       environment.systemQuery?.removeEventListener('change', onSystemChange)
       listeners.clear()

@@ -7,6 +7,7 @@ import {
   type VaultPath,
 } from '@/platform/types'
 import { summarizeStudy } from '@/vault/activity-summary'
+import { readReviewSettings } from '@/vault/settings'
 import { courseDirOf, isCoursePath, resolveOutline } from '@/vault/course-format'
 import { DRAWING_EXTENSION } from '@/vault/drawings'
 import { isTrackPath } from '@/vault/tracks'
@@ -222,15 +223,22 @@ function progressOf(logs: ReadonlyMap<VaultPath, LogFile>): {
   }
 }
 
-let schedulerLoad: Promise<ReviewScheduler> | null = null
+const schedulerLoads = new Map<number, Promise<ReviewScheduler>>()
 
-/** The review scheduler, made once per worker; a failed load is tried again next time. */
-function reviewScheduler(): Promise<ReviewScheduler> {
-  schedulerLoad ??= createReviewScheduler().catch((error: unknown) => {
-    schedulerLoad = null
-    throw error
-  })
-  return schedulerLoad
+/**
+ * The review scheduler for a desired retention, made once per worker; a failed load is tried
+ * again next time.
+ */
+function reviewScheduler(desiredRetention: number): Promise<ReviewScheduler> {
+  let load = schedulerLoads.get(desiredRetention)
+  if (load === undefined) {
+    load = createReviewScheduler({ desiredRetention }).catch((error: unknown) => {
+      schedulerLoads.delete(desiredRetention)
+      throw error
+    })
+    schedulerLoads.set(desiredRetention, load)
+  }
+  return load
 }
 
 /** The cards (by id, every note that has them), broken card blocks and problems of a picture. */
@@ -358,7 +366,12 @@ class Index implements VaultIndexHandle, TaskIndex {
   private lastProgressAt = 0
 
   private readonly dirty = new Set<VaultPath>()
-  private reviews: { events: LogEvent[]; signature: string; ledger: ReviewLedger } | null = null
+  private reviews: {
+    events: LogEvent[]
+    signature: string
+    retention: number
+    ledger: ReviewLedger
+  } | null = null
   private firstEventAt = 0
   private lastEventAt = 0
   private rebuildRequested = false
@@ -709,7 +722,9 @@ class Index implements VaultIndexHandle, TaskIndex {
   async reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue> {
     const time = new Date(now)
     if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
-    const scheduler = await reviewScheduler()
+    // The vault's review settings (shared by every device), read for each queue: a small file.
+    const settings = await readReviewSettings(this.fs)
+    const scheduler = await reviewScheduler(settings.desiredRetention)
     const picture = await this.ready()
     const sources = reviewSources(picture)
     const catalog = {
@@ -719,21 +734,23 @@ class Index implements VaultIndexHandle, TaskIndex {
     const signature = `${[...catalog.cards].sort().join('\n')}\0${[...catalog.problems].sort().join('\n')}`
     // The fold over the log is redone only when the log or the set of items changed.
     let memo = this.reviews
-    if (memo?.events !== picture.events || memo.signature !== signature) {
+    if (
+      memo?.events !== picture.events ||
+      memo.signature !== signature ||
+      memo.retention !== settings.desiredRetention
+    ) {
       memo = {
         events: picture.events,
         signature,
+        retention: settings.desiredRetention,
         ledger: reduceReviews(picture.events, catalog, scheduler),
       }
       this.reviews = memo
     }
-    return buildReviewQueue(
-      memo.ledger,
-      sources,
-      time,
-      scheduler,
-      timeZone === undefined ? {} : { timeZone },
-    )
+    return buildReviewQueue(memo.ledger, sources, time, scheduler, {
+      newPerDay: settings.newPerDay,
+      ...(timeZone === undefined ? {} : { timeZone }),
+    })
   }
 
   async search(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<SearchHit[]> {

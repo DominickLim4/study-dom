@@ -13,6 +13,7 @@ import { FENCED_RENDER_ATTRIBUTE } from './fenced'
 import type { NoteEditorContext } from './context'
 import { CodeHighlight } from './highlight'
 import { NoteImageView } from './image-view'
+import { markdownPaste, type MarkdownPasteState } from './markdown-paste'
 import { FaithfulTextParsing } from './text-parsing'
 import { linkSuggest, slashMenu } from './suggestions'
 import { WikiLinkView, wikiLinkRules } from './wikilinks'
@@ -101,6 +102,7 @@ export function noteEditorExtensions(context: NoteEditorContext): AnyExtension[]
       }),
     ],
   ])
+  const paste: MarkdownPasteState = { rulesOff: false }
   return [
     ...noteSchemaExtensions().map((extension) => views.get(extension) ?? extension),
     FaithfulTextParsing,
@@ -113,7 +115,8 @@ export function noteEditorExtensions(context: NoteEditorContext): AnyExtension[]
     }),
     Dropcursor.configure({ width: 2, class: 'note-dropcursor' }),
     Gapcursor,
-    wikiLinkRules(context),
+    markdownPaste(paste),
+    wikiLinkRules(context, paste),
     TableCellRules,
     TaskToggle,
     BulletTaskRule,

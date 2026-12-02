@@ -85,7 +85,12 @@ describe('links between notes', () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), 'Colado:\n')
     caretAfter(editor, 'Colado:')
 
-    editor.view.pasteText(' ver [[Grafos]] e ![[camadas.png]]')
+    // A paste as the browser delivers it (ProseMirror's pasteText is "paste as plain text").
+    const data = new DataTransfer()
+    data.setData('text/plain', ' ver [[Grafos]] e ![[camadas.png]]')
+    editor.view.dom.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    )
     await settle(buffer)
 
     expect(await savedText(fs)).toBe('Colado: ver [[Grafos]] e ![[camadas.png]]\n')

@@ -129,6 +129,34 @@ test.describe('Tarefas', () => {
     await expect(page.getByRole('checkbox', { name: 'revisar BFS' })).toBeFocused()
   })
 
+  test('opening a task puts the caret on its line, scrolled into view', async ({ app }) => {
+    const page = app.page
+    await app.open()
+    await createVault(page)
+    const filler = Array.from({ length: 80 }, (_, index) => `Parágrafo ${String(index)}.\n`)
+    await seed(page, {
+      'notes/Longa.md': [
+        '- [ ] primeira tarefa sem data\n',
+        '\n',
+        ...filler.flatMap((line) => [line, '\n']),
+        `- [ ] tarefa lá embaixo @due(${today})\n`,
+      ].join(''),
+    })
+
+    await openView(page, 'hoje')
+    await task(page, 'tarefa lá embaixo').focus()
+    await page.keyboard.press('Enter')
+
+    const item = editor(page).locator('li', { hasText: 'tarefa lá embaixo' })
+    await expect(item).toBeInViewport()
+    await expect(editor(page)).toBeFocused()
+    // Typing lands at the end of that task.
+    await page.keyboard.type(' agora')
+    await expect
+      .poll(() => fileText(page, 'notes/Longa.md'))
+      .toContain(`- [ ] tarefa lá embaixo @due(${today}) agora\n`)
+  })
+
   test('quick capture adds a line to the daily note', async ({ app }) => {
     const page = app.page
     await app.open()

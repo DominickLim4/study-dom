@@ -163,6 +163,7 @@ export const strings = {
     lessonDone: (title: string) => `Aula “${title}” concluída.`,
     lessonDoneQueued: 'Aula concluída. O registro ficou no dispositivo e vai para o vault depois.',
     recordFailed: 'Não foi possível registrar. Tente de novo.',
+    linkMissing: (target: string) => `Nenhuma nota chamada “${target}”.`,
     imported: 'Pacote importado.',
   },
 

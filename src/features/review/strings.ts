@@ -84,7 +84,8 @@ export const reviewStrings = {
       ReviewRating,
       string
     >,
-    ratingLabel: (name: string, interval: string) => `${name}, volta em ${interval}`,
+    /** Under each rating, when the item comes back; the button's name is what it shows. */
+    ratingInterval: (interval: string) => `volta em ${interval}`,
     openSource: 'Abrir a fonte',
     openSourceKey: 'F',
     problem: 'Problema para refazer',

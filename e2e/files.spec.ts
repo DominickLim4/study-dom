@@ -307,7 +307,7 @@ test.describe('backlinks', () => {
     const mention = panel.getByRole('link', { name: /Origem/ })
     await expect(mention).toBeVisible()
     await expect(mention.locator('mark')).toHaveText('Alvo')
-    await expect(page.getByRole('button', { name: 'Ocultar backlinks (1)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ocultar backlinks 1' })).toBeVisible()
 
     await mention.click()
     await expect(page.getByRole('heading', { level: 1, name: 'Origem' })).toBeVisible()

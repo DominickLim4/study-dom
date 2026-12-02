@@ -4,6 +4,7 @@ import { AboutSection } from './AboutSection'
 import { AppearanceSection, type AppearanceControls } from './AppearanceSection'
 import { DataSection } from './DataSection'
 import { NO_OFFLINE, type OfflineControls } from './OfflineRows'
+import { ReviewSection } from './ReviewSection'
 import { settingsStrings } from './strings'
 import './settings.css'
 
@@ -46,6 +47,7 @@ export function SettingsScreen({
         <p className="settings-lead">{settingsStrings.leads[section]}</p>
       </header>
       {section === 'aparencia' ? <AppearanceSection controls={appearance} /> : null}
+      {section === 'revisao' ? <ReviewSection /> : null}
       {section === 'dados' ? <DataSection offline={offline} /> : null}
       {section === 'sobre' ? <AboutSection offline={offline} /> : null}
     </div>

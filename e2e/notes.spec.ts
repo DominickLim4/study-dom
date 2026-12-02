@@ -142,7 +142,8 @@ test.describe('writing a note', () => {
       pane.scrollTop = 200
     })
     await app.page.waitForTimeout(1200)
-    await app.page.getByRole('button', { name: 'Fechar Escrita à mão' }).click()
+    // The close button is for the pointer (hidden from assistive technology): found by its title.
+    await app.page.getByTitle('Fechar Escrita à mão').click()
     await expect(app.page.getByRole('tab')).toHaveCount(0)
     await app.page.getByRole('link', { name: 'Início' }).click()
     await app.page.waitForTimeout(800)

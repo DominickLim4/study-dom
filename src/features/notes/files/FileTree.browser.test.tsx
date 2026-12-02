@@ -2,7 +2,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createMemoryPlatform } from '@/platform/memory/memory'
-import type { VaultPath } from '@/platform/types'
+import type { LocalStore, VaultPath } from '@/platform/types'
 import { SessionProvider, createSession, type Session } from '@/session'
 import { TooltipProvider } from '@/ui'
 import {
@@ -32,7 +32,11 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mount(files: Record<VaultPath, string>, expanded: 'all' | 'none' = 'none') {
+async function mount(
+  files: Record<VaultPath, string>,
+  expanded: 'all' | 'none' = 'none',
+  wrapLocal: (local: LocalStore) => LocalStore = (local) => local,
+) {
   const platform = createMemoryPlatform()
   const fs = await platform.restoreVault()
   if (fs === null) throw new Error('memory platform always has a vault')
@@ -77,7 +81,7 @@ async function mount(files: Record<VaultPath, string>, expanded: 'all' | 'none' 
       <TooltipProvider>
         <FileTree
           vaultId={vault.info.vaultId}
-          local={platform.local}
+          local={wrapLocal(platform.local)}
           actions={actions}
           current={null}
           onOpen={(path) => opened.push(path)}
@@ -87,7 +91,14 @@ async function mount(files: Record<VaultPath, string>, expanded: 'all' | 'none' 
       </TooltipProvider>
     </SessionProvider>,
   )
-  return { opened, reports, started, fs: vault.fs }
+  return {
+    opened,
+    reports,
+    started,
+    fs: vault.fs,
+    local: platform.local,
+    vaultId: vault.info.vaultId,
+  }
 }
 
 function rows(): HTMLElement[] {
@@ -124,6 +135,36 @@ describe('the file tree in a browser', () => {
     await userEvent.keyboard('i')
     await expect.element(page.getByRole('treeitem', { name: 'Índice' })).toHaveFocus()
     expect(rows().filter((row) => row.tabIndex === 0)).toHaveLength(1)
+  })
+
+  it('shows an opened folder only once it is saved, so a reload brings it back', async () => {
+    const saves: (() => void)[] = []
+    const { local, vaultId } = await mount(
+      { 'notes/a/Grafos.md': 'Grafos.\n' },
+      'none',
+      (base) => ({
+        get: (key) => base.get(key),
+        set: (key, value) =>
+          new Promise<void>((resolve) => {
+            saves.push(() => {
+              void base.set(key, value).then(resolve)
+            })
+          }),
+        delete: (key) => base.delete(key),
+      }),
+    )
+    const notes = page.getByRole('treeitem', { name: 'notes', exact: true })
+    await expect.element(notes).toBeVisible()
+
+    ;(notes.element() as HTMLElement).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(notes.element().getAttribute('aria-expanded')).toBe('false')
+    expect(saves).toHaveLength(1)
+
+    saves.shift()?.()
+    await expect.element(notes).toHaveAttribute('aria-expanded', 'true')
+    expect(await local.get(`file-tree-expanded:${vaultId}`)).toEqual(['notes'])
   })
 
   it('shows the file name a rename will write, and refuses a name with nothing usable', async () => {

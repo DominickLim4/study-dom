@@ -222,3 +222,31 @@ describe('index: review queue', () => {
     expect(guarded.attempts).toEqual([])
   })
 })
+
+describe('index: review settings of the vault', () => {
+  it('takes new cards a day and the desired retention from .studydom/settings.json', async () => {
+    const fs = await sample()
+    const index = await start(fs)
+    const before = await index.reviewQueue(NOW, 'UTC')
+    expect(before.fresh).toHaveLength(4)
+
+    await fs.write(
+      '.studydom/settings.json',
+      JSON.stringify({ review: { newPerDay: 1, desiredRetention: 0.97 } }),
+    )
+    const after = await index.reviewQueue(NOW, 'UTC')
+
+    expect(after.fresh.map((item) => item.id)).toEqual(['c-5'])
+    // A higher retention asks for the card again sooner.
+    const good = (queue: typeof before) =>
+      queue.fresh[0]?.preview.find((preview) => preview.rating === 4)?.interval ?? 0
+    expect(good(after)).toBeLessThan(good(before))
+  })
+
+  it('uses the defaults for a file that is invalid', async () => {
+    const fs = await sample()
+    await fs.write('.studydom/settings.json', '{ "review": { "newPerDay": 9999 } ')
+    const index = await start(fs)
+    expect((await index.reviewQueue(NOW, 'UTC')).fresh).toHaveLength(4)
+  })
+})

@@ -1,0 +1,191 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
+
+// The rules a tool can decide (names, roles, contrast, labels, landmarks), checked by axe on the
+// screens added since the first release, in both themes. Keyboard walks and what only a person
+// can judge are not here.
+
+const greeting = /^Bo(m dia|a tarde|a noite)\./
+
+const files: Record<string, string> = {
+  'notes/Grafos.md':
+    '---\nid: n-grafos\n---\nVértices e arestas.\n\n```card\nid: c-1\nfront: O que é um **grafo**?\nback: Vértices ligados por arestas.\n```\n',
+  'problems/Ilhas/problem.md':
+    '---\ntype: problem\nid: p-ilhas\ncreated: 2026-10-01T10:00:00.000Z\ntitle: Ilhas\n---\n## Enunciado\n\nContar ilhas.\n',
+  'problems/Ilhas/tests.json': JSON.stringify({
+    v: 1,
+    entry: 'ilhas',
+    cases: [{ id: 'c1', args: [[1]], expected: 1 }],
+  }),
+  'courses/grafos/course.md':
+    '---\ntype: course\nid: c-grafos\ntitle: "Grafos"\nlevel: "iniciante"\nlanguage: pt\norigin: { by: generated, at: "2026-12-01" }\n---\nUm curso curto.\n\n## Fundamentos\n\n- [[01-introducao|Introdução]]\n',
+  'courses/grafos/01-introducao.md': [
+    '---',
+    'type: lesson',
+    'id: l-intro',
+    'course: c-grafos',
+    'title: "Introdução"',
+    '---',
+    'Um grafo tem vértices e arestas.',
+    '',
+    '```quiz',
+    'id: q-1',
+    'question: Do que um grafo é feito? Veja [[Grafos]].',
+    'options: ["Só de vértices", "Vértices e *arestas*"]',
+    'answer: 1',
+    '```',
+    '',
+    '```exercise',
+    'id: e-1',
+    'prompt: Devolva o número de arestas.',
+    'lang: js',
+    'entry: arestas',
+    'starter: "function arestas(adj) {\\n  return 0\\n}\\n"',
+    'cases: [{ args: [[[1], [0]]], expected: 1 }]',
+    '```',
+    '',
+    '```card',
+    'id: c-2',
+    'front: O que é uma aresta?',
+    'back: Uma ligação entre dois vértices.',
+    '```',
+    '',
+  ].join('\n'),
+  'tracks/Grafos do zero.md':
+    '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
+}
+
+async function setUp(app: AppFixture): Promise<Page> {
+  const { page } = app
+  await app.open()
+  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+  for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  return page
+}
+
+async function go(page: Page, hash: string): Promise<void> {
+  await page.evaluate((target) => {
+    location.hash = target
+  }, hash)
+}
+
+/** The axe violations of the page as it is, as short lines: rule, then each offending element. */
+async function violations(page: Page): Promise<string[]> {
+  // Colours are measured once screens and dialogs have finished fading in.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== 'running'),
+  )
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    // Excalidraw and CodeMirror draw their own widgets; what they do is theirs to fix.
+    .exclude('.excalidraw')
+    .analyze()
+  return results.violations.flatMap((violation) =>
+    violation.nodes.map((node) =>
+      `${violation.id}: ${node.target.join(' ')} ${node.any[0]?.message ?? ''}`.trim(),
+    ),
+  )
+}
+
+const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
+  {
+    name: 'Início com a linha de retenção',
+    open: async (page) => {
+      await go(page, '#/')
+      await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    },
+  },
+  {
+    name: 'Problemas',
+    open: async (page) => {
+      await go(page, '#/problems')
+      await expect(page.getByRole('heading', { level: 1, name: 'Problemas' })).toBeVisible()
+      await expect(page.getByText('Ilhas').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'área de trabalho de um problema',
+    open: async (page) => {
+      await go(page, '#/problems/Ilhas')
+      await expect(page.locator('.prob-ws').first()).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Ilhas' }).first()).toBeVisible()
+    },
+  },
+  {
+    name: 'Cursos',
+    open: async (page) => {
+      await go(page, '#/courses')
+      await expect(page.getByRole('heading', { level: 1, name: 'Cursos' })).toBeVisible()
+      await expect(page.getByText('Grafos').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'uma aula com atividades',
+    open: async (page) => {
+      await go(page, '#/notes/courses/grafos/01-introducao.md')
+      await expect(page.getByText('Do que um grafo é feito?')).toBeVisible({ timeout: 15_000 })
+      await expect(page.locator('[data-kind="exercise"]')).toBeVisible()
+    },
+  },
+  {
+    name: 'Revisão e a sessão',
+    open: async (page) => {
+      await go(page, '#/review')
+      await expect(page.getByRole('heading', { level: 1, name: 'Revisão' })).toBeVisible()
+      await page.getByRole('button', { name: 'Começar revisão' }).click()
+      await expect(page.getByRole('region', { name: 'Sessão de revisão' })).toBeVisible()
+      await page.keyboard.press(' ')
+      await expect(page.getByRole('button', { name: /Bom volta em/ })).toBeVisible()
+    },
+  },
+  {
+    name: 'o timer de foco',
+    open: async (page) => {
+      await go(page, '#/')
+      await page.getByRole('button', { name: 'Foco: iniciar uma sessão' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    },
+  },
+  {
+    name: 'Trilhas e uma trilha',
+    open: async (page) => {
+      await go(page, '#/tracks')
+      await expect(page.getByRole('heading', { level: 1, name: 'Trilhas' })).toBeVisible()
+      await page.locator('.trk-row').filter({ hasText: 'Grafos do zero' }).getByRole('link').click()
+      await expect(page.locator('.trk-item')).toHaveCount(2)
+    },
+  },
+  {
+    // A problem's statement opens in the pane beside its workspace.
+    name: 'painéis lado a lado',
+    open: async (page) => {
+      await go(page, '#/problems/Ilhas')
+      await expect(page.getByRole('region', { name: /^Painel \d de 2:/ })).toHaveCount(2)
+      await expect(page.getByRole('textbox', { name: 'Texto da nota Ilhas' })).toBeVisible()
+    },
+  },
+]
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`accessibility checks, ${scheme} theme`, () => {
+    test('the screens added since the first release have no violations a tool can find', async ({
+      app,
+    }) => {
+      test.setTimeout(120_000)
+      await app.page.emulateMedia({ colorScheme: scheme })
+      const page = await setUp(app)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
+      const found: string[] = []
+      for (const screen of screens) {
+        await screen.open(page)
+        found.push(...(await violations(page)).map((line) => `${screen.name} — ${line}`))
+        await page.keyboard.press('Escape')
+      }
+      expect(found).toEqual([])
+    })
+  })
+}

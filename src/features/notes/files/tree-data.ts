@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useVaultIndex } from '@/session'
 import type { IndexStatus, NoteIssue, TreeEntry, VaultIndex } from '@/vault'
@@ -168,7 +168,17 @@ export function useTreeData(): TreeData {
 
 const expandedKey = (vaultId: string) => `file-tree-expanded:${vaultId}`
 
-/** The folders open in the tree, remembered on this device for each vault. */
+interface ExpandedState {
+  vaultId: string
+  expanded: ReadonlySet<VaultPath>
+  loaded: boolean
+}
+
+/**
+ * The folders open in the tree, remembered on this device for each vault. A change is saved
+ * first and shown after, so what the screen shows is what a reload brings back; a failed save
+ * still shows, for this session. Overlapping changes end at the last one.
+ */
 export function useExpandedFolders(
   local: LocalStore,
   vaultId: string,
@@ -177,26 +187,24 @@ export function useExpandedFolders(
   loaded: boolean
   set: (update: (current: ReadonlySet<VaultPath>) => ReadonlySet<VaultPath>) => void
 } {
-  const [state, setState] = useState<{
-    vaultId: string
-    expanded: ReadonlySet<VaultPath>
-    loaded: boolean
-  } | null>(null)
+  const [state, setState] = useState<ExpandedState | null>(null)
+  /** The state asked for last; it is ahead of `state` while its save is in flight. */
+  const wanted = useRef<ExpandedState | null>(null)
 
   useEffect(() => {
     let alive = true
     const finish = (paths: string[]) => {
       if (!alive) return
-      setState((previous) => {
-        // Folders opened while the device answered (the open note revealed) are kept, and only
-        // now saved, so they never replace what was remembered.
-        if (previous?.vaultId === vaultId && previous.expanded.size > 0) {
-          const merged = new Set([...paths, ...previous.expanded])
-          local.set(expandedKey(vaultId), [...merged].sort()).catch(() => undefined)
-          return { vaultId, expanded: merged, loaded: true }
-        }
-        return { vaultId, expanded: new Set(paths), loaded: true }
-      })
+      const previous = wanted.current?.vaultId === vaultId ? wanted.current : null
+      // Folders opened while the device answered (the open note revealed) are kept, and only
+      // now saved, so they never replace what was remembered.
+      const opened = previous?.expanded ?? EMPTY
+      const merged = new Set([...paths, ...opened])
+      if (opened.size > 0)
+        local.set(expandedKey(vaultId), [...merged].sort()).catch(() => undefined)
+      const next = { vaultId, expanded: merged, loaded: true }
+      wanted.current = next
+      setState(next)
     }
     local.get<unknown>(expandedKey(vaultId)).then(
       (stored) => {
@@ -218,15 +226,25 @@ export function useExpandedFolders(
   const mine = state?.vaultId === vaultId ? state : null
   const set = useCallback(
     (update: (current: ReadonlySet<VaultPath>) => ReadonlySet<VaultPath>) => {
-      setState((previous) => {
-        const own = previous?.vaultId === vaultId ? previous : null
-        const base = own?.expanded ?? EMPTY
-        const next = update(base)
-        if (next === base) return previous
-        const loaded = own?.loaded ?? false
-        if (loaded) local.set(expandedKey(vaultId), [...next].sort()).catch(() => undefined)
-        return { vaultId, expanded: next, loaded }
-      })
+      const own = wanted.current?.vaultId === vaultId ? wanted.current : null
+      const base = own?.expanded ?? EMPTY
+      const next = update(base)
+      if (next === base) return
+      const loaded = own?.loaded ?? false
+      const entry = { vaultId, expanded: next, loaded }
+      wanted.current = entry
+      // Before the remembered folders are read there is nothing to save over; they are merged in
+      // and saved when they arrive.
+      if (!loaded) {
+        setState(entry)
+        return
+      }
+      void local
+        .set(expandedKey(vaultId), [...next].sort())
+        .catch(() => undefined)
+        .then(() => {
+          if (wanted.current === entry) setState(entry)
+        })
     },
     [local, vaultId],
   )

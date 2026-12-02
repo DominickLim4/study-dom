@@ -4,7 +4,9 @@ import { blockPairs, inlineMatrix, randomDocuments } from './testing/generators'
 import { normalizeHtml, renderHtml } from './testing/roundtrip'
 import { parseMarkdown, serializeMarkdown } from './codec'
 
-describe('generated round trips', () => {
+// Thousands of generated documents through the codec: up to 1.5 s here, several times that on
+// the CI runners with coverage, so the default 5 s timeout is too close.
+describe('generated round trips', { timeout: 30_000 }, () => {
   it('keeps every inline construct in every block context', () => {
     expect(describeFailures(inlineMatrix())).toEqual([])
   })

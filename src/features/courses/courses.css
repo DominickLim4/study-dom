@@ -579,9 +579,10 @@ a.crs-lesson-title:focus-visible {
 
 .crs-quiz-option input {
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 4px;
+  /* 24px: the smallest pointer target (WCAG 2.5.8); the whole row also takes the click. */
+  width: 24px;
+  height: 24px;
+  margin: 0;
   accent-color: var(--accent);
 }
 

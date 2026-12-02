@@ -253,3 +253,40 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Revisão: a labelled number field with its hint, or what is wrong with the value. */
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-field label {
+  font-weight: 500;
+}
+
+.settings-input-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-input {
+  width: 96px;
+  min-height: var(--control-height-sm);
+  padding: 6px 12px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-input[aria-invalid='true'] {
+  border-color: var(--negative);
+}
+
+.settings-error {
+  color: var(--negative);
+}

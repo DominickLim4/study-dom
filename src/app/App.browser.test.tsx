@@ -125,9 +125,16 @@ describe('the app in a real browser', () => {
 
     await userEvent.keyboard('{Control>}k{/Control}')
     await userEvent.keyboard('tema')
+    // Enter runs the row chosen on screen: wait until the filter has put this one there.
+    await expect
+      .element(page.getByRole('option', { name: /Alternar tema/ }))
+      .toHaveAttribute('aria-selected', 'true')
     await userEvent.keyboard('{Enter}')
 
-    await expect.poll(() => document.documentElement.dataset['theme']).toBe('dark')
+    // The command runs once the palette has closed, and the theme shows once it is saved.
+    await expect
+      .poll(() => document.documentElement.dataset['theme'], { timeout: 5000 })
+      .toBe('dark')
   })
 
   it('collapses and restores the sidebar with Ctrl+B, and remembers it', async () => {

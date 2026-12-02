@@ -108,9 +108,9 @@ export function CoursesHostProvider({
 
   // The services stay the same object for the open vault (the notes keep the components made
   // with them); what they call is the latest.
-  const latest = useRef({ events, announce })
+  const latest = useRef({ events, announce, session })
   useLayoutEffect(() => {
-    latest.current = { events, announce }
+    latest.current = { events, announce, session }
   })
   const services = useMemo<CoursesServices>(
     () => ({
@@ -128,6 +128,24 @@ export function CoursesHostProvider({
         const route: Route = { name: 'course', dir }
         if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
         else navigate(route)
+      },
+      openLink: (target, from, beside) => {
+        const index = latest.current.session.index()
+        const found = index === null ? Promise.resolve(null) : index.resolveLink(target, from)
+        found.then(
+          (path) => {
+            if (path === null) {
+              latest.current.announce(strings.courses.linkMissing(target), 'negative')
+              return
+            }
+            const route: Route = { name: 'note', path }
+            if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
+            else navigate(route)
+          },
+          () => {
+            latest.current.announce(strings.courses.linkMissing(target), 'negative')
+          },
+        )
       },
       runShortcut: {
         label: formatShortcut('Mod+Enter', apple),

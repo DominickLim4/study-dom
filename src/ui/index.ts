@@ -20,6 +20,7 @@ export {
 } from './Dialog'
 export { EmptyState, type EmptyStateProps } from './EmptyState'
 export { IconButton, type IconButtonProps } from './IconButton'
+export { InlineMarkdown, type InlineMarkdownProps } from './InlineMarkdown'
 export { Kbd } from './Kbd'
 export {
   Menu,

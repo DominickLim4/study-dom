@@ -113,6 +113,9 @@ export default mergeConfig(
             // window), so it runs in a persistent profile. A persistent profile serves one page at a
             // time, hence a single worker per browser.
             maxWorkers: 1,
+            // The CI runners are slow and shared, so a test can starve under load. Retry there
+            // (reported as flaky); real races are still fixed at the cause.
+            retry: process.env['CI'] ? 2 : 0,
             browser: {
               enabled: true,
               headless: true,

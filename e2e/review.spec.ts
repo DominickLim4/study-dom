@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
+import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
 
 // Revisão in the built app: two cards written through the / menu, a session by keyboard (one card
 // "bom", one "de novo" that comes back), the summary, the counts on Revisão and on Home, the same
@@ -31,7 +31,10 @@ function editor(page: Page): Locator {
 }
 
 async function goToReview(page: Page): Promise<void> {
-  await page.getByRole('navigation').getByRole('link', { name: 'Revisão' }).click()
+  await page
+    .getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Revisão' })
+    .click()
   await expect(page.getByRole('heading', { level: 1, name: 'Revisão' })).toBeVisible()
 }
 
@@ -98,7 +101,7 @@ test.describe('review', () => {
     await expect(card).toHaveText('Quanto é dois mais dois')
     await page.keyboard.press(' ')
     await expect(session(page).getByText('Quatro')).toBeVisible()
-    await expect(session(page).getByRole('button', { name: /^Bom, volta em/ })).toBeVisible()
+    await expect(session(page).getByRole('button', { name: /Bom volta em/ })).toBeVisible()
     await page.keyboard.press('3')
 
     await expect(card).toHaveText('Capital do Brasil')
@@ -136,6 +139,53 @@ test.describe('review', () => {
     await expect(count(page, 'Vencidos')).toHaveText('1')
 
     expect(outside).toEqual([])
+  })
+
+  test('new cards a day come from Configurações, are kept in the vault, and cards show formatting', async ({
+    app,
+  }) => {
+    const { page } = app
+    await createVault(app)
+    const card = (id: string, front: string) =>
+      `\`\`\`card\nid: ${id}\nfront: "${front}"\nback: Verso\n\`\`\`\n\n`
+    await writeVaultFile(
+      page,
+      'notes/Heaps.md',
+      `# Heaps\n\n${card('c-1', 'O que é um **heap** e o `heapq`? Veja [[Heaps]].')}${card('c-2', 'Dois')}${card('c-3', 'Três')}`,
+    )
+    await page.reload()
+    await goToReview(page)
+    await expect(count(page, 'Novos')).toHaveText('3')
+
+    await page.evaluate(() => {
+      location.hash = '#/configuracoes/revisao'
+    })
+    await expect(page.getByRole('heading', { level: 1, name: 'Revisão' })).toBeVisible()
+    const field = page.getByRole('spinbutton', { name: 'Cartões novos por dia' })
+    await expect(field).toHaveValue('20')
+    await field.fill('500')
+    await expect(page.getByText('Use um número inteiro de 0 a 200.')).toBeVisible()
+    await field.fill('1')
+    await field.press('Enter')
+    await expect
+      .poll(async () => {
+        const files = await vaultFiles(page)
+        const entry = Object.entries(files).find(([name]) => name.endsWith('settings.json'))?.[1]
+        return entry === undefined
+          ? null
+          : (JSON.parse(entry.slice(entry.indexOf(' ') + 1)) as unknown)
+      })
+      .toEqual({ review: { newPerDay: 1, desiredRetention: 0.9 } })
+
+    await page.reload()
+    await expect(field).toHaveValue('1')
+    await goToReview(page)
+    await expect(count(page, 'Novos')).toHaveText('1')
+    await page.getByRole('button', { name: 'Começar revisão' }).click()
+    const front = session(page).locator('.rev-front')
+    await expect(front.locator('strong')).toHaveText('heap')
+    await expect(front.locator('code')).toHaveText('heapq')
+    await expect(front.getByRole('button', { name: 'Heaps' })).toBeVisible()
   })
 
   test('a problem solved long ago is due, redone in its workspace, and leaves the session', async ({

@@ -155,11 +155,14 @@ function BacklinksToggle({
       type="button"
       className="note-backlinks-toggle"
       aria-pressed={open}
-      aria-label={`${open ? text.backlinks.hide : text.backlinks.show}${count === null ? '' : ` (${String(count)})`}`}
       title={open ? text.backlinks.hide : text.backlinks.show}
       onClick={onToggle}
     >
       <Link2 aria-hidden="true" />
+      {/* The name is what the button shows, after what it does: "Mostrar backlinks 2". */}
+      <span className="ui-visually-hidden">
+        {open ? text.backlinks.hide : text.backlinks.show}{' '}
+      </span>
       <span>{count ?? '–'}</span>
     </button>
   )
@@ -236,8 +239,12 @@ function OpenNote({
       : undefined
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  // A note just created takes the keyboard focus, once.
-  const [focus] = useState(() => runtime.takeFocus(buffer.path))
+  // A note just created takes the keyboard focus, once; a task opened from a list, its line.
+  const [focus] = useState(() => {
+    const request = runtime.takeFocus(buffer.path)
+    if (request === null) return false
+    return request.taskLine === null ? true : { taskLine: request.taskLine }
+  })
 
   const context = useMemo<NoteEditorContext>(
     () => ({

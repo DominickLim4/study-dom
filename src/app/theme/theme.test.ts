@@ -154,6 +154,42 @@ describe('theme controller', () => {
     expect(controller.getSnapshot()).toEqual({ preference: 'dark', resolved: 'dark' })
   })
 
+  it('shows a new preference only once it is saved, so a reload brings back what was shown', async () => {
+    const { local } = createMemoryPlatform()
+    const saves: (() => void)[] = []
+    const slow: LocalStore = {
+      get: (key) => local.get(key),
+      set: (key, value) =>
+        new Promise<void>((resolve) => {
+          saves.push(() => {
+            void local.set(key, value).then(resolve)
+          })
+        }),
+      delete: (key) => local.delete(key),
+    }
+    const { environment, applied } = setup(false, slow)
+    const controller = createThemeController(environment, 'system')
+
+    const choosing = controller.setPreference('dark')
+    expect(controller.getSnapshot().resolved).toBe('light')
+    expect(applied).toEqual(['light'])
+
+    saves.shift()?.()
+    await choosing
+    expect(controller.getSnapshot()).toEqual({ preference: 'dark', resolved: 'dark' })
+    expect(await loadThemePreference(local)).toBe('dark')
+  })
+
+  it('ends at the last choice when the choices overlap', async () => {
+    const { environment, local } = setup(false)
+    const controller = createThemeController(environment, 'system')
+
+    await Promise.all([controller.setPreference('dark'), controller.setPreference('light')])
+
+    expect(controller.getSnapshot().preference).toBe('light')
+    expect(await loadThemePreference(local)).toBe('light')
+  })
+
   it('keeps the choice for the session when saving fails', async () => {
     const failing: LocalStore = {
       get: () => Promise.resolve(undefined),

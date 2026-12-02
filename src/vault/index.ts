@@ -267,6 +267,14 @@ export {
   type SkippedReview,
 } from './review-format'
 export {
+  DEFAULT_REVIEW_SETTINGS,
+  REVIEW_LIMITS,
+  SETTINGS_PATH,
+  readReviewSettings,
+  writeReviewSettings,
+  type ReviewSettings,
+} from './settings'
+export {
   courseFolder,
   coursePrompt,
   lessonPrompt,

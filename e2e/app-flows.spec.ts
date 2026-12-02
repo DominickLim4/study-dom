@@ -149,6 +149,11 @@ test.describe('command palette', () => {
 
     await press(app.page, 'Mod+k')
     await app.page.keyboard.type('alternar tema')
+    // Enter runs the row chosen on screen: wait until the filter has put this one there.
+    await expect(app.page.getByRole('option', { name: /Alternar tema/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
     await app.page.keyboard.press('Enter')
     await expect(html).toHaveAttribute('data-theme', after)
 

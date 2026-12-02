@@ -18,6 +18,7 @@ import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { registerCommands } from './commands/registry'
 import { useFilesHost } from './files-host'
+import { useNotesHost } from './notes-host'
 import { navigate, routeHref } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
@@ -44,6 +45,7 @@ export function TasksHostProvider({ local, children }: { local: LocalStore; chil
   const vault = useOpenVault()
   const announce = useAnnounce()
   const { openEntry } = useFilesHost()
+  const { ensure } = useNotesHost()
   const today = useToday()
   const [lastView, setLastView] = useState<TaskViewName | null | undefined>(undefined)
   const [captureOpen, setCaptureOpen] = useState(false)
@@ -72,10 +74,22 @@ export function TasksHostProvider({ local, children }: { local: LocalStore; chil
   )
 
   const openNote = useCallback(
-    (path: VaultPath) => {
-      openEntry(path, 'note', { background: false })
+    (path: VaultPath, taskLine?: number) => {
+      if (taskLine === undefined) {
+        openEntry(path, 'note', { background: false })
+        return
+      }
+      ensure().then(
+        ({ runtime }) => {
+          runtime.requestFocus(path, taskLine)
+          openEntry(path, 'note', { background: false })
+        },
+        () => {
+          openEntry(path, 'note', { background: false })
+        },
+      )
     },
-    [openEntry],
+    [ensure, openEntry],
   )
 
   const actions = useMemo<TaskActions>(

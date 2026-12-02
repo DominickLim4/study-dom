@@ -7,6 +7,7 @@ import { notesStrings } from '@/features/notes/strings'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import type { NoteEditorContext } from './context'
 import { noteEditorExtensions } from './extensions'
+import { taskPosition } from './task-position'
 import { FormattingBar } from './FormattingBar'
 import { TableBar } from './TableBar'
 import { focusToolbar } from './Toolbar'
@@ -17,7 +18,11 @@ export interface NoteEditorProps {
   buffer: NoteBuffer
   context: NoteEditorContext
   title: string
-  autoFocus?: boolean
+  /**
+   * Takes the keyboard focus once made: at the end of the note, or on the task written at a line
+   * of the body (scrolled into view).
+   */
+  autoFocus?: boolean | { taskLine: number }
   /** The editor instance, whenever a new one is made (for tests and focus). */
   onEditor?: (editor: Editor | null) => void
 }
@@ -67,6 +72,9 @@ export function NoteEditor({
       extensions,
       content: buffer.getState().doc,
       enableContentCheck: true,
+      // Pasted Markdown is read by the codec (markdown-paste.ts); the marks' own paste rules
+      // would turn asterisks in literal text into emphasis. Only links between notes keep one.
+      enablePasteRules: ['wikiLinkRules'],
       editable,
       immediatelyRender: true,
       shouldRerenderOnTransaction: false,
@@ -148,8 +156,18 @@ export function NoteEditor({
   }, [editor, onEditor])
 
   useEffect(() => {
-    if (autoFocus && editable) editor.commands.focus('end', { scrollIntoView: false })
-  }, [editor, autoFocus, editable])
+    if (autoFocus === false || !editable) return
+    const at =
+      autoFocus === true ? null : taskPosition(editor.state.doc, buffer.mine(), autoFocus.taskLine)
+    if (at === null) {
+      editor.commands.focus('end', { scrollIntoView: false })
+      return
+    }
+    editor.chain().setTextSelection(at).focus(null, { scrollIntoView: false }).run()
+    const { node } = editor.view.domAtPos(at)
+    const element = node instanceof Element ? node : node.parentElement
+    element?.scrollIntoView({ block: 'center' })
+  }, [editor, autoFocus, editable, buffer])
 
   if (failed) {
     return (

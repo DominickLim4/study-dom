@@ -865,6 +865,8 @@ function ReviewRoute({
   const pane = usePaneScope()
   const panes = usePaneActions()
   const announce = useAnnounce()
+  // Links between notes in a card open as the activities' do (beside, as the card's source).
+  const { services: courses } = useCoursesHost()
 
   useEffect(() => {
     let current = true
@@ -945,6 +947,9 @@ function ReviewRoute({
       }}
       openProblem={(dir) => {
         void panes.openBeside({ name: 'problem', dir })
+      }}
+      openLink={(target, from) => {
+        courses.openLink(target, from, true)
       }}
       announce={announceReview}
     />

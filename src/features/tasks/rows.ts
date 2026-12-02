@@ -10,7 +10,8 @@ import type { TaskOutcome, TaskWriter } from './writes'
 /** What a task list needs from the app to write and to open notes. */
 export interface TaskActions {
   writer: TaskWriter
-  openNote: (path: VaultPath) => void
+  /** Opens a note; with `taskLine`, at the task written on that line of its body. */
+  openNote: (path: VaultPath, taskLine?: number) => void
   noteHref: (path: VaultPath) => string
 }
 
@@ -183,7 +184,7 @@ export function useTaskRows(
             {
               label: text.menu.open,
               run: () => {
-                actions.openNote(task.path)
+                actions.openNote(task.path, task.line)
               },
             },
           ],
@@ -217,7 +218,7 @@ export function useTaskRows(
                 href: actions.noteHref(task.path),
                 title: text.row.openNote(task.title),
                 onOpen: () => {
-                  actions.openNote(task.path)
+                  actions.openNote(task.path, task.line)
                 },
               },
             }
@@ -227,7 +228,7 @@ export function useTaskRows(
           run(task, { checked: next }, () => actions.writer.toggle(task, next))
         },
         onOpen: () => {
-          actions.openNote(task.path)
+          actions.openNote(task.path, task.line)
         },
         menuLabel: text.row.actions(words),
         menu,

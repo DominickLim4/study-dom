@@ -152,6 +152,10 @@ export function createNotesPanels(local: LocalStore): NotesPanels {
   }
 }
 
+export interface FocusRequest {
+  taskLine: number | null
+}
+
 /** Everything the notes area keeps for one open vault, made when it is first needed. */
 export interface NotesRuntime {
   vaultId: string
@@ -163,10 +167,13 @@ export interface NotesRuntime {
   links: LinkDirectory
   images: ImageLoader
   storeAttachment(file: File): Promise<VaultPath>
-  /** The next time `path` is shown, its editor takes the keyboard focus (a note just created). */
-  requestFocus(path: VaultPath): void
-  /** True once for a note whose focus was requested. */
-  takeFocus(path: VaultPath): boolean
+  /**
+   * The next time `path` is shown, its editor takes the keyboard focus (a note just created), on
+   * the task written at `taskLine` of the body when given (a task opened from a list).
+   */
+  requestFocus(path: VaultPath, taskLine?: number): void
+  /** The request, once, for a note whose focus was requested; null otherwise. */
+  takeFocus(path: VaultPath): FocusRequest | null
   /** Where each note's pane was scrolled, kept while the page lives. */
   scroll: Map<VaultPath, number>
   /** Closes a tab the way its close button does (asking before dropping unsaved text). */
@@ -207,7 +214,7 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
   })
   const images = createImageLoader(options.fs)
   const now = options.now ?? (() => new Date())
-  let focusNext: VaultPath | null = null
+  let focusNext: { path: VaultPath; taskLine: number | null } | null = null
   const closeHandlers = new Map<string, (path: VaultPath) => void>()
   const handlerFor = (path: VaultPath) => {
     const group = workspace.groupOf(path)
@@ -222,13 +229,14 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
     links,
     images,
     scroll: new Map(),
-    requestFocus(path) {
-      focusNext = path
+    requestFocus(path, taskLine) {
+      focusNext = { path, taskLine: taskLine ?? null }
     },
     takeFocus(path) {
-      if (focusNext !== path) return false
+      if (focusNext?.path !== path) return null
+      const request = { taskLine: focusNext.taskLine }
       focusNext = null
-      return true
+      return request
     },
     requestClose(path) {
       handlerFor(path)?.(path)
