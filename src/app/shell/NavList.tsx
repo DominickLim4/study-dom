@@ -5,6 +5,7 @@ import {
   ListChecks,
   NotebookPen,
   Repeat,
+  Route as RouteIcon,
   Settings,
   type LucideIcon,
 } from 'lucide-react'
@@ -39,6 +40,12 @@ const destinations = [
     route: { name: 'courses' },
   },
   {
+    name: 'tracks',
+    label: strings.nav.tracks,
+    icon: RouteIcon,
+    route: { name: 'tracks' },
+  },
+  {
     name: 'review',
     label: strings.nav.review,
     icon: Repeat,
@@ -65,7 +72,7 @@ export interface NavListProps {
   between?: ReactNode
 }
 
-/** Início, Tarefas, Notas, Problemas, Cursos and Revisão at the top, Configurações with the utilities at the bottom. */
+/** Início, Tarefas, Notas, Problemas, Cursos, Trilhas and Revisão at the top, Configurações with the utilities at the bottom. */
 export function NavList({ current, onNavigate, between }: NavListProps) {
   const list = (group: readonly (typeof destinations)[number][]) => (
     <ul className="app-nav-list">
@@ -86,9 +93,9 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
   )
   return (
     <div className="app-nav-groups">
-      {list(destinations.slice(0, 6))}
+      {list(destinations.slice(0, 7))}
       {between}
-      {list(destinations.slice(6))}
+      {list(destinations.slice(7))}
     </div>
   )
 }
@@ -97,6 +104,7 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
 function areaOf(route: Route): Route['name'] {
   if (route.name === 'problem') return 'problems'
   if (route.name === 'course') return 'courses'
+  if (route.name === 'track') return 'tracks'
   return route.name === 'note' ||
     route.name === 'trash' ||
     route.name === 'file' ||
@@ -119,6 +127,8 @@ export function routeLabel(route: Route): string {
       return strings.nav.courses
     case 'review':
       return strings.nav.review
+    case 'tracks':
+      return strings.nav.tracks
     default:
       return strings.nav.settings
   }

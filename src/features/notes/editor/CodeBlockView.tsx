@@ -2,15 +2,23 @@ import type { Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { NodeViewContent, NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
 import { Code2 } from 'lucide-react'
-import { Component, Suspense, useEffect, useState, type ReactNode } from 'react'
+import {
+  Component,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { notesStrings } from '@/features/notes/strings'
 import type { FencedBlockRenderers, FencedBlockSource, NoteEditorContext } from './context'
+import { FENCED_RENDER_ATTRIBUTE } from './fenced'
 import { CODE_LANGUAGES, languageEntry } from './highlight'
+import { RunButton, ScriptOutput, runnableLang, useScriptRun } from './ScriptRun'
 
 const text = notesStrings.editor.code
-
-/** Marks the part of a block drawn by a registered component: the editor leaves it alone. */
-export const FENCED_RENDER_ATTRIBUTE = 'data-fenced-render'
 
 function LanguagePicker({
   language,
@@ -222,7 +230,7 @@ function RenderedBlock({
  * has a component given by the app is drawn by it (see RenderedBlock).
  */
 export function CodeBlockView(props: ReactNodeViewProps & { context: NoteEditorContext }) {
-  const { node, updateAttributes, editor, context } = props
+  const { node, context } = props
   const language = typeof node.attrs['language'] === 'string' ? node.attrs['language'] : null
   if (
     language !== null &&
@@ -231,7 +239,25 @@ export function CodeBlockView(props: ReactNodeViewProps & { context: NoteEditorC
   ) {
     return <RenderedBlock {...props} language={language} />
   }
+  return <PlainBlock {...props} language={language} />
+}
+
+/** A code block shown as code; one in JavaScript, TypeScript or Python can also run. */
+function PlainBlock({
+  node,
+  updateAttributes,
+  editor,
+  language,
+}: ReactNodeViewProps & { language: string | null }) {
   const entry = languageEntry(language)
+  const lang = runnableLang(language)
+  // The block's text when "Executar" is pressed, not when the view was drawn.
+  const latest = useRef(node)
+  useLayoutEffect(() => {
+    latest.current = node
+  })
+  const code = useCallback(() => latest.current.textContent, [])
+  const { view, run, stop, clear } = useScriptRun(lang, code)
 
   return (
     <NodeViewWrapper className="note-code" data-language={entry?.id ?? language ?? ''}>
@@ -243,10 +269,20 @@ export function CodeBlockView(props: ReactNodeViewProps & { context: NoteEditorC
             updateAttributes({ language: next })
           }}
         />
+        {lang === null ? null : (
+          <RunButton
+            view={view}
+            onRun={() => {
+              void run()
+            }}
+            onStop={stop}
+          />
+        )}
       </div>
       <pre spellCheck={false}>
         <NodeViewContent<'code'> as="code" />
       </pre>
+      {lang === null ? null : <ScriptOutput view={view} onClear={clear} />}
     </NodeViewWrapper>
   )
 }

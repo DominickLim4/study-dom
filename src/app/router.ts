@@ -29,6 +29,10 @@ export type Route =
   | { name: 'courses' }
   /** A course: its presentation and outline; `dir` is 'courses/<folder>'. */
   | { name: 'course'; dir: VaultPath }
+  /** Trilhas: the list of tracks. */
+  | { name: 'tracks' }
+  /** A track: its items; `path` is its note under tracks/. */
+  | { name: 'track'; path: VaultPath }
   /** Revisão; `start` begins a session at once (the "Começar revisão" command). */
   | { name: 'review'; start: boolean }
 
@@ -43,6 +47,8 @@ const PROBLEMS_PATH = '/problems'
 const PROBLEMS_DIR = 'problems'
 const COURSES_PATH = '/courses'
 const COURSES_DIR = 'courses'
+const TRACKS_PATH = '/tracks'
+const TRACKS_DIR = 'tracks'
 const REVIEW_PATH = '/review'
 const START_QUERY = '?comecar'
 
@@ -121,6 +127,11 @@ export function parseHash(hash: string): Route {
     const dir = folderIn(PROBLEMS_DIR, raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
     return dir === null ? { name: 'problems' } : { name: 'problem', dir }
   }
+  if (raw === TRACKS_PATH || raw === `${TRACKS_PATH}/`) return { name: 'tracks' }
+  if (raw.startsWith(`${TRACKS_PATH}/`)) {
+    const path = notePath(`${TRACKS_DIR}/${raw.slice(TRACKS_PATH.length + 1)}`)
+    return path === null ? { name: 'tracks' } : { name: 'track', path }
+  }
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
@@ -169,6 +180,10 @@ export function routeHref(route: Route): string {
       return `#${PROBLEMS_PATH}`
     case 'problem':
       return `#${PROBLEMS_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+    case 'tracks':
+      return `#${TRACKS_PATH}`
+    case 'track':
+      return `#${TRACKS_PATH}/${encodePath(route.path.slice(route.path.indexOf('/') + 1))}`
     case 'review':
       return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
     case 'courses':

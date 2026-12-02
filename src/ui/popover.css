@@ -1,0 +1,22 @@
+.ui-popover {
+  z-index: 55;
+  width: min(320px, calc(100vw - 24px));
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  user-select: none;
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: ui-menu-in var(--duration-press) var(--ease-out);
+}
+
+.ui-popover:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-popover {
+    animation: none;
+  }
+}

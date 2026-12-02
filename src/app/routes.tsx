@@ -18,8 +18,9 @@ import { getCommands, isAvailable } from './commands/registry'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
 import { useCoursesHost } from './courses-host'
 import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
-import { useEventsHost } from './events-host'
+import { useEventsHost, useLogVersion } from './events-host'
 import { loadReviewModule, type ReviewModule } from './review-host'
+import { useTracksHost } from './tracks-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
@@ -85,6 +86,10 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <CourseRoute dir={route.dir} headingRef={headingRef} />
     case 'review':
       return <ReviewRoute start={route.start} headingRef={headingRef} />
+    case 'tracks':
+      return <TracksRoute headingRef={headingRef} />
+    case 'track':
+      return <TrackRoute path={route.path} headingRef={headingRef} />
     case 'settings':
       return (
         <SettingsScreen
@@ -116,6 +121,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { actions, today } = useTasksHost()
   const { data, refresh } = useTaskData()
   const reviews = useIndexData(readReviewCount)
+  const logVersion = useLogVersion()
   return (
     <HomeScreen
       headingRef={headingRef}
@@ -123,6 +129,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       taskCounts={data.status === 'ready' ? taskFacts(data.tasks, today) : null}
       reviews={reviews.status === 'ready' ? reviews.value : reviews.status === 'error' ? 0 : null}
       reviewHref={routeHref({ name: 'review', start: true })}
+      logVersion={logVersion}
       todayTasks={<HomeTodayTasks data={data} refresh={refresh} today={today} actions={actions} />}
       capture={<CaptureField writer={actions.writer} today={today} defaultDate="today" />}
       tasksHref={routeHref({ name: 'tasks', view: 'hoje' })}
@@ -674,6 +681,154 @@ function CourseRoute({ dir, headingRef }: { dir: VaultPath; headingRef: Ref<HTML
       onGenerate={generate}
     />
   )
+}
+
+/** The tracks feature, loaded on first use. */
+function useTracksLoaded(): {
+  module: ReturnType<typeof useTracksHost>['loaded']
+  failed: boolean
+  retry: () => void
+} {
+  const { ensure, loaded } = useTracksHost()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    ensure().catch(() => {
+      if (current) setFailed(true)
+    })
+    return () => {
+      current = false
+    }
+  }, [ensure, attempt])
+  const retry = useCallback(() => {
+    setFailed(false)
+    setAttempt((value) => value + 1)
+  }, [])
+  return { module: loaded, failed, retry }
+}
+
+function TracksLoadingView({
+  title,
+  failed,
+  retry,
+  headingRef,
+}: {
+  title: string
+  failed: boolean
+  retry: () => void
+  headingRef: Ref<HTMLHeadingElement>
+}) {
+  return (
+    <div className="notes-loading" aria-busy={!failed}>
+      <div className="notes-loading-body">
+        <h1 ref={headingRef} tabIndex={-1}>
+          {title}
+        </h1>
+        {failed ? (
+          <div className="notes-loading-status" role="alert">
+            <p>{strings.tracks.loadFailed}</p>
+            <Button size="sm" onClick={retry}>
+              {strings.notes.retry}
+            </Button>
+          </div>
+        ) : (
+          <p className="notes-loading-status" role="status">
+            <Spinner size={14} label={null} />
+            {strings.tracks.loading}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Trilhas: the list, with "Nova trilha" from the app's dialog. */
+function TracksRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
+  const { services, openNew } = useTracksHost()
+  const { module, failed, retry } = useTracksLoaded()
+  const local = useLocalTrackServices(services)
+  if (module === null) {
+    return (
+      <TracksLoadingView
+        title={strings.nav.tracks}
+        failed={failed}
+        retry={retry}
+        headingRef={headingRef}
+      />
+    )
+  }
+  const { TracksScreen } = module
+  return <TracksScreen headingRef={headingRef} services={local} onNew={openNew} />
+}
+
+/** A track, with its items opening in this pane (or beside it with the modifier). */
+function TrackRoute({
+  path,
+  headingRef,
+}: {
+  path: VaultPath
+  headingRef: Ref<HTMLHeadingElement>
+}) {
+  const { services } = useTracksHost()
+  const { module, failed, retry } = useTracksLoaded()
+  const local = useLocalTrackServices(services)
+  const pane = usePaneScope()
+  if (module === null) {
+    return (
+      <TracksLoadingView
+        title={path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/iu, '')}
+        failed={failed}
+        retry={retry}
+        headingRef={headingRef}
+      />
+    )
+  }
+  const { TrackScreen } = module
+  return (
+    <TrackScreen
+      path={path}
+      headingRef={headingRef}
+      tracksHref={routeHref({ name: 'tracks' })}
+      onBack={() => {
+        pane.navigate({ name: 'tracks' })
+      }}
+      services={local}
+    />
+  )
+}
+
+/** The tracks' services with navigation kept in the pane they are shown in. */
+function useLocalTrackServices(
+  services: ReturnType<typeof useTracksHost>['services'],
+): ReturnType<typeof useTracksHost>['services'] {
+  const pane = usePaneScope()
+  const panes = usePaneActions()
+  return useMemo(() => {
+    const go = (route: Route, beside: boolean) => {
+      if (beside) void panes.openBeside(route)
+      else pane.navigate(route)
+    }
+    return {
+      ...services,
+      openTrack: (path, beside) => {
+        go({ name: 'track', path }, beside)
+      },
+      editTrack: (path, beside) => {
+        go({ name: 'note', path }, beside)
+      },
+      openItem: (target, beside) => {
+        go(
+          target.kind === 'problem'
+            ? { name: 'problem', dir: target.dir }
+            : target.kind === 'course'
+              ? { name: 'course', dir: target.dir }
+              : routeForFile(target.path),
+          beside,
+        )
+      },
+    }
+  }, [pane, panes, services])
 }
 
 /** Revisão: the queue, the session and its summary, with the feature loaded on first use. */

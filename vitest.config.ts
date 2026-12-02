@@ -68,6 +68,8 @@ export default mergeConfig(
           'src/features/courses/activities/logic.ts',
           'src/features/courses/import/flow.ts',
           'src/features/review/session.ts',
+          'src/features/focus/controller.ts',
+          'src/features/home/retention.ts',
         ],
         exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],

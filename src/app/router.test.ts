@@ -111,6 +111,9 @@ describe('hash routes', () => {
       { name: 'courses' },
       { name: 'course', dir: 'courses/Grafos em Python' },
       { name: 'review', start: false },
+      { name: 'tracks' },
+      { name: 'track', path: 'tracks/Grafos do zero.md' },
+      { name: 'track', path: 'tracks/sub/Árvores.md' },
       { name: 'review', start: true },
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)

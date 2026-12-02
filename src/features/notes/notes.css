@@ -765,6 +765,98 @@
   gap: 4px;
 }
 
+.note-code-run,
+.note-code-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: default;
+}
+
+.note-code-run svg,
+.note-code-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
+.note-code-run:hover,
+.note-code-clear:hover {
+  border-color: var(--control);
+  color: var(--text);
+}
+
+.note-code-run[data-running] {
+  color: var(--text);
+}
+
+.note-code-run:focus-visible,
+.note-code-clear:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The output of a run, under the code: view state, never part of the note. */
+.note-code-output {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--sheet);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  user-select: text;
+}
+
+.note-code-output-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.note-code-output-head[data-tone='negative'] {
+  color: var(--negative);
+}
+
+.note-code-output-status,
+.note-code-output-empty {
+  color: var(--muted);
+}
+
+.note-code-output-text {
+  margin: 0;
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-code-output-text [data-stream='stderr'] {
+  color: var(--negative);
+}
+
+.note-code-output-text[data-value] {
+  color: var(--muted);
+}
+
+.note-code-output-error {
+  color: var(--negative);
+  font-family: var(--font-code);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
 /* A fenced block drawn by a component the app registered (an activity): no code chrome; the
    toggle that shows its source waits in the corner until the block is pointed at or focused. */
 .note-code[data-rendered] {

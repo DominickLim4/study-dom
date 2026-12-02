@@ -1,0 +1,158 @@
+/* The focus timer: a quiet item of the top bar; the panel holds the controls. */
+
+.focus-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: default;
+  user-select: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.focus-trigger svg {
+  width: 16px;
+  height: 16px;
+}
+
+.focus-trigger:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.focus-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.focus-trigger[data-running] {
+  color: var(--text);
+}
+
+.focus-trigger-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-trigger[data-paused] .focus-trigger-clock {
+  color: var(--muted);
+}
+
+.focus-running,
+.focus-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.focus-kicker {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.focus-clock {
+  font-size: var(--fs-kpi);
+  line-height: 1.1;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-quiet {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.focus-subject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-body);
+}
+
+.focus-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+
+.focus-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.focus-icon:hover {
+  background: var(--hover-sheet);
+  color: var(--text);
+}
+
+.focus-icon:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.focus-actions,
+.focus-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.focus-custom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.focus-custom label {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.focus-input {
+  width: 100%;
+  height: var(--control-height-sm);
+  padding: 0 10px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.focus-input:focus-visible {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+}
+
+.focus-topic {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-body);
+}
+
+.focus-topic input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}

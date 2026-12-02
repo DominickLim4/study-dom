@@ -1,9 +1,11 @@
 import { Download } from 'lucide-react'
-import { useEffect, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useSession, useSessionSnapshot } from '@/session'
 import { Button, EmptyState, Notice, Panel } from '@/ui'
-import type { NoteMeta, TreeEntry, VaultIndex } from '@/vault'
+import type { NoteMeta, StudyActivity, TreeEntry, VaultIndex } from '@/vault'
+import { ProgressTable, WeekLine } from './Progress'
+import { RetentionLine } from './RetentionLine'
 import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
 import './home.css'
@@ -50,6 +52,7 @@ function modifiedLabel(mtime: number, now: Date): string {
 
 const readTree = (index: VaultIndex): Promise<TreeEntry[]> => index.tree()
 const readNotes = (index: VaultIndex): Promise<NoteMeta[]> => index.notes()
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export interface HomeScreenProps {
   headingRef?: Ref<HTMLHeadingElement>
@@ -68,6 +71,8 @@ export interface HomeScreenProps {
   tasksHref: string
   noteHref: (path: VaultPath) => string
   openNote: (path: VaultPath) => void
+  /** Changes whenever the app wrote to the event log. */
+  logVersion?: number
 }
 
 /** Início: the greeting states today's fact from the tasks; nothing here is invented. */
@@ -82,10 +87,20 @@ export function HomeScreen({
   tasksHref,
   noteHref,
   openNote,
+  logVersion = 0,
 }: HomeScreenProps) {
   const now = useNow()
   const tree = useIndexData(readTree)
   const notes = useIndexData(readNotes)
+  // Read again whenever the app wrote to the log (the index does not report every log change).
+  const readActivity = useMemo(
+    () =>
+      (index: VaultIndex): Promise<StudyActivity> =>
+        index.activity(new Date().toISOString(), TIME_ZONE),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [logVersion],
+  )
+  const activity = useIndexData(readActivity)
   const files = tree.status === 'ready' ? tree.value.filter((entry) => entry.kind === 'file') : null
 
   const fact =
@@ -120,6 +135,13 @@ export function HomeScreen({
         </p>
         <BackupReminder now={now} />
       </header>
+
+      {activity.status === 'ready' ? (
+        <div className="home-study">
+          <RetentionLine activity={activity.value} />
+          <WeekLine activity={activity.value} />
+        </div>
+      ) : null}
 
       <div className="home-grid">
         <Panel
@@ -175,6 +197,18 @@ export function HomeScreen({
                   )
                 })}
             </ul>
+          )}
+        </Panel>
+
+        <Panel title={text.progress.title} className="home-progress-panel">
+          {activity.status === 'ready' ? (
+            <ProgressTable activity={activity.value} />
+          ) : activity.status === 'error' ? (
+            <EmptyState>{text.progress.failed}</EmptyState>
+          ) : (
+            <p className="home-muted" role="status">
+              {text.progress.loading}
+            </p>
           )}
         </Panel>
       </div>

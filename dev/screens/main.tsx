@@ -12,6 +12,8 @@
 //   lesson-beside (the lesson with a note of one's own beside it)
 //   review (before a session) | review-front | review-back | review-problem | review-summary
 //   review-empty (no cards) | review-none-today (everything reviewed yesterday)
+//   home-study (the retention line and Progresso with weeks of history)
+//   focus-running | focus-paused (a focus session in the top bar) | track | code-run
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
@@ -27,6 +29,14 @@ import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawin
 import { TWO_SUM_DIR, seedProblems } from './problems-seed'
 import { COURSE_DIR, LESSON_WITH_ACTIVITIES, seedCourses } from './courses-seed'
 import { seedCards, seedDueProblem, seedReviewedYesterday } from './review-seed'
+import {
+  CODE_NOTE,
+  TRACK,
+  seedCodeNote,
+  seedFocusSession,
+  seedStudyLog,
+  seedTrack,
+} from './study-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -117,7 +127,15 @@ const routes: Record<string, string> = {
   'review-summary': '#/review?comecar',
   'review-empty': '#/review',
   'review-none-today': '#/review',
+  'home-study': '#/',
+  'focus-running': `#/notes/${encode(CODE_NOTE)}`,
+  'focus-paused': '#/',
+  track: `#/tracks/${encode(TRACK.slice('tracks/'.length))}`,
+  'code-run': `#/notes/${encode(CODE_NOTE)}`,
 }
+
+/** Buttons clicked once the screen is up, to show a later state. */
+const CLICKS: Record<string, string> = { 'code-run': '.note-code-run' }
 
 /** Keys pressed in the session once the screen is up, to show its later states. */
 const KEYS: Record<string, string[]> = {
@@ -232,6 +250,20 @@ if (state !== 'first-run') {
   if (state.startsWith('review') && state !== 'review-empty') await seedCards(fs)
   if (state === 'review' || state === 'review-problem') await seedDueProblem(fs)
   if (state === 'review-none-today') await seedReviewedYesterday(fs)
+  if (state === 'home-study') {
+    await seedCards(fs)
+    await seedStudyLog(fs)
+  }
+  if (state === 'focus-running' || state === 'focus-paused') {
+    await seedCodeNote(fs)
+    await seedStudyLog(fs)
+    await seedFocusSession(memory.local, vaultId, {
+      paused: state === 'focus-paused',
+      subject: CODE_NOTE,
+    })
+  }
+  if (state === 'track') await seedTrack(fs)
+  if (state === 'code-run') await seedCodeNote(fs)
   if (state === 'tasks-indexing') {
     await seedTasks(fs)
     indexFs = (base) => slowReads(base, 1)
@@ -284,6 +316,13 @@ createRoot(container).render(
     <App {...props} />
   </StrictMode>,
 )
+
+const click = CLICKS[state]
+if (click !== undefined) {
+  setTimeout(() => {
+    for (const button of document.querySelectorAll<HTMLElement>(click)) button.click()
+  }, 3000)
+}
 
 const keys = KEYS[state] ?? []
 if (keys.length > 0) {

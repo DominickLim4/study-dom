@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import type { LocalStore } from '@/platform/types'
 import { useOpenVault } from '@/session'
 import type { LogEvent, RecordResult } from '@/vault'
@@ -25,9 +33,22 @@ function loadEventLog(): Promise<EventLog> {
 interface EventsHost {
   /** Records the event `make` builds (with the log's constructors) for this device's id. */
   record: (make: (log: EventLog, device: string) => LogEvent) => Promise<RecordResult>
+  /** This device's id in the log. */
+  device: () => Promise<string>
+  /** The log's writing module, once loaded. */
+  log: () => Promise<EventLog>
 }
 
 const EventsHostContext = createContext<EventsHost | null>(null)
+/**
+ * Changes after each event this page records, and once more a moment later: the index does not
+ * report every log change (a focus session touches no note), so screens that show the log's
+ * totals read it again on this.
+ */
+const LogVersionContext = createContext(0)
+
+/** The index has had time to read the log once the write reached it from the page. */
+const SETTLE_MS = 1200
 
 export function EventsHostProvider({
   local,
@@ -49,10 +70,18 @@ export function EventsHostProvider({
     return promise
   }, [local, vaultId])
 
+  const [version, setVersion] = useState(0)
   const record = useCallback(
     async (make: (log: EventLog, device: string) => LogEvent): Promise<RecordResult> => {
       const { log, outbox, device } = await ready
-      return log.recordEvent(vault.fs, outbox, device, make(log, device))
+      const result = await log.recordEvent(vault.fs, outbox, device, make(log, device))
+      if (result.status !== 'failed') {
+        setVersion((value) => value + 1)
+        setTimeout(() => {
+          setVersion((value) => value + 1)
+        }, SETTLE_MS)
+      }
+      return result
     },
     [ready, vault],
   )
@@ -74,8 +103,24 @@ export function EventsHostProvider({
     }
   }, [announce, ready, vault])
 
-  const host = useMemo(() => ({ record }), [record])
-  return <EventsHostContext value={host}>{children}</EventsHostContext>
+  const host = useMemo(
+    () => ({
+      record,
+      device: () => ready.then(({ device }) => device),
+      log: () => ready.then(({ log }) => log),
+    }),
+    [ready, record],
+  )
+  return (
+    <EventsHostContext value={host}>
+      <LogVersionContext value={version}>{children}</LogVersionContext>
+    </EventsHostContext>
+  )
+}
+
+/** A number that changes whenever this page wrote to the event log (see LogVersionContext). */
+export function useLogVersion(): number {
+  return useContext(LogVersionContext)
 }
 
 export function useEventsHost(): EventsHost {

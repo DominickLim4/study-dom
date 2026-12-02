@@ -9,6 +9,7 @@ export const strings = {
     problems: 'Problemas',
     courses: 'Cursos',
     review: 'Revisão',
+    tracks: 'Trilhas',
     settings: 'Configurações',
   },
 
@@ -56,6 +57,8 @@ export const strings = {
       problems: 'Problemas',
       courses: 'Cursos',
       review: 'Revisão',
+      focus: 'Foco',
+      tracks: 'Trilhas',
     },
     panes: {
       new: 'Novo painel',
@@ -109,6 +112,13 @@ export const strings = {
     concludeLesson: 'Concluir aula',
     goReview: 'Ir para Revisão',
     startReview: 'Começar revisão',
+    startFocus: 'Iniciar foco',
+    pauseFocus: 'Pausar foco',
+    resumeFocus: 'Retomar foco',
+    stopFocus: 'Encerrar foco',
+    goTracks: 'Ir para Trilhas',
+    newTrack: 'Nova trilha',
+    markStudied: 'Marcar nota como estudada',
   },
 
   problems: {
@@ -118,6 +128,21 @@ export const strings = {
     recovered: (name: string) => `Alterações recuperadas e salvas em ${name}.`,
     recoveryNeedsYou: (name: string) =>
       `${name} tem alterações recuperadas que precisam da sua escolha: abra o problema.`,
+  },
+
+  focus: {
+    started: (minutes: number) => `Sessão de foco de ${String(minutes)} min iniciada.`,
+  },
+
+  tracks: {
+    loading: 'Carregando as trilhas…',
+    loadFailed: 'Não foi possível carregar as trilhas.',
+    studied: (title: string) => `“${title}” marcada como estudada.`,
+    studiedQueued:
+      'Marcada como estudada. O registro ficou no dispositivo e vai para o vault depois.',
+    noId: 'Esta nota não tem id no cabeçalho: não dá para marcá-la como estudada.',
+    notNote: 'O painel em foco não mostra uma nota.',
+    recordFailed: 'Não foi possível registrar. Tente de novo.',
   },
 
   review: {

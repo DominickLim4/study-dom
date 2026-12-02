@@ -174,3 +174,53 @@ describe('fenced blocks drawn by a registered component', () => {
     })
   })
 })
+
+describe('running an ordinary code block', () => {
+  const CODE = [
+    'Um bloco:',
+    '',
+    '```js',
+    "console.log('oi')",
+    "console.error('ops')",
+    '```',
+    '',
+    '```text',
+    'não roda',
+    '```',
+    '',
+  ].join('\n')
+
+  it('shows the output under the block, and the note stays as it was', async () => {
+    const { editor, buffer, fs, writes, updates } = await mountEditor(
+      createMemoryVaultFS(),
+      CODE,
+      testContext({ blocks: { quiz: Probe } }),
+    )
+    const before = await fs.stat(TEST_NOTE)
+    const buttons = editor.view.dom.querySelectorAll<HTMLButtonElement>('.note-code-run')
+    // Only the JavaScript block runs; the text block has no button.
+    expect(buttons).toHaveLength(1)
+    const run = buttons[0]
+    if (run === undefined) throw new Error('no run button')
+    await userEvent.click(run)
+    const output = await vi.waitFor(
+      () => {
+        const found = editor.view.dom.querySelector('.note-code-output-text')
+        if (found === null) throw new Error('no output yet')
+        return found
+      },
+      { timeout: 15_000 },
+    )
+    expect(output.querySelector('[data-stream="stdout"]')?.textContent).toBe('oi\n')
+    expect(output.querySelector('[data-stream="stderr"]')?.textContent).toBe('ops\n')
+    const clear = editor.view.dom.querySelector<HTMLButtonElement>('.note-code-clear')
+    if (clear === null) throw new Error('no clear')
+    await userEvent.click(clear)
+    expect(editor.view.dom.querySelector('.note-code-output')).toBeNull()
+    await settle(buffer)
+    expect(updates()).toBe(0)
+    expect(writes).toEqual([])
+    expect(buffer.getState().unsaved).toBe(false)
+    expect(await fs.stat(TEST_NOTE)).toEqual(before)
+  })
+})

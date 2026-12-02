@@ -11,6 +11,8 @@ import { useNotesCommands } from '@/app/notes-host'
 import { useDrawingCommands } from '@/app/drawings-host'
 import { useCoursesCommands } from '@/app/courses-host'
 import { useReviewCommands } from '@/app/review-host'
+import { FocusSlot } from '@/app/focus-host'
+import { useTracksCommands } from '@/app/tracks-host'
 import { usePaneCommands, usePaneNotes } from '@/app/panes/commands'
 import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
 import { navigate, useRoute } from '@/app/router'
@@ -170,6 +172,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useDrawingCommands()
   useCoursesCommands()
   useReviewCommands()
+  useTracksCommands()
   const paletteNotes = usePaletteNotes()
   const { actions } = useFilesHost()
   const { setCaptureOpen } = useTasksHost()
@@ -238,6 +241,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
 
         <div className="app-topbar-end">
           <AnnouncementLine />
+          <FocusSlot />
           <span className="app-phone-only">
             <PaneSwitcher />
           </span>

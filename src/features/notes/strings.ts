@@ -415,6 +415,27 @@ export const notesStrings = {
       rendering: 'Carregando…',
       renderFailed: 'Este bloco não pôde ser mostrado. O texto dele:',
     },
+    run: {
+      run: 'Executar',
+      stop: 'Parar',
+      clear: 'Limpar',
+      running: 'Executando…',
+      loadingPython: 'Carregando o Python pela primeira vez…',
+      loadingPythonBytes: (loaded: string, total: string | null) =>
+        total === null
+          ? `Carregando o Python: ${loaded} baixados…`
+          : `Carregando o Python: ${loaded} de ${total}…`,
+      completed: (ms: string) => `Terminou em ${ms} ms`,
+      error: 'Parou com um erro',
+      syntaxError: 'Erro de sintaxe',
+      timeout: (seconds: number) => `Tempo esgotado: passou de ${String(seconds)} s.`,
+      cancelled: 'Execução interrompida.',
+      crashed: 'O executor falhou; tente de novo.',
+      noOutput: 'Nada foi impresso.',
+      stderr: 'Saída de erro',
+      truncated: '(saída cortada)',
+      line: (line: number) => `linha ${String(line)}`,
+    },
     task: (text: string, checked: boolean) =>
       `${checked ? 'Concluída' : 'A fazer'}: ${text === '' ? 'tarefa vazia' : text}`,
     link: {

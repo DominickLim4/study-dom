@@ -172,6 +172,157 @@
   flex: none;
 }
 
+/* ---- the retention line: days studied, today as the hinge, the reviews forecast ---------- */
+
+.home-study {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 40px;
+}
+
+.retention {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 2px;
+  border-radius: 6px;
+  user-select: none;
+}
+
+.retention:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.retention-day {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+}
+
+/* One column, one mark: the mark grows from the baseline to the day's weight. */
+.retention-mark {
+  display: block;
+  width: min(10px, 70%);
+  height: 100%;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--accent);
+  transform-origin: bottom;
+}
+
+/* A day without study, or with nothing forecast: a tick on the baseline. */
+.retention-mark[data-zero] {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  transform: none !important;
+}
+
+/* The forecast is a forecast: an outline, not a filled mark. */
+.retention-day[data-side='future'] .retention-mark:not([data-zero]) {
+  border: 1.5px solid var(--muted);
+  background: transparent;
+}
+
+/* Today is the hinge: a rule through the strip, the past on its left. */
+.retention-day[data-side='today']::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: -1px;
+  bottom: -6px;
+  width: 1px;
+  background: var(--text);
+}
+
+.retention-day[data-side='today'] .retention-mark[data-zero] {
+  background: var(--muted);
+}
+
+.retention-day[data-selected] .retention-mark {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.retention[data-empty] .retention-mark[data-zero] {
+  background: var(--rule);
+}
+
+.retention-axis {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  user-select: none;
+}
+
+.retention-axis-today {
+  position: absolute;
+  top: 0;
+  color: var(--text);
+  transform: translateX(-50%);
+}
+
+.retention-caption {
+  min-height: var(--lh-body);
+  color: var(--muted);
+}
+
+.home-week {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Progresso -------------------------------------------------------------------------- */
+
+.home-progress-panel {
+  grid-column: 1 / -1;
+}
+
+.home-progress {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-progress th,
+.home-progress td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  font-weight: 400;
+}
+
+.home-progress th[scope='row'],
+.home-progress thead th:first-child {
+  text-align: left;
+}
+
+.home-progress thead th {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.home-progress td[colspan] {
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retention-mark {
+    transition: none;
+  }
+}
+
 /* Sizes follow the pane the screen is in (a 1100px window beside the sidebar = 866px). */
 @container pane (max-width: 866px) {
   .home-today {

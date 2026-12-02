@@ -34,6 +34,13 @@ export { Meter, type MeterProps } from './Meter'
 export { Notice, type NoticeProps, type NoticeTone } from './Notice'
 export { Panel, type PanelProps } from './Panel'
 export {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+  type PopoverContentProps,
+} from './Popover'
+export {
   SegmentedControl,
   type SegmentedControlProps,
   type SegmentedOption,
