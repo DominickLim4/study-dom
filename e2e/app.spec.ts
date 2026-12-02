@@ -37,7 +37,10 @@ test('the built app loads under a subpath with all of its assets', async ({ page
   )
   expect(loadedScripts.length).toBeGreaterThan(0)
   for (const url of loadedScripts) {
-    expect(url.startsWith(`${baseURL ?? ''}assets/`)).toBe(true)
+    // Only two places are allowed: the app's own assets/ folder and its service worker at the root.
+    const fromAssets = url.startsWith(`${baseURL ?? ''}assets/`)
+    const isServiceWorker = url === `${baseURL ?? ''}sw.js`
+    expect(fromAssets || isServiceWorker).toBe(true)
   }
 
   expect(failedResponses).toEqual([])

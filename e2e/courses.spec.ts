@@ -260,11 +260,7 @@ test.describe('courses', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Introdução aos grafos' }),
     ).toBeVisible()
-    await page
-      .locator('.note-tab')
-      .filter({ hasText: 'Introdução aos grafos' })
-      .getByRole('button')
-      .click()
+    await page.getByTitle('Fechar Introdução aos grafos').click()
     await expect(
       page.locator('.note-tab').filter({ hasText: 'Introdução aos grafos' }),
     ).toHaveCount(0)
