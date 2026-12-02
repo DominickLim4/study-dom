@@ -357,6 +357,174 @@ button.music-row-main:focus-visible {
   list-style: disc;
 }
 
+/* Linked accounts: one block per provider in Settings, and the "Da sua conta" lists. */
+.music-account,
+.music-account-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  align-self: stretch;
+}
+
+.music-account + .music-account {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.music-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.music-account-title,
+.music-account-list-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.music-account-status {
+  color: var(--muted);
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+}
+
+.music-account-status[data-status='linked'] {
+  color: var(--positive);
+}
+
+.music-account-outcome {
+  align-self: stretch;
+}
+
+.music-account-list .music-field,
+.music-account-list .music-list,
+.music-client-id {
+  align-self: stretch;
+}
+
+.music-dock-list .music-account-list-title,
+.music-dock-list .music-account-list > p {
+  padding: 0 8px;
+}
+
+.music-account-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.music-client-id-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-client-id-row .music-input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.music-mono {
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+}
+
+.music-howto {
+  align-self: stretch;
+}
+
+.music-howto summary {
+  width: fit-content;
+  border-radius: var(--radius-row);
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.music-howto summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.music-howto[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.music-howto-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 20px;
+  color: var(--muted);
+  list-style: decimal;
+}
+
+.music-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.music-copy-label {
+  font-weight: 500;
+}
+
+.music-copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.music-copy-value {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--surface);
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.music-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.music-row-detail {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-row-saved {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.music-row-saved svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* The module in the top bar: a note, the loaded item's name in the monospaced face, play/pause. */
 .music-module {
   gap: 0;

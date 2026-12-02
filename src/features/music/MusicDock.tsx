@@ -2,6 +2,7 @@ import { ListMusic, Minus, Plus, WifiOff, X } from 'lucide-react'
 import { useId } from 'react'
 import { Button, IconButton } from '@/ui'
 import { musicKey } from '@/vault'
+import { AccountPlaylists } from './AccountPlaylists'
 import { AddByLink } from './AddByLink'
 import { MusicLibraryList } from './MusicLibraryList'
 import { useMusic } from './MusicContext'
@@ -92,6 +93,7 @@ export function MusicDock() {
               >
                 {musicStrings.add.open}
               </Button>
+              <AccountPlaylists />
             </>
           )}
         </div>

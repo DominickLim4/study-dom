@@ -96,6 +96,9 @@ export const settingsStrings = {
     playerText: 'Ligado ou desligado só neste aparelho.',
     libraryTitle: 'Minhas músicas',
     libraryText: 'Guardado no vault: segue para os outros aparelhos.',
+    accountsTitle: 'Contas',
+    accountsText:
+      'Spotify ou YouTube vinculados para escolher das suas playlists. O vínculo fica só neste aparelho, nunca no vault.',
   },
 
   review: {

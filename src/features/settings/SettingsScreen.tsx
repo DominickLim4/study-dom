@@ -15,8 +15,8 @@ export interface SettingsScreenProps {
   appearance: AppearanceControls
   /** Offline use and updates; without it the settings say they are unavailable. */
   offline?: OfflineControls
-  /** Música: the player's switch and the saved list, from the music feature. */
-  music?: { player: ReactNode; library: ReactNode }
+  /** Música: the player's switch, the linked accounts and the saved list, from the music feature. */
+  music?: { player: ReactNode; accounts?: ReactNode; library: ReactNode }
   /** The screen's h1, so the shell can move focus to it after navigating. */
   headingRef?: Ref<HTMLHeadingElement>
 }
@@ -60,6 +60,14 @@ export function SettingsScreen({
           >
             {music.player}
           </SettingRow>
+          {music.accounts === undefined ? null : (
+            <SettingRow
+              title={settingsStrings.music.accountsTitle}
+              text={settingsStrings.music.accountsText}
+            >
+              {music.accounts}
+            </SettingRow>
+          )}
           <SettingRow
             title={settingsStrings.music.libraryTitle}
             text={settingsStrings.music.libraryText}

@@ -74,6 +74,7 @@ export default mergeConfig(
           'src/app/offline/update.ts',
           'src/app/music-enabled.ts',
           'src/features/music/{links,embed}.ts',
+          'src/features/music/accounts/*.ts',
         ],
         exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],

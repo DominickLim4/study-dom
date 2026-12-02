@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  MusicAccountSettings,
+  MusicAccountsProvider,
   MusicDock,
   MusicLibrarySetting,
   MusicModule,
@@ -14,9 +16,12 @@ import {
   MusicProvider,
   musicStrings,
   useMusic,
+  useMusicAccounts,
+  type MusicAccounts,
 } from '@/features/music'
-import { musicKey } from '@/vault'
+import { MUSIC_PROVIDERS, musicKey } from '@/vault'
 import { registerCommands } from './commands/registry'
+import { appRedirectUri } from './music-accounts'
 import type { MusicEnabledState } from './music-enabled'
 import { useOnline } from './offline/OfflineContext'
 import { navigate } from './router'
@@ -30,9 +35,11 @@ const MusicSwitchContext = createContext<MusicEnabledState | null>(null)
 
 export function MusicHostProvider({
   state,
+  accounts,
   children,
 }: {
   state: MusicEnabledState
+  accounts: MusicAccounts
   children: ReactNode
 }) {
   const enabled = useSyncExternalStore(state.subscribe, state.getSnapshot)
@@ -47,14 +54,51 @@ export function MusicHostProvider({
   return (
     <MusicSwitchContext value={state}>
       <MusicProvider enabled={enabled} online={online} appOrigin={location.origin} announce={say}>
-        <MusicCommands />
-        {children}
+        <MusicAccountsProvider
+          accounts={accounts}
+          redirectUri={appRedirectUri()}
+          origin={location.origin}
+        >
+          <MusicCommands />
+          <AccountCommands />
+          {children}
+        </MusicAccountsProvider>
       </MusicProvider>
     </MusicSwitchContext>
   )
 }
 
 const text = musicStrings.commands
+
+/** "Conectar ao …" for each provider with a Client ID and no link, while the player is on. */
+function AccountCommands() {
+  const { enabled } = useMusic()
+  const controller = useMusicAccounts()
+  const announce = useAnnounce()
+  const accounts = controller?.accounts ?? null
+  const snapshot = controller?.snapshot ?? null
+  useEffect(() => {
+    if (!enabled || accounts === null || snapshot === null) return undefined
+    const connectable = MUSIC_PROVIDERS.filter((provider) => {
+      const view = snapshot.accounts[provider]
+      return view.clientId !== null && (view.status === 'unlinked' || view.status === 'ended')
+    })
+    return registerCommands(
+      connectable.map((provider) => ({
+        id: `music.connect.${provider}`,
+        title: musicStrings.accounts.connect(provider),
+        group: text.group,
+        keywords: ['musica', 'conta', 'login', 'entrar', 'playlists'],
+        run: () => {
+          void accounts.connect(provider).then((result) => {
+            if (result !== 'left') announce(musicStrings.accounts.errors[result], 'negative')
+          })
+        },
+      })),
+    )
+  }, [accounts, announce, enabled, snapshot])
+  return null
+}
 
 function MusicCommands() {
   const music = useMusic()
@@ -141,9 +185,17 @@ export function MusicDockSlot() {
   return <MusicDock />
 }
 
-/** Configurações › Música: the switch and the saved list. */
-export function musicSettingsSlots(): { player: ReactNode; library: ReactNode } {
-  return { player: <MusicSwitchSlot />, library: <MusicLibrarySetting /> }
+/** Configurações › Música: the switch, the linked accounts and the saved list. */
+export function musicSettingsSlots(): {
+  player: ReactNode
+  accounts: ReactNode
+  library: ReactNode
+} {
+  return {
+    player: <MusicSwitchSlot />,
+    accounts: <MusicAccountSettings />,
+    library: <MusicLibrarySetting />,
+  }
 }
 
 function MusicSwitchSlot() {

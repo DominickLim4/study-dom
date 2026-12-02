@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Platform } from '@/platform/types'
 import { SessionProvider, type Session } from '@/session'
 import { TooltipProvider } from '@/ui'
@@ -19,6 +20,8 @@ import { ThemeProvider } from './theme/ThemeContext'
 import type { ThemeController } from './theme/theme'
 import { VaultGate } from './vault-session/VaultGate'
 import { inactiveOffline, type OfflineController } from './offline/controller'
+import type { MusicAccounts } from '@/features/music'
+import { createAppMusicAccounts } from './music-accounts'
 import { createMusicEnabledState, type MusicEnabledState } from './music-enabled'
 import { MusicHostProvider } from './music-host'
 import { OfflineProvider } from './offline/OfflineContext'
@@ -34,6 +37,8 @@ export interface AppProps {
   offline?: OfflineController
   /** The music player's switch on this device; without it the player stays off. */
   music?: MusicEnabledState
+  /** The linked music accounts on this device; without them, ones over the same switch. */
+  musicAccounts?: MusicAccounts
 }
 
 /** For callers that do not load the device preferences (tests, development pages): off. */
@@ -46,7 +51,27 @@ const musicOff = createMusicEnabledState(
   false,
 )
 
-export function App({ platform, session, theme, sidebar, apple, offline, music }: AppProps) {
+export function App({
+  platform,
+  session,
+  theme,
+  sidebar,
+  apple,
+  offline,
+  music,
+  musicAccounts,
+}: AppProps) {
+  const musicState = music ?? musicOff
+  const [accounts] = useState(() => {
+    if (musicAccounts !== undefined) return musicAccounts
+    const made = createAppMusicAccounts({
+      local: platform.local,
+      music: musicState,
+      flush: () => session.flushPending(),
+    })
+    void made.load()
+    return made
+  })
   return (
     <ErrorBoundary>
       <ThemeProvider controller={theme}>
@@ -64,7 +89,7 @@ export function App({ platform, session, theme, sidebar, apple, offline, music }
                               <TasksHostProvider local={platform.local}>
                                 <ProblemsHostProvider local={platform.local}>
                                   <FocusHostProvider local={platform.local}>
-                                    <MusicHostProvider state={music ?? musicOff}>
+                                    <MusicHostProvider state={musicState} accounts={accounts}>
                                       <OfflineProvider controller={offline ?? inactiveOffline}>
                                         <Shell sidebar={sidebar} apple={apple} />
                                       </OfflineProvider>

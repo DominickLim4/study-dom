@@ -2,6 +2,8 @@ import type { Platform } from '@/platform/types'
 import { createSession, type SessionOptions } from '@/session'
 import { isApplePlatform } from './commands/shortcuts'
 import { downloadFile } from './download'
+import type { LoginReturn } from '@/features/music'
+import { createAppMusicAccounts, startMusicAccounts } from './music-accounts'
 import { createMusicEnabledState } from './music-enabled'
 import { loadDevicePreferences } from './preferences'
 import { createSidebarState } from './shell/sidebar-state'
@@ -12,6 +14,8 @@ import type { AppProps } from './App'
 export interface BootstrapOptions {
   /** Makes the index of an opened vault: a worker on the web, in-process on a memory vault. */
   createIndex?: SessionOptions['createIndex']
+  /** A music provider's login return, taken out of the address before anything read it. */
+  loginReturn?: LoginReturn | null
 }
 
 /** Everything the app needs before its first render: device preferences, theme, the vault session. */
@@ -32,12 +36,20 @@ export async function bootstrap(
     ...(options.createIndex === undefined ? {} : { createIndex: options.createIndex }),
   })
   void session.open()
+  const music = createMusicEnabledState(platform.local, preferences.musicEnabled)
+  const musicAccounts = createAppMusicAccounts({
+    local: platform.local,
+    music,
+    flush: () => session.flushPending(),
+  })
+  void startMusicAccounts(musicAccounts, options.loginReturn ?? null)
   return {
     platform,
     session,
     theme,
     sidebar: createSidebarState(platform.local, preferences.sidebarCollapsed),
-    music: createMusicEnabledState(platform.local, preferences.musicEnabled),
+    music,
+    musicAccounts,
     apple: isApplePlatform(navigator),
   }
 }

@@ -1,3 +1,5 @@
+// First: takes a music login's return out of the address before anything else can read it.
+import { capturedLoginReturn } from '@/app/login-return'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
@@ -13,6 +15,7 @@ if (!container) {
 
 const props = await bootstrap(createPlatform(), {
   createIndex: (vault) => createIndexClient({ vaultId: vault.info.vaultId }),
+  loginReturn: capturedLoginReturn,
 })
 
 // The service worker exists only in the published build (never in development or tests).

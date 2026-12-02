@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { Button } from '@/ui'
+import { AccountPlaylists } from './AccountPlaylists'
 import { AddByLink } from './AddByLink'
 import { MusicLibraryList } from './MusicLibraryList'
 import { useMusic } from './MusicContext'
@@ -94,6 +95,7 @@ export function MusicLibrarySetting() {
           {musicStrings.add.open}
         </Button>
       )}
+      <AccountPlaylists />
     </div>
   )
 }
