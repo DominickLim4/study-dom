@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
@@ -56,6 +58,27 @@ const files: Record<string, string> = {
     '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
 }
 
+/**
+ * axe-core, told to read ARIA references (aria-labelledby, aria-controls, ...) from the attributes
+ * only. By default it also reads the matching element-reflection properties (ariaLabelledByElements
+ * and the like), and on the Firefox build Playwright 1.65 ships, reading one of those after a
+ * garbage collection crashes the page's content process (measured: the sidebar's files section,
+ * whose aria-labelledby React set when it was created). The app only ever sets the attributes, so
+ * the attributes say everything the properties would.
+ */
+const axeSource = `${readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')}
+axe.configure({ standards: { ariaAttrs: Object.fromEntries(${JSON.stringify([
+  'aria-actions',
+  'aria-activedescendant',
+  'aria-controls',
+  'aria-describedby',
+  'aria-details',
+  'aria-errormessage',
+  'aria-flowto',
+  'aria-labelledby',
+  'aria-owns',
+])}.map((name) => [name, { prop: '' }])) } });`
+
 async function setUp(app: AppFixture): Promise<Page> {
   const { page } = app
   await app.open()
@@ -79,7 +102,7 @@ async function violations(page: Page): Promise<string[]> {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== 'running'),
   )
-  const results = await new AxeBuilder({ page })
+  const results = await new AxeBuilder({ page, axeSource })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     // Excalidraw and CodeMirror draw their own widgets; what they do is theirs to fix.
     .exclude('.excalidraw')

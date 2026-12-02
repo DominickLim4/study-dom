@@ -65,12 +65,19 @@ export function useOfflineControls(): OfflineControls {
   )
 }
 
+/** How often the network state is read again, for a change whose event never arrived. */
+const ONLINE_RECHECK_MS = 2000
+
 function subscribeOnline(listener: () => void): () => void {
   window.addEventListener('online', listener)
   window.addEventListener('offline', listener)
+  // The events are not dependable: Firefox does not always send 'online' to a page that was loaded
+  // without network (seen under Playwright). Reading the state again now and then covers that.
+  const timer = setInterval(listener, ONLINE_RECHECK_MS)
   return () => {
     window.removeEventListener('online', listener)
     window.removeEventListener('offline', listener)
+    clearInterval(timer)
   }
 }
 
@@ -94,17 +101,12 @@ export function OfflineHint({ onOnline }: { onOnline?: () => void }) {
   useLayoutEffect(() => {
     latest.current = onOnline
   })
-  // Subscribed once: the 'online' event itself re-renders this component (useOnline), and a
-  // listener replaced in the middle of an event's dispatch would miss that very event.
+  // Tries again when the network comes back, however that was learned (the event or a recheck).
+  const wasOnline = useRef(online)
   useEffect(() => {
-    const listener = () => {
-      latest.current?.()
-    }
-    window.addEventListener('online', listener)
-    return () => {
-      window.removeEventListener('online', listener)
-    }
-  }, [])
+    if (online && !wasOnline.current) latest.current?.()
+    wasOnline.current = online
+  }, [online])
   if (online && snapshot.missing === null) return null
   return <p className="app-offline-hint">{text.notDownloaded}</p>
 }

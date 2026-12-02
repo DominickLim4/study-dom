@@ -50,6 +50,17 @@ function notCachedYet(page: Page): Promise<string[]> {
   })
 }
 
+/**
+ * Takes the network away, or gives it back: the browser's offline mode (what the page sees, the
+ * online and offline events) and the server itself. Firefox under Playwright keeps a service
+ * worker's own requests online in offline mode; a server that answers nothing is offline for every
+ * engine.
+ */
+async function setNetwork(app: AppFixture, online: boolean): Promise<void> {
+  app.server.setReachable(online)
+  await app.context.setOffline(!online)
+}
+
 async function go(page: Page, hash: string): Promise<void> {
   await page.evaluate((target) => {
     location.hash = target
@@ -99,14 +110,14 @@ async function openData(page: Page): Promise<void> {
 test.describe('offline', () => {
   test('after one visit the app opens offline, and notes and tasks work', async ({ app }) => {
     test.setTimeout(90_000)
-    const { page, context } = app
+    const { page } = app
     await createVault(app, { 'notes/Antes.md': 'Escrita com rede.\n' })
     await workerInControl(page)
     await openNote(page, 'notes/Antes.md')
     await expect(editor(page)).toContainText('Escrita com rede.')
     await expect.poll(() => notCachedYet(page), { timeout: 20_000 }).toEqual([])
 
-    await context.setOffline(true)
+    await setNetwork(app, false)
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await openNote(page, 'notes/Antes.md')
@@ -144,7 +155,7 @@ test.describe('offline', () => {
     app,
   }) => {
     test.setTimeout(90_000)
-    const { page, context } = app
+    const { page } = app
     await createVault(app, { 'notes/Guardada.md': 'Nada se perde.\n' })
     await workerInControl(page)
     await openNote(page, 'notes/Guardada.md')
@@ -158,7 +169,7 @@ test.describe('offline', () => {
 
     // Only the shell is left: it is enough to open the app without network.
     await go(page, '#/')
-    await context.setOffline(true)
+    await setNetwork(app, false)
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
     expect(await vaultFiles(page)).toEqual(before)
@@ -169,7 +180,7 @@ test.describe('offline', () => {
     await expect(page.getByText(NOT_DOWNLOADED)).toBeVisible()
 
     // Back online, it loads by itself.
-    await context.setOffline(false)
+    await setNetwork(app, true)
     await expect(page.getByText('Não foi possível carregar o editor de notas.')).toBeHidden({
       timeout: 20_000,
     })
@@ -179,7 +190,7 @@ test.describe('offline', () => {
 
   test('"Baixar tudo" makes a drawing and a Python run work offline', async ({ app }) => {
     test.setTimeout(180_000)
-    const { page, context } = app
+    const { page } = app
     const drawing = JSON.stringify({
       type: 'excalidraw',
       version: 2,
@@ -200,7 +211,7 @@ test.describe('offline', () => {
       timeout: 10_000,
     })
 
-    await context.setOffline(true)
+    await setNetwork(app, false)
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 

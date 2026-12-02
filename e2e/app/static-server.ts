@@ -31,6 +31,12 @@ export interface AppServer {
   url: string
   /** Serves another build from now on, at the same address (a new version being published). */
   serve: (dir: string) => void
+  /**
+   * Drops every request while true, as if the network were gone: the connection closes without an
+   * answer. Playwright's offline mode does not reach a service worker's own requests in Firefox, so
+   * offline tests cut the network here too.
+   */
+  setReachable: (reachable: boolean) => void
   close: () => Promise<void>
 }
 
@@ -41,7 +47,12 @@ export interface AppServer {
  */
 export async function startAppServer(): Promise<AppServer> {
   let root = distDir
+  let reachable = true
   const server: Server = createServer((request, response) => {
+    if (!reachable) {
+      request.socket.destroy()
+      return
+    }
     void (async () => {
       const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)
       if (path === blankPath) {
@@ -81,6 +92,11 @@ export async function startAppServer(): Promise<AppServer> {
     url: `${origin}${basePath}`,
     serve: (dir) => {
       root = normalize(dir)
+    },
+    setReachable: (value) => {
+      reachable = value
+      // Idle kept-alive connections would otherwise outlive the cut.
+      if (!value) server.closeIdleConnections()
     },
     close: () =>
       new Promise<void>((resolve) => {
