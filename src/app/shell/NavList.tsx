@@ -4,6 +4,7 @@ import {
   House,
   ListChecks,
   NotebookPen,
+  Repeat,
   Settings,
   type LucideIcon,
 } from 'lucide-react'
@@ -38,6 +39,12 @@ const destinations = [
     route: { name: 'courses' },
   },
   {
+    name: 'review',
+    label: strings.nav.review,
+    icon: Repeat,
+    route: { name: 'review', start: false },
+  },
+  {
     name: 'settings',
     label: strings.nav.settings,
     icon: Settings,
@@ -58,7 +65,7 @@ export interface NavListProps {
   between?: ReactNode
 }
 
-/** Início, Tarefas, Notas, Problemas and Cursos at the top, Configurações with the utilities at the bottom. */
+/** Início, Tarefas, Notas, Problemas, Cursos and Revisão at the top, Configurações with the utilities at the bottom. */
 export function NavList({ current, onNavigate, between }: NavListProps) {
   const list = (group: readonly (typeof destinations)[number][]) => (
     <ul className="app-nav-list">
@@ -79,9 +86,9 @@ export function NavList({ current, onNavigate, between }: NavListProps) {
   )
   return (
     <div className="app-nav-groups">
-      {list(destinations.slice(0, 5))}
+      {list(destinations.slice(0, 6))}
       {between}
-      {list(destinations.slice(5))}
+      {list(destinations.slice(6))}
     </div>
   )
 }
@@ -110,6 +117,8 @@ export function routeLabel(route: Route): string {
       return strings.nav.problems
     case 'courses':
       return strings.nav.courses
+    case 'review':
+      return strings.nav.review
     default:
       return strings.nav.settings
   }

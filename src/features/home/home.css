@@ -35,6 +35,24 @@
   color: var(--muted);
 }
 
+.home-review-link {
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+}
+
+.home-review-link:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.home-review-link:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .home-backup {
   margin-top: 8px;
   max-width: calc(8 * 77px + 7 * 16px);

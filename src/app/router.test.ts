@@ -110,6 +110,8 @@ describe('hash routes', () => {
       { name: 'problem', dir: 'problems/Árvore & grafo (2)' },
       { name: 'courses' },
       { name: 'course', dir: 'courses/Grafos em Python' },
+      { name: 'review', start: false },
+      { name: 'review', start: true },
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')

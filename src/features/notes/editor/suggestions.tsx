@@ -20,15 +20,17 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  ListTodo,
   Minus,
   PenTool,
   Plus,
   Quote,
+  SquareStack,
   Table,
   Type,
   type LucideIcon,
 } from 'lucide-react'
-import { foldText, isLinkTarget } from '@/vault'
+import { activityYaml, foldText, isLinkTarget, type NewActivity } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 import { storeAndInsert } from './attachments'
 import type { NoteEditorContext } from './context'
@@ -264,6 +266,31 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     },
   },
   {
+    id: 'card',
+    icon: SquareStack,
+    keywords: 'cartao revisao flashcard pergunta resposta memorizar card',
+    inline: false,
+    run: (editor, range) => {
+      const { front, back } = text.slash.placeholders
+      insertActivity(editor, range, { kind: 'card', front, back }, front)
+    },
+  },
+  {
+    id: 'quiz',
+    icon: ListTodo,
+    keywords: 'pergunta multipla escolha quiz teste opcoes',
+    inline: false,
+    run: (editor, range) => {
+      const { question, right, other, explanation } = text.slash.placeholders
+      insertActivity(
+        editor,
+        range,
+        { kind: 'quiz', question, options: [right, other], answer: 0, explanation },
+        question,
+      )
+    },
+  },
+  {
     id: 'link',
     icon: Link2,
     keywords: 'link nota wikilink referencia',
@@ -271,6 +298,37 @@ const SLASH_ITEMS: readonly SlashItem[] = [
     run: (editor, range) => editor.chain().focus().deleteRange(range).insertContent('[[').run(),
   },
 ]
+
+/**
+ * Inserts an activity block (a review card, a quiz) written by the vault's own writer, with its
+ * first placeholder selected: the block shows its source while the caret is in it, so the person
+ * types over the placeholders.
+ */
+function insertActivity(editor: Editor, range: Range, activity: NewActivity, first: string): void {
+  const source = activityYaml(activity).replace(/\n$/u, '')
+  editor
+    .chain()
+    .focus()
+    .deleteRange(range)
+    .insertContent({
+      type: 'codeBlock',
+      attrs: { language: activity.kind },
+      content: [{ type: 'text', text: source }],
+    })
+    .run()
+  let at = -1
+  editor.state.doc.descendants((node, pos) => {
+    if (at !== -1) return false
+    if (node.type.name === 'codeBlock' && node.textContent === source) {
+      at = pos + 1
+      return false
+    }
+    return true
+  })
+  if (at === -1) return
+  const offset = source.indexOf(first)
+  editor.commands.setTextSelection({ from: at + offset, to: at + offset + first.length })
+}
 
 function matchesQuery(item: SlashItem, query: string): boolean {
   const words = foldText(query).split(/\s+/).filter(Boolean)

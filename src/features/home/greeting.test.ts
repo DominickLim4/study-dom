@@ -89,3 +89,33 @@ describe('backupReminder', () => {
     expect(backupReminder(at('2026-11-23T23:00:00'), now)).toEqual({ kind: 'old', days: 8 })
   })
 })
+
+describe('greetingFact with reviews', () => {
+  const counts: TaskCounts = { today: 3, overdue: 0, open: 5, total: 7, nextDue: null }
+
+  it('adds the reviews of the day to the tasks', () => {
+    expect(greetingFact({ files: 2, tasks: counts, reviews: 12 }, today)).toBe(
+      '3 tarefas para hoje e 12 revisões.',
+    )
+    expect(greetingFact({ files: 2, tasks: { ...counts, overdue: 1 }, reviews: 1 }, today)).toBe(
+      '3 tarefas para hoje, 1 atrasada, e 1 revisão.',
+    )
+  })
+
+  it('states the reviews alone when no task is due today', () => {
+    expect(greetingFact({ files: 2, tasks: none, reviews: 4 }, today)).toBe('4 revisões para hoje.')
+    expect(
+      greetingFact(
+        { files: 2, tasks: { ...counts, today: 0, nextDue: '2026-12-02' }, reviews: 2 },
+        today,
+      ),
+    ).toBe('2 revisões para hoje.')
+  })
+
+  it('says nothing about reviews when there are none', () => {
+    expect(greetingFact({ files: 2, tasks: counts, reviews: 0 }, today)).toBe(
+      '3 tarefas para hoje.',
+    )
+    expect(greetingFact({ files: 0, tasks: none, reviews: 3 }, today)).toBe('O vault está vazio.')
+  })
+})

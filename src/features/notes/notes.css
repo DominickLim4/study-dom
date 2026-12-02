@@ -826,6 +826,16 @@
   outline-offset: 1px;
 }
 
+.note-code pre[data-source-hidden] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+
 .note-code-render {
   font-size: 16px;
   user-select: text;

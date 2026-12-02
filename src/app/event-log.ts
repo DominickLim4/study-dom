@@ -6,6 +6,7 @@ export {
   newActivityEvent,
   newAttemptEvent,
   newLessonDoneEvent,
+  newReviewEvent,
   recordEvent,
 } from '@/vault'
 export { deviceId } from './device-id'

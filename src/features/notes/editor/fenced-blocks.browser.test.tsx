@@ -82,8 +82,8 @@ describe('fenced blocks drawn by a registered component', () => {
     // The code of the drawn block is in the document but hidden; the Python block shows its code.
     const blocks = editor.view.dom.querySelectorAll('.note-code')
     expect(blocks).toHaveLength(2)
-    expect(blocks[0]?.querySelector('pre')?.hidden).toBe(true)
-    expect(blocks[1]?.querySelector('pre')?.hidden).toBe(false)
+    expect(blocks[0]?.querySelector('pre')?.hasAttribute('data-source-hidden')).toBe(true)
+    expect(blocks[1]?.querySelector('pre')?.hasAttribute('data-source-hidden')).toBe(false)
     expect(blocks[1]?.querySelector('[data-testid="probe"]')).toBeNull()
   })
 
@@ -109,7 +109,9 @@ describe('fenced blocks drawn by a registered component', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
     await userEvent.click(toggle)
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
-    expect(editor.view.dom.querySelector('.note-code pre')?.hasAttribute('hidden')).toBe(false)
+    expect(
+      editor.view.dom.querySelector('.note-code pre')?.hasAttribute('data-source-hidden'),
+    ).toBe(false)
     expect(document.querySelector('[data-testid="probe"]')).toBeNull()
     await userEvent.click(toggle)
     await vi.waitFor(() => {
@@ -160,11 +162,15 @@ describe('fenced blocks drawn by a registered component', () => {
     editor.commands.focus()
     editor.commands.setTextSelection(inside)
     await vi.waitFor(() => {
-      expect(editor.view.dom.querySelector('.note-code pre')?.hasAttribute('hidden')).toBe(false)
+      expect(
+        editor.view.dom.querySelector('.note-code pre')?.hasAttribute('data-source-hidden'),
+      ).toBe(false)
     })
     editor.commands.setTextSelection(1)
     await vi.waitFor(() => {
-      expect(editor.view.dom.querySelector('.note-code pre')?.hasAttribute('hidden')).toBe(true)
+      expect(
+        editor.view.dom.querySelector('.note-code pre')?.hasAttribute('data-source-hidden'),
+      ).toBe(true)
     })
   })
 })

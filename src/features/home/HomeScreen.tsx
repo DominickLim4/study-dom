@@ -57,6 +57,10 @@ export interface HomeScreenProps {
   today: string
   /** The tasks counted for today; null until the index has them. */
   taskCounts: TaskCounts | null
+  /** Reviews to do today (from the review queue); null until it is read. */
+  reviews: number | null
+  /** Starts a review session. */
+  reviewHref: string
   /** Today's tasks, tickable in place, or the state standing for them. */
   todayTasks: ReactNode
   /** The quick capture field. */
@@ -71,6 +75,8 @@ export function HomeScreen({
   headingRef,
   today,
   taskCounts,
+  reviews,
+  reviewHref,
   todayTasks,
   capture,
   tasksHref,
@@ -90,9 +96,9 @@ export function HomeScreen({
             { files: 0, tasks: { today: 0, overdue: 0, open: 0, total: 0, nextDue: null } },
             today,
           )
-        : taskCounts === null
+        : taskCounts === null || reviews === null
           ? null
-          : greetingFact({ files: files.length, tasks: taskCounts }, today)
+          : greetingFact({ files: files.length, tasks: taskCounts, reviews }, today)
 
   return (
     <div className="home">
@@ -101,7 +107,17 @@ export function HomeScreen({
           {salutation(now)}
           {fact === null ? null : <> {fact}</>}
         </h1>
-        <p className="home-date">{capitalize(fullDate.format(now))}</p>
+        <p className="home-date">
+          {capitalize(fullDate.format(now))}
+          {reviews !== null && reviews > 0 ? (
+            <>
+              {' · '}
+              <a className="home-review-link" href={reviewHref}>
+                {text.startReview}
+              </a>
+            </>
+          ) : null}
+        </p>
         <BackupReminder now={now} />
       </header>
 

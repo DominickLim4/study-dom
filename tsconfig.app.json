@@ -35,6 +35,7 @@
     "dev/screens/drawings-seed.ts",
     "dev/screens/problems-seed.ts",
     "dev/screens/courses-seed.ts",
+    "dev/screens/review-seed.ts",
     "e2e/harness/main.ts",
     "e2e/harness/harness-api.ts"
   ]

@@ -348,6 +348,8 @@ export const notesStrings = {
         image: 'Imagem',
         link: 'Link para nota',
         drawing: 'Desenho',
+        card: 'Cartão',
+        quiz: 'Pergunta de múltipla escolha',
       },
       hints: {
         paragraph: 'Parágrafo comum',
@@ -364,6 +366,16 @@ export const notesStrings = {
         image: 'Do computador, guardada no vault',
         drawing: 'Novo desenho, aberto ao lado',
         link: 'Digite o nome de outra nota',
+        card: 'Frente e verso, para a revisão',
+        quiz: 'Opções e a resposta certa',
+      },
+      placeholders: {
+        front: 'Pergunta',
+        back: 'Resposta',
+        question: 'Pergunta',
+        right: 'Opção certa',
+        other: 'Outra opção',
+        explanation: 'Por que é a certa',
       },
     },
     linkSuggest: {

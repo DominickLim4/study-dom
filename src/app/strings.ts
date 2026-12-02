@@ -8,6 +8,7 @@ export const strings = {
     notes: 'Notas',
     problems: 'Problemas',
     courses: 'Cursos',
+    review: 'Revisão',
     settings: 'Configurações',
   },
 
@@ -54,6 +55,7 @@ export const strings = {
       panes: 'Painéis',
       problems: 'Problemas',
       courses: 'Cursos',
+      review: 'Revisão',
     },
     panes: {
       new: 'Novo painel',
@@ -105,6 +107,8 @@ export const strings = {
     newCourse: 'Novo curso',
     importPackage: 'Importar pacote',
     concludeLesson: 'Concluir aula',
+    goReview: 'Ir para Revisão',
+    startReview: 'Começar revisão',
   },
 
   problems: {
@@ -114,6 +118,11 @@ export const strings = {
     recovered: (name: string) => `Alterações recuperadas e salvas em ${name}.`,
     recoveryNeedsYou: (name: string) =>
       `${name} tem alterações recuperadas que precisam da sua escolha: abra o problema.`,
+  },
+
+  review: {
+    loading: 'Carregando a revisão…',
+    loadFailed: 'Não foi possível carregar a revisão.',
   },
 
   events: {

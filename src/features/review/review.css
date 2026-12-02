@@ -1,0 +1,291 @@
+/*
+ * Revisão: the calmest screen. One column with a generous measure, the card's text large and in
+ * the body face, no chrome around it; the ratings are text buttons with their key and interval.
+ * Colour only on the one primary action.
+ */
+
+.rev {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: calc(36em + 48px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 40px 24px 48px;
+}
+
+.rev:focus {
+  outline: none;
+}
+
+.rev-title {
+  font-size: var(--fs-title);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.rev-title:focus {
+  outline: none;
+}
+
+.rev-quiet {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.rev-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.rev-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  user-select: none;
+}
+
+.rev-counts dt {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.rev-counts dd {
+  font-size: var(--fs-kpi);
+  line-height: 1.1;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.rev-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rev-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rev-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rev-issues ul {
+  padding-left: 18px;
+}
+
+.rev-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.rev-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.rev-link:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---- the session --------------------------------------------------------------------------- */
+
+.rev-session {
+  gap: 0;
+  padding-top: 20px;
+}
+
+.rev-session-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-height: 32px;
+  user-select: none;
+}
+
+.rev-progress {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.rev-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: 48px 0;
+}
+
+.rev-kind {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  user-select: none;
+}
+
+.rev-front {
+  font-size: 26px;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rev-back {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  font-size: 19px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.rev-actions .ui-kbd {
+  margin-left: 4px;
+}
+
+.rev-ratings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.rev-rating {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.rev-rating:hover {
+  background: var(--hover-sheet);
+}
+
+.rev-rating:active {
+  background: var(--pressed);
+}
+
+.rev-rating:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.rev-rating-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.rev-rating-interval {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.rev-keys {
+  user-select: none;
+}
+
+/* ---- the summary --------------------------------------------------------------------------- */
+
+.rev-summary-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.rev-summary-list > div {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rev-summary-list dt {
+  color: var(--muted);
+}
+
+.rev-summary-list dd {
+  font-variant-numeric: tabular-nums;
+}
+
+@container pane (max-width: 666px) {
+  .rev {
+    padding: 24px 16px 32px;
+  }
+
+  .rev-front {
+    font-size: 22px;
+  }
+
+  .rev-back {
+    font-size: 17px;
+  }
+
+  .rev-ratings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rev-summary-list > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rev-rating {
+    transition: none;
+  }
+}
+
+/* Without a keyboard the key hints say nothing useful. */
+@media (hover: none) and (pointer: coarse) {
+  .rev-keys,
+  .rev .ui-kbd {
+    display: none;
+  }
+}

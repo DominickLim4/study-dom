@@ -1,5 +1,6 @@
 export const homeStrings = {
   todayTitle: 'Para hoje',
+  startReview: 'Começar revisão',
   allTasks: 'Todas as tarefas',
   recentTitle: 'Notas recentes',
   noNotes: 'Nenhuma nota ainda.',

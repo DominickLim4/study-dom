@@ -29,6 +29,8 @@ export type Route =
   | { name: 'courses' }
   /** A course: its presentation and outline; `dir` is 'courses/<folder>'. */
   | { name: 'course'; dir: VaultPath }
+  /** Revisão; `start` begins a session at once (the "Começar revisão" command). */
+  | { name: 'review'; start: boolean }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
@@ -41,6 +43,8 @@ const PROBLEMS_PATH = '/problems'
 const PROBLEMS_DIR = 'problems'
 const COURSES_PATH = '/courses'
 const COURSES_DIR = 'courses'
+const REVIEW_PATH = '/review'
+const START_QUERY = '?comecar'
 
 function isSection(value: string): value is SettingsSection {
   return (SETTINGS_SECTIONS as readonly string[]).includes(value)
@@ -117,6 +121,8 @@ export function parseHash(hash: string): Route {
     const dir = folderIn(PROBLEMS_DIR, raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
     return dir === null ? { name: 'problems' } : { name: 'problem', dir }
   }
+  if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
+  if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
   if (raw.startsWith(`${COURSES_PATH}/`)) {
     const dir = folderIn(COURSES_DIR, raw.slice(COURSES_PATH.length + 1).replace(/\/+$/, ''))
@@ -163,6 +169,8 @@ export function routeHref(route: Route): string {
       return `#${PROBLEMS_PATH}`
     case 'problem':
       return `#${PROBLEMS_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+    case 'review':
+      return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
     case 'courses':
       return `#${COURSES_PATH}`
     case 'course':

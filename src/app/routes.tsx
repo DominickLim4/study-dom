@@ -11,11 +11,15 @@ import {
 } from '@/features/tasks'
 import type { WorkspaceActions } from '@/features/problems'
 import type { VaultPath } from '@/platform/types'
+import { useIndexData, useOpenVault } from '@/session'
+import type { ReviewInput, VaultIndex } from '@/vault'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable } from './commands/registry'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
 import { useCoursesHost } from './courses-host'
 import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
+import { useEventsHost } from './events-host'
+import { loadReviewModule, type ReviewModule } from './review-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
@@ -79,6 +83,8 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <CoursesRoute headingRef={headingRef} />
     case 'course':
       return <CourseRoute dir={route.dir} headingRef={headingRef} />
+    case 'review':
+      return <ReviewRoute start={route.start} headingRef={headingRef} />
     case 'settings':
       return (
         <SettingsScreen
@@ -98,14 +104,25 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
 }
 
 /** Início, with today's tasks and the capture field handed in from the tasks feature. */
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** The reviews to do today, as the queue counts them: due items and new cards. */
+const readReviewCount = (index: VaultIndex): Promise<number> =>
+  index
+    .reviewQueue(new Date().toISOString(), TIME_ZONE)
+    .then((queue) => queue.counts.due + queue.fresh.length)
+
 function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { actions, today } = useTasksHost()
   const { data, refresh } = useTaskData()
+  const reviews = useIndexData(readReviewCount)
   return (
     <HomeScreen
       headingRef={headingRef}
       today={today}
       taskCounts={data.status === 'ready' ? taskFacts(data.tasks, today) : null}
+      reviews={reviews.status === 'ready' ? reviews.value : reviews.status === 'error' ? 0 : null}
+      reviewHref={routeHref({ name: 'review', start: true })}
       todayTasks={<HomeTodayTasks data={data} refresh={refresh} today={today} actions={actions} />}
       capture={<CaptureField writer={actions.writer} today={today} defaultDate="today" />}
       tasksHref={routeHref({ name: 'tasks', view: 'hoje' })}
@@ -655,6 +672,102 @@ function CourseRoute({ dir, headingRef }: { dir: VaultPath; headingRef: Ref<HTML
         open({ name: 'note', path }, beside)
       }}
       onGenerate={generate}
+    />
+  )
+}
+
+/** Revisão: the queue, the session and its summary, with the feature loaded on first use. */
+function ReviewRoute({
+  start,
+  headingRef,
+}: {
+  start: boolean
+  headingRef: Ref<HTMLHeadingElement>
+}) {
+  const [module, setModule] = useState<ReviewModule | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const vault = useOpenVault()
+  const events = useEventsHost()
+  const pane = usePaneScope()
+  const panes = usePaneActions()
+  const announce = useAnnounce()
+
+  useEffect(() => {
+    let current = true
+    loadReviewModule().then(
+      (loaded) => {
+        if (current) setModule(loaded)
+      },
+      () => {
+        if (current) setFailed(true)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [attempt])
+
+  const onAutoStarted = useCallback(() => {
+    pane.navigate({ name: 'review', start: false }, { replace: true })
+  }, [pane])
+  const recordReview = useCallback(
+    (input: ReviewInput, at: Date) =>
+      events.record((log, device) => log.newReviewEvent(input, device, at)),
+    [events],
+  )
+  const announceReview = useCallback(
+    (message: string, tone: 'positive' | 'negative' = 'positive') => {
+      announce(message, tone)
+    },
+    [announce],
+  )
+
+  if (module === null) {
+    return (
+      <div className="notes-loading" aria-busy={!failed}>
+        <div className="notes-loading-body">
+          <h1 ref={headingRef} tabIndex={-1}>
+            {strings.nav.review}
+          </h1>
+          {failed ? (
+            <div className="notes-loading-status" role="alert">
+              <p>{strings.review.loadFailed}</p>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setFailed(false)
+                  setAttempt((value) => value + 1)
+                }}
+              >
+                {strings.notes.retry}
+              </Button>
+            </div>
+          ) : (
+            <p className="notes-loading-status" role="status">
+              <Spinner size={14} label={null} />
+              {strings.review.loading}
+            </p>
+          )}
+        </div>
+      </div>
+    )
+  }
+  const { ReviewScreen } = module
+  return (
+    <ReviewScreen
+      headingRef={headingRef}
+      vaultId={vault.info.vaultId}
+      autoStart={start}
+      onAutoStarted={onAutoStarted}
+      recordReview={recordReview}
+      openSource={(path) => {
+        void panes.openBeside({ name: 'note', path })
+      }}
+      openProblem={(dir) => {
+        void panes.openBeside({ name: 'problem', dir })
+      }}
+      announce={announceReview}
     />
   )
 }

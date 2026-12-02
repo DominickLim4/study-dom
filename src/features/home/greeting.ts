@@ -16,6 +16,8 @@ export interface GreetingFacts {
   /** Files the person put in the vault. */
   files: number
   tasks: TaskCounts
+  /** Reviews to do today (due and new cards, problems to redo); 0 when none or not known. */
+  reviews?: number
 }
 
 export function salutation(now: Date): string {
@@ -54,6 +56,10 @@ function tasks(value: number): string {
   return `${count.format(value)} ${value === 1 ? 'tarefa' : 'tarefas'}`
 }
 
+function reviews(value: number): string {
+  return `${count.format(value)} ${value === 1 ? 'revisão' : 'revisões'}`
+}
+
 function when(date: string, today: string): string {
   const days = daysBetween(dateOf(today), dateOf(date))
   if (days === 1) return 'amanhã'
@@ -61,19 +67,24 @@ function when(date: string, today: string): string {
   return `em ${format.format(dateOf(date))}`
 }
 
-/** Today's one fact, from the tasks in the notes; nothing here is invented. */
+/** Today's one fact, from the tasks in the notes and the review queue; nothing here is invented. */
 export function greetingFact(facts: GreetingFacts, today: string): string {
   const { files, tasks: counts } = facts
+  const due = facts.reviews ?? 0
   if (files === 0) return 'O vault está vazio.'
-  if (counts.total === 0) return 'Nenhuma tarefa escrita nas notas ainda.'
-  if (counts.open === 0) return 'Todas as tarefas das notas estão concluídas.'
   if (counts.today > 0) {
     const overdue =
       counts.overdue === 0
         ? ''
         : `, ${count.format(counts.overdue)} ${counts.overdue === 1 ? 'atrasada' : 'atrasadas'}`
+    if (due > 0) {
+      return `${tasks(counts.today)} para hoje${overdue === '' ? '' : `${overdue},`} e ${reviews(due)}.`
+    }
     return `${tasks(counts.today)} para hoje${overdue}.`
   }
+  if (due > 0) return `${reviews(due)} para hoje.`
+  if (counts.total === 0) return 'Nenhuma tarefa escrita nas notas ainda.'
+  if (counts.open === 0) return 'Todas as tarefas das notas estão concluídas.'
   if (counts.nextDue !== null) {
     return `Nada vence hoje; a próxima tarefa vence ${when(counts.nextDue, today)}.`
   }

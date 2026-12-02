@@ -10,6 +10,8 @@
 //   problems (the list) | problem (Two Sum's workspace; its statement opens beside it when wide)
 //   courses (the list) | course (a course's outline) | lesson (a lesson with its activities)
 //   lesson-beside (the lesson with a note of one's own beside it)
+//   review (before a session) | review-front | review-back | review-problem | review-summary
+//   review-empty (no cards) | review-none-today (everything reviewed yesterday)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
@@ -24,6 +26,7 @@ import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
 import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawings-seed'
 import { TWO_SUM_DIR, seedProblems } from './problems-seed'
 import { COURSE_DIR, LESSON_WITH_ACTIVITIES, seedCourses } from './courses-seed'
+import { seedCards, seedDueProblem, seedReviewedYesterday } from './review-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -107,6 +110,19 @@ const routes: Record<string, string> = {
   courses: '#/courses',
   course: `#/courses/${encodeURIComponent(COURSE_DIR.slice('courses/'.length))}`,
   lesson: `#/notes/${encode(LESSON_WITH_ACTIVITIES)}`,
+  review: '#/review',
+  'review-front': '#/review?comecar',
+  'review-back': '#/review?comecar',
+  'review-problem': '#/review?comecar',
+  'review-summary': '#/review?comecar',
+  'review-empty': '#/review',
+  'review-none-today': '#/review',
+}
+
+/** Keys pressed in the session once the screen is up, to show its later states. */
+const KEYS: Record<string, string[]> = {
+  'review-back': [' '],
+  'review-summary': [' ', '3', ' ', '1', 'Escape'],
 }
 
 /** Panes as the device would remember them: each pane's route, and the notes' tab groups. */
@@ -213,6 +229,9 @@ if (state !== 'first-run') {
   if (state === 'drawing-conflict') await leaveDrawingDraft(device, vaultId, fs)
   if (state === 'problems' || state === 'problem') await seedProblems(fs)
   if (['courses', 'course', 'lesson', 'lesson-beside'].includes(state)) await seedCourses(fs)
+  if (state.startsWith('review') && state !== 'review-empty') await seedCards(fs)
+  if (state === 'review' || state === 'review-problem') await seedDueProblem(fs)
+  if (state === 'review-none-today') await seedReviewedYesterday(fs)
   if (state === 'tasks-indexing') {
     await seedTasks(fs)
     indexFs = (base) => slowReads(base, 1)
@@ -265,3 +284,18 @@ createRoot(container).render(
     <App {...props} />
   </StrictMode>,
 )
+
+const keys = KEYS[state] ?? []
+if (keys.length > 0) {
+  const press = (index: number) => {
+    const key = keys[index]
+    if (key === undefined) return
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    setTimeout(() => {
+      press(index + 1)
+    }, 600)
+  }
+  setTimeout(() => {
+    press(0)
+  }, 2500)
+}

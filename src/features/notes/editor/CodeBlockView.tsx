@@ -203,7 +203,13 @@ function RenderedBlock({
           </RenderBoundary>
         </div>
       )}
-      <pre spellCheck={false} hidden={!showSource}>
+      {/* Hidden from sight, not from layout: the editor can still place its caret there the
+          moment a block is inserted, before this view shows the source. */}
+      <pre
+        spellCheck={false}
+        data-source-hidden={showSource ? undefined : ''}
+        aria-hidden={showSource ? undefined : true}
+      >
         <NodeViewContent<'code'> as="code" />
       </pre>
     </NodeViewWrapper>
