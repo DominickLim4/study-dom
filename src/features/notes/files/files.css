@@ -27,19 +27,49 @@
   font-weight: 500;
 }
 
-.files-tools {
-  display: flex;
-  align-items: center;
-}
-
-.files-tools .ui-icon-button {
+.files-head .ui-icon-button {
   width: 28px;
   height: 28px;
 }
 
-.files-tools .ui-icon-button svg {
+.files-head .ui-icon-button svg {
   width: 15px;
   height: 15px;
+}
+
+/* The view choice in the tree's options: a check before the chosen one, a grey line under each. */
+.ui-menu-item.files-view-item {
+  align-items: flex-start;
+  height: auto;
+  max-width: 280px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.files-view-check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+}
+
+.files-view-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.files-view-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.files-view-hint {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  white-space: normal;
 }
 
 .files-scroll {

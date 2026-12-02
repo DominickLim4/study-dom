@@ -90,6 +90,36 @@
   gap: 2px;
 }
 
+/* Hoje, Biblioteca, Prática: sentence-case grey labels over each group, no rules. */
+.app-nav-destinations {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.app-nav-group-label {
+  padding: 0 10px 4px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.app-nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A quiet number on a queue that waits today: grey, tabular, no badge. */
+.app-nav-count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
 .app-nav-item {
   display: flex;
   align-items: center;
@@ -465,6 +495,107 @@
   overflow: visible;
 }
 
-.app-capture-button {
+/*
+ * The top bar as a status bar of compact modules: each thing in it (Novo, where you are, the
+ * status line while it speaks, the focus timer) is a segment of one height on the sheet's ground.
+ * The end cluster grows leftwards and its modules keep their size, so a module added later at its
+ * end (up to about 220px) pushes the status line, which shortens first; below 1100px the focus
+ * timer folds to its icon, and on a phone every module is an icon with its name as tooltip.
+ */
+.app-module {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--text);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.app-topbar-start > span.app-desktop-only {
+  display: contents;
+}
+
+.app-new {
+  font-weight: 500;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out);
+}
+
+.app-new:hover,
+.app-new[data-state='open'] {
+  border-color: var(--control);
+  background: var(--hover-sheet);
+}
+
+.app-new:active {
+  background: var(--pressed);
+}
+
+.app-new svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.app-new .app-new-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.app-where {
+  gap: 8px;
+}
+
+.app-where .app-brand-name {
+  font-size: var(--fs-small);
+}
+
+.app-where-area {
+  color: var(--muted);
+}
+
+.app-where-area::before {
+  content: '/';
+  margin-right: 8px;
+  color: var(--border);
+}
+
+.app-module-focus {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The status line is a module only while it says something. */
+.app-announcement:has(.app-announcement-text) {
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+}
+
+@media (max-width: 1100px) and (min-width: 641px) {
+  .app-module-focus .focus-trigger-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-module-focus {
+    border-color: transparent;
+    background: transparent;
+  }
 }

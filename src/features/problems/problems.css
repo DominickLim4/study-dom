@@ -420,6 +420,37 @@ textarea.prob-input {
   user-select: none;
 }
 
+.prob-ws-back {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.prob-ws-back::after {
+  content: '/';
+  margin-left: 8px;
+  color: var(--control);
+}
+
+.prob-ws-back:hover {
+  color: var(--text);
+}
+
+.prob-ws-back:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* In a narrow pane the sidebar's Problemas is the way back; the title keeps the room. */
+@container pane (max-width: 560px) {
+  .prob-ws-back {
+    display: none;
+  }
+}
+
 .prob-ws-title {
   flex: 0 1 auto;
   min-width: 64px;

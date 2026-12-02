@@ -69,8 +69,9 @@ async function paths(page: Page): Promise<string[]> {
     .sort()
 }
 
+/** The sidebar's tree in its default view: the person's own notes. */
 function tree(page: Page) {
-  return page.getByRole('tree', { name: 'Arquivos do vault' })
+  return page.getByRole('tree', { name: 'Minhas notas' })
 }
 
 function row(page: Page, name: string) {
@@ -85,13 +86,13 @@ test.describe('the file tree', () => {
   test('creates, renames, moves and deletes with the keyboard only', async ({ app }) => {
     await app.open()
     await createVault(app.page)
-    await seed(app.page, { 'notes/Grafos.md': 'Vértices.\n' })
+    await seed(app.page, { 'notes/Grafos.md': 'Vértices.\n', 'notes/temas/Filas.md': 'FIFO.\n' })
     const page = app.page
 
-    // Into the tree: one tab stop; the arrows open the notes folder.
-    await row(page, 'notes').focus()
+    // Into the tree: one tab stop; the arrows open a folder of the notes.
+    await row(page, 'temas').focus()
     await page.keyboard.press('ArrowRight')
-    await expect(row(page, 'notes')).toHaveAttribute('aria-expanded', 'true')
+    await expect(row(page, 'temas')).toHaveAttribute('aria-expanded', 'true')
 
     // A new folder from the actions menu (Shift+F10), named in place.
     await page.keyboard.press('Shift+F10')
@@ -106,7 +107,7 @@ test.describe('the file tree', () => {
     await page.keyboard.type('estruturas')
     await page.keyboard.press('Enter')
     await expect(row(page, 'estruturas')).toBeFocused()
-    await expect.poll(() => paths(page)).toContain('notes/estruturas/.keep')
+    await expect.poll(() => paths(page)).toContain('notes/temas/estruturas/.keep')
 
     // Rename: type-ahead to the note, F2, a name with characters a file cannot hold.
     await page.keyboard.press('g')
@@ -133,8 +134,8 @@ test.describe('the file tree', () => {
     await page.keyboard.type('estrut')
     await page.keyboard.press('Enter')
     await expect(picker).toBeHidden()
-    await expect.poll(() => paths(page)).toContain('notes/estruturas/Teoria grafos 1.md')
-    await expect(status(page)).toContainText('foi para “notes/estruturas”')
+    await expect.poll(() => paths(page)).toContain('notes/temas/estruturas/Teoria grafos 1.md')
+    await expect(status(page)).toContainText('foi para “notes/temas/estruturas”')
 
     // Delete moves to the trash.
     await row(page, 'Teoria grafos 1').focus()
@@ -142,9 +143,9 @@ test.describe('the file tree', () => {
     await expect(status(page)).toContainText('“Teoria grafos 1” foi para a lixeira.')
     await expect(row(page, 'Teoria grafos 1')).toHaveCount(0)
     const after = await paths(page)
-    expect(after).not.toContain('notes/estruturas/Teoria grafos 1.md')
+    expect(after).not.toContain('notes/temas/estruturas/Teoria grafos 1.md')
     const trashed = Object.keys(await filesNow(page)).filter((path) =>
-      path.endsWith('/files/notes/estruturas/Teoria grafos 1.md'),
+      path.endsWith('/files/notes/temas/estruturas/Teoria grafos 1.md'),
     )
     expect(trashed).toHaveLength(1)
   })
@@ -158,7 +159,6 @@ test.describe('the file tree', () => {
     })
     const page = app.page
 
-    await row(page, 'notes').click()
     await row(page, 'estruturas').click()
     await row(page, 'árvores').click()
     await expect(row(page, 'AVL')).toBeVisible()
@@ -348,7 +348,6 @@ test.describe('deleting', () => {
     await createVault(app.page)
     await seed(app.page, { 'notes/A.md': 'a\n', 'notes/B.md': 'b\n' })
     const page = app.page
-    await row(page, 'notes').click()
     await row(page, 'A').focus()
     await page.keyboard.press('Delete')
     await expect(row(page, 'A')).toHaveCount(0)

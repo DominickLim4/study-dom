@@ -29,6 +29,7 @@ import { useProblemsHost, type LoadedProblems } from './problems-host'
 import { routeForFile, routeHref, type Route } from './router'
 import { OfflineHint, useOfflineControls } from './offline/OfflineContext'
 import { useAnnounce } from './shell/Announcer'
+import { FirstSteps } from './start/FirstSteps'
 import { strings } from './strings'
 import { useTasksHost } from './tasks-host'
 import { useTheme, useThemeController } from './theme/ThemeContext'
@@ -126,6 +127,7 @@ const readReviewCount = (index: VaultIndex): Promise<number> =>
 
 function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { actions, today } = useTasksHost()
+  const { local } = useFilesHost()
   const { data, refresh } = useTaskData()
   const reviews = useIndexData(readReviewCount)
   const logVersion = useLogVersion()
@@ -142,6 +144,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       tasksHref={routeHref({ name: 'tasks', view: 'hoje' })}
       noteHref={noteHref}
       openNote={actions.openNote}
+      start={<FirstSteps local={local} />}
     />
   )
 }
@@ -154,7 +157,7 @@ function TasksRoute({
   view: TaskViewName | null
   headingRef: Ref<HTMLHeadingElement>
 }) {
-  const { actions, today, lastView, rememberView } = useTasksHost()
+  const { actions, today, lastView, rememberView, setCaptureOpen } = useTasksHost()
   const { navigate } = usePaneScope()
 
   useEffect(() => {
@@ -175,6 +178,9 @@ function TasksRoute({
       today={today}
       actions={actions}
       headingRef={headingRef}
+      onCapture={() => {
+        setCaptureOpen(true)
+      }}
     />
   )
 }
@@ -1062,6 +1068,7 @@ function ProblemRoute({
       {...(paneChrome === null || paneChrome === undefined ? {} : { chrome: paneChrome })}
       announce={announceProblem}
       statementHref={routeHref({ name: 'note', path: statement })}
+      listHref={routeHref({ name: 'problems' })}
       statementBeside={beside}
       onOpenStatement={openStatement}
       onShowElsewhere={onShowElsewhere}

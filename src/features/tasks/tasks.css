@@ -21,6 +21,13 @@
   padding: 0 12px;
 }
 
+.tasks-header-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .tasks-header h1 {
   font-size: var(--fs-title);
   line-height: 1.2;

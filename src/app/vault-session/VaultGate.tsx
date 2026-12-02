@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import type { LocalStore } from '@/platform/types'
 import { useSessionSnapshot } from '@/session'
 import { Spinner } from '@/ui'
 import { strings } from '@/app/strings'
@@ -31,13 +32,13 @@ function LoadingScreen() {
 }
 
 /** Shows the app only once the vault is open; otherwise the screen for where the session stands. */
-export function VaultGate({ children }: { children: ReactNode }) {
+export function VaultGate({ local, children }: { local: LocalStore; children: ReactNode }) {
   const { state } = useSessionSnapshot()
   switch (state.status) {
     case 'loading':
       return <LoadingScreen />
     case 'first-run':
-      return <FirstRunScreen />
+      return <FirstRunScreen local={local} />
     case 'error':
       return <VaultErrorScreen problem={state.problem} />
     case 'ready':

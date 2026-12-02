@@ -1,0 +1,37 @@
+/* The way back from a course's or a problem's own note, under its title, as quiet as a lesson's bar. */
+.area-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: -12px 0 24px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  user-select: none;
+}
+
+.area-bar-kind {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.area-bar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+}
+
+.area-bar-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.area-bar-link svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}

@@ -95,6 +95,8 @@ export interface ProblemWorkspaceProps {
   chrome?: ReactNode
   announce: Announce
   statementHref: string
+  /** The list of problems: the way back, before the title. */
+  listHref?: string
   /** True when the statement opens in a pane beside this one; false when it opens here. */
   statementBeside: boolean
   onOpenStatement: () => void
@@ -130,7 +132,7 @@ const readProblems = (index: VaultIndex) => index.problems()
 
 /** A problem of the vault in a pane: the code, its cases, the output and the attempt. */
 export function ProblemWorkspace(props: ProblemWorkspaceProps) {
-  const { runtime, dir, headingRef, chrome } = props
+  const { runtime, dir, headingRef, chrome, listHref } = props
   const { fs } = runtime
   const [attempt, setAttempt] = useState(0)
   const [holder] = useState(() => Symbol('problem workspace'))
@@ -237,6 +239,11 @@ export function ProblemWorkspace(props: ProblemWorkspaceProps) {
   const title = problem?.title ?? folderOf(dir)
   const head = (middle: ReactNode = null, end: ReactNode = null) => (
     <header className="prob-ws-head">
+      {listHref === undefined ? null : (
+        <a className="prob-ws-back" href={listHref}>
+          {text.workspace.list}
+        </a>
+      )}
       <h1 ref={headingRef} className="prob-ws-title" tabIndex={-1}>
         {title}
       </h1>

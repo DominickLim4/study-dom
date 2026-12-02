@@ -8,16 +8,24 @@ export const notesStrings = {
   createFailed: 'Não foi possível criar a nota.',
 
   files: {
-    heading: 'Arquivos',
-    treeLabel: 'Arquivos do vault',
-    createNote: 'Criar nota',
-    createFolder: 'Criar pasta',
-    createDrawing: 'Criar desenho',
+    heading: { notes: 'Minhas notas', all: 'Todos os arquivos' },
+    treeLabel: { notes: 'Minhas notas', all: 'Todos os arquivos do vault' },
+    options: (heading: string) => `Opções de ${heading}`,
+    view: {
+      label: 'Mostrar',
+      notes: 'Minhas notas',
+      notesHint: 'Notas, diário e desenhos',
+      all: 'Todos os arquivos',
+      allHint: 'O vault inteiro, com cursos, problemas, trilhas e anexos',
+    },
+    fixed: { daily: 'Diário', drawings: 'Desenhos' },
     collapseAll: 'Recolher pastas',
-    dailyNote: 'Nota de hoje',
+    newFolder: 'Nova pasta',
+    openTrash: 'Abrir lixeira',
     root: 'Raiz do vault',
-    emptyVault: 'O vault ainda não tem notas.',
-    emptyVaultAction: 'Criar a primeira',
+    emptyNotes: 'Suas notas e desenhos aparecem aqui.',
+    emptyVault: 'O vault está vazio.',
+    emptyVaultAction: 'Criar a primeira nota',
     emptyFolder: 'Pasta vazia',
     scanning: (done: number, total: number) =>
       total === 0
@@ -239,8 +247,25 @@ export const notesStrings = {
     },
   },
 
+  noteMenu: {
+    label: (title: string) => `Mais ações: ${title}`,
+    rename: 'Renomear',
+    move: 'Mover para…',
+    trash: 'Mover para a lixeira',
+  },
+
   note: {
     folderRoot: 'Raiz do vault',
+    /** The vault's own folders, by the names the sidebar gives them. */
+    areas: {
+      notes: 'Notas',
+      daily: 'Diário',
+      drawings: 'Desenhos',
+      courses: 'Cursos',
+      problems: 'Problemas',
+      tracks: 'Trilhas',
+      attachments: 'Anexos',
+    } as Readonly<Record<string, string>>,
     notFound: 'Esta nota não existe mais. Ela pode ter sido apagada ou movida em outra aba.',
     unreadable: 'Não foi possível abrir esta nota.',
     closeTab: 'Fechar aba',

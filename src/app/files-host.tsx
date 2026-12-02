@@ -28,6 +28,7 @@ import { usePaneActions } from './panes/pane-actions'
 import { usePanes } from './panes/panes-host'
 import { navigate, parseHash, routeForFile, useRoute, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
+import { createTreeViewState, useTreeViewState, type TreeViewState } from './shell/tree-view'
 import { strings } from './strings'
 
 // File operations (create, rename, move, delete) for the whole app: the sidebar's tree, the note's
@@ -42,6 +43,8 @@ interface FilesHost {
   actions: FileActions
   local: LocalStore
   vaultId: string
+  /** What the sidebar's tree shows (the person's notes, or every file), kept on the device. */
+  treeView: TreeViewState
   /** Notes opened last on this device, newest first. */
   recent: readonly VaultPath[]
   /**
@@ -78,6 +81,7 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
   const panes = usePaneActions()
   const vaultId = vault.info.vaultId
   const [recent, setRecent] = useState<{ vaultId: string; paths: VaultPath[] } | null>(null)
+  const treeView = useMemo(() => createTreeViewState(local), [local])
 
   const openPath = useCallback(
     async (path: VaultPath, focus: boolean) => {
@@ -214,10 +218,11 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
       actions,
       local,
       vaultId,
+      treeView,
       recent: recent?.vaultId === vaultId ? recent.paths : [],
       openEntry,
     }),
-    [actions, local, openEntry, recent, vaultId],
+    [actions, local, openEntry, recent, treeView, vaultId],
   )
   return <FilesHostContext value={host}>{children}</FilesHostContext>
 }
@@ -239,7 +244,8 @@ function parentOf(path: VaultPath): VaultPath {
 
 /** The file commands of the palette; registered while a vault is open. */
 export function useFileCommands({ showSidebar }: { showSidebar: () => void }): void {
-  const { actions } = useFilesHost()
+  const { actions, treeView } = useFilesHost()
+  const view = useTreeViewState(treeView)
   const { ensure, loaded } = useNotesHost()
   const session = useSession()
   const announce = useAnnounce()
@@ -273,10 +279,21 @@ export function useFileCommands({ showSidebar }: { showSidebar: () => void }): v
           actions.request({
             type: 'create',
             kind: 'dir',
-            parent: notePath === null ? '' : parentOf(notePath),
+            ...(notePath === null ? {} : { parent: parentOf(notePath) }),
           })
         },
         when: desktop,
+      },
+      {
+        id: 'files.view',
+        title: view === 'all' ? strings.commands.showMyNotes : strings.commands.showAllFiles,
+        group,
+        keywords: ['arquivos', 'vault', 'barra lateral', 'arvore', 'pastas', 'todos', 'notas'],
+        run: async () => {
+          showSidebar()
+          await treeView.set(view === 'all' ? 'notes' : 'all')
+        },
+        when: () => view !== null && desktop(),
       },
       {
         id: 'notes.rename',
@@ -348,7 +365,7 @@ export function useFileCommands({ showSidebar }: { showSidebar: () => void }): v
         when: () => session.index() !== null,
       },
     ])
-  }, [actions, announce, ensure, loaded, notePath, session, showSidebar])
+  }, [actions, announce, ensure, loaded, notePath, session, showSidebar, treeView, view])
 }
 
 /** The notes side of the palette: titles, full-text search, recent notes, opening and creating. */

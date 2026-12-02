@@ -11,6 +11,13 @@ export const strings = {
     review: 'Revisão',
     tracks: 'Trilhas',
     settings: 'Configurações',
+    groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática' },
+    counts: {
+      tasks: (n: number) =>
+        `, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'tarefa para hoje' : 'tarefas para hoje'}`,
+      review: (n: number) =>
+        `, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'revisão para hoje' : 'revisões para hoje'}`,
+    },
   },
 
   shell: {
@@ -20,6 +27,19 @@ export const strings = {
     search: 'Buscar comando ou nota',
     searchHint: 'Buscar comando ou nota…',
     capture: 'Anotar tarefa',
+  },
+
+  newMenu: {
+    label: 'Novo',
+    note: 'Nota',
+    daily: 'Nota de hoje',
+    task: 'Tarefa',
+    drawing: 'Desenho',
+    problem: 'Problema',
+    course: 'Curso',
+    track: 'Trilha',
+    importPackage: 'Importar pacote…',
+    folder: 'Pasta',
   },
 
   palette: {
@@ -100,7 +120,9 @@ export const strings = {
     newFolder: 'Nova pasta',
     renameNote: 'Renomear nota',
     moveNote: 'Mover nota',
-    deleteNote: 'Excluir nota',
+    deleteNote: 'Mover nota para a lixeira',
+    showAllFiles: 'Mostrar todos os arquivos na barra lateral',
+    showMyNotes: 'Mostrar só minhas notas na barra lateral',
     toggleBacklinks: 'Mostrar/ocultar backlinks',
     openTrash: 'Abrir lixeira',
     rebuildIndex: 'Reconstruir índice',
@@ -222,6 +244,51 @@ export const strings = {
   },
 
   loading: 'Abrindo o vault…',
+
+  areaBars: {
+    course: 'Arquivo do curso',
+    openCourse: 'Voltar ao curso',
+    problem: 'Enunciado do problema',
+    openProblem: 'Abrir a área de trabalho',
+  },
+
+  firstSteps: {
+    title: 'Primeiros passos',
+    lead: 'Cada parte do estudo tem o seu lugar no menu de navegação. Comece por onde quiser; o botão Novo, no alto, cria qualquer coisa.',
+    dismiss: 'Dispensar',
+    items: {
+      notes: {
+        name: 'Notas',
+        text: 'O que você escreve e organiza em pastas, com links entre as notas.',
+        action: 'Escrever a primeira nota',
+      },
+      tasks: {
+        name: 'Tarefas',
+        text: 'Uma linha com [ ] em qualquer nota vira tarefa, com data e prioridade.',
+        action: 'Anotar a primeira tarefa',
+      },
+      review: {
+        name: 'Revisão',
+        text: 'Cartões escritos nas notas voltam no dia certo para você não esquecer.',
+        action: 'Ver como funciona',
+      },
+      courses: {
+        name: 'Cursos',
+        text: 'Aulas com exemplos que rodam aqui e atividades no fim de cada uma.',
+        action: 'Importar um pacote',
+      },
+      tracks: {
+        name: 'Trilhas',
+        text: 'Notas, aulas e problemas na ordem em que você quer estudar.',
+        action: 'Criar uma trilha',
+      },
+      problems: {
+        name: 'Problemas',
+        text: 'Enunciado, casos de teste e soluções que rodam no navegador.',
+        action: 'Criar um problema',
+      },
+    },
+  },
 
   firstRun: {
     title: 'Seus estudos vão morar num vault',

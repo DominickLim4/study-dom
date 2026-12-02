@@ -73,6 +73,8 @@ export interface HomeScreenProps {
   openNote: (path: VaultPath) => void
   /** Changes whenever the app wrote to the event log. */
   logVersion?: number
+  /** The first steps after the vault was created, under the greeting, while they are wanted. */
+  start?: ReactNode
 }
 
 /** Início: the greeting states today's fact from the tasks; nothing here is invented. */
@@ -88,6 +90,7 @@ export function HomeScreen({
   noteHref,
   openNote,
   logVersion = 0,
+  start,
 }: HomeScreenProps) {
   const now = useNow()
   const tree = useIndexData(readTree)
@@ -135,6 +138,8 @@ export function HomeScreen({
         </p>
         <BackupReminder now={now} />
       </header>
+
+      {start}
 
       {activity.status === 'ready' ? (
         <div className="home-study">

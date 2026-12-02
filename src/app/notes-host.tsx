@@ -12,6 +12,7 @@ import {
 import type { NotesRuntime } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
+import { CourseFileBar, ProblemFileBar } from './area-bars'
 import { registerCommands } from './commands/registry'
 import { useCoursesHost } from './courses-host'
 import { useTracksHost } from './tracks-host'
@@ -82,7 +83,12 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
         embeds: drawingPreviews,
         createDrawing: () => createDrawing(),
         blocks: slots.blocks,
-        accessories: { ...slots.accessories, track: trackAccessory },
+        accessories: {
+          ...slots.accessories,
+          track: trackAccessory,
+          course: CourseFileBar,
+          problem: ProblemFileBar,
+        },
         types: catalog,
       })
       runtime.workspace.onNotice((notice) => {

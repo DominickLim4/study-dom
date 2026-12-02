@@ -56,6 +56,14 @@ export function isAvailable(command: Command): boolean {
   return command.when?.() ?? true
 }
 
+/** Runs the command with `id` if it is registered and available now; false otherwise. */
+export function runCommand(id: string): boolean {
+  const command = registered.find((candidate) => candidate.id === id)
+  if (command === undefined || !isAvailable(command)) return false
+  void command.run()
+  return true
+}
+
 /** Every registered command; re-renders when commands are added or removed. */
 export function useCommands(): Command[] {
   return useSyncExternalStore(subscribeCommands, getCommands, getCommands) as Command[]

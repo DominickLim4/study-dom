@@ -9,127 +9,112 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react'
-import type { MouseEvent, ReactNode } from 'react'
+import { useId, type MouseEvent, type ReactNode } from 'react'
 import { routeHref, type Route } from '@/app/router'
-import { strings } from '@/app/strings'
+import {
+  NAV_GROUPS,
+  areaOf,
+  countLabel,
+  destinationLabel,
+  destinationRoute,
+  shownCount,
+  type Counted,
+  type Destination,
+} from './nav-model'
 
-const destinations = [
-  { name: 'home', label: strings.nav.home, icon: House, route: { name: 'home' } },
-  {
-    name: 'tasks',
-    label: strings.nav.tasks,
-    icon: ListChecks,
-    route: { name: 'tasks', view: null },
-  },
-  {
-    name: 'notes',
-    label: strings.nav.notes,
-    icon: NotebookPen,
-    route: { name: 'notes', resume: true },
-  },
-  {
-    name: 'problems',
-    label: strings.nav.problems,
-    icon: Braces,
-    route: { name: 'problems' },
-  },
-  {
-    name: 'courses',
-    label: strings.nav.courses,
-    icon: GraduationCap,
-    route: { name: 'courses' },
-  },
-  {
-    name: 'tracks',
-    label: strings.nav.tracks,
-    icon: RouteIcon,
-    route: { name: 'tracks' },
-  },
-  {
-    name: 'review',
-    label: strings.nav.review,
-    icon: Repeat,
-    route: { name: 'review', start: false },
-  },
-  {
-    name: 'settings',
-    label: strings.nav.settings,
-    icon: Settings,
-    route: { name: 'settings', section: 'aparencia' },
-  },
-] as const satisfies readonly {
-  name: Route['name']
-  label: string
-  icon: LucideIcon
-  route: Route
-}[]
+const icons: Readonly<Record<Destination | 'settings', LucideIcon>> = {
+  home: House,
+  tasks: ListChecks,
+  review: Repeat,
+  notes: NotebookPen,
+  courses: GraduationCap,
+  tracks: RouteIcon,
+  problems: Braces,
+  settings: Settings,
+}
+
+export type NavCounts = Partial<Record<Counted, number | null>>
 
 export interface NavListProps {
   current: Route
+  /** Quiet numbers beside the destinations that wait for something today. */
+  counts?: NavCounts
   /** Called after a destination is chosen (the phone menu closes itself). */
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void
   /** Shown between the destinations and the utilities at the bottom (the file tree). */
   between?: ReactNode
 }
 
-/** Início, Tarefas, Notas, Problemas, Cursos, Trilhas and Revisão at the top, Configurações with the utilities at the bottom. */
-export function NavList({ current, onNavigate, between }: NavListProps) {
-  const list = (group: readonly (typeof destinations)[number][]) => (
-    <ul className="app-nav-list">
-      {group.map(({ name, label, icon: Icon, route }) => (
-        <li key={name}>
-          <a
-            href={routeHref(route)}
-            className="app-nav-item"
-            aria-current={areaOf(current) === name ? 'page' : undefined}
-            onClick={onNavigate}
-          >
-            <Icon aria-hidden="true" />
-            {label}
-          </a>
-        </li>
-      ))}
-    </ul>
+function NavItem({
+  name,
+  current,
+  count,
+  onNavigate,
+}: {
+  name: Destination | 'settings'
+  current: Route
+  count: number | null
+  onNavigate: NavListProps['onNavigate']
+}) {
+  const Icon = icons[name]
+  return (
+    <li>
+      <a
+        href={routeHref(destinationRoute(name))}
+        className="app-nav-item"
+        aria-current={areaOf(current) === name ? 'page' : undefined}
+        onClick={onNavigate}
+      >
+        <Icon aria-hidden="true" />
+        <span className="app-nav-label">{destinationLabel(name)}</span>
+        {count === null || (name !== 'tasks' && name !== 'review') ? null : (
+          <span className="app-nav-count">
+            <span aria-hidden="true">{count.toLocaleString('pt-BR')}</span>
+            <span className="ui-visually-hidden">{countLabel(name, count)}</span>
+          </span>
+        )}
+      </a>
+    </li>
   )
+}
+
+/**
+ * The destinations in labelled groups (Hoje, Biblioteca, Prática), then what goes between (the
+ * file tree), and Configurações apart at the bottom.
+ */
+export function NavList({ current, counts = {}, onNavigate, between }: NavListProps) {
+  const id = useId()
   return (
     <div className="app-nav-groups">
-      {list(destinations.slice(0, 7))}
+      <div className="app-nav-destinations">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.id} className="app-nav-group">
+            <p id={`${id}-${group.id}`} className="app-nav-group-label">
+              {group.label}
+            </p>
+            <ul className="app-nav-list" aria-labelledby={`${id}-${group.id}`}>
+              {group.items.map((name) => (
+                <NavItem
+                  key={name}
+                  name={name}
+                  current={current}
+                  count={name === 'tasks' || name === 'review' ? shownCount(counts[name]) : null}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
       {between}
-      {list(destinations.slice(7))}
+      <ul className="app-nav-list app-nav-utilities">
+        <NavItem name="settings" current={current} count={null} onNavigate={onNavigate} />
+      </ul>
     </div>
   )
 }
 
-/** The sidebar destination a route belongs to. */
-function areaOf(route: Route): Route['name'] {
-  if (route.name === 'problem') return 'problems'
-  if (route.name === 'course') return 'courses'
-  if (route.name === 'track') return 'tracks'
-  return route.name === 'note' ||
-    route.name === 'trash' ||
-    route.name === 'file' ||
-    route.name === 'drawing'
-    ? 'notes'
-    : route.name
-}
-
+/** The name of the area a route belongs to, for the phone's top bar and the panes' titles. */
 export function routeLabel(route: Route): string {
-  switch (areaOf(route)) {
-    case 'home':
-      return strings.nav.home
-    case 'notes':
-      return strings.nav.notes
-    case 'tasks':
-      return strings.nav.tasks
-    case 'problems':
-      return strings.nav.problems
-    case 'courses':
-      return strings.nav.courses
-    case 'review':
-      return strings.nav.review
-    case 'tracks':
-      return strings.nav.tracks
-    default:
-      return strings.nav.settings
-  }
+  return destinationLabel(areaOf(route))
 }

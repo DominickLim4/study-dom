@@ -1,0 +1,79 @@
+/*
+ * The first steps on Início: one tonal panel under the greeting, as wide as today's work (8 of
+ * the 12 columns at full width), with the six areas in three columns that end on one line.
+ */
+.first-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 28px;
+  padding: var(--pad);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.first-steps-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+
+.first-steps-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.first-steps-lead {
+  margin-top: 2px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.first-steps-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.first-steps-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--sheet);
+}
+
+.first-steps-name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.first-steps-text {
+  flex: 1;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.first-steps-item .ui-button {
+  margin-top: 4px;
+}
+
+@container pane (max-width: 760px) {
+  .first-steps-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container pane (max-width: 480px) {
+  .first-steps-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .first-steps-head {
+    flex-direction: column;
+  }
+}

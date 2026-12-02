@@ -1,11 +1,25 @@
 import type { VaultPath } from '@/platform/types'
-import { foldText, pathKey, type NoteIssue, type TreeEntry } from '@/vault'
+import {
+  ATTACHMENTS_DIR,
+  COURSES_DIR,
+  DRAWINGS_DIR,
+  PROBLEMS_DIR,
+  TRACKS_DIR,
+  foldText,
+  pathKey,
+  type NoteIssue,
+  type TreeEntry,
+} from '@/vault'
+import { notesStrings } from '@/features/notes/strings'
 
 // The file tree as the sidebar shows it: built from the index's listing, folders first, names in
 // the order a person reads them (accents and case ignored, numbers by value), and flattened into
 // the rows that are visible for a set of expanded folders.
 
 export type TreeKind = 'dir' | 'note' | 'file'
+
+/** Folders the app writes to on its own (the daily notes, new drawings), shown by a name of theirs. */
+export type FixedFolder = 'daily' | 'drawings'
 
 export interface TreeNode {
   path: VaultPath
@@ -16,6 +30,99 @@ export interface TreeNode {
   children: TreeNode[]
   /** Why the index could not read the note fully; only notes carry one. */
   issue?: NoteIssue
+  /** In the notes view, a folder the app keeps in place: it is not renamed, moved or deleted there. */
+  fixed?: FixedFolder
+}
+
+/**
+ * What the sidebar's tree shows. 'notes', the default, is the person's own notes and drawings:
+ * the inside of notes/ at the top, the daily notes and the drawings folder above them, and
+ * anything else the person keeps outside the app's own areas. 'all' is every file of the vault.
+ */
+export type TreeView = 'notes' | 'all'
+
+/** The folder of the person's notes: new notes go here, and the notes view starts inside it. */
+export const NOTES_DIR = 'notes'
+const DAILY_DIR = 'daily'
+
+/** Top-level folders the notes view leaves out: each has screens of its own (or its note). */
+const OWN_AREAS = new Set(
+  [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, ATTACHMENTS_DIR].map((dir) => pathKey(dir)),
+)
+
+const FIXED: Readonly<Record<string, FixedFolder>> = {
+  [pathKey(DAILY_DIR)]: 'daily',
+  [pathKey(DRAWINGS_DIR)]: 'drawings',
+}
+
+const DRAWING_FILE = /\.excalidraw$/i
+
+/** The folder that stands for the top of the tree in `view`: what is created or dropped there. */
+export function viewRoot(view: TreeView): VaultPath {
+  return view === 'notes' ? NOTES_DIR : ''
+}
+
+/** Whether `path` lives in an area the view leaves out (a course, a problem, a track, an image). */
+export function isHiddenIn(view: TreeView, path: VaultPath): boolean {
+  if (view === 'all') return false
+  const top = path.split('/')[0] ?? ''
+  return OWN_AREAS.has(pathKey(top))
+}
+
+/** The nodes as the notes view shows them: drawings by their name alone, without '.excalidraw'. */
+function asNotesNode(node: TreeNode): TreeNode {
+  if (node.kind === 'dir') return { ...node, children: node.children.map(asNotesNode) }
+  if (node.kind === 'file' && DRAWING_FILE.test(node.name)) {
+    return { ...node, name: node.name.replace(DRAWING_FILE, '') }
+  }
+  return node
+}
+
+/**
+ * The tree `view` shows, from the whole vault's. In the notes view the inside of notes/ is the
+ * top level, next to whatever the person keeps outside the app's areas (a note at the vault's root,
+ * a folder of their own); the daily notes and the drawings folder come first, by their names; the
+ * folders of courses, problems, tracks and attachments are left out. Paths stay what they are.
+ */
+export function viewTree(root: TreeNode, view: TreeView): TreeNode {
+  if (view === 'all') return root
+  const fixed: TreeNode[] = []
+  const rest: TreeNode[] = []
+  for (const child of root.children) {
+    const key = pathKey(child.path)
+    if (child.kind === 'dir' && key === pathKey(NOTES_DIR)) {
+      rest.push(...child.children.map(asNotesNode))
+      continue
+    }
+    if (child.kind === 'dir' && OWN_AREAS.has(key)) continue
+    const kind = child.kind === 'dir' ? FIXED[key] : undefined
+    if (kind !== undefined) {
+      fixed.push({ ...asNotesNode(child), name: notesStrings.files.fixed[kind], fixed: kind })
+      continue
+    }
+    rest.push(asNotesNode(child))
+  }
+  fixed.sort((a, b) => (a.fixed === 'daily' ? -1 : b.fixed === 'daily' ? 1 : 0))
+  rest.sort(compareNodes)
+  return { path: '', name: '', kind: 'dir', size: 0, children: [...fixed, ...rest] }
+}
+
+/**
+ * The folder something created or dropped at `folder` goes to in `view`: the vault's root stands
+ * for notes/ in the notes view, and an area the view leaves out is never chosen from it.
+ */
+export function placeIn(view: TreeView, folder: VaultPath): VaultPath {
+  if (view === 'all') return folder
+  return folder === '' || isHiddenIn(view, folder) ? NOTES_DIR : folder
+}
+
+/** The folders to open so the row of `path` shows in `view`; none when the view leaves it out. */
+export function revealFolders(view: TreeView, path: VaultPath): VaultPath[] {
+  if (isHiddenIn(view, path)) return []
+  const ancestors = ancestorsOf(path)
+  return view === 'notes'
+    ? ancestors.filter((folder) => pathKey(folder) !== pathKey(NOTES_DIR))
+    : ancestors
 }
 
 export interface TreeRow {

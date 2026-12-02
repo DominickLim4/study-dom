@@ -40,7 +40,7 @@ export function App({ platform, session, theme, sidebar, apple, offline }: AppPr
         <SessionProvider session={session} storage={platform.storage}>
           <TooltipProvider>
             <AnnouncerProvider>
-              <VaultGate>
+              <VaultGate local={platform.local}>
                 <PanesProvider local={platform.local}>
                   <EventsHostProvider local={platform.local}>
                     <DrawingsHostProvider>

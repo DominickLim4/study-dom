@@ -14,6 +14,9 @@
 //   review-empty (no cards) | review-none-today (everything reviewed yesterday)
 //   home-study (the retention line and Progresso with weeks of history)
 //   focus-running | focus-paused (a focus session in the top bar) | track | code-run
+//   full (a vault with notes, daily notes, drawings, problems, a course, a track and cards: the
+//   sidebar's notes view next to everything it leaves out; add &tree=all for every file)
+//   started (Início right after the vault was created, with the first steps)
 // &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -265,6 +268,20 @@ if (state !== 'first-run') {
     })
   }
   if (state === 'track') await seedTrack(fs)
+  if (state === 'full') {
+    await seedNotes(fs)
+    await seedTree(fs)
+    await seedTasks(fs)
+    await seedDrawings(fs)
+    await seedProblems(fs)
+    await seedCourses(fs)
+    await seedTrack(fs)
+    await seedCards(fs)
+    routes[state] = `#/notes/${encode(GRAPHS)}`
+    const view = new URL(location.href).searchParams.get('tree')
+    if (view === 'all') await memory.local.set('file-tree-view', 'all')
+  }
+  if (state === 'started') await memory.local.set('first-steps', 'pending')
   if (state === 'code-run') await seedCodeNote(fs)
   if (state === 'tasks-indexing') {
     await seedTasks(fs)

@@ -3,11 +3,19 @@ import { useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTrigger, IconButton } from '@/ui'
 import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
-import { NavList } from './NavList'
+import { NavList, type NavCounts } from './NavList'
 import { SidebarFiles } from './SidebarFiles'
 
 /** On a phone the sidebar folds into this full-screen sheet behind the menu button. */
-export function PhoneMenu({ route, apple }: { route: Route; apple: boolean }) {
+export function PhoneMenu({
+  route,
+  apple,
+  counts,
+}: {
+  route: Route
+  apple: boolean
+  counts: NavCounts
+}) {
   const [open, setOpen] = useState(false)
   const navigated = useRef(false)
   return (
@@ -37,6 +45,7 @@ export function PhoneMenu({ route, apple }: { route: Route; apple: boolean }) {
         <nav aria-label={strings.nav.label} className="app-phone-nav">
           <NavList
             current={route}
+            counts={counts}
             onNavigate={(event) => {
               navigated.current = event.currentTarget.getAttribute('aria-current') !== 'page'
               setOpen(false)

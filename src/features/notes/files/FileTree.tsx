@@ -1,9 +1,11 @@
 import {
   CalendarDays,
+  Check,
   ChevronRight,
   ChevronsDownUp,
   CircleAlert,
   Columns2,
+  Ellipsis,
   ExternalLink,
   File,
   FileImage,
@@ -15,8 +17,10 @@ import {
   FolderPlus,
   PenTool,
   Pencil,
+  Shapes,
   Trash2,
 } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import {
   memo,
   useCallback,
@@ -41,6 +45,11 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
   IconButton,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
 } from '@/ui'
 import { notesStrings } from '@/features/notes/strings'
 import type { FileActions } from './actions'
@@ -49,14 +58,19 @@ import { editableName } from './names'
 import { useExpandedFolders, useTreeData } from './tree-data'
 import { isTypeAheadKey, treeKeyAction } from './tree-keys'
 import {
-  ancestorsOf,
+  NOTES_DIR,
   isWithin,
   parentPath,
+  placeIn,
+  revealFolders,
   typeAhead,
+  viewRoot,
+  viewTree,
   visibleRows,
   type TreeKind,
   type TreeNode,
   type TreeRow,
+  type TreeView,
 } from './tree-model'
 import './files.css'
 
@@ -65,7 +79,7 @@ const DRAG_TYPE = 'application/x-study-dom-entry'
 const TYPE_AHEAD_MS = 600
 const OPEN_ON_HOVER_MS = 700
 /** Where a note made from the tree goes when no folder is chosen: the app's notes folder. */
-export const DEFAULT_NOTE_DIR = 'notes'
+export const DEFAULT_NOTE_DIR = NOTES_DIR
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const DRAWING = /\.excalidraw$/i
 
@@ -97,6 +111,11 @@ export interface FileTreeProps {
    * without it the tree offers no drawing.
    */
   onCreateDrawing?: (dir: VaultPath | null) => void
+  /** What the tree shows, remembered on the device; null until it is read. */
+  view: TreeView | null
+  onViewChange: (view: TreeView) => void
+  /** Shows the notes' trash; offered in the tree's options. */
+  onOpenTrash?: () => void
 }
 
 type Editing =
@@ -110,6 +129,8 @@ function rowId(path: VaultPath): string {
 }
 
 function NodeIcon({ node, expanded }: { node: TreeNode; expanded: boolean }) {
+  if (node.fixed === 'daily') return <CalendarDays className="files-icon" aria-hidden="true" />
+  if (node.fixed === 'drawings') return <Shapes className="files-icon" aria-hidden="true" />
   if (node.kind === 'dir') {
     return expanded ? (
       <FolderOpen className="files-icon" aria-hidden="true" />
@@ -126,10 +147,13 @@ function NodeIcon({ node, expanded }: { node: TreeNode; expanded: boolean }) {
   )
 }
 
-/** The folder a new note or folder goes in when created from a row. */
-function folderFor(node: TreeNode | null): VaultPath {
-  if (node === null) return DEFAULT_NOTE_DIR
-  return node.kind === 'dir' ? node.path : parentPath(node.path)
+/**
+ * The folder a new note or folder goes in when created from a row (or dropped on it); without a
+ * row, the top of what the view shows.
+ */
+function folderFor(node: TreeNode | null, view: TreeView): VaultPath {
+  if (node === null) return viewRoot(view) === '' ? DEFAULT_NOTE_DIR : viewRoot(view)
+  return placeIn(view, node.kind === 'dir' ? node.path : parentPath(node.path))
 }
 
 interface RowViewProps {
@@ -176,7 +200,7 @@ const RowView = memo(function RowView({
       aria-selected={selected}
       tabIndex={focused ? 0 : -1}
       title={node.path}
-      draggable={!renaming}
+      draggable={!renaming && node.fixed === undefined}
       style={{ '--files-level': level - 1 } as CSSProperties}
     >
       {node.kind === 'dir' ? (
@@ -236,8 +260,13 @@ export function FileTree({
   variant = 'sidebar',
   onNavigate,
   onCreateDrawing,
+  view: chosenView,
+  onViewChange,
+  onOpenTrash,
 }: FileTreeProps) {
   const data = useTreeData()
+  const view: TreeView = chosenView ?? 'notes'
+  const top = viewRoot(view)
   const index = useVaultIndex()
   const { expanded, set: setExpanded } = useExpandedFolders(local, vaultId)
   const [focusPath, setFocusPath] = useState<VaultPath | null>(null)
@@ -253,8 +282,21 @@ export function FileTree({
   const hoverTimer = useRef<{ path: VaultPath; timer: ReturnType<typeof setTimeout> } | null>(null)
   /** What a menu item asked for, run once the menu has closed and let go of the focus. */
   const afterMenu = useRef<(() => void) | null>(null)
+  const optionsAfter = useRef<(() => void) | null>(null)
+  /** The options menu's choice runs once it has closed (the name field then takes the focus). */
+  const onOptionsClosed = (event: Event) => {
+    const run = optionsAfter.current
+    optionsAfter.current = null
+    if (run === null) return
+    event.preventDefault()
+    run()
+  }
 
-  const root = data.kind === 'ready' ? data.root : null
+  const vaultRoot = data.kind === 'ready' && chosenView !== null ? data.root : null
+  const root = useMemo(
+    () => (vaultRoot === null ? null : viewTree(vaultRoot, view)),
+    [vaultRoot, view],
+  )
   const rows = useMemo(() => (root === null ? [] : visibleRows(root, expanded)), [root, expanded])
   const indexOf = useMemo(() => {
     const map = new Map<VaultPath, number>()
@@ -299,14 +341,15 @@ export function FileTree({
     element.scrollIntoView({ block: 'nearest' })
   })
 
-  // The note on screen is revealed: its folders open and its row scrolls into view.
+  // The note on screen is revealed: its folders open and its row scrolls into view (unless the
+  // view leaves it out: a lesson, a problem's statement).
   useEffect(() => {
     if (current === null) return
-    const ancestors = ancestorsOf(current)
+    const ancestors = revealFolders(view, current)
     setExpanded((open) =>
       ancestors.every((path) => open.has(path)) ? open : new Set([...open, ...ancestors]),
     )
-  }, [current, setExpanded])
+  }, [current, setExpanded, view])
 
   useEffect(() => {
     if (current === null) return
@@ -322,21 +365,25 @@ export function FileTree({
   useEffect(
     () =>
       actions.onRequest((request) => {
-        if (variant !== 'sidebar') return
         if (request.type === 'reveal') {
-          const ancestors = ancestorsOf(request.path)
-          setExpanded((open) => new Set([...open, ...ancestors]))
+          if (variant !== 'sidebar') return
+          setExpanded((open) => new Set([...open, ...revealFolders(view, request.path)]))
           focusRow(request.path)
           return
         }
-        if (request.type !== 'create') return
-        if (request.parent !== '') {
-          const ancestors = [...ancestorsOf(request.parent), request.parent]
-          setExpanded((open) => new Set([...open, ...ancestors]))
-        }
-        setEditing({ mode: 'create', parent: request.parent, kind: request.kind })
+        if (request.type !== 'create' || variant !== 'sidebar') return
+        // Asked for without a folder, or for one the view leaves out: the top of what it shows.
+        const parent =
+          request.parent === undefined
+            ? folderFor(null, view)
+            : view === 'notes'
+              ? placeIn(view, request.parent)
+              : request.parent
+        const opening = [...revealFolders(view, parent), ...(parent === top ? [] : [parent])]
+        if (opening.length > 0) setExpanded((open) => new Set([...open, ...opening]))
+        setEditing({ mode: 'create', parent, kind: request.kind })
       }),
-    [actions, focusRow, setExpanded, variant],
+    [actions, focusRow, setExpanded, top, variant, view],
   )
 
   const toggle = (path: VaultPath, open: boolean) => {
@@ -356,12 +403,14 @@ export function FileTree({
   }
 
   const startCreate = (kind: 'note' | 'dir', from: TreeNode | null) => {
-    const parent = from === null ? (kind === 'note' ? DEFAULT_NOTE_DIR : '') : folderFor(from)
-    if (parent !== '') toggle(parent, true)
+    const parent =
+      from === null ? (kind === 'note' ? folderFor(null, view) : top) : folderFor(from, view)
+    if (parent !== top) toggle(parent, true)
     setEditing({ mode: 'create', parent, kind })
   }
 
   const remove = (node: TreeNode) => {
+    if (node.fixed !== undefined) return
     const at = indexOf.get(node.path) ?? -1
     const neighbour = rows.slice(at + 1).find((row) => !isWithin(row.node.path, node.path))
     const before = rows[at - 1]
@@ -433,7 +482,7 @@ export function FileTree({
         break
       }
       case 'rename':
-        if (focusedRow !== null) {
+        if (focusedRow !== null && focusedRow.node.fixed === undefined) {
           setEditing({ mode: 'rename', path: focusedRow.node.path, kind: focusedRow.node.kind })
         }
         break
@@ -477,7 +526,7 @@ export function FileTree({
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
     if (drag === null || !event.dataTransfer.types.includes(DRAG_TYPE)) return
     const node = rowFromEvent(event)
-    const target = node === null ? '' : folderFor(node)
+    const target = node === null ? top : folderFor(node, view)
     if (!canDrop(target)) {
       setDropAt(null)
       return
@@ -510,7 +559,7 @@ export function FileTree({
     if (drag === null) return
     event.preventDefault()
     const node = rowFromEvent(event)
-    const target = node === null ? '' : folderFor(node)
+    const target = node === null ? top : folderFor(node, view)
     const moving = drag
     endDrag()
     if (!canDrop(target)) return
@@ -569,6 +618,9 @@ export function FileTree({
     ) : null
 
   const creatingAt = editing?.mode === 'create' ? editing : null
+  const parentRow = creatingAt === null ? undefined : rows[indexOf.get(creatingAt.parent) ?? -1]
+  /** How far the name field is indented: one step deeper than its folder's row. */
+  const createLevel = parentRow?.level ?? 0
   const createRow =
     creatingAt === null ? null : (
       <div
@@ -577,8 +629,7 @@ export function FileTree({
         role="none"
         style={
           {
-            '--files-level':
-              creatingAt.parent === '' ? 0 : ancestorsOf(creatingAt.parent).length + 1,
+            '--files-level': createLevel,
           } as CSSProperties
         }
       >
@@ -605,21 +656,16 @@ export function FileTree({
           }}
           onCancel={() => {
             setEditing(null)
-            const back = creatingAt.parent === '' ? focusedRow?.node.path : creatingAt.parent
+            const back = parentRow === undefined ? focusedRow?.node.path : creatingAt.parent
             if (back !== undefined && treeElement.current !== null) focusRow(back)
           }}
         />
       </div>
     )
-  const createAfter =
-    creatingAt === null
-      ? null
-      : creatingAt.parent === ''
-        ? -1
-        : (indexOf.get(creatingAt.parent) ?? -1)
+  const createAfter = creatingAt === null ? null : (indexOf.get(creatingAt.parent) ?? -1)
 
   let body
-  if (data.kind === 'loading') {
+  if (data.kind === 'loading' || chosenView === null) {
     body = (
       <div className="files-placeholder" aria-hidden="true">
         <span />
@@ -641,7 +687,7 @@ export function FileTree({
           <div
             ref={treeElement}
             className="files-body"
-            data-drop-target={dropAt === '' || undefined}
+            data-drop-target={dropAt === top || undefined}
             onContextMenu={(event) => {
               const node = rowFromEvent(event)
               setMenuFor(node)
@@ -655,7 +701,7 @@ export function FileTree({
           >
             {showEmpty ? (
               <div className="files-empty">
-                <p>{text.emptyVault}</p>
+                <p>{view === 'notes' ? text.emptyNotes : text.emptyVault}</p>
                 <Button
                   size="sm"
                   icon={<FilePlus2 aria-hidden="true" />}
@@ -669,7 +715,7 @@ export function FileTree({
             ) : (
               <div
                 role="tree"
-                aria-label={text.treeLabel}
+                aria-label={text.treeLabel[view]}
                 className="files-tree"
                 onKeyDown={onKeyDown}
                 onClick={onClick}
@@ -695,7 +741,7 @@ export function FileTree({
                     row={row}
                     focused={at === focusedIndex}
                     selected={row.node.path === current}
-                    dropTarget={dropAt !== null && dropAt !== '' && row.node.path === dropAt}
+                    dropTarget={dropAt !== null && dropAt !== top && row.node.path === dropAt}
                     dragging={drag !== null && isWithin(row.node.path, drag.path)}
                     renaming={editing?.mode === 'rename' && editing.path === row.node.path}
                     actions={actions}
@@ -754,7 +800,7 @@ export function FileTree({
                   onCreateDrawing: () => {
                     const node = menuFor
                     afterMenu.current = () => {
-                      onCreateDrawing(node === null ? null : folderFor(node))
+                      onCreateDrawing(node === null ? null : folderFor(node, view))
                       onNavigate?.()
                     }
                   },
@@ -790,59 +836,51 @@ export function FileTree({
     <section className="files" data-variant={variant} aria-labelledby={`files-heading-${variant}`}>
       <header className="files-head">
         <h2 id={`files-heading-${variant}`} className="files-heading">
-          {text.heading}
+          {text.heading[view]}
         </h2>
-        <div className="files-tools">
-          <IconButton
-            label={text.createNote}
-            icon={<FilePlus2 />}
-            ground="frame"
-            onClick={() => {
-              startCreate('note', focusPath === null ? null : (focusedRow?.node ?? null))
-            }}
-          />
-          <IconButton
-            label={text.createFolder}
-            icon={<FolderPlus />}
-            ground="frame"
-            onClick={() => {
-              startCreate('dir', focusPath === null ? null : (focusedRow?.node ?? null))
-            }}
-          />
-          {onCreateDrawing === undefined ? null : (
+        <Menu>
+          <MenuTrigger asChild>
             <IconButton
-              label={text.createDrawing}
-              icon={<PenTool />}
+              label={text.options(text.heading[view])}
+              icon={<Ellipsis />}
               ground="frame"
-              onClick={() => {
-                onCreateDrawing(
-                  focusPath === null || focusedRow === null ? null : folderFor(focusedRow.node),
-                )
-                onNavigate?.()
-              }}
             />
-          )}
-          <IconButton
-            label={text.dailyNote}
-            icon={<CalendarDays />}
-            ground="frame"
-            shortcut={formatShortcut('Alt+Shift+D')}
-            onClick={() => {
-              void actions.openDaily().then((outcome) => {
-                if (outcome.ok) onNavigate?.()
-              })
-            }}
-          />
-          <IconButton
-            label={text.collapseAll}
-            icon={<ChevronsDownUp />}
-            ground="frame"
-            disabled={expanded.size === 0}
-            onClick={() => {
-              setExpanded(() => new Set())
-            }}
-          />
-        </div>
+          </MenuTrigger>
+          <MenuContent align="end" onCloseAutoFocus={onOptionsClosed}>
+            <MenuItem
+              icon={<FolderPlus aria-hidden="true" />}
+              onSelect={() => {
+                optionsAfter.current = () => {
+                  startCreate('dir', null)
+                }
+              }}
+            >
+              {text.newFolder}
+            </MenuItem>
+            <MenuItem
+              icon={<ChevronsDownUp aria-hidden="true" />}
+              disabled={expanded.size === 0}
+              onSelect={() => {
+                setExpanded(() => new Set())
+              }}
+            >
+              {text.collapseAll}
+            </MenuItem>
+            {onOpenTrash === undefined ? null : (
+              <MenuItem
+                icon={<Trash2 aria-hidden="true" />}
+                onSelect={() => {
+                  onOpenTrash()
+                  onNavigate?.()
+                }}
+              >
+                {text.openTrash}
+              </MenuItem>
+            )}
+            <MenuSeparator />
+            <ViewChoice view={view} onChange={onViewChange} />
+          </MenuContent>
+        </Menu>
       </header>
       {statusLine}
       <div className="files-scroll">{body}</div>
@@ -909,7 +947,8 @@ function TreeMenu({
       )}
     </>
   )
-  if (node === null) return creating
+  // The app's own folders stay where it expects them: only what can be made inside them.
+  if (node === null || node.fixed !== undefined) return creating
   return (
     <>
       {node.kind === 'dir' ? (
@@ -958,5 +997,43 @@ function TreeMenu({
         {menu.delete}
       </ContextMenuItem>
     </>
+  )
+}
+
+/**
+ * The choice between the person's notes and every file, as radio items of the tree's options menu
+ * (composed here: the menu primitive has no radio item yet).
+ */
+function ViewChoice({ view, onChange }: { view: TreeView; onChange: (view: TreeView) => void }) {
+  const choices = [
+    { value: 'notes', label: text.view.notes, hint: text.view.notesHint },
+    { value: 'all', label: text.view.all, hint: text.view.allHint },
+  ] as const
+  return (
+    <DropdownMenu.RadioGroup
+      value={view}
+      onValueChange={(value) => {
+        if (value === 'notes' || value === 'all') onChange(value)
+      }}
+    >
+      <DropdownMenu.Label className="ui-menu-group-label">{text.view.label}</DropdownMenu.Label>
+      {choices.map((choice) => (
+        <DropdownMenu.RadioItem
+          key={choice.value}
+          value={choice.value}
+          className="ui-menu-item files-view-item"
+        >
+          <span className="files-view-check" aria-hidden="true">
+            <DropdownMenu.ItemIndicator>
+              <Check />
+            </DropdownMenu.ItemIndicator>
+          </span>
+          <span className="ui-menu-label files-view-label">
+            {choice.label}
+            <span className="files-view-hint">{choice.hint}</span>
+          </span>
+        </DropdownMenu.RadioItem>
+      ))}
+    </DropdownMenu.RadioGroup>
   )
 }

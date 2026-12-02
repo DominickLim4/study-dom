@@ -6,7 +6,12 @@ import {
   buildTree,
   countWithin,
   findNode,
+  isHiddenIn,
+  placeIn,
+  revealFolders,
   typeAhead,
+  viewRoot,
+  viewTree,
   visibleRows,
   type TreeNode,
 } from './tree-model'
@@ -211,5 +216,140 @@ describe('treeKeyAction', () => {
     expect(isTypeAheadKey(key('k', { modKey: true }))).toBe(false)
     expect(isTypeAheadKey(key('ArrowDown'))).toBe(false)
     expect(treeKeyAction(key('a'), rows, 0)).toBeNull()
+  })
+})
+
+describe('the notes view', () => {
+  const key = (name: string): TreeKey => ({
+    key: name,
+    shiftKey: false,
+    altKey: false,
+    modKey: false,
+  })
+  const vault = buildTree([
+    file('notes/Grafos.md'),
+    file('notes/estruturas/Heaps.md'),
+    file('notes/estruturas/Fila.excalidraw'),
+    file('notes/lista.pdf'),
+    file('daily/2026-12-01.md'),
+    file('drawings/Desenho.excalidraw'),
+    file('courses/grafos/course.md'),
+    file('courses/grafos/01-introducao.md'),
+    file('problems/Ilhas/problem.md'),
+    file('problems/Ilhas/tests.json'),
+    file('tracks/Grafos do zero.md'),
+    file('attachments/bfs.png'),
+    file('Leia-me.md'),
+    file('projetos/ideias.md'),
+  ])
+
+  it('shows the inside of notes/, the daily notes and drawings first, and nothing of the areas', () => {
+    const shown = viewTree(vault, 'notes')
+    expect(shown.children.map((node) => [node.name, node.path])).toEqual([
+      ['Diário', 'daily'],
+      ['Desenhos', 'drawings'],
+      ['estruturas', 'notes/estruturas'],
+      ['projetos', 'projetos'],
+      ['Grafos', 'notes/Grafos.md'],
+      ['Leia-me', 'Leia-me.md'],
+      ['lista.pdf', 'notes/lista.pdf'],
+    ])
+    expect(shown.children.map((node) => node.fixed)).toEqual([
+      'daily',
+      'drawings',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+    const rows = visibleRows(shown, new Set(['notes/estruturas', 'drawings']))
+    expect(rows.map((row) => [row.node.name, row.level])).toEqual([
+      ['Diário', 1],
+      ['Desenhos', 1],
+      ['Desenho', 2],
+      ['estruturas', 1],
+      ['Fila', 2],
+      ['Heaps', 2],
+      ['projetos', 1],
+      ['Grafos', 1],
+      ['Leia-me', 1],
+      ['lista.pdf', 1],
+    ])
+    // Paths stay real: the row of a drawing still opens its file.
+    expect(rows[4]?.node.path).toBe('notes/estruturas/Fila.excalidraw')
+  })
+
+  it('shows every file in the full view, unchanged', () => {
+    expect(viewTree(vault, 'all')).toBe(vault)
+    expect(viewTree(vault, 'all').children.map((node) => node.name)).toEqual([
+      'attachments',
+      'courses',
+      'daily',
+      'drawings',
+      'notes',
+      'problems',
+      'projetos',
+      'tracks',
+      'Leia-me',
+    ])
+  })
+
+  it('hides a folder holding only areas, and an empty vault shows nothing', () => {
+    const areas = buildTree([file('courses/c/course.md'), file('tracks/t.md')])
+    expect(viewTree(areas, 'notes').children).toEqual([])
+    expect(viewTree(buildTree([]), 'notes').children).toEqual([])
+  })
+
+  it('knows what each view leaves out', () => {
+    for (const path of [
+      'courses/grafos/course.md',
+      'problems/Ilhas',
+      'Tracks/x.md',
+      'attachments',
+    ]) {
+      expect(isHiddenIn('notes', path)).toBe(true)
+      expect(isHiddenIn('all', path)).toBe(false)
+    }
+    for (const path of ['notes/Grafos.md', 'daily/2026-12-01.md', 'Leia-me.md', 'projetos/a.md']) {
+      expect(isHiddenIn('notes', path)).toBe(false)
+    }
+  })
+
+  it('reveals the open note by its folders, without notes/ and never inside an area', () => {
+    expect(revealFolders('notes', 'notes/estruturas/árvores/AVL.md')).toEqual([
+      'notes/estruturas',
+      'notes/estruturas/árvores',
+    ])
+    expect(revealFolders('all', 'notes/estruturas/AVL.md')).toEqual(['notes', 'notes/estruturas'])
+    expect(revealFolders('notes', 'daily/2026-12-01.md')).toEqual(['daily'])
+    expect(revealFolders('notes', 'courses/grafos/01-introducao.md')).toEqual([])
+    expect(revealFolders('all', 'courses/grafos/01-introducao.md')).toEqual([
+      'courses',
+      'courses/grafos',
+    ])
+  })
+
+  it('creates and drops at the top of the notes view into notes/', () => {
+    expect(viewRoot('notes')).toBe('notes')
+    expect(viewRoot('all')).toBe('')
+    expect(placeIn('notes', '')).toBe('notes')
+    expect(placeIn('notes', 'courses/grafos')).toBe('notes')
+    expect(placeIn('notes', 'projetos')).toBe('projetos')
+    expect(placeIn('all', '')).toBe('')
+    expect(placeIn('all', 'courses/grafos')).toBe('courses/grafos')
+  })
+
+  it('keeps the keyboard model: the same keys act on the rows of the notes view', () => {
+    const rows = visibleRows(viewTree(vault, 'notes'), new Set(['notes/estruturas']))
+    expect(treeKeyAction(key('ArrowRight'), rows, 0)).toEqual({ type: 'expand', path: 'daily' })
+    expect(treeKeyAction(key('ArrowRight'), rows, 2)).toEqual({ type: 'focus', index: 3 })
+    expect(treeKeyAction(key('ArrowLeft'), rows, 3)).toEqual({ type: 'focus', index: 2 })
+    expect(treeKeyAction(key('Enter'), rows, 3)).toEqual({
+      type: 'open',
+      path: 'notes/estruturas/Fila.excalidraw',
+      background: false,
+    })
+    expect(typeAhead(rows, 0, 'h')).toBe(4)
   })
 })
