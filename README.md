@@ -18,11 +18,11 @@ Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de alg
 - **Revisão espaçada:** cartões de pergunta e resposta escritos nas notas e problemas já resolvidos voltam na hora certa, numa sessão só com o teclado.
 - **Foco e progresso:** timer de foco que sobrevive a recarregar, a linha de retenção na tela inicial (dias estudados para trás, revisões previstas para a frente), totais da semana e trilhas de estudo com avanço.
 - **Código que roda nas notas:** blocos de JavaScript, TypeScript e Python têm "Executar".
+- **Instalável e offline:** depois da primeira visita o app abre sem rede; uma versão nova só entra quando você aceita, depois de salvar o que está aberto.
 - Tema claro e escuro; tudo operável pelo teclado.
 
 ## O que está previsto
 
-- App instalável, com uso offline.
 - App de desktop para macOS e Windows, com os arquivos numa pasta sincronizada.
 
 O app é construído primeiro para o navegador e depois portado para desktop a partir do mesmo código.
