@@ -18,6 +18,7 @@ import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable } from './commands/registry'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
 import { useCoursesHost } from './courses-host'
+import { DeckRoute, DecksRoute } from './decks-routes'
 import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
 import { useEventsHost, useLogVersion } from './events-host'
 import { loadReviewModule, type ReviewModule } from './review-host'
@@ -98,6 +99,10 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <TracksRoute headingRef={headingRef} />
     case 'track':
       return <TrackRoute path={route.path} headingRef={headingRef} />
+    case 'decks':
+      return <DecksRoute category={route.category} headingRef={headingRef} />
+    case 'deck':
+      return <DeckRoute dir={route.dir} headingRef={headingRef} />
     case 'settings':
       return (
         <SettingsScreen

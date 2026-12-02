@@ -1,0 +1,1358 @@
+/*
+ * Flashcards. The one bold thing here is the pack: a sealed booster with crimped edges, drawn in
+ * its own hue (--pack-hue, one of the theme's named hues, so it reads in all six themes). Around it
+ * everything stays quiet: the app's type roles, its rows and its controls.
+ *
+ * Motion (only transform and opacity; removed or reduced under prefers-reduced-motion, at the end):
+ * - packs enter once a page, staggered by 40ms, 320ms each (fade and 12px rise);
+ * - a pack leans toward the pointer and lifts 6px on hover (160ms);
+ * - a pack tears open on a plain click (its top crimp lifts off, 220ms) before its screen comes;
+ * - the pack screen's pack settles in (260ms, scale 0.94 to 1);
+ * - a card turns over in 3D (480ms); a new card slides in (220ms);
+ * - the session's progress bar grows (240ms); the timer ring empties over the card's time.
+ */
+
+.dk {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 32px 56px;
+}
+
+.dk-quiet {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.dk-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
+}
+
+.dk-title {
+  font: var(--type-title);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.dk-title:focus {
+  outline: none;
+}
+
+.dk-due {
+  color: var(--warning);
+}
+
+/* ---- header and breadcrumbs ------------------------------------------------------------------ */
+
+.dk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  user-select: none;
+}
+
+.dk-head-title {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dk-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dk-search {
+  position: relative;
+  width: 240px;
+}
+
+.dk-search .ui-input {
+  padding-left: 36px;
+  border-radius: var(--radius-control);
+}
+
+.dk-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.dk-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  list-style: none;
+  font: var(--type-small);
+  color: var(--muted);
+}
+
+.dk-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dk-crumbs a {
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.dk-crumbs a:hover {
+  background: var(--hover-sheet);
+  color: var(--text);
+}
+
+.dk-crumbs a:focus-visible,
+.dk-category-link:focus-visible,
+.dk-tile-link:focus-visible,
+.dk-mini-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.dk-crumbs [aria-current='page'] {
+  padding: 2px 4px;
+  color: var(--text);
+}
+
+.dk-crumbs-sep {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* ---- sections -------------------------------------------------------------------------------- */
+
+.dk-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dk-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dk-section-title {
+  font: var(--type-heading);
+  user-select: none;
+}
+
+/* ---- category boxes -------------------------------------------------------------------------- */
+
+.dk-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 8px 16px;
+  list-style: none;
+}
+
+.dk-category-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--row-height);
+  padding: 10px 12px;
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+  user-select: none;
+}
+
+.dk-category-link:hover {
+  background: var(--hover-sheet);
+}
+
+/* Three packs peeking out of the box, in the hues of the packs inside. */
+.dk-category-stack {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.dk-category-card {
+  position: absolute;
+  bottom: 2px;
+  left: 12px;
+  width: 20px;
+  height: 30px;
+  border: 2px solid var(--sheet);
+  border-radius: 4px;
+  background: var(--pack-hue);
+  transform-origin: 50% 100%;
+  transition: transform var(--duration-panel) var(--ease-out);
+}
+
+.dk-category-card[data-empty] {
+  background: var(--active);
+}
+
+.dk-category-card:nth-child(1) {
+  transform: rotate(-16deg) translateX(-6px);
+}
+
+.dk-category-card:nth-child(2) {
+  transform: rotate(0deg);
+}
+
+.dk-category-card:nth-child(3) {
+  transform: rotate(16deg) translateX(6px);
+}
+
+.dk-category-link:hover .dk-category-card:nth-child(1) {
+  transform: rotate(-24deg) translateX(-8px);
+}
+
+.dk-category-link:hover .dk-category-card:nth-child(3) {
+  transform: rotate(24deg) translateX(8px);
+}
+
+.dk-category-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dk-category-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dk-category-totals {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the pack -------------------------------------------------------------------------------- */
+
+.dk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 32px 24px;
+  list-style: none;
+}
+
+.dk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dk-tile .ui-meter {
+  height: 4px;
+}
+
+.dk-tile .ui-meter-fill,
+.dk-stats .ui-meter-fill {
+  background: var(--pack-hue);
+}
+
+.dk-tile-link {
+  position: relative;
+  display: block;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 160ms var(--ease-out);
+}
+
+/* The shadow of a pack lifted off the table: only while it floats, faded in, never at rest. */
+.dk-tile-link::after {
+  position: absolute;
+  inset: 6px 4px 0;
+  z-index: -1;
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+  content: '';
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.dk-tile-link:hover {
+  transform: translateY(-6px) perspective(900px) rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg));
+}
+
+.dk-tile-link:hover::after {
+  opacity: 1;
+}
+
+.dk-tile-link:active {
+  transform: translateY(-2px) scale(0.98);
+  transition-duration: var(--duration-press);
+}
+
+.dk-tile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: var(--type-small);
+  color: var(--muted);
+  user-select: none;
+}
+
+.dk-tile-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dk-tile-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-pack {
+  --crimp: 9px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border-radius: 6px;
+  container-type: inline-size;
+  user-select: none;
+}
+
+.dk-pack[data-size='hero'] {
+  --crimp: 12px;
+}
+
+/* The crimped seals: a row of teeth in the pack's hue. */
+.dk-pack-crimp {
+  flex: none;
+  height: var(--crimp);
+  background: var(--pack-hue);
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 90deg, #0000 91deg) 50% / 10px 100%;
+}
+
+.dk-pack-crimp[data-edge='top'] {
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 90deg, #0000 91deg) 50% / 10px 100%;
+}
+
+.dk-pack-face {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--pack-hue) 14%, transparent) 0 2px,
+      transparent 2px 11px
+    ),
+    color-mix(in oklab, var(--pack-hue) 12%, var(--sheet));
+}
+
+.dk-pack-monogram {
+  color: var(--pack-hue);
+  font: 700 clamp(48px, 44cqi, 132px) / 1 var(--font-sans);
+  letter-spacing: -0.04em;
+}
+
+.dk-pack-cover {
+  position: absolute;
+  inset: 0;
+}
+
+.dk-pack-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The count of cards, on a round seal in the corner. */
+.dk-pack-seal {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border: 2px solid var(--pack-hue);
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--pack-hue);
+  font: 700 var(--fs-small) / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-pack[data-size='hero'] .dk-pack-seal {
+  min-width: 44px;
+  height: 44px;
+  font-size: var(--fs-body);
+}
+
+.dk-pack-band {
+  flex: none;
+  padding: 10px 12px 9px;
+  background: var(--pack-hue);
+  color: var(--sheet);
+}
+
+.dk-pack-band-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 600 var(--fs-body) / 1.25 var(--font-sans);
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dk-pack[data-size='hero'] .dk-pack-band-title {
+  font-size: var(--fs-heading);
+}
+
+/* Entrance, once a page: the packs are dealt onto the table. */
+.dk-tile[data-enter] {
+  animation: dk-deal 320ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@keyframes dk-deal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Opening: the top seal tears off and the pack leans in. */
+.dk-tile-link[data-opening] {
+  transform: translateY(-6px) scale(1.04);
+  transition: transform 220ms var(--ease-out);
+}
+
+.dk-tile-link[data-opening] .dk-pack-crimp[data-edge='top'] {
+  animation: dk-tear 220ms ease-in forwards;
+}
+
+@keyframes dk-tear {
+  to {
+    opacity: 0;
+    transform: translate(10px, -14px) rotate(-7deg);
+  }
+}
+
+/* ---- the pack's screen ----------------------------------------------------------------------- */
+
+.dk-pack-head {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px 32px;
+}
+
+.dk-pack-hero {
+  animation: dk-settle 260ms var(--ease-out) both;
+}
+
+@keyframes dk-settle {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(-6px);
+  }
+}
+
+.dk-pack-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dk-pack-description {
+  max-width: 60ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.dk-pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 340px;
+}
+
+.dk-pack-actions-note {
+  flex-basis: 100%;
+  text-align: right;
+}
+
+.dk-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin-top: 4px;
+}
+
+.dk-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+
+.dk-stats dt {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.dk-stats dd {
+  font: 500 var(--fs-heading) / 1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-stats [data-tone='due'] dd {
+  color: var(--warning);
+}
+
+.dk-stats-mastery {
+  min-width: 140px;
+}
+
+.dk-stats-mastery dd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dk-stats .ui-meter {
+  height: 6px;
+}
+
+.dk-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.dk-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.dk-option-label {
+  color: var(--muted);
+  font: var(--type-small);
+  user-select: none;
+}
+
+/* The cards of a pack, as small cards. */
+.dk-minis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+  list-style: none;
+}
+
+.dk-mini-button {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 112px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--pack-hue);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: inherit;
+  font: var(--type-body);
+  text-align: left;
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) var(--ease-out);
+}
+
+.dk-mini-button:hover {
+  background: var(--hover-sheet);
+  transform: translateY(-2px);
+}
+
+.dk-mini-image {
+  height: 64px;
+  border-radius: 6px;
+}
+
+.dk-mini-image img {
+  width: 100%;
+  height: 64px;
+  object-fit: contain;
+}
+
+.dk-mini-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-wrap: pretty;
+}
+
+.dk-mini-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.dk-mini-tag,
+.dk-mini-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--active);
+  color: var(--muted);
+  font: var(--type-small);
+  user-select: none;
+}
+
+.dk-mini-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dk-mini-mark[data-state='due'] {
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+}
+
+.dk-mini-mark[data-state='mastered'] {
+  background: var(--pill-positive-bg);
+  color: var(--pill-positive-ink);
+}
+
+/* ---- images ---------------------------------------------------------------------------------- */
+
+.dk-image {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.dk-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.dk-image[data-state='problem'] {
+  gap: 4px;
+  padding: 8px;
+  color: var(--muted);
+  font: var(--type-small);
+  text-align: center;
+}
+
+.dk-image[data-state='problem'] svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dk-image-thumb {
+  width: 96px;
+  height: 72px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.dk-image-thumb img {
+  width: 100%;
+  height: 70px;
+  object-fit: contain;
+}
+
+/* ---- a card's sides, and turning it over ------------------------------------------------------ */
+
+.dk-flip {
+  perspective: 1400px;
+}
+
+.dk-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 480ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.dk-flip[data-flipped] .dk-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.dk-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  justify-content: center;
+  min-height: 100%;
+  padding: 36px 32px 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+  backface-visibility: hidden;
+}
+
+.dk-face[data-side='front'] {
+  box-shadow: inset 0 4px 0 var(--pack-hue);
+}
+
+.dk-face[data-side='back'] {
+  background: color-mix(in oklab, var(--pack-hue) 7%, var(--sheet));
+  transform: rotateY(180deg);
+}
+
+.dk-face-label {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  color: var(--muted);
+  font: var(--type-small);
+  user-select: none;
+}
+
+.dk-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.dk-side-image {
+  width: 100%;
+}
+
+/* A fixed box the image fits in: an SVG without a size of its own still shows. */
+.dk-side-image img {
+  width: 100%;
+  height: min(240px, 34vh);
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.dk-side-text {
+  max-width: 34em;
+  font: 500 var(--fs-title) / 1.35 var(--font-sans);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.dk-side[data-has-image] .dk-side-text {
+  font-size: var(--fs-heading);
+}
+
+/* ---- study session --------------------------------------------------------------------------- */
+
+.dk-study {
+  max-width: 820px;
+  min-height: 100%;
+  gap: 20px;
+  outline: none;
+}
+
+.dk-study-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  user-select: none;
+}
+
+.dk-study-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.dk-study-count,
+.dk-study-tally {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dk-study-tally {
+  display: flex;
+  gap: 10px;
+}
+
+.dk-study-tally [data-tone='positive'] {
+  color: var(--positive);
+}
+
+.dk-study-tally [data-tone='negative'] {
+  color: var(--negative);
+}
+
+.dk-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--active);
+}
+
+.dk-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pack-hue);
+  transform-origin: left center;
+  transition: transform 240ms var(--ease-out);
+}
+
+.dk-study-timer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+}
+
+.dk-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+
+.dk-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.dk-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.dk-ring-track {
+  stroke: var(--active);
+}
+
+.dk-ring-left {
+  stroke: var(--pack-hue);
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  animation: dk-ring var(--ring-duration) linear var(--ring-delay) both paused;
+}
+
+.dk-ring[data-running] .dk-ring-left {
+  animation-play-state: running;
+}
+
+.dk-ring[data-low] .dk-ring-left {
+  stroke: var(--warning);
+}
+
+@keyframes dk-ring {
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+
+.dk-ring-digits {
+  font: 500 var(--fs-small) / 1 var(--font-code);
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-study-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+.dk-study-card {
+  position: relative;
+  animation: dk-card-in 220ms var(--ease-out) both;
+}
+
+@keyframes dk-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.dk-flip-study .dk-face {
+  min-height: min(380px, 52vh);
+}
+
+.dk-again {
+  position: absolute;
+  top: -12px;
+  right: 20px;
+  z-index: 1;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+  font: var(--type-small);
+}
+
+.dk-study-note {
+  color: var(--muted);
+  font: var(--type-small);
+  text-align: center;
+}
+
+.dk-study-note[data-tone='warning'] {
+  color: var(--warning);
+}
+
+.dk-study-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.dk-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: min(440px, 100%);
+}
+
+.dk-answer[data-answer='wrong'] svg {
+  color: var(--negative);
+}
+
+.dk-flip-button {
+  min-width: 200px;
+}
+
+.dk-study-keys {
+  text-align: center;
+  user-select: none;
+}
+
+.dk-summary {
+  align-items: flex-start;
+  max-width: 640px;
+  padding-top: 64px;
+}
+
+.dk-summary-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  width: 100%;
+}
+
+.dk-summary-list > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+
+.dk-summary-list dt {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.dk-summary-list dd {
+  font: var(--type-kpi);
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-summary-list [data-tone='positive'] dd {
+  color: var(--positive);
+}
+
+.dk-summary-list [data-tone='negative'] dd {
+  color: var(--negative);
+}
+
+.dk-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- dialogs and the card editor ------------------------------------------------------------- */
+
+.dk-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.dk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dk-form-footer,
+.dk-editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dk-textarea {
+  height: auto;
+  min-height: 64px;
+  padding: 9px 14px;
+  line-height: var(--lh-body);
+  resize: vertical;
+}
+
+.dk-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin-top: -8px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.dk-place span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dk-place span:last-child {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.dk-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 0;
+}
+
+.dk-colors-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dk-color {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+}
+
+.dk-color-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border-radius: 999px;
+  opacity: 0;
+}
+
+.dk-color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.dk-color[data-auto] .dk-color-swatch {
+  outline: 2px dashed var(--sheet);
+  outline-offset: -6px;
+}
+
+.dk-color:has(.dk-color-input:checked) {
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.dk-color:has(.dk-color-input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dk-color:hover .dk-color-swatch {
+  transform: scale(1.1);
+}
+
+.dk-cover-field,
+.dk-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-dialog.dk-editor-dialog {
+  width: min(960px, calc(100vw - 32px));
+}
+
+.dk-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 28px;
+}
+
+.dk-editor > .ui-notice,
+.dk-editor-footer {
+  grid-column: 1 / -1;
+}
+
+.dk-editor-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dk-side-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--control);
+  border-radius: 14px;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.dk-side-field[data-over] {
+  border-color: var(--focus);
+  background: var(--selection);
+}
+
+.dk-side-legend {
+  padding: 0 4px;
+  font: var(--type-heading);
+}
+
+.dk-image-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dk-editor-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dk-editor-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dk-flip-preview .dk-face {
+  min-height: 300px;
+  padding: 32px 20px 20px;
+}
+
+.dk-flip-preview .dk-side-text {
+  font-size: var(--fs-heading);
+}
+
+.dk-flip-preview .dk-side-image img {
+  height: 160px;
+}
+
+.dk-editor-spacer {
+  flex: 1;
+}
+
+/* ---- narrow panes and phones ----------------------------------------------------------------- */
+
+@container pane (max-width: 760px) {
+  .dk {
+    padding: 24px 16px 40px;
+  }
+
+  .dk-pack-head {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+
+  .dk-pack-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  .dk-pack-actions-note {
+    text-align: left;
+  }
+
+  .dk-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dk-search {
+    width: 100%;
+  }
+
+  .dk-head-actions {
+    width: 100%;
+  }
+
+  .dk-search {
+    flex: 1;
+    width: auto;
+    min-width: 160px;
+  }
+}
+
+@container pane (max-width: 480px) {
+  .dk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
+  }
+
+  .dk-minis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dk-study-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .dk-study-progress {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .dk-face {
+    padding: 32px 18px 20px;
+  }
+
+  .dk-summary-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .dk-color {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+/* ---- reduced motion: the change of state stays, the movement goes ---------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dk-tile[data-enter],
+  .dk-pack-hero,
+  .dk-tile-link[data-opening] .dk-pack-crimp[data-edge='top'] {
+    animation: none;
+  }
+
+  .dk-tile-link,
+  .dk-tile-link:hover,
+  .dk-tile-link:active,
+  .dk-tile-link[data-opening],
+  .dk-mini-button:hover,
+  .dk-category-card,
+  .dk-category-link:hover .dk-category-card:nth-child(1),
+  .dk-category-link:hover .dk-category-card:nth-child(3),
+  .dk-color:hover .dk-color-swatch {
+    transition: none;
+  }
+
+  .dk-tile-link,
+  .dk-tile-link:hover,
+  .dk-tile-link:active,
+  .dk-mini-button:hover {
+    transform: none;
+  }
+
+  .dk-category-link:hover .dk-category-card:nth-child(1) {
+    transform: rotate(-16deg) translateX(-6px);
+  }
+
+  .dk-category-link:hover .dk-category-card:nth-child(3) {
+    transform: rotate(16deg) translateX(6px);
+  }
+
+  /* The card does not turn: its sides cross-fade in place. */
+  .dk-flip-inner,
+  .dk-flip[data-flipped] .dk-flip-inner {
+    transform: none;
+    transition: none;
+  }
+
+  .dk-face,
+  .dk-face[data-side='back'] {
+    transform: none;
+    transition: opacity 160ms linear;
+  }
+
+  .dk-face[aria-hidden='true'] {
+    opacity: 0;
+  }
+
+  .dk-study-card {
+    animation: dk-fade 120ms linear both;
+  }
+
+  .dk-bar-fill {
+    transition: none;
+  }
+
+  /* The ring steps once a second instead of gliding. */
+  .dk-ring-left {
+    animation-timing-function: steps(60, end);
+  }
+}
+
+@keyframes dk-fade {
+  from {
+    opacity: 0;
+  }
+}

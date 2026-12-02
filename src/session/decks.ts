@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { affectsDecks, type DeckDetail, type DeckLibrary, type VaultIndex } from '@/vault'
-import { useIndexData, type Measured } from './react'
+import {
+  affectsDecks,
+  readDeckMedia,
+  type DeckDetail,
+  type DeckLibrary,
+  type DeckMediaProblem,
+  type VaultIndex,
+} from '@/vault'
+import { useIndexData, useOpenVault, type Measured } from './react'
 
 // The flashcard packs of the open vault, for the library and study screens: read from the index
 // again when anything under flashcards/ changes (a card reviewed changes its deck.md's entry), and
-// as the clock moves (cards fall due).
+// as the clock moves (cards fall due); and their images, checked, for an <img>.
+//
+// Imported as '@/session/decks' from code loaded on demand only (the flashcard and review
+// screens): the checks of a pack's media then stay out of the first load.
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 /** Cards fall due with the clock: the packs are read again this often. */
@@ -49,4 +59,52 @@ export function useDeck(dir: VaultPath): {
     [dir, tick],
   )
   return { deck: useIndexData(read, affectsDecks), refresh }
+}
+
+/** An image of a pack ready for an <img>: an object URL of its checked bytes, or its problem. */
+export type DeckImage =
+  | { status: 'loading' }
+  | { status: 'ready'; url: string; type: string }
+  | { status: 'problem'; problem: DeckMediaProblem }
+  | { status: 'error' }
+
+/**
+ * The image `ref` names in the pack (or note folder) `dir`, read with every check of
+ * readDeckMedia and handed over as an object URL for an <img> element (never as markup: an SVG
+ * shown this way runs no script). The URL is revoked when the image changes or the screen leaves.
+ * `version` reads the file again when it changes (a new image under the same name).
+ */
+export function useDeckImage(dir: VaultPath, ref: string | null, version?: unknown): DeckImage {
+  const vault = useOpenVault()
+  const [image, setImage] = useState<{ key: string; value: DeckImage } | null>(null)
+  const key = `${dir}\n${ref ?? ''}\n${String(version)}`
+
+  useEffect(() => {
+    if (ref === null) return
+    let current = true
+    let url: string | null = null
+    readDeckMedia(vault.fs, dir, ref).then(
+      (read) => {
+        if (!current) return
+        if ('problem' in read) {
+          setImage({ key, value: { status: 'problem', problem: read.problem } })
+          return
+        }
+        // A copy into a fresh buffer: Blob wants an ArrayBuffer, not a view of a shared one.
+        const bytes = new Uint8Array(read.file.bytes)
+        url = URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
+        setImage({ key, value: { status: 'ready', url, type: read.file.type } })
+      },
+      () => {
+        if (current) setImage({ key, value: { status: 'error' } })
+      },
+    )
+    return () => {
+      current = false
+      if (url !== null) URL.revokeObjectURL(url)
+    }
+  }, [vault, dir, ref, key])
+
+  if (ref === null) return { status: 'loading' }
+  return image?.key === key ? image.value : { status: 'loading' }
 }

@@ -6,6 +6,7 @@ import { CoursesHostProvider } from './courses-host'
 import { DrawingsHostProvider } from './drawings-host'
 import { EventsHostProvider } from './events-host'
 import { FocusHostProvider } from './focus-host'
+import { DecksHostProvider } from './decks-host'
 import { TracksHostProvider } from './tracks-host'
 import { ErrorBoundary } from './ErrorBoundary'
 import { FilesHostProvider } from './files-host'
@@ -91,23 +92,25 @@ export function App({
                       <DrawingsHostProvider>
                         <CoursesHostProvider local={platform.local} apple={apple}>
                           <TracksHostProvider>
-                            <NotesHostProvider local={platform.local}>
-                              <FilesHostProvider local={platform.local}>
-                                <TasksHostProvider local={platform.local}>
-                                  <ProblemsHostProvider local={platform.local}>
-                                    <FocusHostProvider local={platform.local}>
-                                      <MusicHostProvider state={musicState} accounts={accounts}>
-                                        <OfflineProvider controller={offline ?? inactiveOffline}>
-                                          <Shell sidebar={sidebar} apple={apple} />
-                                          {/* After the shell, so its commands come first in the palette. */}
-                                          <ThemeCommands />
-                                        </OfflineProvider>
-                                      </MusicHostProvider>
-                                    </FocusHostProvider>
-                                  </ProblemsHostProvider>
-                                </TasksHostProvider>
-                              </FilesHostProvider>
-                            </NotesHostProvider>
+                            <DecksHostProvider>
+                              <NotesHostProvider local={platform.local}>
+                                <FilesHostProvider local={platform.local}>
+                                  <TasksHostProvider local={platform.local}>
+                                    <ProblemsHostProvider local={platform.local}>
+                                      <FocusHostProvider local={platform.local}>
+                                        <MusicHostProvider state={musicState} accounts={accounts}>
+                                          <OfflineProvider controller={offline ?? inactiveOffline}>
+                                            <Shell sidebar={sidebar} apple={apple} />
+                                            {/* After the shell, so its commands come first in the palette. */}
+                                            <ThemeCommands />
+                                          </OfflineProvider>
+                                        </MusicHostProvider>
+                                      </FocusHostProvider>
+                                    </ProblemsHostProvider>
+                                  </TasksHostProvider>
+                                </FilesHostProvider>
+                              </NotesHostProvider>
+                            </DecksHostProvider>
                           </TracksHostProvider>
                         </CoursesHostProvider>
                       </DrawingsHostProvider>

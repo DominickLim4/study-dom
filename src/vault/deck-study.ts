@@ -42,6 +42,11 @@ export interface DeckStudySession {
   /** Index in `cards` of the card shown now; `cards.length` once every card is answered. */
   position: number
   results: DeckStudyResult[]
+  /**
+   * The ids put back at the end of `cards` after a first "Errei": each card comes back once in a
+   * session, so a card answered wrong is seen again before the session ends.
+   */
+  requeued: string[]
 }
 
 /** A shuffled copy of `items` (Fisher–Yates) drawing from `random`, a function like Math.random. */
@@ -64,7 +69,13 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
  */
 export function startDeckSession(
   deck: DeckDetail,
-  options: { mode: DeckStudyMode; order?: DeckStudyOrder; random?: () => number },
+  options: {
+    mode: DeckStudyMode
+    order?: DeckStudyOrder
+    random?: () => number
+    /** Only these cards (by id), as "Revisar os que errei" asks; in the mode's order. */
+    only?: readonly string[]
+  },
 ): DeckStudySession {
   const order = options.mode === 'review' ? 'file' : (options.order ?? 'file')
   let cards: IndexedDeckCard[]
@@ -80,7 +91,19 @@ export function startDeckSession(
     const inFile = [...deck.cardList].sort((a, b) => a.line - b.line)
     cards = order === 'shuffle' ? shuffled(inFile, options.random ?? Math.random) : inFile
   }
-  return { mode: options.mode, order, deck: deck.dir, cards, position: 0, results: [] }
+  if (options.only !== undefined) {
+    const only = new Set(options.only)
+    cards = cards.filter((card) => only.has(card.id))
+  }
+  return {
+    mode: options.mode,
+    order,
+    deck: deck.dir,
+    cards,
+    position: 0,
+    results: [],
+    requeued: [],
+  }
 }
 
 /** The card shown now, or null when the session is over. */
@@ -90,7 +113,8 @@ export function currentDeckCard(session: DeckStudySession): IndexedDeckCard | nu
 
 /**
  * Answers the card shown now: the session moves to the next card, and `review` is what to record
- * as the card's `review` event (newReviewEvent, then recordEvent). Null when the session is over.
+ * as the card's `review` event (newReviewEvent, then recordEvent). The first "Errei" of a card puts
+ * it back at the end of the session, once. Null when the session is over.
  */
 export function answerDeckCard(
   session: DeckStudySession,
@@ -99,9 +123,12 @@ export function answerDeckCard(
 ): { session: DeckStudySession; review: ReviewInput } | null {
   const card = currentDeckCard(session)
   if (card === null) return null
+  const again = answer === 'wrong' && !session.requeued.includes(card.id)
   return {
     session: {
       ...session,
+      cards: again ? [...session.cards, card] : session.cards,
+      requeued: again ? [...session.requeued, card.id] : session.requeued,
       position: session.position + 1,
       results: [...session.results, { id: card.id, answer, at: at.toISOString() }],
     },
@@ -115,25 +142,32 @@ export function deckReview(id: string, answer: DeckAnswer): ReviewInput {
 }
 
 export interface DeckSessionSummary {
+  /** Distinct cards in the session (a card put back counts once). */
   total: number
+  /** Answers given, the second showing of a card included. */
   answered: number
+  /** Cards by their first answer: right at once, or wrong. */
   right: number
   wrong: number
-  /** The ids answered wrong, in the order they were answered. */
+  /** The ids answered wrong at least once, each once, in the order first missed. */
   missed: string[]
   done: boolean
 }
 
 export function summarizeDeckSession(session: DeckStudySession): DeckSessionSummary {
-  const right = session.results.filter((result) => result.answer === 'right').length
+  const first = new Map<string, DeckAnswer>()
+  const missed: string[] = []
+  for (const result of session.results) {
+    if (!first.has(result.id)) first.set(result.id, result.answer)
+    if (result.answer === 'wrong' && !missed.includes(result.id)) missed.push(result.id)
+  }
+  const right = [...first.values()].filter((answer) => answer === 'right').length
   return {
-    total: session.cards.length,
+    total: session.cards.length - session.requeued.length,
     answered: session.results.length,
     right,
-    wrong: session.results.length - right,
-    missed: session.results
-      .filter((result) => result.answer === 'wrong')
-      .map((result) => result.id),
+    wrong: first.size - right,
+    missed,
     done: session.position >= session.cards.length,
   }
 }

@@ -115,6 +115,10 @@ describe('hash routes', () => {
       { name: 'track', path: 'tracks/Grafos do zero.md' },
       { name: 'track', path: 'tracks/sub/Árvores.md' },
       { name: 'review', start: true },
+      { name: 'decks', category: 'flashcards' },
+      { name: 'decks', category: 'flashcards/Programação/Python' },
+      { name: 'deck', dir: 'flashcards/Programação/Python/Flashcards de Python' },
+      { name: 'deck', dir: 'flashcards/Solto' },
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')
@@ -140,5 +144,23 @@ describe('hash routes', () => {
     expect(parseHash('#/courses/a%2Fb')).toEqual({ name: 'courses' })
     expect(parseHash('#/courses/..')).toEqual({ name: 'courses' })
     expect(routeHref({ name: 'course', dir: 'courses/Heaps 2' })).toBe('#/courses/Heaps%202')
+  })
+
+  it('reads flashcard routes, falling back to the collection', () => {
+    expect(parseHash('#/flashcards')).toEqual({ name: 'decks', category: 'flashcards' })
+    expect(parseHash('#/flashcards/')).toEqual({ name: 'decks', category: 'flashcards' })
+    expect(parseHash('#/flashcards/c/Idiomas/')).toEqual({
+      name: 'decks',
+      category: 'flashcards/Idiomas',
+    })
+    expect(parseHash('#/flashcards/c/..')).toEqual({ name: 'decks', category: 'flashcards' })
+    expect(parseHash('#/flashcards/p/../notes/x')).toEqual({
+      name: 'decks',
+      category: 'flashcards',
+    })
+    expect(parseHash('#/flashcards/p/%E0%A4%A')).toEqual({ name: 'decks', category: 'flashcards' })
+    expect(routeHref({ name: 'deck', dir: 'flashcards/Idiomas/Verbos irregulares' })).toBe(
+      '#/flashcards/p/Idiomas/Verbos%20irregulares',
+    )
   })
 })

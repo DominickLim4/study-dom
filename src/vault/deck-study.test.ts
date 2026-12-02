@@ -146,14 +146,43 @@ describe('answering', () => {
       answer: 'wrong',
       at: '2026-12-02T12:01:00.000Z',
     })
+    // The card missed comes back once at the end.
+    expect(summarizeDeckSession(session).done).toBe(false)
+    expect(currentDeckCard(session)?.id).toBe('c-b')
+    const last = answerDeckCard(session, 'right', new Date(Date.UTC(2026, 11, 2, 12, 5)))
+    if (last === null) throw new Error('the card missed did not come back')
+    expect(last.review).toEqual({ item: 'c-b', kind: 'card', rating: 3 })
+    session = last.session
     expect(summarizeDeckSession(session)).toEqual({
       total: 3,
-      answered: 3,
+      answered: 4,
       right: 2,
       wrong: 1,
       missed: ['c-b'],
       done: true,
     })
     expect(answerDeckCard(session, 'right', new Date())).toBeNull()
+  })
+
+  it('puts a card missed back once only', () => {
+    let session = startDeckSession({ ...DECK, cardList: [card('c-x', 0, null)] }, { mode: 'study' })
+    for (let turn = 0; turn < 2; turn++) {
+      const step = answerDeckCard(session, 'wrong', new Date())
+      if (step === null) throw new Error('the session ended early')
+      session = step.session
+    }
+    expect(session.requeued).toEqual(['c-x'])
+    expect(currentDeckCard(session)).toBeNull()
+    expect(summarizeDeckSession(session)).toMatchObject({
+      total: 1,
+      right: 0,
+      wrong: 1,
+      done: true,
+    })
+  })
+
+  it('studies only the cards asked for', () => {
+    const session = startDeckSession(DECK, { mode: 'study', only: ['c-b'] })
+    expect(session.cards.map((each) => each.id)).toEqual(['c-b'])
   })
 })

@@ -5,6 +5,7 @@ import {
   FilePlus2,
   FileUp,
   FolderPlus,
+  GalleryVerticalEnd,
   GraduationCap,
   ListPlus,
   PenTool,
@@ -39,6 +40,11 @@ const GROUPS: readonly (readonly Item[])[] = [
     { command: 'problems.new', label: text.problem, icon: <Braces aria-hidden="true" /> },
     { command: 'courses.new', label: text.course, icon: <GraduationCap aria-hidden="true" /> },
     { command: 'tracks.new', label: text.track, icon: <RouteIcon aria-hidden="true" /> },
+    {
+      command: 'decks.new',
+      label: text.deck,
+      icon: <GalleryVerticalEnd aria-hidden="true" />,
+    },
     { command: 'courses.import', label: text.importPackage, icon: <FileUp aria-hidden="true" /> },
   ],
 ]

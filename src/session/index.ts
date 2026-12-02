@@ -11,7 +11,6 @@ export {
   type SessionTask,
 } from './session'
 export { DEFAULT_INDEX_RETRY_DELAYS } from './index-owner'
-export { useDeck, useDeckLibrary } from './decks'
 export { type PendingFlush } from './pending'
 export { measureVault, type VaultStats } from './stats'
 export {

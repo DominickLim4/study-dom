@@ -1,5 +1,6 @@
 import {
   Braces,
+  GalleryVerticalEnd,
   GraduationCap,
   House,
   ListChecks,
@@ -29,6 +30,7 @@ const icons: Readonly<Record<Destination | 'settings', LucideIcon>> = {
   notes: NotebookPen,
   courses: GraduationCap,
   tracks: RouteIcon,
+  decks: GalleryVerticalEnd,
   problems: Braces,
   settings: Settings,
 }

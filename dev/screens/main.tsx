@@ -17,8 +17,7 @@
 //   full (a vault with notes, daily notes, drawings, problems, a course, a track and cards: the
 //   sidebar's notes view next to everything it leaves out; add &tree=all for every file)
 //   started (Início right after the vault was created, with the first steps)
-//   decks (three flashcard packs in two categories, one with images; their cards in the review
-//   queue until the packs have a screen of their own)
+//   decks (three flashcard packs in two categories, one with images, on the Flashcards screen)
 // &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -129,7 +128,7 @@ const routes: Record<string, string> = {
   course: `#/courses/${encodeURIComponent(COURSE_DIR.slice('courses/'.length))}`,
   lesson: `#/notes/${encode(LESSON_WITH_ACTIVITIES)}`,
   review: '#/review',
-  decks: '#/review',
+  decks: '#/flashcards',
   'review-front': '#/review?comecar',
   'review-back': '#/review?comecar',
   'review-problem': '#/review?comecar',

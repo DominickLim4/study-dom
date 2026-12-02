@@ -58,6 +58,8 @@ const files: Record<string, string> = {
   ].join('\n'),
   'tracks/Grafos do zero.md':
     '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
+  'flashcards/Programação/Python/Básico/deck.md':
+    '---\ntype: deck\nid: d-basico\ntitle: "Python básico"\ncolor: blue\n---\n```card\nid: c-py-1\nfront: Como criar uma **lista** vazia?\nback: "`[]`"\n```\n',
 }
 
 /**
@@ -229,6 +231,21 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(page.getByRole('heading', { level: 1, name: 'Trilhas' })).toBeVisible()
       await page.locator('.trk-row').filter({ hasText: 'Grafos do zero' }).getByRole('link').click()
       await expect(page.locator('.trk-item')).toHaveCount(2)
+    },
+  },
+  {
+    name: 'Flashcards, um pacote e a sessão com timer',
+    open: async (page) => {
+      await go(page, '#/flashcards')
+      await expect(page.getByRole('heading', { level: 1, name: 'Flashcards' })).toBeVisible()
+      await page.getByRole('link', { name: /^Python básico/ }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Python básico' })).toBeVisible()
+      await page.getByRole('radio', { name: '10 s' }).click()
+      await page.getByRole('button', { name: 'Estudar' }).click()
+      await expect(page.getByRole('region', { name: 'Sessão de estudo' })).toBeVisible()
+      await expect(page.getByRole('timer')).toBeVisible()
+      await page.keyboard.press(' ')
+      await expect(page.getByRole('button', { name: /Acertei/ })).toBeVisible()
     },
   },
   {

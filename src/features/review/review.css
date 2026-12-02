@@ -289,3 +289,26 @@
     display: none;
   }
 }
+
+/* A card side's image: as big as the card allows, never wider than it. */
+.rev-image {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.rev-image img {
+  display: block;
+  width: min(100%, 420px);
+  height: min(240px, 34vh);
+  border-radius: 10px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.rev-image svg {
+  width: 16px;
+  height: 16px;
+}

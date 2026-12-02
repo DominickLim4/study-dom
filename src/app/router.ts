@@ -35,6 +35,10 @@ export type Route =
   | { name: 'track'; path: VaultPath }
   /** Revisão; `start` begins a session at once (the "Começar revisão" command). */
   | { name: 'review'; start: boolean }
+  /** Flashcards: the packs of a category; `category` is 'flashcards' or 'flashcards/<folders>'. */
+  | { name: 'decks'; category: VaultPath }
+  /** A flashcard pack; `dir` is 'flashcards/<categories>/<pack>'. */
+  | { name: 'deck'; dir: VaultPath }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
@@ -50,6 +54,10 @@ const COURSES_DIR = 'courses'
 const TRACKS_PATH = '/tracks'
 const TRACKS_DIR = 'tracks'
 const REVIEW_PATH = '/review'
+const DECKS_PATH = '/flashcards'
+const DECKS_DIR = 'flashcards'
+const CATEGORY_SEGMENT = '/c/'
+const PACK_SEGMENT = '/p/'
 const START_QUERY = '?comecar'
 
 function isSection(value: string): value is SettingsSection {
@@ -103,6 +111,13 @@ function folderIn(root: string, encoded: string): VaultPath | null {
   }
 }
 
+/** 'flashcards/<folders>' from encoded segments, at least `min` folders deep; null if invalid. */
+function decksPath(encoded: string, min: number): VaultPath | null {
+  const path = filePath(`${DECKS_DIR}/${encoded.replace(/\/+$/, '')}`)
+  if (path === null) return null
+  return path.split('/').length > min && path.split('/')[0] === DECKS_DIR ? path : null
+}
+
 function encodePath(path: VaultPath): string {
   return path.split('/').map(encodeURIComponent).join('/')
 }
@@ -131,6 +146,17 @@ export function parseHash(hash: string): Route {
   if (raw.startsWith(`${TRACKS_PATH}/`)) {
     const path = notePath(`${TRACKS_DIR}/${raw.slice(TRACKS_PATH.length + 1)}`)
     return path === null ? { name: 'tracks' } : { name: 'track', path }
+  }
+  if (raw === DECKS_PATH || raw === `${DECKS_PATH}/`) {
+    return { name: 'decks', category: DECKS_DIR }
+  }
+  if (raw.startsWith(DECKS_PATH + CATEGORY_SEGMENT)) {
+    const category = decksPath(raw.slice(DECKS_PATH.length + CATEGORY_SEGMENT.length), 1)
+    return { name: 'decks', category: category ?? DECKS_DIR }
+  }
+  if (raw.startsWith(DECKS_PATH + PACK_SEGMENT)) {
+    const dir = decksPath(raw.slice(DECKS_PATH.length + PACK_SEGMENT.length), 1)
+    return dir === null ? { name: 'decks', category: DECKS_DIR } : { name: 'deck', dir }
   }
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
@@ -186,6 +212,14 @@ export function routeHref(route: Route): string {
       return `#${TRACKS_PATH}/${encodePath(route.path.slice(route.path.indexOf('/') + 1))}`
     case 'review':
       return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
+    case 'decks': {
+      const below = route.category.split('/').slice(1)
+      return below.length === 0
+        ? `#${DECKS_PATH}`
+        : `#${DECKS_PATH}${CATEGORY_SEGMENT}${encodePath(below.join('/'))}`
+    }
+    case 'deck':
+      return `#${DECKS_PATH}${PACK_SEGMENT}${encodePath(route.dir.split('/').slice(1).join('/'))}`
     case 'courses':
       return `#${COURSES_PATH}`
     case 'course':
