@@ -262,6 +262,13 @@
   gap: var(--gap);
 }
 
+.note-head-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
 .note-head-tools {
   display: flex;
   flex: none;

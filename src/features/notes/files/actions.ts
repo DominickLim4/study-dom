@@ -84,8 +84,11 @@ export type FileRequest =
   | { type: 'rename'; path: VaultPath }
   /** Choose a folder to move this to. */
   | { type: 'move'; path: VaultPath; kind: TreeKind }
-  /** Type the name of a new note or folder in the tree, inside `parent`. */
-  | { type: 'create'; kind: 'note' | 'dir'; parent: VaultPath }
+  /**
+   * Type the name of a new note or folder in the sidebar's tree, inside `parent` (without one, at
+   * the top of what the tree shows).
+   */
+  | { type: 'create'; kind: 'note' | 'dir'; parent?: VaultPath }
   /** Show `path` in the tree and give it the keyboard (after it moved). */
   | { type: 'reveal'; path: VaultPath }
 

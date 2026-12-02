@@ -15,7 +15,7 @@ import {
 import { syntheticVault } from '@/vault/testing/synthetic-vault'
 import { createFileActions, type Feedback } from './actions'
 import { FileTree } from './FileTree'
-import { allFolders, buildTree } from './tree-model'
+import { allFolders, buildTree, type TreeView } from './tree-model'
 
 let root: Root | undefined
 let session: Session | undefined
@@ -36,6 +36,7 @@ async function mount(
   files: Record<VaultPath, string>,
   expanded: 'all' | 'none' = 'none',
   wrapLocal: (local: LocalStore) => LocalStore = (local) => local,
+  view: TreeView = 'all',
 ) {
   const platform = createMemoryPlatform()
   const fs = await platform.restoreVault()
@@ -87,6 +88,8 @@ async function mount(
           onOpen={(path) => opened.push(path)}
           apple={false}
           formatShortcut={(shortcut) => shortcut.replace('Mod', 'Ctrl')}
+          view={view}
+          onViewChange={() => undefined}
         />
       </TooltipProvider>
     </SessionProvider>,
@@ -190,6 +193,37 @@ describe('the file tree in a browser', () => {
     expect(reports.at(-1)?.message).toBe(
       '“Grafos” agora se chama “C básico”. Nenhum link precisou mudar.',
     )
+  })
+
+  it("shows the person's notes by default view, with the same keyboard", async () => {
+    const { opened } = await mount(
+      {
+        'notes/estruturas/Grafos.md': 'Grafos.\n',
+        'notes/Índice.md': 'Índice.\n',
+        'daily/2026-12-01.md': 'Hoje.\n',
+        'courses/c/course.md': 'Curso.\n',
+        'problems/p/problem.md': 'Problema.\n',
+      },
+      'none',
+      (local) => local,
+      'notes',
+    )
+    await expect.element(page.getByRole('tree', { name: 'Minhas notas' })).toBeVisible()
+    await expect
+      .poll(() => rows().map((row) => row.dataset['path']))
+      .toEqual(['daily', 'notes/estruturas', 'notes/Índice.md'])
+    const daily = page.getByRole('treeitem', { name: 'Diário' })
+    ;(daily.element() as HTMLElement).focus()
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}{ArrowRight}')
+    const grafos = page.getByRole('treeitem', { name: 'Grafos' })
+    await expect.element(grafos).toHaveFocus()
+    await expect.element(grafos).toHaveAttribute('aria-level', '2')
+    await userEvent.keyboard('{Enter}')
+    expect(opened).toEqual(['notes/estruturas/Grafos.md'])
+    // The daily notes' folder is the app's: F2 does not rename it.
+    ;(daily.element() as HTMLElement).focus()
+    await userEvent.keyboard('{F2}')
+    expect(document.querySelector('input')).toBeNull()
   })
 
   it('renders the 2,000-note vault and answers the keyboard (measured)', async () => {

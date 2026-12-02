@@ -4,6 +4,7 @@ import type { VaultPath } from '@/platform/types'
 import { Notice } from '@/ui'
 import { notesStrings } from '@/features/notes/strings'
 import type { NotesRuntime } from '@/features/notes/workspace/runtime'
+import { folderTrail } from './NoteView'
 
 const text = notesStrings.file
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
@@ -72,7 +73,9 @@ export function FileView({ runtime, path, headingRef }: FileViewProps) {
   return (
     <article className="note file-view">
       <header className="note-head">
-        <p className="note-folder">{folder.split('/').join(' / ')}</p>
+        <p className="note-folder" title={folder}>
+          {folderTrail(folder)}
+        </p>
         <div className="note-title-row">
           <h1 ref={headingRef} tabIndex={-1} className="note-title">
             {name}

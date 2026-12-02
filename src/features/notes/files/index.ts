@@ -13,4 +13,4 @@ export {
 export { DEFAULT_NOTE_DIR, FileTree, type FileTreeProps } from './FileTree'
 export { MoveDialogHost } from './MoveDialog'
 export { checkName } from './names'
-export { displayName, isNotePath, isWithin, type TreeKind } from './tree-model'
+export { displayName, isNotePath, isWithin, type TreeKind, type TreeView } from './tree-model'

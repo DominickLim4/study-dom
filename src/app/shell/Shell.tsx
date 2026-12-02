@@ -1,4 +1,4 @@
-import { ListPlus, PanelLeft, Search } from 'lucide-react'
+import { PanelLeft, Search } from 'lucide-react'
 import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { IconButton, Kbd } from '@/ui'
 import { useSession } from '@/session'
@@ -24,7 +24,10 @@ import { AnnouncementLine, useAnnounce } from './Announcer'
 import { CaptureDialog } from './CaptureDialog'
 import { MoveDialogHost } from '@/features/notes/files'
 import { useFilesHost } from '@/app/files-host'
+import { useLogVersion } from '@/app/events-host'
+import { useNavCounts } from './nav-counts'
 import { NavList, routeLabel } from './NavList'
+import { NewMenu } from './NewMenu'
 import { PhoneMenu } from './PhoneMenu'
 import { SidebarFiles } from './SidebarFiles'
 import type { SidebarState } from './sidebar-state'
@@ -176,19 +179,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useTracksCommands()
   const paletteNotes = usePaletteNotes()
   const { actions } = useFilesHost()
-  const { setCaptureOpen } = useTasksHost()
-  const captureButton = (className: string) => (
-    <IconButton
-      className={className}
-      label={strings.shell.capture}
-      icon={<ListPlus />}
-      ground="frame"
-      aria-haspopup="dialog"
-      onClick={() => {
-        setCaptureOpen(true)
-      }}
-    />
-  )
+  const { today } = useTasksHost()
+  const counts = useNavCounts(today, useLogVersion())
 
   const sidebarLabel = collapsed ? strings.shell.expandSidebar : strings.shell.collapseSidebar
   const paletteShortcut = formatShortcut('Mod+K', apple)
@@ -200,7 +192,11 @@ export function Shell({ sidebar, apple }: ShellProps) {
           <span className="app-brand-name">{strings.appName}</span>
         </div>
         <nav aria-label={strings.nav.label} className="app-nav">
-          <NavList current={route} between={<SidebarFiles route={route} apple={apple} />} />
+          <NavList
+            current={route}
+            counts={counts}
+            between={<SidebarFiles route={route} apple={apple} />}
+          />
         </nav>
       </aside>
 
@@ -217,12 +213,18 @@ export function Shell({ sidebar, apple }: ShellProps) {
             onClick={toggle}
           />
           <span className="app-phone-only">
-            <PhoneMenu route={route} apple={apple} />
+            <PhoneMenu route={route} apple={apple} counts={counts} />
           </span>
           {collapsed ? (
-            <span className="app-brand-name app-desktop-only">{strings.appName}</span>
+            <p className="app-module app-where app-desktop-only">
+              <span className="app-brand-name">{strings.appName}</span>
+              <span className="app-where-area">{routeLabel(route)}</span>
+            </p>
           ) : null}
           <p className="app-topbar-title app-phone-only">{routeLabel(route)}</p>
+          <span className="app-desktop-only">
+            <NewMenu apple={apple} />
+          </span>
         </div>
 
         <button
@@ -243,11 +245,15 @@ export function Shell({ sidebar, apple }: ShellProps) {
         <div className="app-topbar-end">
           <AnnouncementLine />
           <UpdateNotice />
-          <FocusSlot />
+          <div className="app-module app-module-focus">
+            <FocusSlot />
+          </div>
           <span className="app-phone-only">
             <PaneSwitcher />
           </span>
-          {captureButton('app-capture-button')}
+          <span className="app-phone-only">
+            <NewMenu apple={apple} compact />
+          </span>
           <IconButton
             className="app-phone-only"
             label={strings.shell.search}

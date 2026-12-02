@@ -1,8 +1,10 @@
 /*
  * The sheet as a workspace of panes. With one pane nothing here shows: the pane fills the sheet
- * and scrolls on its own, as the sheet always did. With more, panes are divided by 1px rules whose
- * hit area is the 16px gutter; the focused pane carries a thin neutral line on top and a darker
- * title. No shadow, no accent colour on the chrome.
+ * and scrolls on its own, as the sheet always did. With more, the panes are tiles: each its own
+ * rounded sheet, 8px apart and 8px from the window's edges, and the focused one ringed by the
+ * accent (a 2px ring where the others have a 1px edge, and a darker title). The 1px dividers keep
+ * their place, their 16px hit area and their keys; the gap is padding inside each pane's slot, so
+ * the panes' sizes are computed exactly as before.
  */
 .app-workspace {
   display: flex;
@@ -45,16 +47,28 @@
   overscroll-behavior: contain;
 }
 
-.app-pane[data-focused]::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 2px;
-  background: var(--control);
-  pointer-events: none;
+/* Tiles: the sheet gives way to the frame, and each pane becomes a sheet of its own. */
+.app-sheet:has(> .app-workspace:not([data-arrangement='one'])) {
+  margin: 0 calc(var(--sheet-inset) / 2) calc(var(--sheet-inset) / 2) 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.app-workspace:not([data-arrangement='one']) .app-pane-slot {
+  padding: calc(var(--sheet-inset) / 2);
+}
+
+.app-workspace:not([data-arrangement='one']) .app-pane {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  transition: box-shadow var(--duration-press) var(--ease-out);
+}
+
+.app-pane[data-focused] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .app-pane-head {
@@ -107,7 +121,8 @@
 .app-split-separator {
   position: relative;
   flex: none;
-  background: var(--border);
+  /* Between tiles the gap shows the frame; the rule appears under the pointer and the keyboard. */
+  background: transparent;
   outline: none;
   transition: background-color var(--duration-press) var(--ease-out);
 }

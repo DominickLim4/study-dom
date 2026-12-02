@@ -103,7 +103,7 @@ test.describe('problems', () => {
     const { page } = app
     await createVault(app)
     await goToProblems(page)
-    await expect(page.getByText(/Um problema aqui é o seu enunciado/)).toBeVisible()
+    await expect(page.getByText(/Nenhum problema ainda. Cada um guarda o enunciado/)).toBeVisible()
 
     const pane = await createProblem(page, 'Soma de dois', 'twoSum')
     // The statement opens as a note in the pane beside the workspace.

@@ -4,6 +4,7 @@ import { shownPath, useFilesHost } from '@/app/files-host'
 import { formatShortcut } from '@/app/commands/shortcuts'
 import { navigate, type Route } from '@/app/router'
 import { useAnnounce } from '@/app/shell/Announcer'
+import { useTreeViewState } from '@/app/shell/tree-view'
 import { strings } from '@/app/strings'
 
 export interface SidebarFilesProps {
@@ -13,9 +14,13 @@ export interface SidebarFilesProps {
   onNavigate?: () => void
 }
 
-/** The vault's file tree, in the sidebar under the navigation or in the phone menu. */
+/**
+ * The person's notes (or, by choice, every file of the vault), in the sidebar under the
+ * navigation or in the phone menu.
+ */
 export function SidebarFiles({ route, apple, variant = 'sidebar', onNavigate }: SidebarFilesProps) {
-  const { actions, local, vaultId, openEntry } = useFilesHost()
+  const { actions, local, vaultId, openEntry, treeView } = useFilesHost()
+  const view = useTreeViewState(treeView)
   const { create } = useDrawingsHost()
   const announce = useAnnounce()
   return (
@@ -28,6 +33,13 @@ export function SidebarFiles({ route, apple, variant = 'sidebar', onNavigate }: 
       apple={apple}
       formatShortcut={(shortcut) => formatShortcut(shortcut, apple)}
       variant={variant}
+      view={view}
+      onViewChange={(next) => {
+        void treeView.set(next)
+      }}
+      onOpenTrash={() => {
+        navigate({ name: 'trash' })
+      }}
       onCreateDrawing={(dir) => {
         create(dir ?? undefined).then(
           (path) => {

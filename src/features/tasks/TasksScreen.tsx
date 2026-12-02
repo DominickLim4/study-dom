@@ -1,5 +1,6 @@
+import { ListPlus } from 'lucide-react'
 import type { Ref } from 'react'
-import { SegmentedControl } from '@/ui'
+import { Button, SegmentedControl } from '@/ui'
 import { useTaskData } from './data'
 import type { TaskActions } from './rows'
 import { tasksStrings as text } from './strings'
@@ -13,12 +14,21 @@ export interface TasksScreenProps {
   today: string
   actions: TaskActions
   headingRef?: Ref<HTMLHeadingElement>
+  /** Opens the quick capture: the screen's primary action. */
+  onCapture?: () => void
 }
 
 const viewOptions = TASK_VIEWS.map((value) => ({ value, label: text.views[value] }))
 
 /** Tarefas: the tasks written in every note, by day or by note. */
-export function TasksScreen({ view, onViewChange, today, actions, headingRef }: TasksScreenProps) {
+export function TasksScreen({
+  view,
+  onViewChange,
+  today,
+  actions,
+  headingRef,
+  onCapture,
+}: TasksScreenProps) {
   const { data, refresh } = useTaskData()
 
   return (
@@ -27,12 +37,24 @@ export function TasksScreen({ view, onViewChange, today, actions, headingRef }: 
         <h1 ref={headingRef} tabIndex={-1}>
           {text.title}
         </h1>
-        <SegmentedControl
-          label={text.views.label}
-          value={view}
-          options={viewOptions}
-          onValueChange={onViewChange}
-        />
+        <div className="tasks-header-end">
+          <SegmentedControl
+            label={text.views.label}
+            value={view}
+            options={viewOptions}
+            onValueChange={onViewChange}
+          />
+          {onCapture === undefined ? null : (
+            <Button
+              variant="primary"
+              icon={<ListPlus aria-hidden="true" />}
+              aria-haspopup="dialog"
+              onClick={onCapture}
+            >
+              {text.capture.title}
+            </Button>
+          )}
+        </div>
       </header>
 
       <div className="tasks-body" data-view={view}>

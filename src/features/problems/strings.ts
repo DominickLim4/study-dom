@@ -1,8 +1,9 @@
 import type { Difficulty, ProblemIssue, ProblemStatus, SolutionLang } from '@/vault'
 import type { SaveErrorCode } from './buffer/file-buffer'
 
+/** Zero is written as zero ("0 problemas"): "nenhum" would not agree with every noun. */
 const plural = (count: number, one: string, many: string) =>
-  `${count === 0 ? 'nenhum' : String(count)} ${count === 1 ? one : many}`
+  `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`
 
 export const problemsStrings = {
   importPackage: 'Importar pacote',
@@ -14,7 +15,7 @@ export const problemsStrings = {
       : `${String(shown)} de ${plural(total, 'problema', 'problemas')}`,
 
   empty:
-    'Um problema aqui é o seu enunciado, com o link da fonte, os casos de teste e as soluções que rodam no navegador.',
+    'Nenhum problema ainda. Cada um guarda o enunciado, o link da fonte, os casos de teste e as suas soluções, que rodam aqui no navegador.',
   filteredEmpty: 'Nenhum problema com esses filtros.',
   clearFilters: 'Limpar filtros',
   loading: 'Lendo os problemas…',
@@ -108,6 +109,7 @@ export const problemsStrings = {
   } satisfies Record<SolutionLang, string>,
 
   workspace: {
+    list: 'Problemas',
     loading: 'Abrindo o problema…',
     loadingEditor: 'Carregando o editor…',
     notFound: 'Este problema não existe mais no vault.',

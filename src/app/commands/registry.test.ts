@@ -3,6 +3,7 @@ import {
   getCommands,
   isAvailable,
   registerCommands,
+  runCommand,
   subscribeCommands,
   type Command,
 } from './registry'
@@ -76,5 +77,20 @@ describe('command registry', () => {
     expect(isAvailable(exportVault)).toBe(false)
     ready = true
     expect(isAvailable(exportVault)).toBe(true)
+  })
+
+  it('runs a command by id only when it is registered and available', () => {
+    const ran: string[] = []
+    let open = false
+    register([
+      command('menu.new', { run: () => void ran.push('new') }),
+      command('menu.closed', { run: () => void ran.push('closed'), when: () => open }),
+    ])
+    expect(runCommand('menu.new')).toBe(true)
+    expect(runCommand('menu.closed')).toBe(false)
+    expect(runCommand('menu.missing')).toBe(false)
+    open = true
+    expect(runCommand('menu.closed')).toBe(true)
+    expect(ran).toEqual(['new', 'closed'])
   })
 })

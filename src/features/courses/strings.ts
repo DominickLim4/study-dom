@@ -37,7 +37,7 @@ export const coursesStrings = {
   course: {
     back: 'Cursos',
     notFound: 'Este curso não está no vault (ou o índice ainda não chegou a ele).',
-    openFile: 'Editar course.md',
+    openFile: 'Editar curso',
     outline: 'Sumário',
     module: (n: number) => `Módulo ${String(n)}`,
     noModule: 'Aulas',

@@ -136,7 +136,8 @@ test.describe('offline', () => {
     await expect.poll(() => fileText(page, 'notes/Sem rede.md')).toContain('Escrita offline.')
 
     // A task captured offline lands in today's note and in Tarefas.
-    await page.getByRole('button', { name: 'Anotar tarefa' }).click()
+    await page.getByRole('button', { name: 'Novo', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Tarefa', exact: true }).click()
     const field = page.getByRole('textbox', { name: 'Tarefa' })
     await field.fill('revisar sem rede')
     await field.press('Enter')

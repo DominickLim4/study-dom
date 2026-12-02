@@ -1,15 +1,17 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ImportVault } from '@/features/settings'
+import type { LocalStore } from '@/platform/types'
 import { useSession, useSessionSnapshot } from '@/session'
 import { Button, Notice, Panel } from '@/ui'
+import { FIRST_STEPS_KEY } from '@/app/start/FirstSteps'
 import { strings } from '@/app/strings'
 import { SetupFrame } from './SetupFrame'
 
 const text = strings.firstRun
 
 /** Storage works and holds no vault: create one here, or bring one in from an export. */
-export function FirstRunScreen() {
+export function FirstRunScreen({ local }: { local: LocalStore }) {
   const session = useSession()
   const { task } = useSessionSnapshot()
   const [failure, setFailure] = useState<string | null>(null)
@@ -21,8 +23,12 @@ export function FirstRunScreen() {
 
   async function create() {
     setFailure(null)
+    // Asked for before the vault exists: Início, which opens as soon as it does, shows the first
+    // steps. A device that does not answer only means no first steps.
+    await local.set(FIRST_STEPS_KEY, 'pending').catch(() => undefined)
     const result = await session.create()
     if (!result.ok) {
+      local.delete(FIRST_STEPS_KEY).catch(() => undefined)
       const reason =
         result.failure.kind === 'storage' && result.failure.code === 'quota'
           ? 'não há espaço livre neste navegador.'

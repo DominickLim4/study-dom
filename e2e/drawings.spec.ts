@@ -419,8 +419,9 @@ test.describe('drawings', () => {
       .toBe(true)
     expect(await elementsIn(page, 'drawings/Desenho.excalidraw')).toEqual([])
 
-    // The file tree makes drawings too, in the folder chosen.
-    await page.getByRole('button', { name: 'Criar desenho' }).click()
+    // "Novo" makes drawings too, where the app keeps them.
+    await page.getByRole('button', { name: 'Novo', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Desenho', exact: true }).click()
     await expect(page).toHaveURL(/#\/desenhos\/drawings\/Desenho%202\.excalidraw$/)
   })
 })
