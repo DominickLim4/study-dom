@@ -2,6 +2,7 @@ import './tokens.css'
 import './fonts.css'
 import './reset.css'
 import './field.css'
+import './faces.css'
 
 export { Button, type ButtonProps, type ButtonVariant } from './Button'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
@@ -32,6 +33,9 @@ export {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
   MenuTrigger,
   type MenuRadioGroupProps,
   type MenuRadioItemProps,
@@ -74,4 +78,14 @@ export {
   type ThemeId,
   type ThemeInfo,
 } from './themes'
+export {
+  FACES,
+  FACE_IDS,
+  faceFamily,
+  faceInfo,
+  isFaceId,
+  loadFace,
+  type FaceId,
+  type FaceInfo,
+} from './faces'
 export { Tooltip, TooltipProvider } from './Tooltip'

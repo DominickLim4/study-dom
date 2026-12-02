@@ -15,6 +15,7 @@ import {
   splitFrontmatter,
   type NoteFile,
 } from './notes'
+import { applyFrontmatterEdits } from './frontmatter-edit'
 import { expectUntouched, files, twoTabs, withHooks } from './testing/fs-helpers'
 import { compose, seededRandom } from './testing/random'
 
@@ -442,6 +443,66 @@ describe('saveNoteBody', () => {
   })
 })
 
+describe('saveNoteBody with frontmatter edits', () => {
+  const fonts = (value: string | null) => (text: string) =>
+    applyFrontmatterEdits(text, new Map([['font-title', value]])).text
+
+  it('changes only the key line: the CRLF body and every other byte stay as they were', async () => {
+    const text = `${BOM}---\r\nid: 1\r\ntags: [a, "b"] # c\r\n---\r\n# T\r\n\r\n_x_  \r\n\r\n\r\n`
+    const { fs, note } = await noteWith(text)
+
+    const result = await saveNoteBody(fs, note, note.body, fonts('fraunces'))
+
+    const disk = await fs.readText(note.path)
+    expect(disk.text).toBe(
+      `${BOM}---\r\nid: 1\r\ntags: [a, "b"] # c\r\nfont-title: fraunces\r\n---\r\n# T\r\n\r\n_x_  \r\n\r\n\r\n`,
+    )
+    expect(result.status === 'saved' && result.note.body).toBe(note.body)
+  })
+
+  it('adds a frontmatter to a note without one and removes it again', async () => {
+    const { fs, note } = await noteWith('corpo\r\n')
+
+    const added = await saveNoteBody(fs, note, note.body, fonts('jost'))
+    expect((await fs.readText(note.path)).text).toBe('---\r\nfont-title: jost\r\n---\r\ncorpo\r\n')
+    if (added.status !== 'saved') throw new Error('not saved')
+
+    await saveNoteBody(fs, added.note, added.note.body, fonts(null))
+    expect((await fs.readText(note.path)).text).toBe('corpo\r\n')
+  })
+
+  it('writes the edited body and the key in one write', async () => {
+    const { fs, note } = await noteWith('---\nid: 1\n---\nantes\n')
+
+    await saveNoteBody(fs, note, 'depois', fonts('newsreader'))
+
+    expect((await fs.readText(note.path)).text).toBe(
+      '---\nid: 1\nfont-title: newsreader\n---\ndepois\n',
+    )
+  })
+
+  it('writes nothing when the key already holds the value', async () => {
+    const { fs, note } = await noteWith('---\nfont-title: jost\n---\nx\n')
+
+    const result = await expectUntouched(fs, () => saveNoteBody(fs, note, note.body, fonts('jost')))
+    expect(result).toEqual({ status: 'saved', stat: note.stat, note })
+  })
+
+  it('skips an edit the frontmatter refuses, writing nothing for it', async () => {
+    const { fs, note } = await noteWith('---\n{id: 1}\n---\nx\n')
+
+    await expectUntouched(fs, () => saveNoteBody(fs, note, note.body, fonts('jost')))
+  })
+
+  it('is a conflict, writing nothing, when the file changed meanwhile', async () => {
+    const { fs, note } = await noteWith('---\nid: 1\n---\nx\n')
+    await fs.write(note.path, '---\nid: 1\n---\nde fora\n')
+
+    const result = await expectUntouched(fs, () => saveNoteBody(fs, note, note.body, fonts('jost')))
+    expect(result.status).toBe('conflict')
+  })
+})
+
 describe('keepBoth', () => {
   const local = new Date(2026, 11, 1, 14, 30, 59)
 
@@ -477,6 +538,22 @@ describe('keepBoth', () => {
 
     expect(await files(fs)).toEqual({ [copy.path]: 'texto que não pode sumir\n' })
     expect(copy.path).toBe('pasta/Grafos (conflito 2026-12-01 1430).md')
+  })
+
+  it('carries frontmatter edits into the copy (whose body is written as the editor writes it)', async () => {
+    const { fs, note } = await noteWith('---\r\nid: 1\r\n---\r\na\r\n', 'A.md')
+
+    const copy = await keepBoth(
+      fs,
+      note,
+      note.body,
+      local,
+      (text) => applyFrontmatterEdits(text, new Map([['font-text', 'jost']])).text,
+    )
+
+    expect((await fs.readText(copy.path)).text).toBe(
+      '---\r\nid: 1\r\nfont-text: jost\r\n---\r\na\n',
+    )
   })
 
   it('pads month, day, hours and minutes', async () => {

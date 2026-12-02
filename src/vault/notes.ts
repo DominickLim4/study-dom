@@ -6,6 +6,7 @@ import {
   type VaultFS,
   type VaultPath,
 } from '@/platform/types'
+import { BOM, DELIMITER, findFrontmatter } from './frontmatter-block'
 import { createWithUniqueName, isInMetaDir, noteFileName, splitExtension } from './names'
 import { basename, dirname, normalizePath } from './paths'
 import { strings } from './strings'
@@ -23,47 +24,19 @@ export interface NoteFile {
   stat: Stat
 }
 
+/**
+ * A change of the whole file text applied on the way to the disk, given the text as it would be
+ * written: in practice frontmatter edits (`text => applyFrontmatterEdits(text, edits).text`). It is
+ * a function, not the edits, so that pages loading this module do not load the frontmatter editor.
+ */
+export type TextEdit = (text: string) => string
+
 export type SaveResult =
   | { status: 'saved'; stat: Stat; note: NoteFile }
   /** The file changed on disk; nothing was written. `current` is what it holds now. */
   | { status: 'conflict'; current: NoteFile }
   /** The note is no longer at its path (deleted, renamed or replaced); nothing was written. */
   | { status: 'missing' }
-
-const BOM = '\uFEFF'
-const DELIMITER = '---'
-
-interface Block {
-  /** Index just past the closing delimiter line, its line break included. */
-  end: number
-  yamlStart: number
-  yamlEnd: number
-}
-
-/**
- * A frontmatter block starts the file (after an optional byte order mark) with a line that is
- * exactly '---' and ends at the next line that is exactly '---'. Lines end in LF or CRLF. An
- * opening line without a closing one is not frontmatter: the whole file is body.
- */
-function findFrontmatter(text: string): Block | null {
-  const start = text.startsWith(BOM) ? 1 : 0
-  if (!text.startsWith(DELIMITER, start)) return null
-  let position = start + DELIMITER.length
-  if (text.startsWith('\r\n', position)) position += 2
-  else if (text[position] === '\n') position += 1
-  else return null
-  const yamlStart = position
-  for (;;) {
-    const newline = text.indexOf('\n', position)
-    const lineEnd = newline === -1 ? text.length : newline
-    const line = text.slice(position, lineEnd)
-    if (line === DELIMITER || line === `${DELIMITER}\r`) {
-      return { end: newline === -1 ? text.length : newline + 1, yamlStart, yamlEnd: position }
-    }
-    if (newline === -1) return null
-    position = newline + 1
-  }
-}
 
 /** `joinFrontmatter(...Object.values(splitFrontmatter(x)))` is `x` for every string. */
 export function splitFrontmatter(text: string): { frontmatterRaw: string | null; body: string } {
@@ -155,13 +128,22 @@ export async function createNote(
  * `note.stat` describes. Writes nothing when the text would not change, so opening and saving
  * untouched never rewrites a file. When the file changed meanwhile it is read again and returned
  * as a conflict, or as saved if it already holds this very text.
+ *
+ * `edit` changes the file text on the way (frontmatter keys, see TextEdit). A body equal to
+ * `note.body` is kept byte for byte, so a change of the frontmatter alone never normalizes it.
  */
-export async function saveNoteBody(fs: VaultFS, note: NoteFile, body: string): Promise<SaveResult> {
-  if (body === note.body) return { status: 'saved', stat: note.stat, note }
-  const text = composeText(note, body)
-  if (text === joinFrontmatter(note.frontmatterRaw, note.body)) {
+export async function saveNoteBody(
+  fs: VaultFS,
+  note: NoteFile,
+  body: string,
+  edit?: TextEdit,
+): Promise<SaveResult> {
+  const original = joinFrontmatter(note.frontmatterRaw, note.body)
+  if (body === note.body && edit === undefined) {
     return { status: 'saved', stat: note.stat, note }
   }
+  const text = composeEdited(note, body, edit)
+  if (text === original) return { status: 'saved', stat: note.stat, note }
   let stat: Stat
   try {
     stat = await fs.write(note.path, text, { ifUnchanged: note.stat })
@@ -172,6 +154,13 @@ export async function saveNoteBody(fs: VaultFS, note: NoteFile, body: string): P
     return readAfterChange(fs, note.path, text)
   }
   return { status: 'saved', stat, note: { path: note.path, ...splitFrontmatter(text), stat } }
+}
+
+/** The file text for `body` over `note`, changed by `edit`. */
+function composeEdited(note: NoteFile, body: string, edit: TextEdit | undefined): string {
+  const text =
+    body === note.body ? joinFrontmatter(note.frontmatterRaw, note.body) : composeText(note, body)
+  return edit === undefined ? text : edit(text)
 }
 
 async function readAfterChange(fs: VaultFS, path: VaultPath, text: string): Promise<SaveResult> {
@@ -189,7 +178,8 @@ async function readAfterChange(fs: VaultFS, path: VaultPath, text: string): Prom
 }
 
 /**
- * Saves `body` (under the frontmatter of `note`, kept verbatim) as a new file beside the note:
+ * Saves `body` (under the frontmatter of `note`, kept verbatim unless `edit` changes it) as a new
+ * file beside the note:
  * 'Nome (conflito AAAA-MM-DD HHmm).md' in local time, numbered if taken. The original file is not
  * touched and need not exist any more.
  */
@@ -198,8 +188,10 @@ export async function keepBoth(
   note: NoteFile,
   body: string,
   now: Date = new Date(),
+  edit?: TextEdit,
 ): Promise<NoteFile> {
-  const text = composeText(note, body)
+  const composed = composeText(note, body)
+  const text = edit === undefined ? composed : edit(composed)
   const { stem, ext } = splitExtension(basename(note.path))
   const label = ` (${strings.conflict} ${localDate(now)} ${pad(now.getHours())}${pad(now.getMinutes())})`
   return createWithUniqueName(fs, dirname(note.path), { stem, label, ext }, async (path) => {

@@ -50,7 +50,7 @@ export default mergeConfig(
           'src/session/**/*.ts',
           'src/app/commands/{registry,shortcuts,palette-results}.ts',
           'src/app/theme/theme.ts',
-          'src/app/{router,preferences}.ts',
+          'src/app/{router,preferences,note-faces}.ts',
           'src/app/panes/{layout,store}.ts',
           'src/app/shell/sidebar-state.ts',
           'src/features/home/greeting.ts',

@@ -116,6 +116,12 @@ export const strings = {
     nextTab: 'Próxima aba',
     previousTab: 'Aba anterior',
     saveNow: 'Salvar agora',
+    noteFace: (part: 'title' | 'text', name: string) =>
+      part === 'title' ? `Títulos desta nota em ${name}` : `Texto desta nota em ${name}`,
+    noteFaceDefault: (part: 'title' | 'text') =>
+      part === 'title'
+        ? 'Títulos desta nota com a fonte padrão'
+        : 'Texto desta nota com a fonte padrão',
     dailyNote: 'Nota de hoje',
     newFolder: 'Nova pasta',
     renameNote: 'Renomear nota',
@@ -227,6 +233,8 @@ export const strings = {
     exported: (fileName: string) => `Vault exportado: ${fileName}`,
     exportFailed: 'A exportação falhou. Abra Configurações › Dados para tentar de novo.',
     savedAll: 'Tudo salvo.',
+    faceRefused:
+      'A fonte não mudou: o cabeçalho desta nota está escrito de um jeito que o app só alteraria reescrevendo-o.',
     notSaved: 'Há texto que não pôde ser salvo; veja a nota marcada na aba.',
     noteCreateFailed: 'Não foi possível criar a nota.',
     recovered: (title: string) => `Edição não salva recuperada: ${title}.`,

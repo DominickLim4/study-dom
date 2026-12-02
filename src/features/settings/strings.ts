@@ -98,6 +98,15 @@ export const settingsStrings = {
     pairDark: 'Quando o sistema estiver escuro',
     systemNow: (dark: boolean, name: string) =>
       `O sistema operacional está ${dark ? 'escuro' : 'claro'} agora, então o app usa ${name}.`,
+    faces: {
+      rowTitle: 'Fontes das notas',
+      rowText:
+        'Dos títulos e do texto das notas que não escolheram as suas, e da saudação do Início. Salvo neste dispositivo.',
+      titles: 'Títulos',
+      body: 'Texto',
+      sampleTitle: 'Grafos',
+      sampleText: 'Vértices e arestas.',
+    },
   },
 
   music: {

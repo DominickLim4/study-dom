@@ -247,6 +247,23 @@ export const notesStrings = {
     },
   },
 
+  faces: {
+    part: { title: 'Títulos desta nota', text: 'Texto desta nota' },
+    scope: {
+      title: 'Vale para todos os títulos da nota.',
+      text: 'Vale para todo o texto da nota.',
+    },
+    useDefault: 'Usar o padrão',
+    defaultHint: 'o padrão deste aparelho',
+    trigger: {
+      title: (name: string) => `Fonte dos títulos desta nota: ${name}`,
+      text: (name: string) => `Fonte do texto desta nota: ${name}`,
+    },
+    menu: { title: 'Fonte dos títulos', text: 'Fonte do texto' },
+    refused:
+      'A fonte não mudou: o cabeçalho desta nota está escrito de um jeito que o app só alteraria reescrevendo-o.',
+  },
+
   noteMenu: {
     label: (title: string) => `Mais ações: ${title}`,
     rename: 'Renomear',
@@ -413,6 +430,14 @@ export const notesStrings = {
     },
     bar: {
       label: 'Formatação',
+      size: (name: string) => `Tamanho: ${name}`,
+      sizeMixed: 'Vários',
+      sizes: {
+        paragraph: 'Texto',
+        h1: 'Título 1',
+        h2: 'Título 2',
+        h3: 'Título 3',
+      },
       bold: 'Negrito',
       italic: 'Itálico',
       strike: 'Tachado',

@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core'
-import { Link2, Pencil } from 'lucide-react'
+import { Ellipsis, Link2, Pencil, Type } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -10,7 +10,26 @@ import {
   type Ref,
 } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { Button, IconButton, Notice } from '@/ui'
+import {
+  Button,
+  IconButton,
+  loadFace,
+  Menu,
+  MenuContent,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+  Notice,
+  type FaceId,
+} from '@/ui'
+import { FaceChoices } from '@/features/notes/FaceChoices'
+import {
+  noteFacesOf,
+  setNoteFace,
+  type FacePart,
+  type NoteFaceControls,
+} from '@/features/notes/faces'
 import { useBacklinks } from '@/features/notes/backlinks/BacklinksPanel'
 import type { FileActions } from '@/features/notes/files/actions'
 import { EntryMenu } from '@/features/notes/files/EntryMenu'
@@ -71,6 +90,7 @@ function NoteHeader({
   files,
   children,
   banner,
+  faces,
 }: {
   path: VaultPath
   /** The note's shown name: its typed title, or its file name. */
@@ -81,6 +101,8 @@ function NoteHeader({
   children?: ReactNode
   /** A state that waits for the person (a conflict, a missing file), under the title. */
   banner?: ReactNode
+  /** The note's faces, offered in its "⋯" menu. */
+  faces?: NoteFaceControls
 }) {
   const folder = folderOf(path)
   const [renaming, setRenaming] = useState(false)
@@ -143,7 +165,7 @@ function NoteHeader({
         )}
         <div className="note-head-end">
           {children}
-          {files === undefined || renaming ? null : (
+          {renaming ? null : files !== undefined ? (
             <EntryMenu
               path={path}
               kind="note"
@@ -152,12 +174,41 @@ function NoteHeader({
               onRename={() => {
                 setRenaming(true)
               }}
+              {...(faces === undefined ? {} : { extra: <FaceMenuItems faces={faces} /> })}
             />
-          )}
+          ) : faces !== undefined ? (
+            // A typed note is not renamed or moved here; its fonts still are its own.
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton label={text.noteMenu.label(title)} icon={<Ellipsis />} />
+              </MenuTrigger>
+              <MenuContent align="end">
+                <FaceMenuItems faces={faces} />
+              </MenuContent>
+            </Menu>
+          ) : null}
         </div>
       </div>
       {banner}
     </header>
+  )
+}
+
+/** "Fonte dos títulos" and "Fonte do texto" of a note's "⋯" menu, each a list of faces. */
+function FaceMenuItems({ faces }: { faces: NoteFaceControls }) {
+  return (
+    <>
+      {(['title', 'text'] as const satisfies readonly FacePart[]).map((part) => (
+        <MenuSub key={part}>
+          <MenuSubTrigger icon={<Type aria-hidden="true" />}>
+            {text.faces.menu[part]}
+          </MenuSubTrigger>
+          <MenuSubContent className="note-faces-menu">
+            <FaceChoices part={part} controls={faces} />
+          </MenuSubContent>
+        </MenuSub>
+      ))}
+    </>
   )
 }
 
@@ -188,6 +239,14 @@ function BacklinksToggle({
       <span>{count ?? '–'}</span>
     </button>
   )
+}
+
+/** Fetches the faces a note picked (the app's own are always there). */
+function useFacesLoaded(title: FaceId | null, body: FaceId | null): void {
+  useEffect(() => {
+    if (title !== null) void loadFace(title)
+    if (body !== null) void loadFace(body)
+  }, [title, body])
 }
 
 /** One note in the notes area: its header with the save state, then the editor or a decision. */
@@ -253,6 +312,22 @@ function OpenNote({
   onEditor,
 }: NoteViewProps & { buffer: NoteBuffer }) {
   const view = useSyncExternalStore(buffer.subscribe, buffer.getView)
+  const defaults = useSyncExternalStore(
+    runtime.defaultFaces.subscribe,
+    runtime.defaultFaces.getSnapshot,
+  )
+  const chosen = useMemo(() => noteFacesOf(view.frontmatter), [view.frontmatter])
+  const faces = useMemo<NoteFaceControls>(
+    () => ({
+      chosen,
+      defaults,
+      pick: (part, face) => {
+        if (!setNoteFace(buffer, part, face).ok) announce(text.faces.refused, 'negative')
+      },
+    }),
+    [announce, buffer, chosen, defaults],
+  )
+  useFacesLoaded(chosen.title, chosen.text)
   const typed = useTypedNote(runtime.types, view.path)
   const title = shownTitle(typed, view.path)
   const Accessory =
@@ -417,12 +492,19 @@ function OpenNote({
         title={title}
         autoFocus={focus}
         onEditor={handleEditor}
+        faces={faces}
       />
     </>
   )
 
   return (
-    <article className="note" data-type={typed?.type}>
+    <article
+      className="note"
+      data-type={typed?.type}
+      // The note's own faces; without them the device default on the page applies.
+      data-title-face={chosen.title ?? undefined}
+      data-text-face={chosen.text ?? undefined}
+    >
       <NoteHeader
         path={view.path}
         title={title}
@@ -430,6 +512,7 @@ function OpenNote({
         // A typed note is linked to by its file name (an outline, a track): it is not renamed here.
         {...(typed === null ? { files } : {})}
         banner={banner}
+        faces={faces}
       >
         <div className="note-head-tools">
           <SaveStatus view={view} />

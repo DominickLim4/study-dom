@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { Kbd } from './Kbd'
@@ -10,22 +10,70 @@ export const MenuTrigger = DropdownMenu.Trigger
 export interface MenuContentProps {
   children: ReactNode
   align?: 'start' | 'center' | 'end'
+  /** The side of the trigger it opens on when there is room (the other one otherwise). */
+  side?: 'top' | 'bottom'
+  /**
+   * Where the menu is put in the page; the body by default. A menu opened from inside another
+   * floating element goes inside it, so that element knows the focus is still its own.
+   */
+  container?: HTMLElement | null
+  className?: string
   /** Prevent the default to keep focus where an action moved it instead of on the trigger. */
   onCloseAutoFocus?: (event: Event) => void
 }
 
-export function MenuContent({ children, align = 'start', onCloseAutoFocus }: MenuContentProps) {
+export function MenuContent({
+  children,
+  align = 'start',
+  side = 'bottom',
+  container,
+  className,
+  onCloseAutoFocus,
+}: MenuContentProps) {
   return (
-    <DropdownMenu.Portal>
+    <DropdownMenu.Portal {...(container === undefined ? {} : { container })}>
       <DropdownMenu.Content
-        className="ui-menu"
+        className={['ui-menu', className].filter(Boolean).join(' ')}
         align={align}
+        side={side}
         sideOffset={6}
         collisionPadding={8}
         {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
       >
         {children}
       </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  )
+}
+
+export const MenuSub = DropdownMenu.Sub
+
+export function MenuSubTrigger({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return (
+    <DropdownMenu.SubTrigger className="ui-menu-item ui-menu-sub-trigger">
+      {icon}
+      <span className="ui-menu-label">{children}</span>
+      <ChevronRight className="ui-menu-sub-arrow" aria-hidden="true" />
+    </DropdownMenu.SubTrigger>
+  )
+}
+
+export function MenuSubContent({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <DropdownMenu.Portal>
+      <DropdownMenu.SubContent
+        className={['ui-menu', className].filter(Boolean).join(' ')}
+        sideOffset={4}
+        collisionPadding={8}
+      >
+        {children}
+      </DropdownMenu.SubContent>
     </DropdownMenu.Portal>
   )
 }
@@ -61,8 +109,12 @@ export function MenuItem({
   )
 }
 
-export function MenuLabel({ children }: { children: ReactNode }) {
-  return <DropdownMenu.Label className="ui-menu-group-label">{children}</DropdownMenu.Label>
+export function MenuLabel({ children, id }: { children: ReactNode; id?: string }) {
+  return (
+    <DropdownMenu.Label className="ui-menu-group-label" {...(id === undefined ? {} : { id })}>
+      {children}
+    </DropdownMenu.Label>
+  )
 }
 
 export const MenuGroup = DropdownMenu.Group

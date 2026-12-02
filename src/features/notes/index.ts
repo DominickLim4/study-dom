@@ -11,5 +11,14 @@ export type {
   FencedBlockRenderers,
   FencedBlockSource,
 } from './editor/context'
+export {
+  FACE_KEYS,
+  noteFacesOf,
+  setNoteFace,
+  type DefaultFaces,
+  type FaceChange,
+  type FacePart,
+  type FaceSet,
+} from './faces'
 export type { NoteAccessories, NoteAccessoryProps, TypedNote, TypedNotes } from './slots'
 export type { NotesWorkspaceOptions, WorkspaceNotice } from './workspace/workspace'

@@ -6,7 +6,15 @@
  * when the worker installs; the others are cached the first time they are fetched, or all at once
  * from Configurações › Dados.
  */
-export const FILE_GROUPS = ['shell', 'notes', 'code', 'python', 'drawings', 'other'] as const
+export const FILE_GROUPS = [
+  'shell',
+  'notes',
+  'fonts',
+  'code',
+  'python',
+  'drawings',
+  'other',
+] as const
 export type FileGroup = (typeof FILE_GROUPS)[number]
 
 export interface BuildFile {

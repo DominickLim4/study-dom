@@ -5,6 +5,7 @@ import { downloadFile } from './download'
 import type { LoginReturn } from '@/features/music'
 import { createAppMusicAccounts, startMusicAccounts } from './music-accounts'
 import { createMusicEnabledState } from './music-enabled'
+import { applyNoteFacesToDocument, createNoteFacesState } from './note-faces'
 import { loadDevicePreferences } from './preferences'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
@@ -31,6 +32,11 @@ export async function bootstrap(
     { local: platform.local, systemQuery, apply: applyThemeToDocument },
     preferences.theme,
   )
+  const noteFaces = createNoteFacesState(
+    platform.local,
+    preferences.noteFaces,
+    applyNoteFacesToDocument,
+  )
   const session = createSession(platform, {
     save: downloadFile,
     ...(options.createIndex === undefined ? {} : { createIndex: options.createIndex }),
@@ -50,6 +56,7 @@ export async function bootstrap(
     sidebar: createSidebarState(platform.local, preferences.sidebarCollapsed),
     music,
     musicAccounts,
+    noteFaces,
     apple: isApplePlatform(navigator),
   }
 }

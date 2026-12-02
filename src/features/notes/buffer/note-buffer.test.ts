@@ -765,3 +765,232 @@ describe('recovering a copy left by a page that closed', () => {
     ).rejects.toThrow()
   })
 })
+
+describe('changing a frontmatter key goes through the same pipeline as typing (N2)', () => {
+  const FONT_LINE = 'font-title: fraunces\r\n'
+  const withFont = (text: string) =>
+    text.replace('tags: [grafos]\r\n', `tags: [grafos]\r\n${FONT_LINE}`)
+
+  it('is pending, then saved touching only that line: the CRLF body stays byte for byte', async () => {
+    const io = instrumented()
+    const crlf = BODY.replaceAll('\n', '\r\n')
+    await writtenNote(io.base, FRONTMATTER + crlf)
+    const buffer = await open(io.fs)
+
+    const result = buffer.setFrontmatterKey('font-title', 'fraunces')
+
+    expect(result).toMatchObject({ ok: true, changed: true })
+    expect(buffer.getState().status).toEqual({ kind: 'dirty' })
+    expect(buffer.getState().unsaved).toBe(true)
+    // Shown at once, before the save.
+    expect(buffer.getView().frontmatter).toBe(withFont(FRONTMATTER))
+    await vi.advanceTimersByTimeAsync(600)
+
+    expect(io.writes).toHaveLength(1)
+    expect((await io.base.readText(NOTE)).text).toBe(withFont(FRONTMATTER) + crlf)
+    expect(buffer.getState().status).toEqual({ kind: 'saved' })
+    expect(buffer.getView().frontmatter).toBe(withFont(FRONTMATTER))
+  })
+
+  it('writes a pending body edit and the key in one write, nothing lost', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+
+    buffer.edit(withText(buffer.getState().doc, 3, 'Fim, editado.'))
+    buffer.setFrontmatterKey('font-title', 'fraunces')
+    await vi.advanceTimersByTimeAsync(600)
+
+    expect(io.writes).toHaveLength(1)
+    expect((await io.base.readText(NOTE)).text).toBe(
+      withFont(FRONTMATTER) + BODY.replace('Fim do texto.', 'Fim, editado.'),
+    )
+  })
+
+  it('keeps a change made while a save runs pending, and saves it next', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    const release = io.hold()
+    buffer.edit(withText(buffer.getState().doc, 3, 'primeira'))
+    await vi.advanceTimersByTimeAsync(600)
+
+    buffer.setFrontmatterKey('font-text', 'jost')
+    release()
+    expect(await buffer.flush()).toBe(true)
+
+    expect(io.writes).toHaveLength(2)
+    const text = (await io.base.readText(NOTE)).text
+    expect(text).toContain('font-text: jost\r\n---\r\n')
+    expect(text).toContain('\nprimeira\n')
+    expect(buffer.getState().status).toEqual({ kind: 'saved' })
+  })
+
+  it('writes nothing when the key is set back before the save', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+
+    buffer.setFrontmatterKey('font-title', 'fraunces')
+    buffer.setFrontmatterKey('font-title', null)
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(io.writes).toEqual([])
+    expect(buffer.getState().status).toEqual({ kind: 'saved' })
+    expect(buffer.getView().frontmatter).toBe(FRONTMATTER)
+  })
+
+  it('refuses a frontmatter it cannot edit, changing nothing', async () => {
+    const io = instrumented()
+    await writtenNote(io.base, `---\n{id: 1}\n---\n${BODY}`)
+    const buffer = await open(io.fs)
+
+    expect(buffer.setFrontmatterKey('font-title', 'jost')).toEqual({
+      ok: false,
+      reason: 'flow-style',
+    })
+    expect(buffer.getState().unsaved).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(io.writes).toEqual([])
+  })
+
+  it('stops at a conflict when the file changed elsewhere, overwriting nothing', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    const theirs = `${FRONTMATTER}Versão de outra aba.\n`
+    await io.base.write(NOTE, theirs)
+
+    buffer.setFrontmatterKey('font-title', 'fraunces')
+    expect(await buffer.flush()).toBe(false)
+
+    expect(buffer.getState().status.kind).toBe('conflict')
+    expect(io.writes).toEqual([])
+    expect((await io.base.readText(NOTE)).text).toBe(theirs)
+    // Still shown as chosen, and still pending.
+    expect(buffer.getView().frontmatter).toBe(withFont(FRONTMATTER))
+    expect(buffer.getState().unsaved).toBe(true)
+  })
+
+  it('goes to the conflict when a check finds the file changed, like unsaved text', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    buffer.setFrontmatterKey('font-title', 'fraunces')
+    await io.base.write(NOTE, `${FRONTMATTER}Mudou.\n`)
+
+    await buffer.checkDisk()
+
+    expect(buffer.getState().status.kind).toBe('conflict')
+  })
+
+  it('keep mine carries the key over the other version; take theirs drops it', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const mine = await open(io.fs)
+    const theirsText = `${FRONTMATTER}Versão de outra aba.\n`
+    await io.base.write(NOTE, theirsText)
+    mine.setFrontmatterKey('font-title', 'fraunces')
+    await mine.flush()
+
+    await mine.keepMine()
+    expect((await io.base.readText(NOTE)).text).toBe(withFont(FRONTMATTER) + BODY)
+    expect(mine.getState().status).toEqual({ kind: 'saved' })
+
+    await io.base.write(NOTE, theirsText)
+    mine.setFrontmatterKey('font-text', 'jost')
+    await mine.flush()
+    await mine.takeTheirs()
+    expect(mine.getState().unsaved).toBe(false)
+    expect(mine.getView().frontmatter).toBe(FRONTMATTER)
+    expect((await io.base.readText(NOTE)).text).toBe(theirsText)
+  })
+
+  it('keep both puts the key in the copy, and the original keeps the other version', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    const theirsText = `${FRONTMATTER}Versão de outra aba.\n`
+    await io.base.write(NOTE, theirsText)
+    buffer.setFrontmatterKey('font-title', 'fraunces')
+    await buffer.flush()
+
+    const copy = await buffer.keepBoth()
+
+    if (copy === null) throw new Error('no copy')
+    expect((await io.base.readText(copy.path)).text).toContain(FONT_LINE)
+    expect((await io.base.readText(NOTE)).text).toBe(theirsText)
+    expect(buffer.getView().frontmatter).toBe(FRONTMATTER)
+  })
+
+  it('discarding with the file gone drops the change', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    await io.base.remove(NOTE)
+    buffer.setFrontmatterKey('font-title', 'fraunces')
+    await buffer.flush()
+    expect(buffer.getState().status).toEqual({ kind: 'missing' })
+
+    buffer.discard()
+
+    expect(buffer.getState().unsaved).toBe(false)
+    expect(buffer.getView().frontmatter).toBe(FRONTMATTER)
+  })
+
+  it('is kept in the device copy and recovered after the page closed', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const left = memoryDrafts()
+    const closed = await open(io.fs, left.drafts)
+    closed.edit(withText(closed.getState().doc, 3, 'Digitado antes de fechar.'))
+    closed.setFrontmatterKey('font-title', 'fraunces')
+    closed.dispose()
+    const [draft] = left.drafts.list()
+    if (!draft) throw new Error('no draft written')
+    expect(draft.value).toContain('"frontmatter":[["font-title","fraunces"]]')
+
+    const { drafts, raw } = memoryDrafts()
+    const buffer = await recoverNoteBuffer(io.fs, draft.value, { drafts, now: () => now })
+    buffers.push(buffer)
+    expect(buffer.getView().frontmatter).toBe(withFont(FRONTMATTER))
+    await buffer.flush()
+
+    expect((await io.base.readText(NOTE)).text).toBe(
+      withFont(FRONTMATTER) + BODY.replace('Fim do texto.', 'Digitado antes de fechar.'),
+    )
+    expect(raw()).toEqual([])
+  })
+
+  it('recovers a change of the key alone, and meets a changed file at the conflict', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const left = memoryDrafts()
+    const closed = await open(io.fs, left.drafts)
+    closed.setFrontmatterKey('font-text', 'newsreader')
+    closed.dispose()
+    const [draft] = left.drafts.list()
+    if (!draft) throw new Error('no draft written')
+    await io.base.write(NOTE, `${FRONTMATTER}Mudou depois.\n`)
+
+    const buffer = await recoverNoteBuffer(io.fs, draft.value, { drafts: null, now: () => now })
+    buffers.push(buffer)
+
+    expect(buffer.getState().status.kind).toBe('conflict')
+    expect(buffer.getView().frontmatter).toContain('font-text: newsreader')
+    expect(io.writes.filter((write) => write.path === NOTE)).toHaveLength(0)
+  })
+
+  it('has nothing to do when the file already holds the change', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const buffer = await open(io.fs)
+    buffer.setFrontmatterKey('font-title', 'fraunces')
+    await io.base.write(NOTE, withFont(FRONTMATTER) + BODY)
+
+    await buffer.checkDisk()
+
+    expect(buffer.getState().status).toEqual({ kind: 'saved' })
+    expect(buffer.getState().unsaved).toBe(false)
+  })
+})

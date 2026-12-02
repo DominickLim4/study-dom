@@ -25,6 +25,17 @@ const STARTUP_MODULES = [
   'src/app/panes/Split.tsx',
 ]
 
+/**
+ * Files loaded on demand without a script of their own (the faces notes may pick: stylesheets
+ * and their font files), by the package they come from.
+ */
+const LAZY_PACKAGES: { group: FileGroup; sources: RegExp }[] = [
+  {
+    group: 'fonts',
+    sources: /@fontsource-variable\/(?:fraunces|newsreader|bricolage-grotesque)\//u,
+  },
+]
+
 /** Parts fetched on first use, in the order they claim shared files. */
 const LAZY_GROUPS: { group: FileGroup; modules: RegExp }[] = [
   { group: 'python', modules: /src\/runner\/assets-py\.ts$/u },
@@ -46,6 +57,8 @@ interface ChunkFacts {
 interface AssetFacts {
   /** The files a stylesheet points at (its fonts). */
   linked: string[]
+  /** The source files the asset was made from. */
+  sources: string[]
 }
 
 function listFiles(dir: string): string[] {
@@ -97,6 +110,13 @@ function groupFiles(chunks: Map<string, ChunkFacts>, assets: Map<string, AssetFa
     const found = byFacade((facade) => modules.test(facade.split(sep).join('/')))
     if (found.length === 0) throw new Error(`service worker: no chunk for the ${group} group`)
     for (const [fileName] of found) claim(fileName, group, true)
+  }
+  for (const { group, sources } of LAZY_PACKAGES) {
+    const found = [...assets].filter(([, asset]) =>
+      asset.sources.some((source) => sources.test(source.split(sep).join('/'))),
+    )
+    if (found.length === 0) throw new Error(`service worker: no files for the ${group} group`)
+    for (const [fileName] of found) claimAsset(fileName, group)
   }
   return owner
 }
@@ -164,6 +184,7 @@ export function serviceWorker(options: { version: string }): Plugin {
         } else {
           assets.set(item.fileName, {
             linked: [...(item.viteMetadata?.importedAssets ?? [])],
+            sources: [...item.originalFileNames],
           })
         }
       }

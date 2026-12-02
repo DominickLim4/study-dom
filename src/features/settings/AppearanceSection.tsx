@@ -11,6 +11,7 @@ import {
   type ThemeId,
   type ThemeInfo,
 } from '@/ui'
+import { NoteFacesSetting, type NoteFacesControls } from './NoteFacesSetting'
 import { SettingRow } from './SettingRow'
 import { settingsStrings } from './strings'
 
@@ -32,6 +33,8 @@ export interface AppearanceControls {
   /** Picks a theme (which also becomes the light or dark half of the pair) or 'system'. */
   onChoose: (choice: ThemeChoice) => void
   onChange: (setting: ThemeSettingValue) => void
+  /** The default faces of notes on this device. */
+  faces: NoteFacesControls
 }
 
 const text = settingsStrings.appearance
@@ -183,6 +186,9 @@ export function AppearanceSection({ controls }: { controls: AppearanceControls }
             />
           </div>
         </div>
+      </SettingRow>
+      <SettingRow title={text.faces.rowTitle} text={text.faces.rowText}>
+        <NoteFacesSetting controls={controls.faces} />
       </SettingRow>
     </>
   )

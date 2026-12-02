@@ -237,7 +237,7 @@
   max-width: calc(var(--measure-prose) + 2 * 40px);
   margin: 0 auto;
   padding: 36px 40px 96px;
-  font-size: var(--fs-prose);
+  font-size: var(--text-size);
 }
 
 .note-head {
@@ -478,8 +478,8 @@
 }
 
 /*
- * Reading headings: the two upper levels in the serif of the greeting, the rest in the text face,
- * each a step below its parent and never below the text.
+ * Reading headings: the three levels a note offers (Título 1, 2, 3) in the face of its titles,
+ * deeper ones in the text face; each a step below its parent and never below the text.
  */
 .note-prose h1,
 .note-prose h2,
@@ -511,7 +511,7 @@
 .note-prose h5,
 .note-prose h6 {
   margin-top: 20px;
-  font-size: var(--fs-prose);
+  font-size: var(--text-size);
   font-weight: 600;
 }
 
@@ -1122,6 +1122,78 @@
 
 .note-tool:disabled {
   color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+/* A menu button of the bar: its current value (or an icon where the bar is narrow), a chevron. */
+.note-tool.note-tool-menu {
+  gap: 2px;
+  width: auto;
+  min-width: 32px;
+  padding: 0 6px 0 10px;
+  color: var(--text);
+}
+
+.note-tool-value {
+  max-width: 14ch;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-tool.note-tool-menu svg.note-tool-chevron {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+
+.note-tool.note-tool-menu[data-state='open'] {
+  background: var(--active);
+}
+
+/* The sizes, each drawn a step apart like what it makes, in the interface face. */
+.note-size-option[data-size='h1'] {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.note-size-option[data-size='h2'] {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.note-size-option[data-size='h3'] {
+  font-weight: 600;
+}
+
+/* The faces of a note: which part, that it is the whole note's, then each face drawn in itself. */
+.note-faces-menu {
+  min-width: 248px;
+}
+
+.note-faces-menu .ui-menu-group-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+}
+
+.note-faces-part {
+  color: var(--text);
+}
+
+.note-faces-scope {
+  font-weight: 400;
+}
+
+.note-face-name {
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+
+.ui-menu-hint .note-face-name {
+  font-size: inherit;
 }
 
 .note-toolbar-divider {

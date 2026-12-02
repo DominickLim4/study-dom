@@ -6,7 +6,17 @@ import {
   type VaultFsErrorCode,
   type VaultPath,
 } from '@/platform/types'
-import { keepBoth as writeCopy, readNote, saveNoteBody, type NoteFile } from '@/vault'
+import {
+  applyFrontmatterEdits,
+  keepBoth as writeCopy,
+  readNote,
+  saveNoteBody,
+  setFrontmatterKey,
+  type FrontmatterEditResult,
+  type FrontmatterEdits,
+  type NoteFile,
+  type TextEdit,
+} from '@/vault'
 import { noteSchema } from '@/features/notes/markdown/semantic'
 import { openNote, saveNote, type NoteSnapshot } from '@/features/notes/markdown/preserve'
 import { parseDraft, type DraftStore } from './drafts'
@@ -24,7 +34,10 @@ import { parseDraft, type DraftStore } from './drafts'
 //   generation (which moves whenever the file this buffer stands on is replaced or decided) are
 //   compared when the answer arrives, not when it was asked;
 // - typing is never refused: in a conflict or with the file gone, edits are kept and copied to
-//   the device, and only saving waits for the person's choice.
+//   the device, and only saving waits for the person's choice;
+// - a change of one frontmatter key (setFrontmatterKey) is an edit like typing: it is pending
+//   until saved, goes to the device copy, waits at a conflict, and is written with the body in
+//   the same conditional write, touching only that key's line.
 
 export const SAVE_DELAY_MS = 600
 
@@ -59,6 +72,11 @@ export interface BufferView {
   /** Increases whenever the document is replaced from the file: the editor shows the new one. */
   revision: number
   savedAt: Date | null
+  /**
+   * The note's frontmatter as it reads with the pending key changes: the file's block with them
+   * applied, or null when there is none.
+   */
+  frontmatter: string | null
 }
 
 export interface BufferState extends BufferView {
@@ -90,6 +108,24 @@ function docFromBody(body: string): JSONContent {
   return openNote(sourceOf(body)).doc
 }
 
+/** Whether `edits` would change the frontmatter of `note`. */
+function changesFrontmatter(note: NoteFile, edits: FrontmatterEdits): boolean {
+  if (edits.size === 0) return false
+  const raw = note.frontmatterRaw ?? ''
+  return applyFrontmatterEdits(raw, edits).text !== raw
+}
+
+/** The change of the file text that applies `edits`; none without edits. */
+function editing(edits: FrontmatterEdits): TextEdit | undefined {
+  if (edits.size === 0) return undefined
+  return (text) => applyFrontmatterEdits(text, edits).text
+}
+
+/** The body to hand the vault: the file's own bytes when the document reads as the file does. */
+function bodyOver(base: NoteFile, body: string): string {
+  return body === sourceOf(base.body) ? base.body : body
+}
+
 /** What an awaited call was asked about. */
 interface Asked {
   path: VaultPath
@@ -117,6 +153,8 @@ export class NoteBuffer {
   private wantSave = false
   private disposed = false
   private snapshot: { source: string; value: NoteSnapshot } | null = null
+  /** Frontmatter keys changed and not saved yet, in the order they were last changed. */
+  private readonly edits = new Map<string, string | null>()
   private view: BufferView
   private readonly listeners = new Set<() => void>()
   private readonly now: () => Date
@@ -174,6 +212,30 @@ export class NoteBuffer {
     if (this.status.kind === 'saved') this.status = { kind: 'dirty' }
     this.schedule()
     this.notify()
+  }
+
+  /**
+   * Sets one key of the note's frontmatter (null removes it), as an edit: saved with the body by
+   * the same pipeline, touching only that key's line. Refused, changing nothing, when the
+   * frontmatter cannot be edited line by line (see setFrontmatterKey in the vault).
+   */
+  setFrontmatterKey(key: string, value: string | null): FrontmatterEditResult {
+    const current = this.frontmatterText()
+    const result = setFrontmatterKey(current, key, value)
+    if (!result.ok || !result.changed || this.isDisposed()) return result
+    // The latest change of a key is applied last.
+    this.edits.delete(key)
+    this.edits.set(key, value)
+    this.version++
+    this.keepDraft()
+    if (this.status.kind === 'conflict' || this.status.kind === 'missing') {
+      this.notify()
+      return result
+    }
+    if (this.status.kind === 'saved') this.status = { kind: 'dirty' }
+    this.schedule()
+    this.notify()
+    return result
   }
 
   /**
@@ -276,7 +338,8 @@ export class NoteBuffer {
     if (status.kind !== 'conflict' && status.kind !== 'missing') return null
     const asked = this.ask()
     const version = this.version
-    const copy = await writeCopy(this.fs, this.note, this.mine(), this.now())
+    const edits = new Map(this.edits)
+    const copy = await writeCopy(this.fs, this.note, this.mine(), this.now(), editing(edits))
     // The copy exists either way; the buffer follows the choice only if it is where it was.
     if (this.isStale(asked)) return copy
     if (status.kind === 'conflict') {
@@ -285,6 +348,7 @@ export class NoteBuffer {
       this.reload(status.theirs)
     } else {
       this.dropDraft()
+      this.forgetEdits(edits)
       this.saved(copy, version)
       this.notify()
     }
@@ -300,6 +364,7 @@ export class NoteBuffer {
   discard(): void {
     this.clearTimer()
     this.dropDraft()
+    this.edits.clear()
     this.generation++
     this.savedVersion = this.version
     this.notify()
@@ -395,6 +460,7 @@ export class NoteBuffer {
   private async saveOnce(): Promise<void> {
     const version = this.version
     const base = this.note
+    const edits = new Map(this.edits)
     let body: string
     try {
       body = saveNote(this.doc, this.snapshotOf(base.body))
@@ -404,34 +470,41 @@ export class NoteBuffer {
       return
     }
     // The document reads as the file does: nothing to write (a CRLF note stays CRLF).
-    if (body === sourceOf(base.body)) {
+    if (body === sourceOf(base.body) && !changesFrontmatter(base, edits)) {
+      this.forgetEdits(edits)
       this.saved(base, version)
       this.notify()
       return
     }
     this.status = { kind: 'saving' }
     this.notify()
-    await this.write(base, body, version)
+    await this.write(base, bodyOver(base, body), version, edits)
   }
 
   /** Conflict: my version over `theirs`; the body is taken now, at the moment of choosing. */
   private async writeMine(theirs: NoteFile): Promise<void> {
     const version = this.version
     const body = this.mine()
+    const edits = new Map(this.edits)
     this.status = { kind: 'saving' }
     this.notify()
-    await this.write(theirs, body, version)
+    await this.write(theirs, bodyOver(theirs, body), version, edits)
   }
 
   /**
    * Writes `body` over `base` and applies the outcome, unless the buffer moved on meanwhile (a
    * disk check already found what the outcome would tell, or the note went elsewhere).
    */
-  private async write(base: NoteFile, body: string, version: number): Promise<void> {
+  private async write(
+    base: NoteFile,
+    body: string,
+    version: number,
+    edits: FrontmatterEdits,
+  ): Promise<void> {
     const asked = this.ask()
     let result
     try {
-      result = await saveNoteBody(this.fs, base, body)
+      result = await saveNoteBody(this.fs, base, body, editing(edits))
     } catch (error) {
       if (this.isStale(asked)) return
       this.status = { kind: 'error', code: errorCode(error) }
@@ -442,6 +515,7 @@ export class NoteBuffer {
     switch (result.status) {
       case 'saved':
         this.savedAt = this.now()
+        this.forgetEdits(edits)
         this.saved(result.note, version)
         break
       case 'conflict':
@@ -474,9 +548,23 @@ export class NoteBuffer {
     }
   }
 
+  /** The file now holds `written`: those changes are no longer pending, later ones still are. */
+  private forgetEdits(written: FrontmatterEdits): void {
+    for (const [key, value] of written) {
+      if (this.edits.has(key) && this.edits.get(key) === value) this.edits.delete(key)
+    }
+  }
+
+  /** The frontmatter of the file this buffer stands on, with the pending key changes applied. */
+  private frontmatterText(): string {
+    const raw = this.note.frontmatterRaw ?? ''
+    return this.edits.size === 0 ? raw : applyFrontmatterEdits(raw, this.edits).text
+  }
+
   private reload(note: NoteFile): void {
     this.clearTimer()
     this.generation++
+    this.edits.clear()
     this.note = note
     this.doc = docFromBody(note.body)
     this.version++
@@ -495,7 +583,12 @@ export class NoteBuffer {
     } catch {
       // Compared as different below.
     }
-    if (mine !== null && sourceOf(mine) === sourceOf(current.body)) {
+    if (
+      mine !== null &&
+      sourceOf(mine) === sourceOf(current.body) &&
+      !changesFrontmatter(current, this.edits)
+    ) {
+      this.edits.clear()
       this.saved(current, this.version)
     } else {
       this.clearTimer()
@@ -525,6 +618,7 @@ export class NoteBuffer {
         frontmatterRaw: this.note.frontmatterRaw,
         doc: this.doc,
         at: this.now().toISOString(),
+        ...(this.edits.size === 0 ? {} : { frontmatter: [...this.edits] }),
       })
       this.draft = { kind: 'kept' }
     } catch (error) {
@@ -542,7 +636,19 @@ export class NoteBuffer {
 
   // ---- notifying ----------------------------------------------------------------------------
 
+  /** Frontmatter changes found in a device copy: pending again, on top of the edit just made. */
+  adoptFrontmatterEdits(entries: readonly (readonly [string, string | null])[]): void {
+    if (entries.length === 0 || this.isDisposed()) return
+    for (const [key, value] of entries) {
+      this.edits.delete(key)
+      this.edits.set(key, value)
+    }
+    this.keepDraft()
+    this.notify()
+  }
+
   private makeView(): BufferView {
+    const frontmatter = this.frontmatterText()
     return {
       path: this.note.path,
       status: this.status,
@@ -550,6 +656,7 @@ export class NoteBuffer {
       draft: this.draft,
       revision: this.revision,
       savedAt: this.savedAt,
+      frontmatter: frontmatter === '' ? null : frontmatter,
     }
   }
 
@@ -562,7 +669,8 @@ export class NoteBuffer {
       previous.unsaved === next.unsaved &&
       previous.draft.kind === next.draft.kind &&
       previous.revision === next.revision &&
-      previous.savedAt === next.savedAt
+      previous.savedAt === next.savedAt &&
+      previous.frontmatter === next.frontmatter
     if (same) return
     this.view = next
     for (const listener of [...this.listeners]) listener()
@@ -602,6 +710,7 @@ export async function recoverNoteBuffer(
   if (current !== null && sameStat(current.stat, draft.base)) {
     const buffer = new NoteBuffer(fs, current, docFromBody(current.body), options.drafts, options)
     buffer.edit(draft.doc)
+    buffer.adoptFrontmatterEdits(draft.frontmatter ?? [])
     return buffer
   }
   const base: NoteFile = {
@@ -613,6 +722,7 @@ export async function recoverNoteBuffer(
   }
   const buffer = new NoteBuffer(fs, base, docFromBody(base.body), options.drafts, options)
   buffer.edit(draft.doc)
+  buffer.adoptFrontmatterEdits(draft.frontmatter ?? [])
   await buffer.checkDisk()
   return buffer
 }

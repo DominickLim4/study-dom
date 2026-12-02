@@ -36,7 +36,16 @@ export {
   splitFrontmatter,
   type NoteFile,
   type SaveResult,
+  type TextEdit,
 } from './notes'
+export {
+  applyFrontmatterEdits,
+  frontmatterKeyValue,
+  setFrontmatterKey,
+  type FrontmatterEditResult,
+  type FrontmatterEdits,
+  type FrontmatterRefusal,
+} from './frontmatter-edit'
 export { isCalendarDate, localDate } from './dates'
 export {
   TASK_PRIORITIES,

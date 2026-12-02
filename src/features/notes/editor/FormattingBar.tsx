@@ -1,11 +1,135 @@
 import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
-import { Bold, Check, Code, Italic, Link2, Link2Off, Strikethrough } from 'lucide-react'
-import { useId, useState } from 'react'
+import {
+  Bold,
+  Check,
+  ChevronDown,
+  Code,
+  Heading,
+  Heading1,
+  Heading2,
+  Heading3,
+  Italic,
+  Link2,
+  Link2Off,
+  Pilcrow,
+  Strikethrough,
+} from 'lucide-react'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import {
+  faceFamily,
+  faceInfo,
+  Menu,
+  MenuContent,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from '@/ui'
+import { FaceChoices } from '@/features/notes/FaceChoices'
+import type { FacePart, NoteFaceControls } from '@/features/notes/faces'
 import { notesStrings } from '@/features/notes/strings'
 import { Toolbar, ToolButton } from './Toolbar'
 
 const text = notesStrings.editor.bar
+
+/** The sizes a block of the selection can have: text, or one of the three title levels. */
+export const BLOCK_SIZES = ['paragraph', 'h1', 'h2', 'h3'] as const
+export type BlockSize = (typeof BLOCK_SIZES)[number]
+
+const SIZE_ICONS: Record<BlockSize, ReactNode> = {
+  paragraph: <Pilcrow />,
+  h1: <Heading1 />,
+  h2: <Heading2 />,
+  h3: <Heading3 />,
+}
+
+function sizeOf(name: string, level: unknown): BlockSize | null {
+  if (name === 'paragraph') return 'paragraph'
+  if (name !== 'heading') return null
+  if (level === 1) return 'h1'
+  if (level === 2) return 'h2'
+  if (level === 3) return 'h3'
+  return null
+}
+
+/**
+ * The size of the blocks the selection touches, when they all have the same one of the four;
+ * null when they differ or one is something else (a deeper heading, a code block).
+ */
+export function selectionSize(editor: Editor): BlockSize | null {
+  const { from, to } = editor.state.selection
+  let size: BlockSize | null | undefined
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (size === null) return false
+    if (!node.isTextblock) return true
+    const level = node.attrs['level'] as unknown
+    const own = sizeOf(node.type.name, level)
+    size = size === undefined || size === own ? own : null
+    return false
+  })
+  return size ?? null
+}
+
+/** Which part of the note the selection starts in: a title (levels 1 to 3) or the text. */
+export function selectionPart(editor: Editor): FacePart {
+  const { $from } = editor.state.selection
+  const level = $from.parent.attrs['level'] as unknown
+  return $from.parent.type.name === 'heading' && typeof level === 'number' && level <= 3
+    ? 'title'
+    : 'text'
+}
+
+/** Gives the blocks of the selection `size`; the slash menu's commands, on the selection. */
+export function setBlockSize(editor: Editor, size: BlockSize): boolean {
+  const chain = editor.chain()
+  if (size === 'paragraph') return chain.setNode('paragraph').run()
+  return chain.setNode('heading', { level: Number(size.slice(1)) }).run()
+}
+
+function canSetBlockSize(editor: Editor, size: BlockSize): boolean {
+  const can = editor.can()
+  if (size === 'paragraph') return can.setNode('paragraph')
+  return can.setNode('heading', { level: Number(size.slice(1)) })
+}
+
+/**
+ * A menu button of the bar: it opens inside the bar (so the bar knows the focus is still its
+ * own) above the selection when there is room.
+ */
+function BarMenu({
+  container,
+  label,
+  className,
+  trigger,
+  onCloseAutoFocus,
+  children,
+}: {
+  container: HTMLElement | null
+  label: string
+  className?: string
+  trigger: ReactNode
+  onCloseAutoFocus: (event: Event) => void
+  children: ReactNode
+}) {
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <button type="button" className="note-tool note-tool-menu" aria-label={label} title={label}>
+          {trigger}
+          <ChevronDown className="note-tool-chevron" aria-hidden="true" />
+        </button>
+      </MenuTrigger>
+      <MenuContent
+        container={container}
+        side="top"
+        {...(className === undefined ? {} : { className })}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        {children}
+      </MenuContent>
+    </Menu>
+  )
+}
 
 export function shortcutLabel(shortcut: string, apple: boolean): string {
   const parts = shortcut.split('+')
@@ -29,14 +153,37 @@ export function setLinkAddress(editor: Editor, address: string): void {
   else chain.setLink({ href, autolink: null, reference: null } as { href: string }).run()
 }
 
+export interface FormattingBarProps {
+  editor: Editor
+  apple: boolean
+  /** The note's faces; without them the bar offers no font. */
+  faces?: NoteFaceControls
+  /** Narrow pane or phone: the menu buttons show an icon instead of their current value. */
+  compact?: boolean
+}
+
 /**
- * Bold, italic, strike, code and link for the selected text. Editing a link's address forgets how
- * it was written (reference or bare address), so it is saved as an ordinary link to the new address.
+ * Bold, italic, strike, code and link for the selected text, then the size of the selected blocks
+ * (text or a title level) and the font of the part of the note the selection is in (titles or
+ * text, for the whole note). Editing a link's address forgets how it was written (reference or bare
+ * address), so it is saved as an ordinary link to the new address.
  */
-export function FormattingBar({ editor, apple }: { editor: Editor; apple: boolean }) {
+export function FormattingBar({ editor, apple, faces, compact = false }: FormattingBarProps) {
+  const [bar, setBar] = useState<HTMLDivElement | null>(null)
+  // After a choice in one of the bar's menus the keys go back to the text; after Escape, to the
+  // menu's button.
+  const chose = useRef(false)
+  const backToText = (event: Event) => {
+    if (!chose.current) return
+    chose.current = false
+    event.preventDefault()
+    editor.commands.focus()
+  }
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
+      size: selectionSize(current),
+      part: selectionPart(current),
       bold: current.isActive('bold'),
       italic: current.isActive('italic'),
       strike: current.isActive('strike'),
@@ -98,8 +245,12 @@ export function FormattingBar({ editor, apple }: { editor: Editor; apple: boolea
     )
   }
 
+  const sizeName = state.size === null ? text.sizeMixed : text.sizes[state.size]
+  const part = state.part
+  const face = faces === undefined ? null : (faces.chosen[part] ?? faces.defaults[part])
+
   return (
-    <Toolbar editor={editor} label={text.label} className="note-bar">
+    <Toolbar editor={editor} label={text.label} className="note-bar" ref={setBar}>
       <ToolButton
         label={text.bold}
         shortcut={shortcutLabel('Mod+B', apple)}
@@ -138,6 +289,71 @@ export function FormattingBar({ editor, apple }: { editor: Editor; apple: boolea
           setEditingLink(true)
         }}
       />
+      <span className="note-toolbar-divider" aria-hidden="true" />
+      <BarMenu
+        container={bar}
+        label={text.size(sizeName)}
+        onCloseAutoFocus={backToText}
+        trigger={
+          compact ? (
+            state.size === null ? (
+              <Heading />
+            ) : (
+              SIZE_ICONS[state.size]
+            )
+          ) : (
+            <span className="note-tool-value">{sizeName}</span>
+          )
+        }
+      >
+        <MenuRadioGroup<BlockSize | ''>
+          value={state.size ?? ''}
+          values={BLOCK_SIZES}
+          onValueChange={(size) => {
+            if (size === '') return
+            chose.current = true
+            setBlockSize(editor, size)
+          }}
+        >
+          {BLOCK_SIZES.map((size) => (
+            <MenuRadioItem
+              key={size}
+              value={size}
+              // The current size is a choice too (it changes nothing); another the block cannot
+              // take (a list item's first line cannot be a title) is not offered.
+              disabled={size !== state.size && !canSetBlockSize(editor, size)}
+            >
+              <span className="note-size-option" data-size={size}>
+                {text.sizes[size]}
+              </span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </BarMenu>
+      {faces === undefined || face === null ? null : (
+        <BarMenu
+          container={bar}
+          className="note-faces-menu"
+          label={notesStrings.faces.trigger[part](faceInfo(face).name)}
+          onCloseAutoFocus={backToText}
+          trigger={
+            <span className="note-tool-value" style={{ fontFamily: faceFamily(face) }}>
+              {compact ? 'Aa' : faceInfo(face).name}
+            </span>
+          }
+        >
+          <FaceChoices
+            part={part}
+            controls={{
+              ...faces,
+              pick: (which, picked) => {
+                chose.current = true
+                faces.pick(which, picked)
+              },
+            }}
+          />
+        </BarMenu>
+      )}
     </Toolbar>
   )
 }

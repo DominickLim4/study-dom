@@ -440,18 +440,16 @@
   --lh-prose: 1.65;
   --measure-prose: 34em;
 
-  --type-greeting: 400 var(--fs-greeting) / 1.1 var(--font-serif);
-  --type-reading-title: 500 2.125rem / 1.15 var(--font-serif); /* a note's title, 34px */
-  --type-reading-h1: 500 1.75rem / 1.2 var(--font-serif); /* 28px */
-  --type-reading-h2: 500 1.375rem / 1.25 var(--font-serif); /* 22px */
-  --type-reading-h3: 600 1.125rem / 1.35 var(--font-sans); /* 18px */
+  /*
+   * The roles of what is read (--type-greeting, --type-reading-title, -h1, -h2, -h3, --type-prose)
+   * follow the face chosen for titles and for text: they are set in faces.css.
+   */
   --type-title: 600 var(--fs-title) / 1.25 var(--font-sans);
   --type-kpi: 400 var(--fs-kpi) / 1.15 var(--font-sans);
   --type-heading: 600 var(--fs-heading) / 1.35 var(--font-sans);
   --type-body: 400 var(--fs-body) / var(--lh-body) var(--font-sans);
   --type-label: 500 var(--fs-body) / 1.2 var(--font-sans); /* buttons, segments, tabs */
   --type-small: 400 var(--fs-small) / var(--lh-small) var(--font-sans);
-  --type-prose: 400 var(--fs-prose) / var(--lh-prose) var(--font-sans);
 
   --radius-card: 22px;
   --radius-sheet: 16px;

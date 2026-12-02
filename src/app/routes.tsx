@@ -35,6 +35,7 @@ import { FirstSteps } from './start/FirstSteps'
 import { strings } from './strings'
 import { useTasksHost } from './tasks-host'
 import { useTheme, useThemeController } from './theme/ThemeContext'
+import { useNoteFaces, useNoteFacesState } from './NoteFacesContext'
 
 export interface RouteViewProps {
   route: Route
@@ -52,6 +53,8 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
   const theme = useThemeController()
   const { setting, theme: shown, systemDark } = useTheme()
   const offline = useOfflineControls()
+  const faces = useNoteFaces()
+  const facesState = useNoteFacesState()
 
   switch (route.name) {
     case 'home':
@@ -112,6 +115,12 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
             },
             onChange: (next) => {
               void theme.setSetting(next)
+            },
+            faces: {
+              value: faces,
+              onChange: (next) => {
+                void facesState.set(next)
+              },
             },
           }}
         />

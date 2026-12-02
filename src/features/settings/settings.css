@@ -448,7 +448,7 @@
 
 .theme-sample-greeting {
   overflow: hidden;
-  font-family: var(--font-serif);
+  font-family: var(--title-family);
   font-size: 16px;
   line-height: 1.1;
   white-space: nowrap;
@@ -563,5 +563,115 @@
     top: 50%;
     right: 12px;
     margin-top: -11px;
+  }
+}
+
+/* Fontes das notas: each face drawn as titles or text read in it, its name under the sample. */
+.settings-panel > .face-pickers {
+  align-self: stretch;
+}
+
+.face-pickers {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.face-picker-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.face-picker-label {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 500;
+}
+
+.face-picker {
+  display: grid;
+  /* The five side by side where they fit, never four over one. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 8px;
+}
+
+.face-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--sheet);
+  color: var(--text);
+  text-align: start;
+  transition:
+    border-color var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.face-option:hover {
+  border-color: var(--control);
+}
+
+.face-option:active {
+  transform: scale(0.99);
+}
+
+/* Chosen: a heavier edge and a check, not colour alone. */
+.face-option[data-state='checked'] {
+  padding: 9px 11px;
+  border: 2px solid var(--text);
+}
+
+.face-sample-title {
+  padding-right: 24px;
+  font: var(--type-reading-h2);
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+.face-sample-text {
+  padding-right: 24px;
+  font: var(--type-prose);
+  font-size: min(var(--text-size), 1rem);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.face-option-name {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.face-option-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--sheet);
+}
+
+.face-option-check svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face-option:active {
+    transform: none;
   }
 }

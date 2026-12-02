@@ -1,0 +1,94 @@
+/*
+ * The faces of what is read: titles (the greeting, a note's title and its headings) and the text
+ * of notes. The device default sits on <html> (data-title-face, data-text-face); a note that picks
+ * its own sets the same attributes on its root, and everything inside follows. Without either,
+ * :root gives today's pair, Bodoni Moda over Jost.
+ *
+ * Each face is tuned so every pair looks deliberate: serifs set titles at 500 (the greeting at its
+ * display weight, 400), sans faces at 600 so they hold the same rank; text faces are sized to a
+ * similar x-height (Newsreader and Bodoni run small, Bricolage runs large) and keep 400.
+ */
+:root {
+  --face-bodoni: var(--font-serif);
+  --face-fraunces: 'Fraunces Variable', Georgia, serif;
+  --face-newsreader: 'Newsreader Variable', Georgia, serif;
+  --face-jost: var(--font-sans);
+  --face-bricolage: 'Bricolage Grotesque Variable', var(--font-sans);
+}
+
+/* The roles, one decision each, read from the face set on the same element. */
+:root,
+[data-title-face] {
+  --type-greeting: var(--title-display-weight) var(--fs-greeting) / 1.1 var(--title-family);
+  --type-reading-title: var(--title-weight) 2.125rem / 1.15 var(--title-family); /* 34px */
+  --type-reading-h1: var(--title-weight) 1.75rem / 1.2 var(--title-family); /* 28px */
+  --type-reading-h2: var(--title-weight) 1.375rem / 1.25 var(--title-family); /* 22px */
+  --type-reading-h3: 600 1.125rem / 1.35 var(--title-family); /* 18px */
+}
+
+:root,
+[data-text-face] {
+  --type-prose: 400 var(--text-size) / var(--text-leading) var(--text-family);
+}
+
+:root,
+[data-title-face='bodoni'] {
+  --title-family: var(--face-bodoni);
+  --title-weight: 500;
+  --title-display-weight: 400;
+}
+
+[data-title-face='fraunces'] {
+  --title-family: var(--face-fraunces);
+  --title-weight: 500;
+  --title-display-weight: 400;
+}
+
+[data-title-face='newsreader'] {
+  --title-family: var(--face-newsreader);
+  --title-weight: 500;
+  --title-display-weight: 400;
+}
+
+[data-title-face='jost'] {
+  --title-family: var(--face-jost);
+  --title-weight: 600;
+  --title-display-weight: 500;
+}
+
+[data-title-face='bricolage'] {
+  --title-family: var(--face-bricolage);
+  --title-weight: 600;
+  --title-display-weight: 600;
+}
+
+:root,
+[data-text-face='jost'] {
+  --text-family: var(--face-jost);
+  --text-size: var(--fs-prose); /* 17px */
+  --text-leading: var(--lh-prose);
+}
+
+[data-text-face='bricolage'] {
+  --text-family: var(--face-bricolage);
+  --text-size: 1rem; /* 16px */
+  --text-leading: 1.6;
+}
+
+[data-text-face='fraunces'] {
+  --text-family: var(--face-fraunces);
+  --text-size: var(--fs-prose);
+  --text-leading: var(--lh-prose);
+}
+
+[data-text-face='newsreader'] {
+  --text-family: var(--face-newsreader);
+  --text-size: 1.125rem; /* 18px */
+  --text-leading: 1.6;
+}
+
+[data-text-face='bodoni'] {
+  --text-family: var(--face-bodoni);
+  --text-size: 1.125rem;
+  --text-leading: 1.6;
+}

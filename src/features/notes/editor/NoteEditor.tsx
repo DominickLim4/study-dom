@@ -2,9 +2,18 @@ import type { Editor } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 import { notesStrings } from '@/features/notes/strings'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
+import type { NoteFaceControls } from '@/features/notes/faces'
 import type { NoteEditorContext } from './context'
 import { noteEditorExtensions } from './extensions'
 import { taskPosition } from './task-position'
@@ -25,6 +34,30 @@ export interface NoteEditorProps {
   autoFocus?: boolean | { taskLine: number }
   /** The editor instance, whenever a new one is made (for tests and focus). */
   onEditor?: (editor: Editor | null) => void
+  /** The note's faces, offered in the selection's bar. */
+  faces?: NoteFaceControls
+}
+
+/** Below this width of the text (a narrow pane, a phone) the bar's menus show icons. */
+const COMPACT_BAR_WIDTH = 560
+
+function useCompact(ref: RefObject<HTMLElement | null>): boolean {
+  const [compact, setCompact] = useState(false)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (element === null) return
+    const measure = () => {
+      const width = element.getBoundingClientRect().width
+      if (width > 0) setCompact(width < COMPACT_BAR_WIDTH)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [ref])
+  return compact
 }
 
 function tableElement(editor: Editor): HTMLElement | null {
@@ -50,6 +83,7 @@ export function NoteEditor({
   title,
   autoFocus = false,
   onEditor,
+  faces,
 }: NoteEditorProps) {
   const view = useSyncExternalStore(buffer.subscribe, buffer.getView)
   // A document the editor could not load, for the revision it came with: a later version of the
@@ -58,6 +92,7 @@ export function NoteEditor({
   const failed = contentError !== null && contentError.revision === view.revision
   const editable = !failed
   const root = useRef<HTMLDivElement>(null)
+  const compact = useCompact(root)
   const readonly = useRef<HTMLPreElement>(null)
   const selection = useRef<{ from: number; to: number } | null>(null)
   // Whether the editor holds the keyboard focus. A replaced editor's DOM leaves without a blur, so
@@ -209,7 +244,12 @@ export function NoteEditor({
           return pmView.hasFocus() || inBar === true
         }}
       >
-        <FormattingBar editor={editor} apple={context.apple} />
+        <FormattingBar
+          editor={editor}
+          apple={context.apple}
+          compact={compact}
+          {...(faces === undefined ? {} : { faces })}
+        />
       </BubbleMenu>
       <BubbleMenu
         editor={editor}

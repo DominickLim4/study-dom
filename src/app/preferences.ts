@@ -1,5 +1,6 @@
 import type { LocalStore } from '@/platform/types'
 import { loadMusicEnabled } from './music-enabled'
+import { DEFAULT_NOTE_FACES, loadNoteFaces, type NoteFaces } from './note-faces'
 import { loadSidebarCollapsed } from './shell/sidebar-state'
 import { DEFAULT_THEME_SETTING, loadThemeSetting, type ThemeSetting } from './theme/theme'
 
@@ -8,12 +9,15 @@ export interface DevicePreferences {
   sidebarCollapsed: boolean
   /** The music player, off unless turned on on this device. */
   musicEnabled: boolean
+  /** The faces of notes that do not pick their own, and of the greeting. */
+  noteFaces: NoteFaces
 }
 
 export const DEFAULT_PREFERENCES: DevicePreferences = {
   theme: DEFAULT_THEME_SETTING,
   sidebarCollapsed: false,
   musicEnabled: false,
+  noteFaces: DEFAULT_NOTE_FACES,
 }
 
 /**
@@ -28,7 +32,13 @@ export async function loadDevicePreferences(
     loadThemeSetting(local),
     loadSidebarCollapsed(local),
     loadMusicEnabled(local),
-  ]).then(([theme, sidebarCollapsed, musicEnabled]) => ({ theme, sidebarCollapsed, musicEnabled }))
+    loadNoteFaces(local),
+  ]).then(([theme, sidebarCollapsed, musicEnabled, noteFaces]) => ({
+    theme,
+    sidebarCollapsed,
+    musicEnabled,
+    noteFaces,
+  }))
   let timer: ReturnType<typeof setTimeout> | undefined
   const fallback = new Promise<DevicePreferences>((resolve) => {
     timer = setTimeout(() => {

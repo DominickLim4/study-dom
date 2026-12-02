@@ -17,7 +17,11 @@ export interface Draft {
   doc: JSONContent
   /** When the draft was written (ISO). */
   at: string
+  /** Frontmatter keys changed and not saved, in order: a value, or null to remove the key. */
+  frontmatter?: [string, string | null][]
 }
+
+const WORD = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u
 
 const draftSchema = z.object({
   v: z.literal(1),
@@ -26,12 +30,16 @@ const draftSchema = z.object({
   frontmatterRaw: z.string().nullable(),
   doc: z.looseObject({ type: z.literal('doc') }),
   at: z.string(),
+  // Written by the app only with words it can write unquoted; anything else is not its draft.
+  frontmatter: z
+    .array(z.tuple([z.string().regex(WORD), z.string().regex(WORD).nullable()]))
+    .optional(),
 })
 
 /** Reads a draft written by `serializeDraft`; throws if it is not one. */
 export function parseDraft(value: string): Draft {
-  const parsed = draftSchema.parse(JSON.parse(value) as unknown)
-  return parsed
+  const { frontmatter, ...parsed } = draftSchema.parse(JSON.parse(value) as unknown)
+  return frontmatter === undefined ? parsed : { ...parsed, frontmatter }
 }
 
 export function serializeDraft(draft: Draft): string {

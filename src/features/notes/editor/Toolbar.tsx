@@ -23,6 +23,8 @@ export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar
   ref,
 ) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // A menu opened from the bar handles its own keys (Escape closes it, back to its button).
+    if (event.target instanceof Element && event.target.closest('[role="menu"]') !== null) return
     if (event.key === 'Escape') {
       event.preventDefault()
       editor.commands.focus()

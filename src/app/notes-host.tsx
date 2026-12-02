@@ -20,6 +20,8 @@ import { useDrawingsHost } from './drawings-host'
 import { usePanes } from './panes/panes-host'
 import { navigate, useRoute } from './router'
 import { useAnnounce } from './shell/Announcer'
+import { useNoteFacesState } from './NoteFacesContext'
+import { FACES, type FaceId } from '@/ui'
 import { strings } from './strings'
 
 // The notes feature is heavy (the editor, its grammars): it is loaded the first time it is needed
@@ -65,6 +67,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const { previews: drawingPreviews, create: createDrawing } = useDrawingsHost()
   const { slots, catalog } = useCoursesHost()
   const { accessory: trackAccessory } = useTracksHost()
+  const defaultFaces = useNoteFacesState()
   const [loaded, setLoaded] = useState<LoadedNotes | null>(null)
   const pending = useRef<{ vault: typeof vault; promise: Promise<LoadedNotes> } | null>(null)
 
@@ -90,6 +93,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
           problem: ProblemFileBar,
         },
         types: catalog,
+        defaultFaces,
       })
       runtime.workspace.onNotice((notice) => {
         if (notice.kind === 'recovered')
@@ -117,6 +121,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
     announce,
     catalog,
     createDrawing,
+    defaultFaces,
     drawingPreviews,
     local,
     session,
@@ -204,6 +209,33 @@ export function useNotesCommands(): void {
       const next = runtime?.workspace.neighbor(delta, group()) ?? null
       if (next !== null) navigate({ name: 'note', path: next })
     }
+    // The note shown, once its text is open for editing.
+    const openBuffer = () => {
+      if (notePath === null || runtime === null) return null
+      const entry = runtime.workspace.getSnapshot().entries.get(notePath)
+      return entry?.kind === 'ready' ? entry.buffer : null
+    }
+    const faceCommands = (['title', 'text'] as const).flatMap((part) =>
+      [null, ...FACES.map((face) => face.id)].map((face: FaceId | null) => ({
+        id: `notes.face.${part}.${face ?? 'default'}`,
+        title:
+          face === null
+            ? strings.commands.noteFaceDefault(part)
+            : strings.commands.noteFace(
+                part,
+                FACES.find((candidate) => candidate.id === face)?.name ?? face,
+              ),
+        group: strings.commands.groups.notes,
+        keywords: ['fonte', 'tipografia', part === 'title' ? 'títulos' : 'texto'],
+        run: () => {
+          const buffer = openBuffer()
+          if (buffer === null || loaded === null) return
+          const result = loaded.module.setNoteFace(buffer, part, face)
+          if (!result.ok) announce(strings.status.faceRefused, 'negative')
+        },
+        when: () => openBuffer() !== null,
+      })),
+    )
     return registerCommands([
       {
         id: 'nav.notes',
@@ -273,6 +305,7 @@ export function useNotesCommands(): void {
           else announce(strings.status.notSaved, 'negative')
         },
       },
+      ...faceCommands,
     ])
   }, [announce, ensure, loaded, notePath, session, store])
 }

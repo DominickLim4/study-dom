@@ -25,6 +25,8 @@ import type { MusicAccounts } from '@/features/music'
 import { createAppMusicAccounts } from './music-accounts'
 import { createMusicEnabledState, type MusicEnabledState } from './music-enabled'
 import { MusicHostProvider } from './music-host'
+import { NoteFacesProvider } from './NoteFacesContext'
+import type { NoteFacesState } from './note-faces'
 import { OfflineProvider } from './offline/OfflineContext'
 
 export interface AppProps {
@@ -40,6 +42,8 @@ export interface AppProps {
   music?: MusicEnabledState
   /** The linked music accounts on this device; without them, ones over the same switch. */
   musicAccounts?: MusicAccounts
+  /** The default faces of notes on this device; without it, the app's own pair. */
+  noteFaces?: NoteFacesState
 }
 
 /** For callers that do not load the device preferences (tests, development pages): off. */
@@ -61,6 +65,7 @@ export function App({
   offline,
   music,
   musicAccounts,
+  noteFaces,
 }: AppProps) {
   const musicState = music ?? musicOff
   const [accounts] = useState(() => {
@@ -76,41 +81,43 @@ export function App({
   return (
     <ErrorBoundary>
       <ThemeProvider controller={theme}>
-        <SessionProvider session={session} storage={platform.storage}>
-          <TooltipProvider>
-            <AnnouncerProvider>
-              <VaultGate local={platform.local}>
-                <PanesProvider local={platform.local}>
-                  <EventsHostProvider local={platform.local}>
-                    <DrawingsHostProvider>
-                      <CoursesHostProvider local={platform.local} apple={apple}>
-                        <TracksHostProvider>
-                          <NotesHostProvider local={platform.local}>
-                            <FilesHostProvider local={platform.local}>
-                              <TasksHostProvider local={platform.local}>
-                                <ProblemsHostProvider local={platform.local}>
-                                  <FocusHostProvider local={platform.local}>
-                                    <MusicHostProvider state={musicState} accounts={accounts}>
-                                      <OfflineProvider controller={offline ?? inactiveOffline}>
-                                        <Shell sidebar={sidebar} apple={apple} />
-                                        {/* After the shell, so its commands come first in the palette. */}
-                                        <ThemeCommands />
-                                      </OfflineProvider>
-                                    </MusicHostProvider>
-                                  </FocusHostProvider>
-                                </ProblemsHostProvider>
-                              </TasksHostProvider>
-                            </FilesHostProvider>
-                          </NotesHostProvider>
-                        </TracksHostProvider>
-                      </CoursesHostProvider>
-                    </DrawingsHostProvider>
-                  </EventsHostProvider>
-                </PanesProvider>
-              </VaultGate>
-            </AnnouncerProvider>
-          </TooltipProvider>
-        </SessionProvider>
+        <NoteFacesProvider state={noteFaces}>
+          <SessionProvider session={session} storage={platform.storage}>
+            <TooltipProvider>
+              <AnnouncerProvider>
+                <VaultGate local={platform.local}>
+                  <PanesProvider local={platform.local}>
+                    <EventsHostProvider local={platform.local}>
+                      <DrawingsHostProvider>
+                        <CoursesHostProvider local={platform.local} apple={apple}>
+                          <TracksHostProvider>
+                            <NotesHostProvider local={platform.local}>
+                              <FilesHostProvider local={platform.local}>
+                                <TasksHostProvider local={platform.local}>
+                                  <ProblemsHostProvider local={platform.local}>
+                                    <FocusHostProvider local={platform.local}>
+                                      <MusicHostProvider state={musicState} accounts={accounts}>
+                                        <OfflineProvider controller={offline ?? inactiveOffline}>
+                                          <Shell sidebar={sidebar} apple={apple} />
+                                          {/* After the shell, so its commands come first in the palette. */}
+                                          <ThemeCommands />
+                                        </OfflineProvider>
+                                      </MusicHostProvider>
+                                    </FocusHostProvider>
+                                  </ProblemsHostProvider>
+                                </TasksHostProvider>
+                              </FilesHostProvider>
+                            </NotesHostProvider>
+                          </TracksHostProvider>
+                        </CoursesHostProvider>
+                      </DrawingsHostProvider>
+                    </EventsHostProvider>
+                  </PanesProvider>
+                </VaultGate>
+              </AnnouncerProvider>
+            </TooltipProvider>
+          </SessionProvider>
+        </NoteFacesProvider>
       </ThemeProvider>
     </ErrorBoundary>
   )

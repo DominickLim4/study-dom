@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
-import { setLinkAddress } from './FormattingBar'
+import { selectionPart, selectionSize, setBlockSize, setLinkAddress } from './FormattingBar'
 import { mountEditor, savedText, settle, unmountEditor } from './testing/mount-editor'
 import { dispatchPaste } from './testing/paste'
 
@@ -357,5 +357,57 @@ describe('a new version of the file arriving while the note has the focus', () =
     await expect.poll(() => prose()?.textContent).toBe('Depois.')
     expect(prose()?.getAttribute('contenteditable')).toBe('true')
     await expect.poll(() => prose()?.contains(document.activeElement)).toBe(true)
+  })
+})
+
+describe('the size of the selected blocks', () => {
+  /** Selects from the start of the block holding `from` to the end of the one holding `to`. */
+  function selectBlocks(editor: Editor, from: string, to: string): void {
+    let start = -1
+    let end = -1
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isTextblock) return true
+      if (start === -1 && node.textContent.includes(from)) start = pos + 1
+      if (node.textContent.includes(to)) end = pos + node.nodeSize - 1
+      return false
+    })
+    editor.view.focus()
+    editor.commands.setTextSelection({ from: start, to: end })
+  }
+
+  it('names the size and the part of the note the selection is in', async () => {
+    const { editor } = await mountEditor(
+      createMemoryVaultFS(),
+      '# Um\n\n### Três\n\n#### Quatro\n\nTexto.\n\n- item\n',
+    )
+    selectBlocks(editor, 'Um', 'Um')
+    expect([selectionSize(editor), selectionPart(editor)]).toEqual(['h1', 'title'])
+    selectBlocks(editor, 'Três', 'Três')
+    expect([selectionSize(editor), selectionPart(editor)]).toEqual(['h3', 'title'])
+    // A deeper level is read in the text face and is none of the four sizes.
+    selectBlocks(editor, 'Quatro', 'Quatro')
+    expect([selectionSize(editor), selectionPart(editor)]).toEqual([null, 'text'])
+    selectBlocks(editor, 'Texto', 'Texto')
+    expect([selectionSize(editor), selectionPart(editor)]).toEqual(['paragraph', 'text'])
+    // Blocks of different sizes: none is shown as current.
+    selectBlocks(editor, 'Três', 'Texto')
+    expect(selectionSize(editor)).toBeNull()
+  })
+
+  it('makes every block of the selection a title level, and back to text, saving only them', async () => {
+    const { editor, buffer, fs } = await mountEditor(
+      createMemoryVaultFS(),
+      'Primeiro.\n\nSegundo.\n\nTerceiro _intacto_.\n',
+    )
+    selectBlocks(editor, 'Primeiro', 'Segundo')
+
+    expect(setBlockSize(editor, 'h2')).toBe(true)
+    await settle(buffer)
+    expect(await savedText(fs)).toBe('## Primeiro.\n\n## Segundo.\n\nTerceiro _intacto_.\n')
+    expect(selectionSize(editor)).toBe('h2')
+
+    expect(setBlockSize(editor, 'paragraph')).toBe(true)
+    await settle(buffer)
+    expect(await savedText(fs)).toBe('Primeiro.\n\nSegundo.\n\nTerceiro _intacto_.\n')
   })
 })

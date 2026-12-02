@@ -15,6 +15,7 @@ export const offlineSettingsStrings = {
   groups: {
     shell: 'Base do app (sempre baixada)',
     notes: 'Editor de notas',
+    fonts: 'Fontes das notas (Fraunces, Newsreader, Bricolage)',
     code: 'Editor de código e JavaScript',
     python: 'Python',
     drawings: 'Desenhos (Excalidraw e fontes)',

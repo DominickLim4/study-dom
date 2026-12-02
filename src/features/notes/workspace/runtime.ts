@@ -2,6 +2,7 @@ import type { LocalStore, VaultFS, VaultPath } from '@/platform/types'
 import { addAttachment } from '@/vault'
 import type { EmbedPreviews, FencedBlockRenderers } from '@/features/notes/editor/context'
 import type { NoteAccessories, TypedNotes } from '@/features/notes/slots'
+import { FIXED_DEFAULT_FACES, type DefaultFaces } from '@/features/notes/faces'
 import { LinkDirectory } from './link-directory'
 import { createNotesWorkspace, type NotesWorkspace, type NotesWorkspaceOptions } from './workspace'
 
@@ -194,6 +195,8 @@ export interface NotesRuntime {
   types: TypedNotes | null
   /** Components the app shows with notes of a type; empty without any. */
   accessories: NoteAccessories
+  /** The faces of notes that pick none, on this device. */
+  defaultFaces: DefaultFaces
   dispose(): void
 }
 
@@ -204,6 +207,7 @@ export interface NotesRuntimeOptions extends NotesWorkspaceOptions {
   blocks?: FencedBlockRenderers
   types?: TypedNotes
   accessories?: NoteAccessories
+  defaultFaces?: DefaultFaces
 }
 
 export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
@@ -253,6 +257,7 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
     blocks: options.blocks ?? null,
     types: options.types ?? null,
     accessories: options.accessories ?? {},
+    defaultFaces: options.defaultFaces ?? FIXED_DEFAULT_FACES,
     async storeAttachment(file) {
       const bytes = new Uint8Array(await file.arrayBuffer())
       return addAttachment(options.fs, bytes, attachmentName(file, now()))

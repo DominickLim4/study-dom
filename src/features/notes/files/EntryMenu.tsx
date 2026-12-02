@@ -1,5 +1,5 @@
 import { Ellipsis, FolderInput, Pencil, Trash2 } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
 import { notesStrings } from '@/features/notes/strings'
@@ -16,13 +16,15 @@ export interface EntryMenuProps {
   files: FileActions
   /** Renames in place, where the entry is shown (its title). */
   onRename: () => void
+  /** Items about the entry's content (a note's fonts), first in the menu. */
+  extra?: ReactNode
 }
 
 /**
  * "Mais ações" of a note or a drawing shown on screen: what the tree's menu does to it (Renomear,
  * Mover para…, Mover para a lixeira), where it is.
  */
-export function EntryMenu({ path, kind, title, files, onRename }: EntryMenuProps) {
+export function EntryMenu({ path, kind, title, files, onRename, extra }: EntryMenuProps) {
   // A choice runs once the menu has closed and let go of the focus (the name field, the picker).
   const after = useRef<(() => void) | null>(null)
   return (
@@ -40,6 +42,12 @@ export function EntryMenu({ path, kind, title, files, onRename }: EntryMenuProps
           run()
         }}
       >
+        {extra === undefined ? null : (
+          <>
+            {extra}
+            <MenuSeparator />
+          </>
+        )}
         <MenuItem
           icon={<Pencil aria-hidden="true" />}
           shortcut="F2"
