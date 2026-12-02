@@ -37,3 +37,22 @@ export {
   type ReviewScheduler,
   type ReviewSources,
 } from './reviews'
+export {
+  DeckInputError,
+  addDeckCard,
+  createDeck,
+  deckText,
+  moveDeck,
+  readDeckFrontmatter,
+  removeDeckCard,
+  storeDeckImage,
+  updateDeckCard,
+  updateDeckInfo,
+  type CreatedDeck,
+  type DeckCardChange,
+  type DeckCardContent,
+  type DeckCardResult,
+  type DeckInfoChange,
+  type DeckInfoResult,
+  type NewDeck,
+} from './decks'

@@ -1,6 +1,7 @@
 import type { VaultFS, VaultPath } from '@/platform/types'
 import type {
   CourseIndex,
+  DeckIndex,
   ProblemIndex,
   ActivityIndex,
   ReviewIndex,
@@ -103,9 +104,11 @@ export async function fullSnapshot(
     CourseIndex &
     ReviewIndex &
     TrackIndex &
-    ActivityIndex,
+    ActivityIndex &
+    DeckIndex,
   queries: string[] = QUERIES,
 ) {
+  const decks = await index.decks(SNAPSHOT_NOW, 'UTC')
   return {
     ...(await indexSnapshot(index, queries)),
     tasks: await index.tasks(),
@@ -114,5 +117,9 @@ export async function fullSnapshot(
     reviews: await index.reviewQueue(SNAPSHOT_NOW, 'UTC'),
     tracks: await index.tracks(),
     activity: await index.activity(SNAPSHOT_NOW, 'UTC'),
+    decks,
+    deckDetails: await Promise.all(
+      decks.decks.map((deck) => index.deck(deck.dir, SNAPSHOT_NOW, 'UTC')),
+    ),
   }
 }

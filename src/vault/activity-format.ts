@@ -30,6 +30,13 @@ export const ACTIVITY_FIELDS = {
   card: ['id', 'front', 'back'],
 } as const satisfies Record<ActivityKind, readonly string[]>
 
+/**
+ * Optional fields of a card that name an image for a side, as written in the block: a path
+ * relative to the folder of the file the card is in, inside its `media/` folder (see
+ * deck-format.ts for the rules). A side needs its text, its image, or both.
+ */
+export const CARD_IMAGE_FIELDS = ['front_image', 'back_image'] as const
+
 /** Bounds on one block, far above what a lesson needs and far below a resource attack. */
 export const ACTIVITY_LIMITS = {
   /** The YAML of one block, in UTF-8 bytes. */
@@ -45,6 +52,8 @@ export const ACTIVITY_LIMITS = {
   maxStarterLength: 64 * 1024,
   /** Aliases one block may expand. */
   maxAliasCount: 100,
+  /** An image field of a card, in characters. */
+  maxImageRefLength: 512,
 } as const
 
 /** An activity id: one word of ASCII letters, digits, '-', '_', '.' and ':', starting with a letter or digit. */
@@ -89,8 +98,12 @@ export interface ExerciseActivity {
 export interface CardActivity {
   kind: 'card'
   id: string
+  /** '' when the side is only an image. */
   front: string
   back: string
+  /** The `front_image` and `back_image` fields as written (see CARD_IMAGE_FIELDS). */
+  frontImage?: string
+  backImage?: string
 }
 
 export type Activity = QuizActivity | ExerciseActivity | CardActivity
@@ -160,6 +173,19 @@ export function checkCase(args: unknown, expected: unknown): string | null {
   return null
 }
 
+/**
+ * Text an image field may hold: one line, no control characters, within maxImageRefLength. Whether
+ * it names an allowed file is checked where the card's folder is known (deck-format.ts).
+ */
+export function isImageRefText(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value !== '' &&
+    value.length <= ACTIVITY_LIMITS.maxImageRefLength &&
+    !/\p{Cc}/u.test(value)
+  )
+}
+
 export function isExerciseLang(value: unknown): value is SolutionLang {
   return typeof value === 'string' && (SOLUTION_LANGS as readonly string[]).includes(value)
 }
@@ -202,8 +228,12 @@ export interface NewQuiz {
 export interface NewCard {
   kind: 'card'
   id?: string
-  front: string
-  back: string
+  /** Each side needs its text, its image, or both. */
+  front?: string
+  back?: string
+  /** A path in the `media/` folder beside the file, as 'media/foto.png'. */
+  frontImage?: string
+  backImage?: string
 }
 
 export interface NewExercise {
@@ -267,10 +297,27 @@ export function activityYaml(
       }
       return out
     }
-    case 'card':
-      out += line('front', scalar(requireText(activity.front, 'front'), false))
-      out += line('back', scalar(requireText(activity.back, 'back'), false))
-      return out
+    case 'card': {
+      const sides = [
+        ['front', activity.front, 'front_image', activity.frontImage],
+        ['back', activity.back, 'back_image', activity.backImage],
+      ] as const
+      const images: string[] = []
+      for (const [field, text, imageField, image] of sides) {
+        const hasText = text !== undefined && text.trim() !== ''
+        const hasImage = image !== undefined && image !== ''
+        if (!hasText && !hasImage) {
+          throw new ActivityInputError(`${field}: text or an image is required`)
+        }
+        if (hasText) out += line(field, scalar(requireText(text, field), false))
+        if (hasImage) {
+          if (!isImageRefText(image))
+            throw new ActivityInputError(`${imageField}: not an image path`)
+          images.push(line(imageField, scalar(image, false)))
+        }
+      }
+      return out + images.join('')
+    }
     case 'exercise': {
       out += line('prompt', scalar(requireText(activity.prompt, 'prompt'), false))
       if (!isExerciseLang(activity.lang)) {

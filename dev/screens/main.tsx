@@ -17,6 +17,8 @@
 //   full (a vault with notes, daily notes, drawings, problems, a course, a track and cards: the
 //   sidebar's notes view next to everything it leaves out; add &tree=all for every file)
 //   started (Início right after the vault was created, with the first steps)
+//   decks (three flashcard packs in two categories, one with images; their cards in the review
+//   queue until the packs have a screen of their own)
 // &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -27,6 +29,7 @@ import { THEME_KEY } from '@/app/theme/theme'
 import { createMemoryPlatform, createMemoryRecoveryDevice } from '@/platform/memory/memory'
 import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
 import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@/vault'
+import { seedDeckSample } from '@/vault/testing/deck-sample'
 import { syntheticVault } from '@/vault/testing/synthetic-vault'
 import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from './notes-seed'
 import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
@@ -126,6 +129,7 @@ const routes: Record<string, string> = {
   course: `#/courses/${encodeURIComponent(COURSE_DIR.slice('courses/'.length))}`,
   lesson: `#/notes/${encode(LESSON_WITH_ACTIVITIES)}`,
   review: '#/review',
+  decks: '#/review',
   'review-front': '#/review?comecar',
   'review-back': '#/review?comecar',
   'review-problem': '#/review?comecar',
@@ -268,6 +272,7 @@ if (state !== 'first-run') {
     })
   }
   if (state === 'track') await seedTrack(fs)
+  if (state === 'decks') await seedDeckSample(fs)
   if (state === 'full') {
     await seedNotes(fs)
     await seedTree(fs)

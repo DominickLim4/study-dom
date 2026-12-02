@@ -1,5 +1,6 @@
 import type { VaultPath } from '@/platform/types'
 import { localDate } from './dates'
+import type { DeckMedia } from './deck-format'
 import type { ReviewKind, ReviewRating } from './log/events'
 
 // Spaced repetition: the names, settings and shapes shared by the scheduler (reviews.ts, which
@@ -69,8 +70,15 @@ export interface CardSource {
   title: string
   /** 0-based line of the block's opening fence in the note's body. */
   line: number
+  /** '' for a side that is only an image. */
   front: string
   back: string
+  /**
+   * The side's image: a path relative to the note's folder, inside its media/ folder (for a
+   * pack, the pack's), checked against the vault's files.
+   */
+  frontImage?: DeckMedia
+  backImage?: DeckMedia
 }
 
 /** One item to review now: due, or new. */
@@ -83,7 +91,13 @@ export interface ReviewItem {
   /** The four ratings, as of the queue's `now`. */
   preview: ReviewPreview[]
   /** For a card: the text of its first source, and every note that has it (by path). */
-  card?: { front: string; back: string; sources: CardSource[] }
+  card?: {
+    front: string
+    back: string
+    frontImage?: DeckMedia
+    backImage?: DeckMedia
+    sources: CardSource[]
+  }
   /** For a problem: its problem.md, and every problem folder with the same id. */
   problem?: { path: VaultPath; dir: VaultPath; title: string; paths: VaultPath[] }
 }

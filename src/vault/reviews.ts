@@ -273,11 +273,14 @@ export function buildReviewQueue(
     const card = sources.cards.get(id)
     const problem = sources.problems.get(id)
     if (kind === 'card' && card?.[0] !== undefined) {
+      const first = card[0]
       item.card = {
-        front: card[0].front,
-        back: card[0].back,
+        front: first.front,
+        back: first.back,
         sources: card.map((source) => ({ ...source })),
       }
+      if (first.frontImage !== undefined) item.card.frontImage = { ...first.frontImage }
+      if (first.backImage !== undefined) item.card.backImage = { ...first.backImage }
     }
     if (kind === 'problem' && problem !== undefined) {
       item.problem = { ...problem, paths: [...problem.paths] }

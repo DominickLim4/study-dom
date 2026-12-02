@@ -9,6 +9,7 @@ import {
   type IndexEvent,
   type VaultIndexHandle,
 } from '@/vault'
+import { seedDeckSample } from '@/vault/testing/deck-sample'
 import { fullSnapshot } from '@/vault/testing/index-helpers'
 import { IndexWorkerError, createIndexClient, type WorkerLike } from './index-client'
 import { serveIndex, type OpenIndex } from './index-host'
@@ -116,6 +117,7 @@ async function sampleFs(): Promise<VaultFS> {
     durationMs: 60000,
   }
   await fs.write('.studydom/log/mac/2026-12.jsonl', `${JSON.stringify(attempt)}\n`)
+  await seedDeckSample(fs)
   return fs
 }
 
@@ -141,7 +143,10 @@ describe('index client and worker host', () => {
     remote.subscribe((event) => events.push(event))
     await readyOf(remote)
 
-    expect(await fullSnapshot(remote)).toEqual(await fullSnapshot(direct))
+    const snapshot = await fullSnapshot(remote)
+    expect(snapshot).toEqual(await fullSnapshot(direct))
+    expect(snapshot.deckDetails.map((deck) => deck?.cardList.length)).toEqual([3, 3, 4])
+    expect(await remote.deck('flashcards/Nada', '2026-12-02T12:00:00.000Z')).toBeNull()
     expect(await remote.problems()).toMatchObject([
       {
         path: 'problems/Dois/problem.md',
@@ -180,6 +185,8 @@ describe('index client and worker host', () => {
       reviewQueue: (now, timeZone) => base.reviewQueue(now, timeZone),
       tracks: () => base.tracks(),
       activity: (now, timeZone) => base.activity(now, timeZone),
+      decks: (now, timeZone) => base.decks(now, timeZone),
+      deck: (dir, now, timeZone) => base.deck(dir, now, timeZone),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

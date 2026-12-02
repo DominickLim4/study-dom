@@ -267,13 +267,38 @@ export function setFrontmatterKey(
   if (value !== null && !SAFE_WORD.test(value)) {
     throw new TypeError(`not a value this can write: ${value}`)
   }
+  return setKey(text, key, value, value)
+}
+
+/**
+ * Like setFrontmatterKey, for any text: the value is written as a JSON string (JSON is YAML), so it
+ * reads back as that exact text (never as a number or a boolean) and stays on one line whatever it
+ * holds: line breaks and control characters are escaped, never written.
+ */
+export function setFrontmatterText(
+  text: string,
+  key: string,
+  value: string | null,
+): FrontmatterEditResult {
+  if (!SAFE_WORD.test(key)) throw new TypeError(`not a key this can write: ${key}`)
+  if (value === null) return setKey(text, key, null, null)
+  return setKey(text, key, JSON.stringify(value), value)
+}
+
+/** Sets `key` to the YAML scalar `written` (which reads back as `value`), or removes it. */
+function setKey(
+  text: string,
+  key: string,
+  written: string | null,
+  value: string | null,
+): FrontmatterEditResult {
   const located = locate(text, key)
 
   if (located === null) {
     if (value === null) return unchanged(text)
     const bom = text.startsWith(BOM) ? BOM : ''
     const eol = lineBreakOf(text)
-    const block = `${DELIMITER}${eol}${key}: ${value}${eol}${DELIMITER}${eol}`
+    const block = `${DELIMITER}${eol}${key}: ${String(written)}${eol}${DELIMITER}${eol}`
     return changed(bom + block + text.slice(bom.length))
   }
   if (located.kind === 'refused') return { ok: false, reason: located.reason }
@@ -284,13 +309,13 @@ export function setFrontmatterKey(
   if (located.kind === 'absent') {
     if (value === null) return unchanged(text)
     const eol = text.slice(block.yamlStart - 2, block.yamlStart) === '\r\n' ? '\r\n' : '\n'
-    const line = `${key}: ${value}${eol}`
+    const line = `${key}: ${String(written)}${eol}`
     return changed(text.slice(0, block.yamlEnd) + line + text.slice(block.yamlEnd))
   }
 
   const { at, part } = located
   const { line } = at
-  if (value === null) {
+  if (written === null) {
     const without =
       text.slice(0, line.start) + text.slice(line.start + line.content.length + line.eol.length)
     const yamlLeft = without.slice(
@@ -307,7 +332,7 @@ export function setFrontmatterKey(
   if (scalarOf(part) === value) return unchanged(text)
   const head = line.content.slice(0, at.colon)
   const gap = part.gap === '' ? ' ' : part.gap
-  const replaced = `${head}${gap}${value}${part.comment}`
+  const replaced = `${head}${gap}${written}${part.comment}`
   return changed(
     text.slice(0, line.start) + replaced + text.slice(line.start + line.content.length),
   )

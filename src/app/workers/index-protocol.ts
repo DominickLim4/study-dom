@@ -20,6 +20,8 @@ export const INDEX_METHODS = [
   'reviewQueue',
   'tracks',
   'activity',
+  'decks',
+  'deck',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -53,9 +55,23 @@ export const argsSchemas = {
   reviewQueue: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
   tracks: z.tuple([]),
   activity: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
+  decks: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
+  deck: z.tuple([path, z.iso.datetime(), z.string().min(1).max(100).optional()]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
+
+const deckSummary = z.looseObject({
+  path: z.string(),
+  dir: z.string(),
+  title: z.string(),
+  categories: z.array(z.string()),
+  cards: z.number(),
+  due: z.number(),
+  fresh: z.number(),
+  mastery: z.number(),
+  issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
+})
 
 /** Results are checked for shape, not field by field: they come from this app's own worker. */
 export const resultSchemas = {
@@ -168,6 +184,32 @@ export const resultSchemas = {
     streak: z.looseObject({ current: z.number(), longest: z.number() }),
     forecast: z.array(z.looseObject({ date: z.string(), due: z.number() })),
   }),
+  decks: z.looseObject({
+    now: z.string(),
+    today: z.string(),
+    root: z.looseObject({
+      name: z.string(),
+      path: z.string(),
+      decks: z.array(z.string()),
+      children: z.array(z.unknown()),
+    }),
+    decks: z.array(deckSummary),
+    misplaced: z.array(z.looseObject({ path: z.string(), message: z.string() })),
+  }),
+  deck: deckSummary
+    .extend({
+      cardList: z.array(
+        z.looseObject({
+          id: z.string(),
+          front: z.string(),
+          back: z.string(),
+          due: z.boolean(),
+          mastered: z.boolean(),
+        }),
+      ),
+      brokenCards: z.array(z.looseObject({ line: z.number(), message: z.string() })),
+    })
+    .nullable(),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u
