@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import { setLinkAddress } from './FormattingBar'
 import { mountEditor, savedText, settle, unmountEditor } from './testing/mount-editor'
+import { dispatchPaste } from './testing/paste'
 
 // Editing rules the codec's JSON tests could not see: what the real editor does with typed and
 // pasted text, links, tables and tasks, checked by what lands in the file.
@@ -85,12 +86,8 @@ describe('links between notes', () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), 'Colado:\n')
     caretAfter(editor, 'Colado:')
 
-    // A paste as the browser delivers it (ProseMirror's pasteText is "paste as plain text").
-    const data = new DataTransfer()
-    data.setData('text/plain', ' ver [[Grafos]] e ![[camadas.png]]')
-    editor.view.dom.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
+    // An ordinary paste (ProseMirror's pasteText is "paste as plain text").
+    dispatchPaste(editor, ' ver [[Grafos]] e ![[camadas.png]]')
     await settle(buffer)
 
     expect(await savedText(fs)).toBe('Colado: ver [[Grafos]] e ![[camadas.png]]\n')

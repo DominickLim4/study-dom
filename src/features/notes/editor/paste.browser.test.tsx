@@ -6,6 +6,7 @@ import { parseMarkdown, serializeMarkdown } from '@/features/notes/markdown/code
 import { loadCorpus } from '@/features/notes/markdown/testing/roundtrip'
 import { hasMarkdownStructure } from './markdown-paste'
 import { mountEditor, savedText, settle, unmountEditor } from './testing/mount-editor'
+import { dispatchPaste } from './testing/paste'
 
 // Pasting text: Markdown enters as the blocks the codec reads and is saved as pasted; text the
 // person wanted literal stays literal.
@@ -15,17 +16,6 @@ afterEach(() => {
 })
 
 const corpus = Object.entries(loadCorpus()).sort(([a], [b]) => a.localeCompare(b))
-
-/** A paste as the browser delivers it: a clipboard event with plain text and, maybe, HTML. */
-function paste(editor: Editor, text: string, html?: string): void {
-  const data = new DataTransfer()
-  data.setData('text/plain', text)
-  if (html !== undefined) data.setData('text/html', html)
-  editor.view.focus()
-  editor.view.dom.dispatchEvent(
-    new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-  )
-}
 
 /** Block nodes of the document, outermost first. */
 function outline(editor: Editor): string[] {
@@ -67,11 +57,29 @@ describe('the rule for "this text has structure"', () => {
   })
 })
 
+describe('a paste the browser performs itself', () => {
+  it('copies Markdown from a text field and pastes it with the keyboard as blocks', async () => {
+    const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), 'Antes.\n')
+    const field = document.createElement('textarea')
+    field.value = '# Título\n\n- [ ] tarefa'
+    document.body.append(field)
+    field.focus()
+    field.select()
+    await userEvent.copy()
+
+    caretAtEnd(editor, 'Antes.')
+    await userEvent.paste()
+    await settle(buffer)
+
+    expect(await savedText(fs)).toBe('Antes.\n\n# Título\n\n- [ ] tarefa\n')
+  })
+})
+
 describe('pasting Markdown text', () => {
   it.each(corpus)('saves %s pasted into an empty note as the codec writes it', async (_, text) => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), '')
 
-    paste(editor, text)
+    dispatchPaste(editor, text)
     await settle(buffer)
 
     expect(await savedText(fs)).toBe(serializeMarkdown(parseMarkdown(text)))
@@ -97,7 +105,7 @@ describe('pasting Markdown text', () => {
       'Ver [[Nota]].',
     ].join('\n')
 
-    paste(editor, `\n${pasted}`)
+    dispatchPaste(editor, `\n${pasted}`)
     await settle(buffer)
 
     expect(outline(editor)).toEqual([
@@ -133,7 +141,7 @@ describe('pasting Markdown text', () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), 'Antes\n')
     caretAtEnd(editor, 'Antes')
 
-    paste(editor, ' com **forte** e `código`')
+    dispatchPaste(editor, ' com **forte** e `código`')
     await settle(buffer)
 
     expect(await savedText(fs)).toBe('Antes com **forte** e `código`\n')
@@ -143,7 +151,7 @@ describe('pasting Markdown text', () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), 'Antes\n')
     caretAtEnd(editor, 'Antes')
 
-    paste(editor, ' 2 * 3 e a \\* b')
+    dispatchPaste(editor, ' 2 * 3 e a \\* b')
     await settle(buffer)
 
     expect(editor.state.doc.firstChild?.textContent).toBe('Antes 2 * 3 e a \\* b')
@@ -155,7 +163,7 @@ describe('pasting Markdown text', () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), '```\nx\n```\n')
     caretAtEnd(editor, 'x')
 
-    paste(editor, '\n# não é título\n- nem lista')
+    dispatchPaste(editor, '\n# não é título\n- nem lista')
     await settle(buffer)
 
     expect(await savedText(fs)).toBe('```\nx\n# não é título\n- nem lista\n```\n')
@@ -166,7 +174,7 @@ describe('pasting Markdown text', () => {
     caretAtEnd(editor, 'Antes')
 
     await userEvent.keyboard('{Shift>}')
-    paste(editor, ' **não forte**')
+    dispatchPaste(editor, ' **não forte**')
     await userEvent.keyboard('{/Shift}')
     await settle(buffer)
 
@@ -179,7 +187,7 @@ describe('pasting Markdown text', () => {
     const { editor, buffer } = await mountEditor(createMemoryVaultFS(), 'Antes\n')
     caretAtEnd(editor, 'Antes')
 
-    paste(editor, '# x', '<p># x</p>')
+    dispatchPaste(editor, '# x', '<p># x</p>')
     await settle(buffer)
 
     expect(outline(editor)).toEqual(['paragraph'])
@@ -191,7 +199,7 @@ describe('pasting Markdown text', () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), table)
     caretAtEnd(editor, '2')
 
-    paste(editor, '\n# um\n- dois')
+    dispatchPaste(editor, '\n# um\n- dois')
     await settle(buffer)
 
     const saved = await savedText(fs)
@@ -203,7 +211,7 @@ describe('pasting Markdown text', () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), 'Antes.\n')
     caretAtEnd(editor, 'Antes.')
 
-    paste(editor, '\n# Título\n\n- a\n- b')
+    dispatchPaste(editor, '\n# Título\n\n- a\n- b')
     await settle(buffer)
     expect(await savedText(fs)).toBe('Antes.\n\n# Título\n\n- a\n- b\n')
 
