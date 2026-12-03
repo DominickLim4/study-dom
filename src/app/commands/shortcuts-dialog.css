@@ -1,0 +1,53 @@
+/* Atalhos de teclado: a search field, then each group as a heading over rows of action and keys. */
+.app-shortcuts.ui-dialog[data-variant='center'] {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.app-shortcuts-search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-shortcuts-search .ui-input {
+  user-select: text;
+}
+
+.app-shortcuts-count {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.app-shortcuts-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  user-select: text;
+}
+
+.app-shortcuts-heading {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+}
+
+.app-shortcuts-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shortcuts-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 36px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.app-shortcuts-row:first-child {
+  border-top: 0;
+}

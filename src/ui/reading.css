@@ -1,0 +1,153 @@
+/*
+ * Leitura e visão: what the device chose, written on <html> before the first render (see
+ * src/features/settings/reading.ts). Every attribute is absent at its default, so a device that
+ * never chose renders as before.
+ *
+ *   --text-scale            Tamanho do texto: every size in rem follows (the type roles are rem;
+ *                           spacing in px does not grow, so the layout reflows instead of zooming)
+ *   data-text-size          the same, in percent, for rules that let fixed-height rows grow
+ *   data-spacing            more | max (max is WCAG 1.4.12)
+ *   data-measure            narrow | wide: the reading measure of notes and lessons
+ *   data-motion             reduce | full: the one answer to "should this move?" (see motion.ts)
+ *   data-contrast           more: tokens in contrast.css, and the rules below
+ *   data-targets            large: 44×44 for controls on desktop too
+ *   data-celebrations       off: no glow, reveal or decorative motion (rules beside each one)
+ */
+
+:root {
+  font-size: calc(100% * var(--text-scale, 1));
+}
+
+/* ---- Espaçamento ---------------------------------------------------------------------------- */
+
+/* Mais espaço: looser lines, letters and words everywhere, and a clear gap between paragraphs. */
+:root[data-spacing='more'] {
+  --lh-body: 1.65;
+  --lh-small: 1.55;
+  --lh-prose: 1.85;
+}
+
+:root[data-spacing='more'] :not(.excalidraw, .excalidraw *, .cm-editor, .cm-editor *) {
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+  word-spacing: 0.08em;
+}
+
+:root[data-spacing='more'] p + p {
+  margin-block-start: 1.25em;
+}
+
+/*
+ * Máximo: the values of WCAG 1.4.12, on every element, as its test applies them: line height 1.5,
+ * letter spacing 0.12 and word spacing 0.16 times the font size, paragraphs 2 apart. Third-party
+ * surfaces that draw and measure their own text (the drawing canvas, the code editor) keep theirs.
+ */
+:root[data-spacing='max'] {
+  --lh-body: 1.6;
+  --lh-small: 1.5;
+  --lh-prose: 1.8;
+}
+
+:root[data-spacing='max'] :not(.excalidraw, .excalidraw *, .cm-editor, .cm-editor *) {
+  line-height: 1.5 !important;
+  letter-spacing: 0.12em !important;
+  word-spacing: 0.16em !important;
+}
+
+:root[data-spacing='max'] p + p {
+  margin-block-start: 2em !important;
+}
+
+/* ---- Largura de leitura --------------------------------------------------------------------- */
+
+:root[data-measure='narrow'] {
+  --measure-prose: 28em;
+}
+
+:root[data-measure='wide'] {
+  --measure-prose: 42em;
+}
+
+/* ---- Contraste reforçado (the per-theme colours are in contrast.css) ------------------------ */
+
+:root[data-contrast='more'] {
+  --focus-width: 3px;
+  --focus-offset: 3px;
+}
+
+/* Links read as links without colour: underlined wherever they sit in running text. */
+:root[data-contrast='more'] :is(p, dd, td, blockquote, figcaption, label) a,
+:root[data-contrast='more'] a:not([class]) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+/* A segmented control's track gets the edge its chosen segment has. */
+:root[data-contrast='more'] .ui-segmented {
+  outline: 1px solid var(--control);
+  outline-offset: -1px;
+}
+
+/* ---- Alvos maiores -------------------------------------------------------------------------- */
+
+:root[data-targets='large'] {
+  --control-height: var(--touch-target);
+  --control-height-sm: var(--touch-target);
+}
+
+:root[data-targets='large']
+  :is(
+    .ui-button,
+    .ui-icon-button,
+    .ui-menu-item,
+    .ui-segmented-item,
+    .ui-switch,
+    .ui-menubar-trigger,
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    [role='tab'],
+    [role='treeitem']
+  ):not(.excalidraw *) {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+}
+
+/* ---- Larger or looser text: rows of a fixed height grow, labels wrap instead of being cut ---- */
+
+:root[data-text-size] {
+  --sidebar-width: min(320px, calc(224px * var(--text-scale, 1)));
+}
+
+:root[data-spacing='max'] {
+  --sidebar-width: min(320px, calc(256px * var(--text-scale, 1)));
+}
+
+:root:is([data-text-size], [data-spacing]) .ui-button {
+  height: auto;
+  min-height: var(--control-height);
+  padding-block: 4px;
+  white-space: normal;
+  text-align: center;
+}
+
+:root:is([data-text-size], [data-spacing]) .ui-button-label {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+:root:is([data-text-size], [data-spacing]) :is(.ui-segmented-item, .ui-menu-item, .ui-kbd) {
+  height: auto;
+  min-height: var(--control-height-sm);
+}
+
+:root:is([data-text-size], [data-spacing]) .ui-kbd {
+  min-height: 20px;
+}
+
+:root:is([data-text-size], [data-spacing]) .ui-input {
+  height: auto;
+  min-height: var(--control-height);
+}

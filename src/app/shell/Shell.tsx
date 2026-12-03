@@ -11,6 +11,7 @@ import {
   type ComponentType,
 } from 'react'
 import { IconButton, Kbd } from '@/ui'
+import { reducedMotion } from '@/ui/motion'
 import { useSession } from '@/session'
 import { CommandPalette } from '@/app/commands/CommandPalette'
 import { registerCommands } from '@/app/commands/registry'
@@ -43,6 +44,7 @@ import { useNavCounts } from './nav-counts'
 import { NavList, routeLabel } from './NavList'
 import { areaOf } from './nav-model'
 import { ProfileEntry } from '@/app/profile-host'
+import { openShortcuts, ShortcutsHost } from '@/app/reading-host'
 import { useNavMode, useNavModeState } from '@/app/NavModeContext'
 import { loadMenuBar } from './menubar-loader'
 import type { AppMenuBarProps } from './menubar/AppMenuBar'
@@ -65,10 +67,6 @@ const LazyMenuBar = lazy<ComponentType<AppMenuBarProps>>(() =>
 const PHONE_QUERY = '(max-width: 640px)'
 const NO_COUNTS = {}
 
-function prefersReducedMotion(): boolean {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
 type SidebarMotion = 'none' | 'collapsing' | 'expanding'
 
 /**
@@ -83,7 +81,7 @@ function useSidebar(sidebar: SidebarState) {
   const toggle = useCallback(() => {
     if (busy.current) return
     busy.current = true
-    const reduce = prefersReducedMotion()
+    const reduce = reducedMotion()
     const done = () => {
       setMotion('none')
       busy.current = false
@@ -204,6 +202,13 @@ export function Shell({ sidebar, apple }: ShellProps) {
             const snapshot = session.getSnapshot()
             return snapshot.state.status === 'ready' && snapshot.task === null
           },
+        },
+        {
+          id: 'help.shortcuts',
+          title: strings.commands.showShortcuts,
+          group: strings.commands.groups.help,
+          keywords: ['atalhos', 'teclado', 'teclas', 'shortcuts', 'ajuda'],
+          run: openShortcuts,
         },
       ]),
     [announce, collapsed, menubar, navModeState, session, sidebarHidden, theme, toggle],
@@ -359,6 +364,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
       <MusicDockSlot />
       <MoveDialogHost actions={actions} />
       <CaptureDialog />
+      <ShortcutsHost apple={apple} />
     </div>
   )
 }

@@ -75,6 +75,11 @@ export const strings = {
     createFailed: 'Não foi possível criar a nota.',
   },
 
+  shortcuts: {
+    open: 'Ver atalhos',
+    loadFailed: 'Não foi possível carregar esta parte. Recarregue a página e tente de novo.',
+  },
+
   attention: {
     button: 'Atenção',
     onTip: 'Modo Atenção: ligado',
@@ -103,6 +108,7 @@ export const strings = {
       decks: 'Flashcards',
       blog: 'Blog',
       attention: 'Atenção',
+      help: 'Ajuda',
     },
     panes: {
       new: 'Novo painel',
@@ -126,6 +132,7 @@ export const strings = {
     goHome: 'Ir para Início',
     goSettings: 'Ir para Configurações',
     goProfile: 'Ir para Perfil',
+    showShortcuts: 'Ver atalhos de teclado',
     toggleTheme: 'Alternar tema',
     useTheme: (name: string) => `Usar o tema ${name}`,
     followSystemTheme: 'Seguir o tema do sistema',

@@ -15,8 +15,11 @@ export interface SettingsScreenProps {
   appearance: AppearanceControls
   /** Offline use and updates; without it the settings say they are unavailable. */
   offline?: OfflineControls
-  /** Acessibilidade: the attention mode's settings, from the attention feature. */
-  accessibility?: { attention: ReactNode }
+  /**
+   * Acessibilidade: the attention mode's settings, from the attention feature, and Leitura e
+   * visão's choices on this device.
+   */
+  accessibility?: { attention: ReactNode; reading?: ReactNode }
   /** Música: the player's switch, the linked accounts and the saved list, from the music feature. */
   music?: { player: ReactNode; accounts?: ReactNode; library: ReactNode }
   /** The screen's h1, so the shell can move focus to it after navigating. */
@@ -55,12 +58,22 @@ export function SettingsScreen({
       </header>
       {section === 'aparencia' ? <AppearanceSection controls={appearance} /> : null}
       {section === 'acessibilidade' && accessibility !== undefined ? (
-        <SettingRow
-          title={settingsStrings.accessibility.attentionTitle}
-          text={settingsStrings.accessibility.attentionText}
-        >
-          {accessibility.attention}
-        </SettingRow>
+        <>
+          <SettingRow
+            title={settingsStrings.accessibility.attentionTitle}
+            text={settingsStrings.accessibility.attentionText}
+          >
+            {accessibility.attention}
+          </SettingRow>
+          {accessibility.reading === undefined ? null : (
+            <SettingRow
+              title={settingsStrings.accessibility.readingTitle}
+              text={settingsStrings.accessibility.readingText}
+            >
+              {accessibility.reading}
+            </SettingRow>
+          )}
+        </>
       ) : null}
       {section === 'revisao' ? <ReviewSection /> : null}
       {section === 'musica' && music !== undefined ? (

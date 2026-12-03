@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Check, ListOrdered, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@/ui'
+import { reducedMotion } from '@/ui/motion'
 import { wholeMinutes } from './presence'
 import {
   breakStep,
@@ -36,10 +37,6 @@ export interface OpenSince {
 }
 
 const HOUR = 3_600_000
-
-function reducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 /** The bar's fill (0 to 1) and its words. */
 export function timeBarView(

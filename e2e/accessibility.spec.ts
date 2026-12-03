@@ -511,6 +511,31 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`accessibility checks, Leitura e visão, ${scheme} theme`, () => {
+    test('the part at 150% with contrast mode, and the list of shortcuts, have no violations a tool can find', async ({
+      app,
+    }) => {
+      await app.page.emulateMedia({ colorScheme: scheme })
+      const page = await setUp(app)
+      await go(page, '#/configuracoes/acessibilidade')
+      const size = page.locator('.reading-size-value')
+      await expect(size).toHaveText('100%')
+      for (const percent of [110, 120, 130, 140, 150]) {
+        await page.getByRole('button', { name: 'Maior' }).click()
+        await expect(size).toHaveText(`${String(percent)}%`)
+      }
+      await page.getByRole('switch', { name: 'Contraste reforçado' }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-contrast', 'more')
+      const found = (await violations(page)).map((line) => `Leitura e visão — ${line}`)
+      await page.getByRole('button', { name: 'Ver atalhos' }).click()
+      await expect(page.getByRole('dialog', { name: 'Atalhos de teclado' })).toBeVisible()
+      found.push(...(await violations(page)).map((line) => `Atalhos de teclado — ${line}`))
+      expect(found).toEqual([])
+    })
+  })
+}
+
 for (const theme of chosen) {
   test.describe(`accessibility checks, theme ${theme.name}`, () => {
     test('the theme picker and the screens have no violations a tool can find', async ({ app }) => {

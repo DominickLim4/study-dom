@@ -31,10 +31,8 @@
   display: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .music-dock {
-    animation: music-dock-in var(--duration-panel) var(--ease-out);
-  }
+:root:not([data-motion='reduce']) .music-dock {
+  animation: music-dock-in var(--duration-panel) var(--ease-out);
 }
 
 @keyframes music-dock-in {
@@ -208,7 +206,7 @@ button.music-row-main:active {
 }
 
 button.music-row-main:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -370,8 +368,8 @@ button.music-row-main:focus-visible {
 }
 
 .music-switch:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .music-switch:disabled {
@@ -414,10 +412,8 @@ button.music-row-main:focus-visible {
   transform: translateX(16px);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .music-switch-thumb {
-    transition: background-color var(--duration-press) var(--ease-out);
-  }
+:root[data-motion='reduce'] .music-switch-thumb {
+  transition: background-color var(--duration-press) var(--ease-out);
 }
 
 .music-switch-state {
@@ -553,8 +549,8 @@ button.music-row-main:focus-visible {
 }
 
 .music-howto summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .music-howto-chevron {
@@ -564,10 +560,8 @@ button.music-row-main:focus-visible {
   color: var(--muted);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .music-howto-chevron {
-    transition: transform var(--duration-press) var(--ease-out);
-  }
+:root:not([data-motion='reduce']) .music-howto-chevron {
+  transition: transform var(--duration-press) var(--ease-out);
 }
 
 .music-howto[open] .music-howto-chevron {
@@ -684,7 +678,7 @@ button.music-row-main:focus-visible {
 /* The ring is drawn inside, where the module's rounded edge does not cut it. */
 .music-module-trigger:focus-visible,
 .music-module-play:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
   border-radius: var(--radius-control);
 }

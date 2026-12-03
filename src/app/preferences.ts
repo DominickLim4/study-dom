@@ -1,8 +1,10 @@
 import { DEFAULT_ATTENTION, type AttentionPrefs } from '@/features/attention/prefs'
+import { DEFAULT_READING, type ReadingPrefs } from '@/features/settings/reading'
 import type { LocalStore } from '@/platform/types'
 import { loadAttentionPrefs } from './attention-state'
 import { loadMusicEnabled } from './music-enabled'
 import { DEFAULT_NOTE_FACES, loadNoteFaces, type NoteFaces } from './note-faces'
+import { loadReadingPrefs } from './reading-state'
 import { loadNavMode, type NavMode } from './shell/nav-mode'
 import { loadSidebarCollapsed } from './shell/sidebar-state'
 import { DEFAULT_THEME_SETTING, loadThemeSetting, type ThemeSetting } from './theme/theme'
@@ -18,6 +20,8 @@ export interface DevicePreferences {
   noteFaces: NoteFaces
   /** The attention mode: its button, whether it is on, and its parts. */
   attention: AttentionPrefs
+  /** Leitura e visão: text size, spacing, measure, motion, contrast, targets, celebrations. */
+  reading: ReadingPrefs
 }
 
 export const DEFAULT_PREFERENCES: DevicePreferences = {
@@ -27,6 +31,7 @@ export const DEFAULT_PREFERENCES: DevicePreferences = {
   musicEnabled: false,
   noteFaces: DEFAULT_NOTE_FACES,
   attention: DEFAULT_ATTENTION,
+  reading: DEFAULT_READING,
 }
 
 /**
@@ -44,13 +49,15 @@ export async function loadDevicePreferences(
     loadMusicEnabled(local),
     loadNoteFaces(local),
     loadAttentionPrefs(local),
-  ]).then(([theme, sidebarCollapsed, navMode, musicEnabled, noteFaces, attention]) => ({
+    loadReadingPrefs(local),
+  ]).then(([theme, sidebarCollapsed, navMode, musicEnabled, noteFaces, attention, reading]) => ({
     theme,
     sidebarCollapsed,
     navMode,
     musicEnabled,
     noteFaces,
     attention,
+    reading,
   }))
   let timer: ReturnType<typeof setTimeout> | undefined
   const fallback = new Promise<DevicePreferences>((resolve) => {

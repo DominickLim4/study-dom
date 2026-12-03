@@ -15,8 +15,6 @@
 }
 
 /* Nothing moves: the partial ring still reads as "in progress". */
-@media (prefers-reduced-motion: reduce) {
-  .ui-spinner svg {
-    animation: none;
-  }
+:root[data-motion='reduce'] .ui-spinner svg {
+  animation: none;
 }

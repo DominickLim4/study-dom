@@ -47,8 +47,8 @@
 
 .home-review-link:focus-visible {
   border-radius: 3px;
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .home-backup {
@@ -190,7 +190,7 @@
 }
 
 .retention:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 4px;
 }
 
@@ -244,8 +244,8 @@
 }
 
 .retention-day[data-selected] .retention-mark {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .retention[data-empty] .retention-mark[data-zero] {
@@ -315,10 +315,15 @@
   text-align: right;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .retention-mark {
-    transition: none;
-  }
+/* Larger or looser text (Leitura e visão): the headings break inside words before the table
+   outgrows a phone. */
+:root:is([data-text-size], [data-spacing]) .home-progress :is(th, td) {
+  padding-right: 8px;
+  overflow-wrap: anywhere;
+}
+
+:root[data-motion='reduce'] .retention-mark {
+  transition: none;
 }
 
 /* Sizes follow the pane the screen is in (a 1100px window beside the sidebar = 866px). */

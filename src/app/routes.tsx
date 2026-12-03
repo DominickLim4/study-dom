@@ -27,6 +27,7 @@ import { loadReviewModule, type ReviewModule } from './review-host'
 import { useTracksHost } from './tracks-host'
 import { musicSettingsSlots } from './music-host'
 import { AttentionSettingsSlot } from './attention-host'
+import { ReadingSettingsSlot } from './reading-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
@@ -134,7 +135,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           headingRef={headingRef}
           offline={offline}
           music={musicSettingsSlots()}
-          accessibility={{ attention: <AttentionSettingsSlot /> }}
+          accessibility={{ attention: <AttentionSettingsSlot />, reading: <ReadingSettingsSlot /> }}
           appearance={{
             setting,
             shown,

@@ -20,6 +20,7 @@ describe('device preferences', () => {
       musicEnabled: false,
       noteFaces: { title: 'jost', text: 'jost' },
       attention: DEFAULT_PREFERENCES.attention,
+      reading: DEFAULT_PREFERENCES.reading,
     })
   })
 

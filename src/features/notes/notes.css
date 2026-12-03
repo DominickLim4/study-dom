@@ -483,6 +483,28 @@
 }
 
 /*
+ * Leitura e visão › Espaçamento: the text keeps its reading leading (above the 1.5 every element
+ * gets under Máximo) and blocks part by 1.25, or 2, times the text size.
+ */
+:root[data-spacing='more'] .note-prose,
+:root[data-spacing='more'] .note-prose :not(pre, pre *) {
+  line-height: var(--lh-prose);
+}
+
+:root[data-spacing='more'] .note-prose > * + * {
+  margin-top: 1.25em;
+}
+
+:root[data-spacing='max'] .note-prose,
+:root[data-spacing='max'] .note-prose :not(pre, pre *, h1, h2, h3) {
+  line-height: var(--lh-prose) !important;
+}
+
+:root[data-spacing='max'] .note-prose > * + * {
+  margin-top: 2em;
+}
+
+/*
  * Reading headings: the three levels a note offers (Título 1, 2, 3) in the face of its titles,
  * deeper ones in the text face; each a step below its parent and never below the text.
  */
@@ -655,8 +677,8 @@
 }
 
 .note-prose .ProseMirror-selectednode {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
   border-radius: 4px;
 }
 
@@ -694,7 +716,7 @@
 
 .note-wikilink.is-selected,
 .note-embed.is-selected {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -817,7 +839,7 @@
 
 .note-code-run:focus-visible,
 .note-code-clear:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -932,7 +954,7 @@
 }
 
 .note-code-source:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -1720,8 +1742,16 @@ a.notes-recent-row:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .note-status[data-tone='busy'] svg {
-    animation: none;
-  }
+:root[data-motion='reduce'] .note-status[data-tone='busy'] svg {
+  animation: none;
+}
+
+/* Contraste reforçado (Leitura e visão): the underline in the link's own colour, not faded. */
+:root[data-contrast='more'] :is(.note-prose a, .note-wikilink) {
+  text-decoration-color: currentColor;
+}
+
+/* Alvos maiores (Leitura e visão). */
+:root[data-targets='large'] .note-backlinks-toggle {
+  height: var(--touch-target);
 }

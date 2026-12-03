@@ -22,6 +22,7 @@ import { useLogVersion } from './events-host'
 import { OfflineHint } from './offline/OfflineContext'
 import { usePaneActions } from './panes/pane-actions'
 import { usePaneScope } from './panes/panes-host'
+import { useReadingState } from './ReadingContext'
 import { navigate, routeForFile, routeHref, type Route } from './router'
 import { useAnnounce, useAnnouncementHold } from './shell/Announcer'
 import { strings } from './strings'
@@ -108,11 +109,14 @@ export function ProfileHostProvider({
     [],
   )
 
+  // With celebrations turned off on this device, a new level or badge is simply there, unsaid.
+  const reading = useReadingState()
+  const celebrating = useCallback(() => reading.getSnapshot().prefs.celebrations, [reading])
   const sayCelebration = useCallback(
     (message: string) => {
-      announce(message, 'positive', { wait: true })
+      if (celebrating()) announce(message, 'positive', { wait: true })
     },
-    [announce],
+    [announce, celebrating],
   )
   // While the attention mode holds news, the chip's glow waits for the next break as well.
   const { holding, breaks } = useAnnouncementHold()
@@ -120,9 +124,10 @@ export function ProfileHostProvider({
   const glowLater = useRef(false)
   const seenBreaks = useRef(breaks)
   const celebrate = useCallback(() => {
+    if (!celebrating()) return
     if (holdingNow.current) glowLater.current = true
     else setCelebration((value) => value + 1)
-  }, [])
+  }, [celebrating])
   useEffect(() => {
     holdingNow.current = holding
     const broke = breaks !== seenBreaks.current

@@ -127,7 +127,7 @@
 .dk-category-link:focus-visible,
 .dk-tile-link:focus-visible,
 .dk-mini-button:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -1116,8 +1116,8 @@
 }
 
 .dk-color:has(.dk-color-input:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .dk-color:hover .dk-color-swatch {
@@ -1286,73 +1286,85 @@
 
 /* ---- reduced motion: the change of state stays, the movement goes ---------------------------- */
 
-@media (prefers-reduced-motion: reduce) {
-  .dk-tile[data-enter],
-  .dk-pack-hero,
-  .dk-tile-link[data-opening] .dk-pack-crimp[data-edge='top'] {
-    animation: none;
-  }
+:root[data-motion='reduce'] .dk-tile[data-enter],
+:root[data-motion='reduce'] .dk-pack-hero,
+:root[data-motion='reduce'] .dk-tile-link[data-opening] .dk-pack-crimp[data-edge='top'] {
+  animation: none;
+}
 
-  .dk-tile-link,
-  .dk-tile-link:hover,
-  .dk-tile-link:active,
-  .dk-tile-link[data-opening],
-  .dk-mini-button:hover,
-  .dk-category-card,
-  .dk-category-link:hover .dk-category-card:nth-child(1),
-  .dk-category-link:hover .dk-category-card:nth-child(3),
-  .dk-color:hover .dk-color-swatch {
-    transition: none;
-  }
+:root[data-motion='reduce'] .dk-tile-link,
+:root[data-motion='reduce'] .dk-tile-link:hover,
+:root[data-motion='reduce'] .dk-tile-link:active,
+:root[data-motion='reduce'] .dk-tile-link[data-opening],
+:root[data-motion='reduce'] .dk-mini-button:hover,
+:root[data-motion='reduce'] .dk-category-card,
+:root[data-motion='reduce'] .dk-category-link:hover .dk-category-card:nth-child(1),
+:root[data-motion='reduce'] .dk-category-link:hover .dk-category-card:nth-child(3),
+:root[data-motion='reduce'] .dk-color:hover .dk-color-swatch {
+  transition: none;
+}
 
-  .dk-tile-link,
-  .dk-tile-link:hover,
-  .dk-tile-link:active,
-  .dk-mini-button:hover {
-    transform: none;
-  }
+:root[data-motion='reduce'] .dk-tile-link,
+:root[data-motion='reduce'] .dk-tile-link:hover,
+:root[data-motion='reduce'] .dk-tile-link:active,
+:root[data-motion='reduce'] .dk-mini-button:hover {
+  transform: none;
+}
 
-  .dk-category-link:hover .dk-category-card:nth-child(1) {
-    transform: rotate(-16deg) translateX(-6px);
-  }
+:root[data-motion='reduce'] .dk-category-link:hover .dk-category-card:nth-child(1) {
+  transform: rotate(-16deg) translateX(-6px);
+}
 
-  .dk-category-link:hover .dk-category-card:nth-child(3) {
-    transform: rotate(16deg) translateX(6px);
-  }
+:root[data-motion='reduce'] .dk-category-link:hover .dk-category-card:nth-child(3) {
+  transform: rotate(16deg) translateX(6px);
+}
 
-  /* The card does not turn: its sides cross-fade in place. */
-  .dk-flip-inner,
-  .dk-flip[data-flipped] .dk-flip-inner {
-    transform: none;
-    transition: none;
-  }
+/* The card does not turn: its sides cross-fade in place. */
+:root[data-motion='reduce'] .dk-flip-inner,
+:root[data-motion='reduce'] .dk-flip[data-flipped] .dk-flip-inner {
+  transform: none;
+  transition: none;
+}
 
-  .dk-face,
-  .dk-face[data-side='back'] {
-    transform: none;
-    transition: opacity 160ms linear;
-  }
+:root[data-motion='reduce'] .dk-face,
+:root[data-motion='reduce'] .dk-face[data-side='back'] {
+  transform: none;
+  transition: opacity 160ms linear;
+}
 
-  .dk-face[aria-hidden='true'] {
-    opacity: 0;
-  }
+:root[data-motion='reduce'] .dk-face[aria-hidden='true'] {
+  opacity: 0;
+}
 
-  .dk-study-card {
-    animation: dk-fade 120ms linear both;
-  }
+:root[data-motion='reduce'] .dk-study-card {
+  animation: dk-fade 120ms linear both;
+}
 
-  .dk-bar-fill {
-    transition: none;
-  }
+:root[data-motion='reduce'] .dk-bar-fill {
+  transition: none;
+}
 
-  /* The ring steps once a second instead of gliding. */
-  .dk-ring-left {
-    animation-timing-function: steps(60, end);
-  }
+/* The ring steps once a second instead of gliding. */
+:root[data-motion='reduce'] .dk-ring-left {
+  animation-timing-function: steps(60, end);
 }
 
 @keyframes dk-fade {
   from {
     opacity: 0;
   }
+}
+
+/* ---- decorations off (Leitura e visão › Comemorações): no dealing, leaning or tearing --------- */
+
+:root[data-celebrations='off'] .dk-tile[data-enter],
+:root[data-celebrations='off'] .dk-pack-hero,
+:root[data-celebrations='off'] .dk-tile-link[data-opening] .dk-pack-crimp[data-edge='top'] {
+  animation: none;
+}
+
+:root[data-celebrations='off'] .dk-tile-link,
+:root[data-celebrations='off'] .dk-tile-link:hover,
+:root[data-celebrations='off'] .dk-tile-link[data-opening] {
+  transform: none;
 }

@@ -111,6 +111,44 @@
   text-overflow: ellipsis;
 }
 
+/*
+ * Larger or looser text (Leitura e visão): the sidebar widens with the text (reading.css) and an
+ * item that still does not fit wraps instead of being cut. On a phone the top bar keeps its
+ * height: the area's name leaves it, and stays as the pane's name and the screen's title below.
+ */
+:root:is([data-text-size], [data-spacing]) .app-nav-item {
+  height: auto;
+  min-height: 32px;
+  padding-block: 2px;
+}
+
+/* The destinations no longer leave the notes' tree its room: the whole navigation scrolls, and the
+   tree keeps a few rows of its own. */
+:root:is([data-text-size], [data-spacing]) .app-nav {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+:root:is([data-text-size], [data-spacing]) .app-nav-groups {
+  flex: 1 0 auto;
+}
+
+:root:is([data-text-size], [data-spacing]) .app-nav .files {
+  min-height: 10rem;
+}
+
+:root[data-targets='large'] .app-nav-item {
+  height: auto;
+  min-height: var(--touch-target);
+}
+
+:root:is([data-text-size], [data-spacing]) .app-nav-label {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 /* A quiet number on a queue that waits today: grey, tabular, no badge. */
 .app-nav-count {
   flex: none;
@@ -410,6 +448,10 @@
     display: block !important;
   }
 
+  :root:is([data-text-size]:not([data-text-size='90']), [data-spacing]) p.app-topbar-title {
+    display: none !important;
+  }
+
   .app-topbar,
   .app-shell[data-sidebar='collapsed'] .app-topbar {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -689,7 +731,7 @@
 }
 
 .app-attention-trigger:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -827,4 +869,11 @@
   .app-menubar-profile .app-nav-item {
     max-width: 150px;
   }
+}
+
+/* Alvos maiores (Leitura e visão): the top bar's modules and the search are 44px tall too. */
+:root[data-targets='large'] :is(.app-module, .app-search) {
+  /* Its control fills it inside the 1px edge: 44px within. */
+  height: calc(var(--touch-target) + 2px);
+  min-width: var(--touch-target);
 }

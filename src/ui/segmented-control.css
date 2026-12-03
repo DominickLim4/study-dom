@@ -1,10 +1,13 @@
 .ui-segmented {
   display: inline-flex;
+  /* Larger text or a narrow pane wraps the segments onto a second row instead of clipping them;
+     on one row the radius still makes a pill. */
+  flex-wrap: wrap;
   width: fit-content;
   max-width: 100%;
   gap: 2px;
   padding: 3px;
-  border-radius: var(--radius-control);
+  border-radius: calc(var(--control-height-sm) / 2 + 3px);
   background: var(--active);
   user-select: none;
 }
@@ -44,7 +47,7 @@
 }
 
 .ui-segmented-item:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -54,5 +57,6 @@
   }
   .ui-segmented {
     min-height: var(--touch-target);
+    border-radius: 23px;
   }
 }

@@ -151,3 +151,71 @@ describe('themes', () => {
     expect(failures).toEqual([])
   })
 })
+
+/** The overrides of Contraste reforçado, per theme, from contrast.css. */
+function contrastBlocks(css: string): Map<string, Map<string, string>> {
+  const found = new Map<string, Map<string, string>>()
+  for (const match of css.matchAll(
+    /\[data-theme='([a-z]+)'\]\[data-contrast='more'\]\s*\{([^}]*)\}/g,
+  )) {
+    const [, id = '', body = ''] = match
+    const tokens = new Map<string, string>()
+    for (const token of body.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)) {
+      tokens.set(token[1] ?? '', (token[2] ?? '').trim())
+    }
+    found.set(id, tokens)
+  }
+  return found
+}
+
+const reinforced = contrastBlocks(readFileSync(new URL('./contrast.css', import.meta.url), 'utf8'))
+
+/** Every ground a control outline sits on, its fill when hovered or pressed included. */
+const outlineGrounds = [
+  'frame',
+  'sheet',
+  'surface',
+  'raised',
+  'active',
+  'hover',
+  'hover-sheet',
+  'pressed',
+  'highlight',
+]
+
+describe('Contraste reforçado', () => {
+  it('has overrides for every theme and only for themes', () => {
+    expect([...reinforced.keys()].sort()).toEqual([...THEME_IDS].sort())
+  })
+
+  it('draws control outlines at 3:1 or more on every ground, in every theme', () => {
+    const failures: string[] = []
+    for (const [id, overrides] of reinforced) {
+      const tokens = new Map([...(blocks.get(id) ?? []), ...overrides])
+      const control = tokens.get('--control') ?? ''
+      for (const ground of outlineGrounds) {
+        const ratio = contrast(control, tokens.get(`--${ground}`) ?? '')
+        if (ratio < 3) failures.push(`${id}: control on ${ground} = ${ratio.toFixed(2)}`)
+      }
+    }
+    expect(failures).toEqual([])
+  })
+
+  it('makes muted text stronger than the theme and keeps every pair at AA', () => {
+    const failures: string[] = []
+    for (const [id, overrides] of reinforced) {
+      const theme = blocks.get(id) ?? new Map<string, string>()
+      const tokens = new Map([...theme, ...overrides])
+      const sheet = tokens.get('--sheet') ?? ''
+      if (
+        contrast(tokens.get('--muted') ?? '', sheet) <= contrast(theme.get('--muted') ?? '', sheet)
+      )
+        failures.push(`${id}: muted is not stronger`)
+      for (const [fg, bg, min] of PAIRS) {
+        const ratio = contrast(tokens.get(`--${fg}`) ?? '', tokens.get(`--${bg}`) ?? '')
+        if (ratio < min) failures.push(`${id}: ${fg} on ${bg} = ${ratio.toFixed(2)}`)
+      }
+    }
+    expect(failures).toEqual([])
+  })
+})

@@ -102,8 +102,8 @@
 
 .rev-link:focus-visible {
   border-radius: 3px;
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 /* ---- the session --------------------------------------------------------------------------- */
@@ -209,7 +209,7 @@
 }
 
 .rev-rating:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -276,10 +276,8 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rev-rating {
-    transition: none;
-  }
+:root[data-motion='reduce'] .rev-rating {
+  transition: none;
 }
 
 /* Without a keyboard the key hints say nothing useful. */

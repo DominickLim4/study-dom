@@ -50,7 +50,7 @@
 
 .ui-input:focus-visible {
   border-color: var(--focus);
-  outline: 1px solid var(--focus);
+  outline: calc(var(--focus-width) - 1px) solid var(--focus);
   outline-offset: 0;
 }
 

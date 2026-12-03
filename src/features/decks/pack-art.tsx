@@ -3,7 +3,7 @@ import { Meter } from '@/ui'
 import type { IndexedDeck } from '@/vault'
 import { monogram, packHue } from './data'
 import { PackImage } from './media'
-import { reducedMotion } from './motion'
+import { decorativeMotion } from '@/ui/motion'
 import { decksStrings as text } from './strings'
 
 /** The hue's variable, which every theme defines. */
@@ -49,7 +49,8 @@ function plainClick(event: MouseEvent): boolean {
 /**
  * A pack in the collection: a real link to the pack's screen (open beside with the modifier),
  * leaning toward the pointer while it is over it, and tearing open on a plain click before the
- * screen changes. Under reduced motion it neither leans nor tears: the screen changes at once.
+ * screen changes. Under reduced motion, or with decorations off, it neither leans nor tears: the
+ * screen changes at once.
  */
 export function PackTile({
   deck,
@@ -74,7 +75,7 @@ export function PackTile({
 
   const lean = (event: PointerEvent<HTMLAnchorElement>) => {
     const element = ref.current
-    if (element === null || event.pointerType !== 'mouse' || reducedMotion()) return
+    if (element === null || event.pointerType !== 'mouse' || !decorativeMotion()) return
     const box = element.getBoundingClientRect()
     const x = (event.clientX - box.left) / box.width - 0.5
     const y = (event.clientY - box.top) / box.height - 0.5
@@ -116,7 +117,7 @@ export function PackTile({
             onOpen(true)
             return
           }
-          if (reducedMotion()) {
+          if (!decorativeMotion()) {
             onOpen(false)
             return
           }

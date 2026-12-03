@@ -1,11 +1,5 @@
-// Motion choices made in script (the rest is in decks.css, under prefers-reduced-motion).
-
-const REDUCED = '(prefers-reduced-motion: reduce)'
-
-/** True when the person asked the system for less motion. */
-export function reducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia(REDUCED).matches
-}
+// Motion choices made in script (the rest is in decks.css, under the motion set on <html>; see
+// '@/ui/motion').
 
 let collectionEntered = false
 

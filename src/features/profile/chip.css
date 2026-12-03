@@ -53,8 +53,11 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pf-chip-glow {
-    animation: none;
-  }
+:root[data-motion='reduce'] .pf-chip-glow {
+  animation: none;
+}
+
+/* Celebrations off (Leitura e visão): the chip does not glow. */
+:root[data-celebrations='off'] .pf-chip-glow {
+  animation: none;
 }

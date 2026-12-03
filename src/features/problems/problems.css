@@ -106,7 +106,7 @@
 }
 
 .prob-select:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -157,7 +157,7 @@
 }
 
 .prob-row-link:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -339,7 +339,7 @@ textarea.prob-input {
 
 .prob-input:focus-visible {
   border-color: var(--focus);
-  outline: 1px solid var(--focus);
+  outline: calc(var(--focus-width) - 1px) solid var(--focus);
 }
 
 .prob-input[aria-invalid='true'] {
@@ -440,8 +440,8 @@ textarea.prob-input {
 
 .prob-ws-back:focus-visible {
   border-radius: 4px;
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 /* In a narrow pane the sidebar's Problemas is the way back; the title keeps the room. */
@@ -468,8 +468,23 @@ textarea.prob-input {
 
 .prob-ws-title:focus-visible {
   border-radius: 4px;
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* Larger or looser text (Leitura e visão): the row grows and its end goes under the title. */
+:root:is([data-text-size], [data-spacing]) .prob-ws-head {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 44px;
+  padding-block: 4px;
+}
+
+:root:is([data-text-size], [data-spacing]) .prob-ws-head-end {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
 }
 
 .prob-ws-head-end {
@@ -521,7 +536,7 @@ textarea.prob-input {
 }
 
 .prob-head-link:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -1095,10 +1110,8 @@ textarea.prob-input {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .prob-save[data-tone='busy'] svg {
-    animation: none;
-  }
+:root[data-motion='reduce'] .prob-save[data-tone='busy'] svg {
+  animation: none;
 }
 
 /* ---- the guide that makes a problem --------------------------------------------------------- */

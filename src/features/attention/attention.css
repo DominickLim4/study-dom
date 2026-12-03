@@ -244,7 +244,7 @@
 }
 
 .att-picker-task:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -327,15 +327,13 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  /* Stepwise: the bar moves in whole minutes (see timeBarView), without sliding. */
-  .att-time-fill {
-    transition: none;
-  }
+/* Stepwise: the bar moves in whole minutes (see timeBarView), without sliding. */
+:root[data-motion='reduce'] .att-time-fill {
+  transition: none;
+}
 
-  .att-float {
-    animation: none;
-  }
+:root[data-motion='reduce'] .att-float {
+  animation: none;
 }
 
 /* Configurações › Acessibilidade: the switches of the mode, each with its one line. */
@@ -380,7 +378,9 @@
 }
 
 .att-minutes .ui-input {
-  width: 76px;
+  flex: none;
+  /* Three digits and the field's arrows, in any text size. */
+  width: calc(3.5em + 28px);
   height: var(--control-height-sm);
   padding: 0 10px;
   font-variant-numeric: tabular-nums;

@@ -45,8 +45,8 @@
 
 .pf-link:focus-visible {
   border-radius: 3px;
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 /* ---- header ---------------------------------------------------------------------------------- */
@@ -293,7 +293,7 @@
 
 .pf-cell:focus-visible,
 .pf-cell[aria-selected='true']:focus {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -414,7 +414,7 @@
 }
 
 .pf-badge-button:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -693,6 +693,12 @@
   white-space: nowrap;
 }
 
+/* Larger or looser text (Leitura e visão): the item's name wraps rather than being cut. */
+:root:is([data-text-size], [data-spacing]) .pf-history-item {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .pf-history-meta {
   display: flex;
   flex-direction: column;
@@ -797,8 +803,8 @@
 }
 
 .pf-disclosure-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .pf-disclosure-button svg {
@@ -948,16 +954,19 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pf-badge[data-reveal] .pf-medal {
-    animation: none;
-  }
+:root[data-motion='reduce'] .pf-badge[data-reveal] .pf-medal {
+  animation: none;
+}
 
-  .pf-badge-button:active {
-    transform: none;
-  }
+:root[data-motion='reduce'] .pf-badge-button:active {
+  transform: none;
+}
 
-  .pf-disclosure-button svg {
-    transition: none;
-  }
+:root[data-motion='reduce'] .pf-disclosure-button svg {
+  transition: none;
+}
+
+/* Celebrations off (Leitura e visão): new badges are there, without the reveal. */
+:root[data-celebrations='off'] .pf-badge[data-reveal] .pf-medal {
+  animation: none;
 }

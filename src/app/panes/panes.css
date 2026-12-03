@@ -178,10 +178,8 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-workspace:not([data-arrangement='one']) .app-pane-slot {
-    animation: none;
-  }
+:root[data-motion='reduce'] .app-workspace:not([data-arrangement='one']) .app-pane-slot {
+  animation: none;
 }
 
 /* Phone: one pane at a time; this switcher in the top bar goes to the others. */

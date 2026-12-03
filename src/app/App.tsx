@@ -35,6 +35,8 @@ import type { NoteFacesState } from './note-faces'
 import { OfflineProvider } from './offline/OfflineContext'
 import { AttentionHostProvider } from './attention-host'
 import type { AttentionState } from './attention-state'
+import { ReadingProvider } from './ReadingContext'
+import type { ReadingState } from './reading-state'
 
 export interface AppProps {
   platform: Platform
@@ -55,6 +57,8 @@ export interface AppProps {
   navMode?: NavModeState
   /** The attention mode on this device; without it, no button and no mode. */
   attention?: AttentionState
+  /** Leitura e visão on this device; without it, the defaults. */
+  reading?: ReadingState
 }
 
 /** For callers that do not load the device preferences (tests, development pages): off. */
@@ -79,6 +83,7 @@ export function App({
   noteFaces,
   navMode,
   attention,
+  reading,
 }: AppProps) {
   const musicState = music ?? musicOff
   const [accounts] = useState(() => {
@@ -94,62 +99,64 @@ export function App({
   return (
     <ErrorBoundary>
       <ThemeProvider controller={theme}>
-        <NavModeProvider state={navMode}>
-          <NoteFacesProvider state={noteFaces}>
-            <SessionProvider session={session} storage={platform.storage}>
-              <TooltipProvider>
-                <AnnouncerProvider>
-                  <VaultGate local={platform.local}>
-                    <PanesProvider local={platform.local}>
-                      <EventsHostProvider local={platform.local}>
-                        <DrawingsHostProvider>
-                          <CoursesHostProvider local={platform.local} apple={apple}>
-                            <TracksHostProvider>
-                              <DecksHostProvider>
-                                <BlogHostProvider>
-                                  <NotesHostProvider local={platform.local}>
-                                    <FilesHostProvider local={platform.local}>
-                                      <TasksHostProvider local={platform.local}>
-                                        <ProblemsHostProvider local={platform.local}>
-                                          <FocusHostProvider local={platform.local}>
-                                            <MusicHostProvider
-                                              state={musicState}
-                                              accounts={accounts}
-                                            >
-                                              <OfflineProvider
-                                                controller={offline ?? inactiveOffline}
+        <ReadingProvider state={reading}>
+          <NavModeProvider state={navMode}>
+            <NoteFacesProvider state={noteFaces}>
+              <SessionProvider session={session} storage={platform.storage}>
+                <TooltipProvider>
+                  <AnnouncerProvider>
+                    <VaultGate local={platform.local}>
+                      <PanesProvider local={platform.local}>
+                        <EventsHostProvider local={platform.local}>
+                          <DrawingsHostProvider>
+                            <CoursesHostProvider local={platform.local} apple={apple}>
+                              <TracksHostProvider>
+                                <DecksHostProvider>
+                                  <BlogHostProvider>
+                                    <NotesHostProvider local={platform.local}>
+                                      <FilesHostProvider local={platform.local}>
+                                        <TasksHostProvider local={platform.local}>
+                                          <ProblemsHostProvider local={platform.local}>
+                                            <FocusHostProvider local={platform.local}>
+                                              <MusicHostProvider
+                                                state={musicState}
+                                                accounts={accounts}
                                               >
-                                                <ProfileHostProvider local={platform.local}>
-                                                  <AttentionHostProvider
-                                                    state={attention}
-                                                    sidebar={sidebar}
-                                                    local={platform.local}
-                                                  >
-                                                    <Shell sidebar={sidebar} apple={apple} />
-                                                  </AttentionHostProvider>
-                                                  {/* After the shell, so its commands come first in the palette. */}
-                                                  <ThemeCommands />
-                                                </ProfileHostProvider>
-                                              </OfflineProvider>
-                                            </MusicHostProvider>
-                                          </FocusHostProvider>
-                                        </ProblemsHostProvider>
-                                      </TasksHostProvider>
-                                    </FilesHostProvider>
-                                  </NotesHostProvider>
-                                </BlogHostProvider>
-                              </DecksHostProvider>
-                            </TracksHostProvider>
-                          </CoursesHostProvider>
-                        </DrawingsHostProvider>
-                      </EventsHostProvider>
-                    </PanesProvider>
-                  </VaultGate>
-                </AnnouncerProvider>
-              </TooltipProvider>
-            </SessionProvider>
-          </NoteFacesProvider>
-        </NavModeProvider>
+                                                <OfflineProvider
+                                                  controller={offline ?? inactiveOffline}
+                                                >
+                                                  <ProfileHostProvider local={platform.local}>
+                                                    <AttentionHostProvider
+                                                      state={attention}
+                                                      sidebar={sidebar}
+                                                      local={platform.local}
+                                                    >
+                                                      <Shell sidebar={sidebar} apple={apple} />
+                                                    </AttentionHostProvider>
+                                                    {/* After the shell, so its commands come first in the palette. */}
+                                                    <ThemeCommands />
+                                                  </ProfileHostProvider>
+                                                </OfflineProvider>
+                                              </MusicHostProvider>
+                                            </FocusHostProvider>
+                                          </ProblemsHostProvider>
+                                        </TasksHostProvider>
+                                      </FilesHostProvider>
+                                    </NotesHostProvider>
+                                  </BlogHostProvider>
+                                </DecksHostProvider>
+                              </TracksHostProvider>
+                            </CoursesHostProvider>
+                          </DrawingsHostProvider>
+                        </EventsHostProvider>
+                      </PanesProvider>
+                    </VaultGate>
+                  </AnnouncerProvider>
+                </TooltipProvider>
+              </SessionProvider>
+            </NoteFacesProvider>
+          </NavModeProvider>
+        </ReadingProvider>
       </ThemeProvider>
     </ErrorBoundary>
   )

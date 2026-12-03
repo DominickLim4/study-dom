@@ -10,7 +10,9 @@
 
 .settings-tabs {
   display: flex;
-  gap: 24px;
+  /* Larger text: the tabs go on a second row rather than off the side. */
+  flex-wrap: wrap;
+  column-gap: 24px;
   margin-bottom: 32px;
   border-bottom: 1px solid var(--border);
   user-select: none;
@@ -670,10 +672,8 @@
   stroke-width: 2.5;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .face-option:active {
-    transform: none;
-  }
+:root[data-motion='reduce'] .face-option:active {
+  transform: none;
 }
 
 /* Navegação: two choices side by side, each with a sketch of where the areas sit. */

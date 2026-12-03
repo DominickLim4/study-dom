@@ -130,13 +130,11 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ui-dialog,
-  .ui-dialog-overlay {
-    animation-name: ui-fade-in;
-  }
-  .ui-dialog[data-state='closed'],
-  .ui-dialog-overlay[data-state='closed'] {
-    animation-name: ui-fade-out;
-  }
+:root[data-motion='reduce'] .ui-dialog,
+:root[data-motion='reduce'] .ui-dialog-overlay {
+  animation-name: ui-fade-in;
+}
+:root[data-motion='reduce'] .ui-dialog[data-state='closed'],
+:root[data-motion='reduce'] .ui-dialog-overlay[data-state='closed'] {
+  animation-name: ui-fade-out;
 }

@@ -73,7 +73,7 @@
 }
 
 .ui-guide-step-title:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 4px;
   border-radius: 4px;
 }
@@ -169,8 +169,8 @@ select.ui-input {
 }
 
 .ui-choice:has(input:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .ui-choice input {

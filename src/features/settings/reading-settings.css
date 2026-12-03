@@ -1,0 +1,68 @@
+/* ---- Acessibilidade › Leitura e visão: each choice with its name above and one line under ---- */
+.settings-panel > .reading-settings {
+  align-self: stretch;
+}
+
+.reading-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.reading-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reading-choice-name {
+  font: var(--type-label);
+  font-weight: 600;
+}
+
+.reading-choice-text {
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+.reading-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.reading-size-value {
+  min-width: 4ch;
+  font: var(--type-heading);
+  text-align: center;
+}
+
+.reading-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 0;
+  border-block: 1px solid var(--border);
+}
+
+.reading-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.reading-status {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.reading-error {
+  color: var(--negative);
+  font: var(--type-small);
+}

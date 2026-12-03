@@ -25,8 +25,8 @@
 }
 
 .ui-switch:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .ui-switch:disabled {
@@ -82,8 +82,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ui-switch-thumb {
-    transition: background-color var(--duration-press) var(--ease-out);
-  }
+:root[data-motion='reduce'] .ui-switch-thumb {
+  transition: background-color var(--duration-press) var(--ease-out);
 }

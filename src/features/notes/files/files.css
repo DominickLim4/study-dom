@@ -93,7 +93,7 @@
 }
 
 .files-row:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -187,7 +187,7 @@
 
 .files-name-input:focus {
   border-color: var(--focus);
-  outline: 1px solid var(--focus);
+  outline: calc(var(--focus-width) - 1px) solid var(--focus);
 }
 
 .files-name-input[aria-invalid='true'] {
@@ -352,7 +352,7 @@
 
 .files-move-input:focus {
   border-color: var(--focus);
-  outline: 1px solid var(--focus);
+  outline: calc(var(--focus-width) - 1px) solid var(--focus);
 }
 
 .files-move-list {
@@ -410,9 +410,7 @@
   color: var(--muted);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .files-chevron,
-  .files-progress span {
-    transition: none;
-  }
+:root[data-motion='reduce'] .files-chevron,
+:root[data-motion='reduce'] .files-progress span {
+  transition: none;
 }

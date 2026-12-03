@@ -28,7 +28,7 @@
 }
 
 .focus-trigger:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -101,7 +101,7 @@
 }
 
 .focus-icon:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -140,7 +140,7 @@
 
 .focus-input:focus-visible {
   border-color: var(--focus);
-  outline: 1px solid var(--focus);
+  outline: calc(var(--focus-width) - 1px) solid var(--focus);
 }
 
 .focus-topic {

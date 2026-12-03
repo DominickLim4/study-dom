@@ -1,0 +1,40 @@
+/*
+ * Contraste reforçado, per theme (Configurações › Acessibilidade › Leitura e visão). On top of the
+ * theme's own tokens (tokens.css) while <html> carries data-contrast='more':
+ *   --control  every control outline reaches 3:1 against every ground it sits on (frame, sheet,
+ *              surface, raised and the hover, active, pressed and highlight fills); the theme's own
+ *              outlines are about 1.1 to 1.2 to 1
+ *   --muted    a step stronger: 6:1 or more on every ground, against 4.5 in the theme
+ * The thicker focus ring and the underlined links are in reading.css. themes.test.ts checks every
+ * value here.
+ */
+
+[data-theme='light'][data-contrast='more'] {
+  --control: #80807d;
+  --muted: #545452;
+}
+
+[data-theme='aurora'][data-contrast='more'] {
+  --control: #867687;
+  --muted: #584a60;
+}
+
+[data-theme='geada'][data-contrast='more'] {
+  --control: #737b88;
+  --muted: #464f60;
+}
+
+[data-theme='dark'][data-contrast='more'] {
+  --control: #858582;
+  --muted: #bbbbb6;
+}
+
+[data-theme='madrugada'][data-contrast='more'] {
+  --control: #8186a3;
+  --muted: #b6bede;
+}
+
+[data-theme='cerrado'][data-contrast='more'] {
+  --control: #948975;
+  --muted: #cec0a2;
+}

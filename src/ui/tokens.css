@@ -524,6 +524,10 @@
   --topbar-height: 48px;
   --sheet-inset: 8px;
 
+  /* The focus ring: thicker, and further out, under Contraste reforçado (reading.css). */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-press: 120ms;
   --duration-panel: 200ms;

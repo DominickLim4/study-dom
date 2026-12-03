@@ -15,8 +15,6 @@
   outline: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ui-popover {
-    animation: none;
-  }
+:root[data-motion='reduce'] .ui-popover {
+  animation: none;
 }

@@ -96,8 +96,8 @@
 }
 
 .ui-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 /* Disabled stays legible: the label keeps a readable grey, the fill steps back, the edge dashes. */
@@ -170,8 +170,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ui-button:active:not(:disabled) {
-    transform: none;
-  }
+:root[data-motion='reduce'] .ui-button:active:not(:disabled) {
+  transform: none;
 }

@@ -34,8 +34,8 @@
   transform: scale(0.96);
 }
 .ui-icon-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
   color: var(--text);
 }
 /* Disabled: no hover, and the icon fades to half (the tooltip still names it). */
@@ -49,10 +49,8 @@
   color: var(--text);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ui-icon-button:active:not(:disabled) {
-    transform: none;
-  }
+:root[data-motion='reduce'] .ui-icon-button:active:not(:disabled) {
+  transform: none;
 }
 
 /* Touch targets of at least 44px on a phone. */

@@ -23,8 +23,8 @@ button.ui-inline-note:hover {
 
 button.ui-inline-note:focus-visible {
   border-radius: 2px;
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 span.ui-inline-note {

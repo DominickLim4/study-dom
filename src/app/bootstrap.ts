@@ -9,6 +9,7 @@ import { createAppMusicAccounts, startMusicAccounts } from './music-accounts'
 import { createMusicEnabledState } from './music-enabled'
 import { applyNoteFacesToDocument, createNoteFacesState } from './note-faces'
 import { loadDevicePreferences } from './preferences'
+import { createReadingState } from './reading-state'
 import { loadMenuBar } from './shell/menubar-loader'
 import { createNavModeState } from './shell/nav-mode'
 import { createSidebarState } from './shell/sidebar-state'
@@ -35,6 +36,12 @@ export async function bootstrap(
   const theme = createThemeController(
     { local: platform.local, systemQuery, apply: applyThemeToDocument },
     preferences.theme,
+  )
+  // Text size, spacing, motion and the rest go on <html> now, before the first render.
+  const reading = createReadingState(
+    platform.local,
+    preferences.reading,
+    matchMedia('(prefers-reduced-motion: reduce)'),
   )
   const noteFaces = createNoteFacesState(
     platform.local,
@@ -64,6 +71,7 @@ export async function bootstrap(
     sidebar: createSidebarState(platform.local, preferences.sidebarCollapsed),
     navMode: createNavModeState(platform.local, preferences.navMode),
     attention: createAttentionState(platform.local, preferences.attention),
+    reading,
     music,
     musicAccounts,
     noteFaces,

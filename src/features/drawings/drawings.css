@@ -39,8 +39,8 @@
 
 .drawing-title:focus-visible {
   border-radius: 4px;
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .drawing-chrome {
@@ -268,8 +268,6 @@
   border-style: dashed;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .drawing-status[data-tone='busy'] svg {
-    animation: none;
-  }
+:root[data-motion='reduce'] .drawing-status[data-tone='busy'] svg {
+  animation: none;
 }
