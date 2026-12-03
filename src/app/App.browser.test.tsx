@@ -54,9 +54,9 @@ async function mount(options: { prefersDark?: boolean } = {}) {
 }
 
 async function createVaultFromFirstRun() {
-  await userEvent.click(page.getByRole('button', { name: 'Criar vault' }))
+  await userEvent.click(page.getByRole('button', { name: 'Começar' }))
   await expect
-    .element(page.getByRole('heading', { level: 1, name: /O vault está vazio/ }))
+    .element(page.getByRole('heading', { level: 1, name: /Ainda não há nada guardado/ }))
     .toBeVisible()
 }
 
@@ -65,7 +65,7 @@ describe('the app in a real browser', () => {
     await mount()
 
     await expect
-      .element(page.getByRole('heading', { level: 1, name: 'Seus estudos vão morar num vault' }))
+      .element(page.getByRole('heading', { level: 1, name: 'Seus estudos ficam guardados aqui' }))
       .toBeVisible()
     await createVaultFromFirstRun()
     await expect.element(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()

@@ -21,7 +21,7 @@ async function press(page: Page, shortcut: string): Promise<void> {
 async function createVault(app: AppFixture, files: Record<string, string> = {}): Promise<void> {
   const { page } = app
   await app.open()
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
   if (Object.keys(files).length > 0) await app.open()
@@ -164,8 +164,11 @@ test.describe('offline', () => {
     const before = await vaultFiles(page)
 
     await openData(page)
-    await page.getByRole('button', { name: 'Limpar o cache do app' }).click()
-    await expect(page.getByText('Cache do app limpo. O vault não foi alterado.')).toBeVisible()
+    await page.getByRole('button', { name: 'Mais opções do uso offline' }).click()
+    await page.getByRole('menuitem', { name: 'Apagar o app guardado para uso offline' }).click()
+    await expect(
+      page.getByText('App guardado para uso offline apagado. Seus dados não foram alterados.'),
+    ).toBeVisible()
     expect(await vaultFiles(page)).toEqual(before)
 
     // Only the shell is left: it is enough to open the app without network.

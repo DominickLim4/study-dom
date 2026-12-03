@@ -29,7 +29,7 @@ function outsideRequests(app: AppFixture): string[] {
 
 async function createVault(app: AppFixture): Promise<void> {
   await app.open()
-  await app.page.getByRole('button', { name: 'Criar vault' }).click()
+  await app.page.getByRole('button', { name: 'Começar' }).click()
   await expect(app.page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
@@ -87,7 +87,8 @@ test.describe('flashcards', () => {
     await expect(page.getByText(/Nenhum pacote ainda\./)).toBeVisible()
 
     // A category, then a pack two levels down typed as a path.
-    await page.getByRole('button', { name: 'Nova categoria' }).click()
+    await page.getByRole('button', { name: 'Mais ações de Flashcards' }).click()
+    await page.getByRole('menuitem', { name: 'Nova categoria' }).click()
     const categoryDialog = page.getByRole('dialog', { name: 'Nova categoria' })
     await categoryDialog.getByRole('textbox', { name: 'Nome da categoria' }).fill('Programação')
     await categoryDialog.getByRole('button', { name: 'Criar categoria' }).click()

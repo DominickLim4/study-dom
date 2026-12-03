@@ -44,7 +44,7 @@ async function press(page: Page, shortcut: string): Promise<void> {
 async function vaultWith(app: AppFixture, files: Record<string, string>): Promise<void> {
   const { page } = app
   await app.open()
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
   await page.reload()
@@ -225,7 +225,7 @@ test.describe('the attention mode', () => {
 
     // A note with its backlinks beside it, then two panes (too narrow for the backlinks column),
     // and the sidebar with its count of today's tasks.
-    const backlinks = page.getByRole('complementary', { name: /^Backlinks/ })
+    const backlinks = page.getByRole('complementary', { name: /^Menções/ })
     await go(page, noteHash('notes/Grafos.md'))
     await expect(editorIn(page)).toBeVisible()
     await expect(backlinks).toBeVisible()
@@ -242,7 +242,7 @@ test.describe('the attention mode', () => {
     await expect(pane(page, 1, 2)).toBeHidden()
     await expect(pane(page, 2, 2)).toBeVisible()
     // Heaps fills the sheet now, wide enough for the column: the backlinks are closed.
-    await expect(pane(page, 2, 2).getByRole('button', { name: /^Mostrar backlinks/ })).toBeVisible()
+    await expect(pane(page, 2, 2).getByRole('button', { name: /^Mostrar menções/ })).toBeVisible()
     await expect(backlinks).toHaveCount(0)
     await expect(page.locator('.app-nav-count:not(.pf-chip-level)')).toHaveCount(0)
     await expect(page.locator('.pf-chip-level')).toBeHidden()

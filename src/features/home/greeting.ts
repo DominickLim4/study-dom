@@ -74,7 +74,7 @@ function when(date: string, today: string): string {
 export function greetingFact(facts: GreetingFacts, today: string): string {
   const { files, tasks: counts } = facts
   const due = facts.reviews ?? 0
-  if (files === 0) return `O${NBSP}vault está vazio.`
+  if (files === 0) return `Ainda não há nada guardado${NBSP}aqui.`
   if (counts.today > 0) {
     const overdue =
       counts.overdue === 0

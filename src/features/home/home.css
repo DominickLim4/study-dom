@@ -51,22 +51,42 @@
   outline-offset: var(--focus-offset);
 }
 
+/* The backup reminder: one quiet line under the date, never a panel. */
 .home-backup {
-  margin-top: 8px;
-  max-width: calc(8 * 77px + 7 * 16px);
-}
-
-.home-backup .ui-notice {
-  align-items: center;
-}
-
-.home-backup .ui-notice-icon {
-  margin-top: 0;
-}
-
-.home-backup-done {
+  margin-top: 6px;
   color: var(--muted);
   font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+
+.home-backup[data-failed] {
+  color: var(--negative);
+}
+
+.home-backup-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+}
+
+.home-backup-action:hover:not(:disabled) {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.home-backup-action:disabled {
+  opacity: 0.6;
+}
+
+.home-backup-action:focus-visible {
+  border-radius: 3px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
 }
 
 .home-grid {
@@ -357,19 +377,6 @@
   .home-grid {
     margin-top: 28px;
   }
-  .home-backup .ui-notice {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-  .home-backup .ui-notice-icon {
-    margin-top: 2px;
-  }
-  .home-backup .ui-notice-body {
-    flex-basis: calc(100% - 26px);
-  }
-  .home-backup .ui-notice-action {
-    margin-left: 26px;
-  }
 }
 
 /* The same in a pane as narrow as a phone. */
@@ -383,18 +390,5 @@
   }
   .home-grid {
     margin-top: 28px;
-  }
-  .home-backup .ui-notice {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-  .home-backup .ui-notice-icon {
-    margin-top: 2px;
-  }
-  .home-backup .ui-notice-body {
-    flex-basis: calc(100% - 26px);
-  }
-  .home-backup .ui-notice-action {
-    margin-left: 26px;
   }
 }

@@ -148,7 +148,7 @@ async function fakeProviders(
 
 async function createVault(app: AppFixture): Promise<void> {
   await app.open()
-  await app.page.getByRole('button', { name: 'Criar vault' }).click()
+  await app.page.getByRole('button', { name: 'Começar' }).click()
   await expect(app.page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
@@ -382,7 +382,7 @@ test.describe('linked music accounts', () => {
     // The export holds the vault only.
     await page.getByRole('link', { name: 'Dados' }).click()
     const downloading = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Exportar vault' }).click()
+    await page.getByRole('button', { name: 'Fazer cópia de segurança' }).click()
     const zipPath = testInfo.outputPath('export.zip')
     await (await downloading).saveAs(zipPath)
     const bytes = await readFile(zipPath)

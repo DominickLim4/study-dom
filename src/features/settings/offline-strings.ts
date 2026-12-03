@@ -2,7 +2,7 @@ import type { FileGroup } from '@/service-worker/protocol'
 
 export const offlineSettingsStrings = {
   title: 'Uso offline',
-  text: 'O app fica guardado neste navegador e abre sem rede. O vault não depende disso.',
+  text: 'O app fica guardado neste navegador e abre sem internet. Seus dados não dependem disso.',
   states: {
     off: 'Indisponível nesta versão de desenvolvimento.',
     starting: 'Preparando…',
@@ -36,10 +36,11 @@ export const offlineSettingsStrings = {
   failed:
     'O download parou (sem conexão?). O que já veio fica guardado; tente de novo com a rede de volta.',
   done: 'Tudo baixado.',
-  clear: 'Limpar o cache do app',
-  clearNote: 'Apaga só os arquivos do app guardados para uso offline. O vault não é tocado.',
-  cleared: 'Cache do app limpo. O vault não foi alterado.',
-  clearFailed: 'Não foi possível limpar o cache do app.',
+  clear: 'Apagar o app guardado para uso offline',
+  more: 'Mais opções do uso offline',
+  clearNote: 'Apagar o app guardado não toca nos seus dados.',
+  cleared: 'App guardado para uso offline apagado. Seus dados não foram alterados.',
+  clearFailed: 'Não foi possível apagar o app guardado para uso offline.',
   install:
     'Instalar: no Chrome ou no Edge, pelo ícone de instalar na barra de endereço; no Safari, em Arquivo › Adicionar ao Dock (Mac) ou Compartilhar › Adicionar à Tela de Início (iPhone).',
   update: {

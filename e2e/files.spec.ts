@@ -16,7 +16,7 @@ async function press(page: Page, shortcut: string): Promise<void> {
 }
 
 async function createVault(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
@@ -294,7 +294,7 @@ test.describe('backlinks', () => {
     await createVault(app.page)
     await seed(app.page, { 'notes/Alvo.md': 'Destino.\n', 'notes/Origem.md': 'Texto.\n' })
     const page = app.page
-    const panel = page.getByRole('complementary', { name: /^Backlinks/ })
+    const panel = page.getByRole('complementary', { name: /^Menções/ })
 
     await openNote(page, 'notes/Alvo.md')
     await expect(panel).toContainText('Nenhuma nota aponta para esta ainda.')
@@ -307,7 +307,7 @@ test.describe('backlinks', () => {
     const mention = panel.getByRole('link', { name: /Origem/ })
     await expect(mention).toBeVisible()
     await expect(mention.locator('mark')).toHaveText('Alvo')
-    await expect(page.getByRole('button', { name: 'Ocultar backlinks 1' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ocultar menções 1' })).toBeVisible()
 
     await mention.click()
     await expect(page.getByRole('heading', { level: 1, name: 'Origem' })).toBeVisible()

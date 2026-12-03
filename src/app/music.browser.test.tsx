@@ -74,7 +74,7 @@ async function mount() {
       music={music}
     />,
   )
-  await userEvent.click(page.getByRole('button', { name: 'Criar vault' }))
+  await userEvent.click(page.getByRole('button', { name: 'Começar' }))
   await expect.element(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()
   return { theme, sidebar, music }
 }
@@ -111,7 +111,7 @@ describe('the music dock', () => {
 
     navigate({ name: 'home' })
     await expect
-      .element(page.getByRole('heading', { level: 1, name: /vault está vazio/ }))
+      .element(page.getByRole('heading', { level: 1, name: /Ainda não há nada guardado/ }))
       .toBeVisible()
     navigate({ name: 'tasks', view: 'hoje' })
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()

@@ -54,7 +54,7 @@ const files: Record<string, string> = {
 async function createVault(app: AppFixture, withFiles = files): Promise<Page> {
   const { page } = app
   await app.open()
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(withFiles)) await writeVaultFile(page, path, text)
   await page.reload()

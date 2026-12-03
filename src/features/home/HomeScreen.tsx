@@ -1,8 +1,7 @@
-import { Download } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useSession, useSessionSnapshot } from '@/session'
-import { Button, EmptyState, Notice, Panel } from '@/ui'
+import { EmptyState, Panel } from '@/ui'
 import type { NoteMeta, StudyActivity, TreeEntry, VaultIndex } from '@/vault'
 import { ProgressTable, WeekLine } from './Progress'
 import { RetentionLine } from './RetentionLine'
@@ -232,7 +231,10 @@ export function HomeScreen({
   )
 }
 
-/** Shown only when the vault was never exported or the last export is more than a week old. */
+/**
+ * Shown only when the person never made a backup or the last one is more than a week old: one
+ * quiet line under the date, with the action in it, so it never competes with the greeting.
+ */
 function BackupReminder({ now }: { now: Date }) {
   const session = useSession()
   const { lastExportAt, task } = useSessionSnapshot()
@@ -241,7 +243,7 @@ function BackupReminder({ now }: { now: Date }) {
 
   if (reminder === null) {
     return outcome?.ok === true ? (
-      <p className="home-backup-done" role="status">
+      <p className="home-backup" role="status">
         {outcome.message}
       </p>
     ) : null
@@ -257,31 +259,27 @@ function BackupReminder({ now }: { now: Date }) {
     )
   }
 
+  const busy = task === 'exporting'
   return (
-    <div className="home-backup">
-      <Notice
-        tone={outcome?.ok === false ? 'negative' : 'neutral'}
-        role={outcome?.ok === false ? 'alert' : 'none'}
-        action={
-          <Button
-            size="sm"
-            icon={<Download aria-hidden="true" />}
-            busy={task === 'exporting'}
-            disabled={task !== null}
-            onClick={() => {
-              void run()
-            }}
-          >
-            {text.exportAction}
-          </Button>
-        }
-      >
+    <p className="home-backup" data-failed={outcome?.ok === false ? '' : undefined}>
+      <span role={outcome?.ok === false ? 'alert' : undefined}>
         {outcome?.ok === false
           ? outcome.message
           : reminder.kind === 'never'
             ? text.backupNever
             : text.backupOld(reminder.days)}
-      </Notice>
-    </div>
+      </span>{' '}
+      <button
+        type="button"
+        className="home-backup-action"
+        disabled={task !== null}
+        aria-busy={busy || undefined}
+        onClick={() => {
+          void run()
+        }}
+      >
+        {busy ? text.exporting : text.exportAction}
+      </button>
+    </p>
   )
 }

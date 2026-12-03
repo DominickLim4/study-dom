@@ -15,7 +15,7 @@ export const drawingsStrings = {
     readOnly: 'Somente leitura',
     error: 'Não foi possível salvar',
     draftTooLarge:
-      'Grande demais para a cópia de segurança deste dispositivo: fica salvo só no vault.',
+      'Grande demais para a cópia de reserva deste aparelho: fica salvo só com seus dados.',
     draftFailed: 'Sem cópia de segurança neste dispositivo',
     draftFailedDetail: (code: 'quota' | 'unavailable') =>
       code === 'quota'

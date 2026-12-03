@@ -350,7 +350,7 @@ export function useFileCommands({ showSidebar }: { showSidebar: () => void }): v
         id: 'index.rebuild',
         title: strings.commands.rebuildIndex,
         group: strings.commands.groups.vault,
-        keywords: ['indice', 'busca', 'reindexar', 'index'],
+        keywords: ['indice', 'reconstruir', 'busca', 'reindexar', 'index'],
         run: async () => {
           const index = session.index()
           if (index === null) return

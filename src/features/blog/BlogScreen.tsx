@@ -1,7 +1,7 @@
 import { Download, PenLine, Plus, Settings2 } from 'lucide-react'
 import { useMemo, type MouseEvent, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { Button, EmptyState, Spinner } from '@/ui'
+import { Button, EmptyState, MenuItem, MoreMenu, Spinner } from '@/ui'
 import { createLinkResolver, deckMediaType, pathKey } from '@/vault'
 import {
   archiveOf,
@@ -572,15 +572,17 @@ export function BlogScreen({ view, headingRef, services }: BlogScreenProps) {
     <header className="bl-app-head">
       <p className="bl-app-title">{text.screenTitle}</p>
       <div className="bl-app-actions">
-        <Button icon={<Settings2 />} collapsible onClick={services.configure}>
-          {text.configure}
-        </Button>
-        <Button icon={<Download />} collapsible onClick={services.exportSite}>
-          {text.exportSite}
-        </Button>
         <Button variant="primary" icon={<Plus />} collapsible onClick={services.newPost}>
           {text.newPost}
         </Button>
+        <MoreMenu label={text.more}>
+          <MenuItem icon={<Settings2 aria-hidden="true" />} onSelect={services.configure}>
+            {text.configure}
+          </MenuItem>
+          <MenuItem icon={<Download aria-hidden="true" />} onSelect={services.exportSite}>
+            {text.exportSite}
+          </MenuItem>
+        </MoreMenu>
       </div>
     </header>
   )

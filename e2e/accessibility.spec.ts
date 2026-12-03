@@ -158,7 +158,7 @@ async function forgetProfileBaseline(page: Page): Promise<void> {
 async function setUp(app: AppFixture): Promise<Page> {
   const { page } = app
   await app.open()
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
   await forgetProfileBaseline(page)

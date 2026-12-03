@@ -47,7 +47,7 @@ export const strings = {
     track: 'Trilha',
     deck: 'Pacote de flashcards',
     post: 'Post do blog',
-    importPackage: 'Importar pacote…',
+    importPackage: 'Importar curso ou problema…',
     folder: 'Pasta',
   },
 
@@ -66,10 +66,10 @@ export const strings = {
     },
     searching: 'Buscando no texto das notas…',
     noMatches: 'Nenhuma nota com isso no título ou no texto.',
-    indexing: 'O índice ainda está lendo o vault; a busca no texto vem em seguida.',
+    indexing: 'Ainda lendo seus dados; a busca no texto vem em seguida.',
     create: (title: string) => `Criar nota “${title}”`,
     inFolder: (folder: string) => `em ${folder}`,
-    root: 'raiz do vault',
+    root: 'pasta principal',
     backgroundHint: (shortcut: string) => `${shortcut} abre numa aba sem sair desta nota`,
     besideHint: (shortcut: string) => `${shortcut} abre ao lado`,
     createFailed: 'Não foi possível criar a nota.',
@@ -96,7 +96,7 @@ export const strings = {
     groups: {
       navigation: 'Navegação',
       appearance: 'Aparência',
-      vault: 'Vault',
+      vault: 'Seus dados',
       notes: 'Notas',
       tasks: 'Tarefas',
       panes: 'Painéis',
@@ -140,7 +140,7 @@ export const strings = {
     expandSidebar: 'Mostrar barra lateral',
     useMenuBar: 'Usar barra de menus',
     useSidebar: 'Usar barra lateral',
-    exportVault: 'Exportar vault',
+    exportVault: 'Fazer cópia de segurança',
     goNotes: 'Ir para Notas',
     goTasks: 'Ir para Tarefas',
     captureTask: 'Anotar tarefa',
@@ -163,16 +163,16 @@ export const strings = {
     deleteNote: 'Mover nota para a lixeira',
     showAllFiles: 'Mostrar todos os arquivos na barra lateral',
     showMyNotes: 'Mostrar só minhas notas na barra lateral',
-    toggleBacklinks: 'Mostrar/ocultar backlinks',
+    toggleBacklinks: 'Mostrar/ocultar menções',
     openTrash: 'Abrir lixeira',
-    rebuildIndex: 'Reconstruir índice',
+    rebuildIndex: 'Ler todos os dados de novo',
     goProblems: 'Ir para Problemas',
     newProblem: 'Novo problema',
     runTests: 'Executar testes',
     concludeAttempt: 'Concluir tentativa',
     goCourses: 'Ir para Cursos',
     newCourse: 'Novo curso',
-    importPackage: 'Importar pacote',
+    importPackage: 'Importar curso ou problema',
     concludeLesson: 'Concluir aula',
     goReview: 'Ir para Revisão',
     startReview: 'Começar revisão',
@@ -206,7 +206,7 @@ export const strings = {
     loadFailed: 'Não foi possível carregar as trilhas.',
     studied: (title: string) => `“${title}” marcada como estudada.`,
     studiedQueued:
-      'Marcada como estudada. O registro ficou no dispositivo e vai para o vault depois.',
+      'Marcada como estudada. O registro ficou neste aparelho e vai para seus dados em seguida.',
     noId: 'Esta nota não tem id no cabeçalho: não dá para marcá-la como estudada.',
     notNote: 'O painel em foco não mostra uma nota.',
     recordFailed: 'Não foi possível registrar. Tente de novo.',
@@ -236,7 +236,7 @@ export const strings = {
     loading: 'Carregando os flashcards…',
     loadFailed: 'Não foi possível carregar os flashcards.',
     recordFailed: 'Não foi possível registrar a resposta. Tente de novo.',
-    queued: 'Resposta guardada no dispositivo; vai para o vault depois.',
+    queued: 'Resposta guardada neste aparelho; vai para seus dados em seguida.',
   },
 
   review: {
@@ -247,18 +247,19 @@ export const strings = {
   events: {
     outboxWritten: (count: number) =>
       count === 1
-        ? 'Um registro de estudo guardado no dispositivo foi gravado no vault.'
-        : `${String(count)} registros de estudo guardados no dispositivo foram gravados no vault.`,
+        ? 'Um registro de estudo que estava neste aparelho foi guardado com seus dados.'
+        : `${String(count)} registros de estudo que estavam neste aparelho foram guardados com seus dados.`,
   },
 
   courses: {
     loading: 'Carregando os cursos…',
     loadFailed: 'Não foi possível carregar os cursos.',
     lessonDone: (title: string) => `Aula “${title}” concluída.`,
-    lessonDoneQueued: 'Aula concluída. O registro ficou no dispositivo e vai para o vault depois.',
+    lessonDoneQueued:
+      'Aula concluída. O registro ficou neste aparelho e vai para seus dados em seguida.',
     recordFailed: 'Não foi possível registrar. Tente de novo.',
     linkMissing: (target: string) => `Nenhuma nota chamada “${target}”.`,
-    imported: 'Pacote importado.',
+    imported: 'Importado.',
   },
 
   drawings: {
@@ -294,11 +295,11 @@ export const strings = {
     heldOne: (message: string) => `Enquanto você focava: ${message}`,
     heldMany: (n: number) => `Enquanto você focava: ${n.toLocaleString('pt-BR')} avisos.`,
     heldTitle: 'Enquanto você focava',
-    rebuilding: 'Reconstruindo o índice; o progresso aparece na lista de arquivos.',
-    rebuilt: 'Índice reconstruído.',
-    rebuildFailed: 'Não foi possível reconstruir o índice.',
-    exported: (fileName: string) => `Vault exportado: ${fileName}`,
-    exportFailed: 'A exportação falhou. Abra Configurações › Dados para tentar de novo.',
+    rebuilding: 'Lendo todos os dados de novo; o progresso aparece na lista de arquivos.',
+    rebuilt: 'Dados lidos de novo.',
+    rebuildFailed: 'Não foi possível ler os dados de novo.',
+    exported: (fileName: string) => `Cópia de segurança salva: ${fileName}`,
+    exportFailed: 'A cópia de segurança falhou. Abra Configurações › Dados para tentar de novo.',
     savedAll: 'Tudo salvo.',
     faceRefused:
       'A fonte não mudou: o cabeçalho desta nota está escrito de um jeito que o app só alteraria reescrevendo-o.',
@@ -319,7 +320,7 @@ export const strings = {
     retry: 'Tentar de novo',
   },
 
-  loading: 'Abrindo o vault…',
+  loading: 'Abrindo seus dados…',
 
   areaBars: {
     course: 'Arquivo do curso',
@@ -330,105 +331,78 @@ export const strings = {
 
   firstSteps: {
     title: 'Primeiros passos',
-    lead: 'Cada parte do estudo tem o seu lugar no menu de navegação. Comece por onde quiser; o botão Novo, no alto, cria qualquer coisa.',
     dismiss: 'Dispensar',
+    done: '(feito)',
     items: {
-      notes: {
-        name: 'Notas',
-        text: 'O que você escreve e organiza em pastas, com links entre as notas.',
-        action: 'Escrever a primeira nota',
-      },
-      tasks: {
-        name: 'Tarefas',
-        text: 'Uma linha com [ ] em qualquer nota vira tarefa, com data e prioridade.',
-        action: 'Anotar a primeira tarefa',
-      },
-      review: {
-        name: 'Revisão',
-        text: 'Cartões escritos nas notas voltam no dia certo para você não esquecer.',
-        action: 'Ver como funciona',
-      },
-      courses: {
-        name: 'Cursos',
-        text: 'Aulas com exemplos que rodam aqui e atividades no fim de cada uma.',
-        action: 'Importar um pacote',
-      },
-      tracks: {
-        name: 'Trilhas',
-        text: 'Notas, aulas e problemas na ordem em que você quer estudar.',
-        action: 'Criar uma trilha',
-      },
-      problems: {
-        name: 'Problemas',
-        text: 'Enunciado, casos de teste e soluções que rodam no navegador.',
-        action: 'Criar um problema',
-      },
+      note: 'Escreva sua primeira nota',
+      deck: 'Crie um pacote de flashcards',
+      review: 'Faça uma revisão',
     },
   },
 
   firstRun: {
-    title: 'Seus estudos vão morar num vault',
-    lead: 'Um vault é uma pasta de arquivos comuns (Markdown e JSON). Ele fica neste navegador, neste computador, e não é enviado para servidor nenhum.',
+    title: 'Seus estudos ficam guardados aqui',
+    lead: 'Tudo o que você escrever fica neste navegador, neste computador, e não é enviado para servidor nenhum.',
     createTitle: 'Começar do zero',
-    createText: 'Cria um vault vazio neste navegador.',
-    createAction: 'Criar vault',
-    importTitle: 'Trazer um vault',
-    importText: 'Importa o arquivo .zip de uma exportação anterior.',
+    createText: 'Comece com tudo vazio neste navegador.',
+    createAction: 'Começar',
+    importTitle: 'Trazer de outro lugar',
+    importText: 'Restaure uma cópia de segurança feita antes, aqui ou em outro computador.',
     caution:
-      'Limpar os dados deste site no navegador apaga o vault. Exporte uma cópia de vez em quando, em Configurações › Dados.',
-    createFailed: (reason: string) => `Não foi possível criar o vault: ${reason}`,
+      'Limpar os dados deste site no navegador apaga tudo o que você guardou. Faça uma cópia de segurança de vez em quando, em Configurações › Dados.',
+    createFailed: (reason: string) => `Não foi possível começar: ${reason}`,
   },
 
   errors: {
     retry: 'Tentar de novo',
     reload: 'Recarregar a página',
     technical: 'Detalhes técnicos',
-    exportAsIs: 'Exportar como está',
+    exportAsIs: 'Baixar uma cópia como está',
     exportedAsIs: (fileName: string) => `Cópia baixada: ${fileName}`,
-    exportAsIsFailed: 'Não foi possível exportar os arquivos deste vault.',
+    exportAsIsFailed: 'Não foi possível baixar uma cópia dos seus arquivos.',
     whatToDo: 'O que fazer',
     unavailable: {
       title: 'Este navegador não está dando armazenamento ao study-dom',
-      body: 'O vault mora num armazenamento de arquivos do próprio navegador, e ele não está disponível nesta janela. Isso acontece em janelas privadas do Safari e quando o navegador bloqueia dados de sites.',
+      body: 'Seus dados ficam guardados dentro do próprio navegador, e esse espaço não está disponível nesta janela. Isso acontece em janelas privadas do Safari e quando o navegador bloqueia dados de sites.',
       steps: [
         'Abra o study-dom numa janela normal, fora do modo privado.',
         'Se já está numa janela normal, confira se o navegador permite que este site guarde dados.',
       ],
     },
     pointer: {
-      title: 'Não foi possível encontrar o vault ativo',
-      body: 'O registro de qual vault está ativo neste navegador está ilegível, ou aponta para uma pasta que não existe mais. O study-dom não apagou nem alterou nada.',
+      title: 'Não foi possível encontrar seus dados',
+      body: 'O registro de onde seus dados estão neste navegador está ilegível, ou aponta para uma pasta que não existe mais. O study-dom não apagou nem alterou nada.',
       steps: [
-        'Recarregue a página. Se o problema continuar, esta versão do study-dom ainda não sabe recuperar o vault sozinha.',
-        'Não limpe os dados do site para tentar resolver: isso apaga o vault de vez.',
+        'Recarregue a página. Se o problema continuar, esta versão do study-dom ainda não sabe recuperar seus dados sozinha.',
+        'Não limpe os dados do site para tentar resolver: isso apaga tudo de vez.',
       ],
     },
     corrupt: {
-      title: 'O arquivo de identificação do vault está danificado',
-      body: 'O arquivo .studydom/vault.json não pôde ser lido. Para não piorar nada, o study-dom não gravou coisa alguma neste vault.',
+      title: 'Um arquivo de controle dos seus dados está danificado',
+      body: 'O arquivo .studydom/vault.json não pôde ser lido. Para não piorar nada, o study-dom não gravou coisa alguma.',
       steps: [
-        'Exporte o vault como está para guardar os seus arquivos antes de qualquer outra coisa.',
-        'Se você tem uma exportação anterior, importe-a para substituir este vault.',
+        'Baixe uma cópia como está para guardar os seus arquivos antes de qualquer outra coisa.',
+        'Se você tem uma cópia de segurança anterior, restaure-a para substituir o que está aqui.',
       ],
     },
     newerSchema: {
-      title: 'Este vault é de uma versão mais nova do study-dom',
+      title: 'Seus dados são de uma versão mais nova do study-dom',
       body: (found: number, known: number) =>
-        `O vault usa o formato ${String(found)}, e esta versão do app só conhece até o ${String(known)}. Para não estragar nada, o study-dom não gravou coisa alguma.`,
+        `Seus dados usam o formato ${String(found)}, e esta versão do app só conhece até o ${String(known)}. Para não estragar nada, o study-dom não gravou coisa alguma.`,
       steps: [
         'Recarregue a página para receber a versão mais recente do app.',
-        'Se ainda assim aparecer esta tela, exporte o vault como está e guarde a cópia.',
+        'Se ainda assim aparecer esta tela, baixe uma cópia como está e guarde-a.',
       ],
     },
     unexpected: {
-      title: 'Não foi possível abrir o vault',
-      body: 'Algo inesperado falhou ao ler o vault. Nada foi apagado.',
+      title: 'Não foi possível abrir seus dados',
+      body: 'Algo inesperado falhou ao ler seus dados. Nada foi apagado.',
       steps: ['Tente de novo. Se continuar, recarregue a página.'],
     },
   },
 
   crash: {
     title: 'Esta tela falhou',
-    body: 'Um erro interrompeu a interface. O vault não foi alterado por isso.',
+    body: 'Um erro interrompeu a interface. Seus dados não foram alterados por isso.',
   },
 } as const

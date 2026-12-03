@@ -66,13 +66,13 @@ export const musicStrings = {
   library: {
     empty: 'Nenhuma música salva ainda. Cole o link de uma playlist ou de um vídeo para começar.',
     loading: 'Lendo Minhas músicas…',
-    readFailed: 'Não foi possível ler Minhas músicas do vault.',
+    readFailed: 'Não foi possível ler Minhas músicas.',
     skipped: (count: number) =>
       count === 1
         ? '1 item do arquivo de configurações não pôde ser lido. Ele continua no arquivo, sem alteração.'
         : `${String(count)} itens do arquivo de configurações não puderam ser lidos. Eles continuam no arquivo, sem alteração.`,
     unreadable:
-      'O arquivo .studydom/settings.json do vault está danificado. Nada será gravado nele até ser corrigido.',
+      'O arquivo de configurações (.studydom/settings.json) está danificado. Nada será gravado nele até ser corrigido.',
     play: (name: string) => `Tocar ${name}`,
     playing: 'No player',
     actions: (name: string) => `Ações de ${name}`,
@@ -90,8 +90,8 @@ export const musicStrings = {
       'not-found': 'Esse item não está mais na lista (foi mudado em outro aparelho?).',
       invalid: 'Dê um nome de 1 a 80 caracteres.',
       unreadable:
-        'O arquivo de configurações do vault está danificado; nada foi gravado para não perder o que há nele.',
-      storage: 'Não foi possível gravar no vault. Nada mudou.',
+        'O arquivo de configurações está danificado; nada foi gravado para não perder o que há nele.',
+      storage: 'Não foi possível salvar. Nada mudou.',
     },
   },
 
@@ -119,12 +119,12 @@ export const musicStrings = {
     whatLeavesTitle: 'O que sai do app',
     whatLeaves: [
       'O player é a página oficial do Spotify ou do YouTube, carregada dentro do app. Ao abrir uma música, o seu navegador conecta direto com esse serviço, que vê o que veria em qualquer site com um player incorporado: o seu endereço de internet, o navegador, o endereço deste app e o que você toca.',
-      'Nada do vault é enviado: nem notas, nem tarefas, nem nomes de arquivos. Nenhum código desses serviços roda dentro do app.',
+      'Nada dos seus dados é enviado: nem notas, nem tarefas, nem nomes de arquivos. Nenhum código desses serviços roda dentro do app.',
       'No Spotify, sem a conta aberta neste navegador, o player toca prévias de 30 segundos.',
       'Você pode desligar quando quiser; desligado, o player some e nenhuma conexão é feita.',
     ],
     libraryOff:
-      'A lista fica guardada no vault mesmo com o player desligado. Ligue o player para tocar.',
+      'A lista fica guardada com seus dados mesmo com o player desligado. Ligue o player para tocar.',
   },
 
   accounts: {

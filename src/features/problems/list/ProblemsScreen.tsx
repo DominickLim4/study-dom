@@ -1,6 +1,6 @@
 import { CircleAlert, FileUp, Plus } from 'lucide-react'
 import { useMemo, useState, type MouseEvent, type Ref } from 'react'
-import { Button, EmptyState, Spinner } from '@/ui'
+import { Button, EmptyState, MenuItem, MoreMenu, Spinner } from '@/ui'
 import type { VaultPath } from '@/platform/types'
 import { DIFFICULTIES, type Difficulty, type IndexedProblem, type ProblemStatus } from '@/vault'
 import {
@@ -67,14 +67,16 @@ export function ProblemsScreen({
           )}
         </div>
         <div className="prob-list-actions">
-          {onImport === undefined ? null : (
-            <Button icon={<FileUp />} onClick={onImport}>
-              {text.importPackage}
-            </Button>
-          )}
           <Button variant="primary" icon={<Plus />} onClick={onNew}>
             {text.newProblem}
           </Button>
+          {onImport === undefined ? null : (
+            <MoreMenu label={text.more}>
+              <MenuItem icon={<FileUp aria-hidden="true" />} onSelect={onImport}>
+                {text.importPackage}
+              </MenuItem>
+            </MoreMenu>
+          )}
         </div>
       </header>
 

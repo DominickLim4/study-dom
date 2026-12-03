@@ -1,5 +1,5 @@
-import { Download } from 'lucide-react'
-import { useState } from 'react'
+import { Download, Upload } from 'lucide-react'
+import { useRef, useState } from 'react'
 import {
   useOpenVault,
   useSession,
@@ -7,9 +7,9 @@ import {
   useStorageEstimate,
   useVaultStats,
 } from '@/session'
-import { Button, Meter, Notice } from '@/ui'
+import { Button, MenuItem, Meter, MoreMenu, Notice } from '@/ui'
 import { formatBytes, formatCount, formatDate, formatDateTime } from './format'
-import { ImportVault } from './ImportVault'
+import { ImportVault, type ImportVaultHandle } from './ImportVault'
 import { OfflineRow, type OfflineControls } from './OfflineRows'
 import { SettingRow } from './SettingRow'
 import { exportFailureMessage, settingsStrings } from './strings'
@@ -19,6 +19,9 @@ const text = settingsStrings.data
 export function DataSection({ offline }: { offline: OfflineControls }) {
   return (
     <>
+      <SettingRow title={text.exportTitle} text={text.exportText}>
+        <ExportVault />
+      </SettingRow>
       <SettingRow title={text.whereTitle} text={text.whereText}>
         <p>{text.whereBody}</p>
         <Notice tone="warning" role="none">
@@ -27,12 +30,6 @@ export function DataSection({ offline }: { offline: OfflineControls }) {
       </SettingRow>
       <SettingRow title={text.usageTitle} text={text.usageText}>
         <Usage />
-      </SettingRow>
-      <SettingRow title={text.exportTitle} text={text.exportText}>
-        <ExportVault />
-      </SettingRow>
-      <SettingRow title={text.importTitle} text={text.importText}>
-        <ImportVault />
       </SettingRow>
       <SettingRow title={text.vaultTitle} text={text.vaultText}>
         <VaultFacts />
@@ -121,6 +118,7 @@ function ExportVault() {
   const session = useSession()
   const { task, lastExportAt } = useSessionSnapshot()
   const [outcome, setOutcome] = useState<{ ok: boolean; message: string } | null>(null)
+  const importer = useRef<ImportVaultHandle>(null)
 
   async function run() {
     setOutcome(null)
@@ -142,6 +140,7 @@ function ExportVault() {
           </dd>
         </div>
       </dl>
+      {/* Restoring a copy is rare and replaces everything: it waits in the "⋯" menu. */}
       <div className="settings-actions">
         <Button
           variant="primary"
@@ -154,7 +153,19 @@ function ExportVault() {
         >
           {text.exportAction}
         </Button>
+        <MoreMenu label={text.more}>
+          <MenuItem
+            icon={<Upload aria-hidden="true" />}
+            disabled={task !== null}
+            onSelect={() => {
+              importer.current?.open()
+            }}
+          >
+            {settingsStrings.import.action}
+          </MenuItem>
+        </MoreMenu>
       </div>
+      <ImportVault ref={importer} hideButton />
       {outcome === null ? null : (
         <Notice tone={outcome.ok ? 'positive' : 'negative'} role={outcome.ok ? 'status' : 'alert'}>
           {outcome.message}

@@ -37,7 +37,7 @@ describe('failure messages', () => {
     for (const code of ['changed', 'quota', 'unavailable', 'io', 'exists'] as const) {
       expect(importFailureMessage({ kind: 'storage', code })).toContain('Nada foi substituído')
     }
-    expect(importFailureMessage({ kind: 'busy' })).toContain('em andamento')
+    expect(importFailureMessage({ kind: 'busy' })).toContain('Espere ela terminar')
     expect(importFailureMessage({ kind: 'unexpected', detail: 'x' })).toContain(
       'Nada foi substituído',
     )
@@ -45,8 +45,8 @@ describe('failure messages', () => {
 
   it('explains export failures without blaming the vault', () => {
     expect(exportFailureMessage({ kind: 'storage', code: 'unavailable' })).toContain('Recarregue')
-    expect(exportFailureMessage({ kind: 'storage', code: 'io' })).toContain('não foi alterado')
-    expect(exportFailureMessage({ kind: 'busy' })).toContain('em andamento')
-    expect(exportFailureMessage({ kind: 'not-ready' })).toContain('Não há vault')
+    expect(exportFailureMessage({ kind: 'storage', code: 'io' })).toContain('não foram alterados')
+    expect(exportFailureMessage({ kind: 'busy' })).toContain('Espere ela terminar')
+    expect(exportFailureMessage({ kind: 'not-ready' })).toContain('ainda não foram abertos')
   })
 })

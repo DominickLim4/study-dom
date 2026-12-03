@@ -1,7 +1,7 @@
 import { ChevronRight, CircleAlert, FileUp, Folder, Plus } from 'lucide-react'
 import { useId, useMemo, type MouseEvent, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { Button, EmptyState, Meter, Spinner } from '@/ui'
+import { Button, EmptyState, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
 import {
   categoryTree,
   findCategory,
@@ -105,12 +105,14 @@ export function CoursesScreen(props: CoursesScreenProps) {
           )}
         </div>
         <div className="crs-list-actions">
-          <Button icon={<FileUp />} onClick={onImport}>
-            {text.importPackage}
-          </Button>
           <Button variant="primary" icon={<Plus />} onClick={onNew}>
             {text.newCourse}
           </Button>
+          <MoreMenu label={text.more}>
+            <MenuItem icon={<FileUp aria-hidden="true" />} onSelect={onImport}>
+              {text.importPackage}
+            </MenuItem>
+          </MoreMenu>
         </div>
       </header>
       <div className="crs-list-body">

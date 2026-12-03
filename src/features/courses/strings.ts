@@ -8,15 +8,16 @@ export const coursesStrings = {
   title: 'Cursos',
   count: (n: number) => count(n, 'curso', 'cursos'),
   newCourse: 'Novo curso',
-  importPackage: 'Importar pacote',
+  importPackage: 'Importar curso…',
+  more: 'Mais ações de Cursos',
   empty:
-    'Nenhum curso ainda: “Novo curso” guia passo a passo, para escrever você mesmo, gerar com uma IA ou importar um pacote.',
+    'Nenhum curso ainda. Um curso junta aulas em ordem, com exemplos e exercícios; “Novo curso” guia você passo a passo.',
   loading: 'Lendo os cursos…',
   building: (done: number, total: number) =>
     total === 0
-      ? 'Lendo o vault…'
-      : `Lendo o vault: ${done.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} notas`,
-  loadError: 'Não foi possível ler os cursos do índice.',
+      ? 'Lendo seus dados…'
+      : `Lendo seus dados: ${done.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} notas`,
+  loadError: 'Não foi possível ler os cursos agora.',
   retry: 'Tentar de novo',
   progress: (done: number, total: number) =>
     `${done.toLocaleString('pt-BR')} de ${count(total, 'aula', 'aulas')}`,
@@ -63,7 +64,7 @@ export const coursesStrings = {
 
   course: {
     back: 'Cursos',
-    notFound: 'Este curso não está no vault (ou o índice ainda não chegou a ele).',
+    notFound: 'Este curso não foi encontrado (ou o app ainda não terminou de ler seus dados).',
     openFile: 'Editar curso',
     outline: 'Sumário',
     module: (n: number) => `Módulo ${String(n)}`,
@@ -102,7 +103,7 @@ export const coursesStrings = {
     wrong: 'Ainda não.',
     pickOne: 'Escolha uma opção.',
     pickMany: 'Mais de uma opção pode estar certa.',
-    queued: 'Resposta guardada no dispositivo; vai para o vault depois.',
+    queued: 'Resposta guardada neste aparelho; vai para seus dados em seguida.',
     notRecorded: 'A resposta não pôde ser registrada.',
     run: 'Executar',
     stop: 'Parar',
@@ -149,7 +150,7 @@ export const coursesStrings = {
 
   flow: {
     newCourse: 'Novo curso',
-    importPackage: 'Importar pacote',
+    importPackage: 'Importar cursos e problemas',
     generateLesson: (title: string) => `Gerar a aula “${title}”`,
     steps: ['O curso', 'Pedido', 'Resposta', 'Pronto'] as const,
     lessonSteps: ['Pedido', 'Resposta', 'Pronto'] as const,
@@ -174,9 +175,9 @@ export const coursesStrings = {
     back: 'Voltar',
     reply: 'Resposta da IA',
     replyHint: 'Cole aqui a resposta inteira, da primeira linha “=== arquivo:” até “=== fim ===”.',
-    packageText: 'Texto do pacote',
+    packageText: 'Texto colado',
     packageTextHint: 'O texto com as linhas “=== arquivo: <caminho> ===” e “=== fim ===”.',
-    source: 'Origem do pacote',
+    source: 'De onde vem',
     sourceFile: 'Arquivo .zip',
     sourceText: 'Colar texto',
     chooseFile: 'Arquivo .zip',
@@ -187,38 +188,38 @@ export const coursesStrings = {
     openCourse: 'Abrir o curso',
     openLesson: 'Abrir a aula',
     draftKept: 'O texto colado fica guardado neste dispositivo até importar.',
-    checking: 'Conferindo o pacote…',
+    checking: 'Conferindo…',
     nothingYet: 'Nada colado ainda.',
     ready: 'Pronto para importar.',
     willCreate: 'O que vai ser criado',
-    alreadyThere: 'Tudo isto já está no vault, exatamente assim. Nada novo para importar.',
-    invalid: 'Este pacote não pode ser importado. Nada foi gravado.',
+    alreadyThere: 'Tudo isto já está guardado aqui, exatamente assim. Nada novo para importar.',
+    invalid: 'Isto não pode ser importado. Nada foi gravado.',
     truncated:
       'A resposta parece cortada: falta a linha “=== fim ===” no final. Peça à IA para mandar a resposta completa e cole de novo.',
     problemAt: (path: string, line: number | undefined) =>
       path === ''
         ? line === undefined
-          ? 'O pacote'
+          ? 'O conteúdo'
           : `Linha ${String(line)}`
         : line === undefined
           ? path
           : `${path} (linha ${String(line)})`,
     problemCode: {
-      format: 'Não é um pacote que o app lê.',
+      format: 'Não é um curso nem um problema que o app lê.',
       truncated: 'O texto parece cortado.',
       empty: 'Um arquivo veio vazio.',
       duplicate: 'O mesmo caminho aparece duas vezes.',
       size: 'Grande demais.',
-      limit: 'Passa dos limites de um pacote.',
+      limit: 'Passa do tamanho que o app importa de uma vez.',
       path: 'Caminho fora de courses/<pasta>/ ou problems/<pasta>/.',
-      type: 'Um arquivo de um tipo que pacotes não trazem.',
+      type: 'Um arquivo de um tipo que cursos e problemas não trazem.',
       encoding: 'Não é texto UTF-8.',
       content: 'O arquivo não segue o formato.',
-      course: 'Aulas de um curso que não está nem no pacote nem no vault.',
+      course: 'Aulas de um curso que não está nem aqui nem no que foi importado.',
     } satisfies Record<PackageProblem['code'], string>,
     detail: (text: string) => `Detalhe: ${text}`,
     notices: 'Avisos',
-    checkFailed: 'Não foi possível conferir o pacote no vault.',
+    checkFailed: 'Não foi possível conferir o que já está guardado.',
     importFailed: 'A importação parou por um erro de armazenamento.',
     imported: 'Importado.',
     importedCounts: (created: number, skipped: number, beside: number) =>
@@ -233,7 +234,7 @@ export const coursesStrings = {
       `A gravação falhou em ${path}: o que vem antes foi gravado, o resto não.`,
     outcome: {
       created: 'criado',
-      skipped: 'já estava no vault, igual',
+      skipped: 'já estava guardado, igual',
       added: 'curso que já existia: só os arquivos que faltavam',
       beside: 'já havia algo diferente: foi para uma pasta numerada ao lado',
     },
@@ -248,7 +249,7 @@ export const coursesStrings = {
     idReason: {
       missing: 'sem id',
       repeated: 'repetido',
-      taken: 'já usado no vault',
+      taken: 'já usado em outro lugar',
       course: 'agora aponta para o curso',
     },
     lessonPending: 'Esta aula ainda não foi escrita.',
@@ -270,14 +271,14 @@ export const coursesStrings = {
         line: 'O app monta um pedido; você cola numa conversa com uma IA e traz a resposta de volta.',
       },
       import: {
-        name: 'Importar pacote',
-        line: 'Você já tem um pacote (.zip ou texto) com um curso ou problemas.',
+        name: 'Importar um curso pronto',
+        line: 'Você já tem um curso ou problemas prontos, num arquivo ou num texto para colar.',
       },
     },
     chooseWay: 'Escolha um jeito para continuar.',
     writeSteps: ['Como criar', 'O curso', 'Aulas', 'Conferir'] as const,
     aiSteps: ['Como criar', 'O curso', 'Pedido', 'Resposta', 'Pronto'] as const,
-    importSteps: ['Como criar', 'Pacote'] as const,
+    importSteps: ['Como criar', 'Importar'] as const,
 
     aboutStep: 'Sobre o curso',
     aboutIntro: 'O nome e uma frase de apresentação aparecem no topo do curso.',
@@ -311,8 +312,7 @@ export const coursesStrings = {
     fixLessons: 'Há nomes faltando nos módulos ou nas aulas.',
 
     reviewStep: 'Confira antes de criar',
-    reviewIntro:
-      'É isto que vai ser gravado no vault, numa pasta nova. Nada existente é substituído.',
+    reviewIntro: 'É isto que vai ser guardado, numa pasta nova. Nada existente é substituído.',
     folder: 'Pasta',
     folderTaken: 'Já existe uma pasta com esse nome: este curso vai ficar ao lado, com um número.',
     outline: 'Sumário',
@@ -331,7 +331,7 @@ export const coursesStrings = {
     ],
     exampleSummary: 'Ver um exemplo de boa resposta',
     exampleIntro:
-      'Uma boa resposta é só o pacote: começa na primeira linha “=== arquivo: …” e termina em “=== fim ===”, sem texto antes nem depois.',
+      'Uma boa resposta é só o curso: começa na primeira linha “=== arquivo: …” e termina em “=== fim ===”, sem texto antes nem depois.',
     replyStep: 'Cole a resposta',
     replyIntro:
       'Cole a resposta inteira. O app confere antes de gravar e diz o que vai criar; nada é substituído.',
@@ -340,9 +340,9 @@ export const coursesStrings = {
       `O curso está em ${dir}. As aulas que ainda faltam aparecem como “a gerar” no curso, cada uma com o seu pedido.`,
     doneNoCourse: 'A importação terminou. Veja abaixo o que foi gravado.',
 
-    importStep: 'Importe o pacote',
+    importStep: 'Importe o curso',
     importIntro:
-      'Um pacote traz cursos ou problemas. O app confere tudo antes de gravar e nunca substitui nada.',
+      'Traga cursos ou problemas prontos, de um arquivo ou de um texto colado. O app confere tudo antes de gravar e nunca substitui nada.',
   },
 }
 

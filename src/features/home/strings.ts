@@ -50,14 +50,13 @@ export const homeStrings = {
   },
   allTasks: 'Todas as tarefas',
   recentTitle: 'Notas recentes',
-  noNotes: 'Nenhuma nota ainda.',
+  noNotes: 'Nenhuma nota ainda. As que você escrever aparecem aqui.',
   notesLoading: 'Lendo as notas…',
-  notesFailed: 'Não foi possível ler as notas do índice.',
-  backupNever:
-    'Este vault nunca foi exportado. Ele existe só neste navegador; um .zip exportado é a cópia que sobrevive a uma limpeza dos dados do site.',
-  backupOld: (days: number) =>
-    `A última exportação foi há ${String(days)} dias. Uma cópia nova guarda o que mudou desde então.`,
-  exportAction: 'Exportar vault',
-  exported: (fileName: string) => `Exportado: ${fileName}`,
-  exportFailed: 'A exportação falhou. O vault não foi alterado.',
+  notesFailed: 'Não foi possível ler as notas agora.',
+  backupNever: 'Você ainda não fez uma cópia de segurança dos seus dados.',
+  backupOld: (days: number) => `Sua última cópia de segurança foi há ${String(days)} dias.`,
+  exportAction: 'Fazer cópia agora',
+  exporting: 'Fazendo a cópia…',
+  exported: (fileName: string) => `Cópia de segurança salva: ${fileName}`,
+  exportFailed: 'Não foi possível fazer a cópia. Seus dados não foram alterados.',
 } as const

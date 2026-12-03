@@ -45,6 +45,7 @@ export {
   type MenuRadioItemProps,
 } from './Menu'
 export { Meter, type MeterProps } from './Meter'
+export { MoreMenu, type MoreMenuProps } from './MoreMenu'
 export { Notice, type NoticeProps, type NoticeTone } from './Notice'
 export { Panel, type PanelProps } from './Panel'
 export {

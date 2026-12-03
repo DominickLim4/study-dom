@@ -15,7 +15,7 @@ async function press(page: Page, shortcut: string): Promise<void> {
 
 /** Creates a vault with these notes (written behind the app's back) and reloads. */
 async function vaultWith(page: Page, notes: Record<string, string>): Promise<void> {
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(notes)) await writeVaultFile(page, path, text)
   await page.reload()

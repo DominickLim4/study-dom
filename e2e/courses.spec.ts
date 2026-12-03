@@ -89,7 +89,7 @@ function outsideRequests(app: AppFixture): string[] {
 
 async function createVault(app: AppFixture): Promise<void> {
   await app.open()
-  await app.page.getByRole('button', { name: 'Criar vault' }).click()
+  await app.page.getByRole('button', { name: 'Começar' }).click()
   await expect(app.page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
@@ -149,9 +149,7 @@ test.describe('courses', () => {
     await expect(dialog.getByRole('button', { name: 'Importar' })).toBeDisabled()
     // A broken reply (a file outside courses/) is refused too, naming the file.
     await paste(reply, COURSE_REPLY.replace('courses/grafos/01-introducao.md', 'notas/aula.md'))
-    await expect(
-      dialog.getByText('Este pacote não pode ser importado. Nada foi gravado.'),
-    ).toBeVisible()
+    await expect(dialog.getByText('Isto não pode ser importado. Nada foi gravado.')).toBeVisible()
     await expect(dialog.getByText(/notas\/aula\.md/).first()).toBeVisible()
     expect(Object.keys(await vaultFiles(page)).some((path) => path.startsWith('courses/'))).toBe(
       false,
@@ -245,10 +243,11 @@ test.describe('courses', () => {
 
     // ---- the same reply again: already there ----------------------------------------------------
     await goToCourses(page)
-    await page.getByRole('button', { name: 'Importar pacote' }).click()
-    const importer = page.getByRole('dialog', { name: 'Importar pacote' })
-    await paste(importer.getByLabel('Texto do pacote'), lessonReply(courseId ?? ''))
-    await expect(importer.getByText(/já está no vault, exatamente assim/)).toBeVisible()
+    await page.getByRole('button', { name: 'Mais ações de Cursos' }).click()
+    await page.getByRole('menuitem', { name: 'Importar curso…' }).click()
+    const importer = page.getByRole('dialog', { name: 'Importar cursos e problemas' })
+    await paste(importer.getByLabel('Texto colado'), lessonReply(courseId ?? ''))
+    await expect(importer.getByText(/já está guardado aqui, exatamente assim/)).toBeVisible()
     await expect(importer.getByRole('button', { name: 'Importar' })).toBeDisabled()
     await importer.getByRole('button', { name: 'Fechar', exact: true }).first().click()
     await expect(importer).toBeHidden()

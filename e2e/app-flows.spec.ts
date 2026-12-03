@@ -26,7 +26,7 @@ async function press(page: Page, shortcut: string): Promise<void> {
 }
 
 async function createVault(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
@@ -45,11 +45,11 @@ test.describe('first run', () => {
   test('creates the vault, which is still open after a reload', async ({ app }) => {
     await app.open()
     await expect(
-      app.page.getByRole('heading', { level: 1, name: 'Seus estudos vão morar num vault' }),
+      app.page.getByRole('heading', { level: 1, name: 'Seus estudos ficam guardados aqui' }),
     ).toBeVisible()
 
     await createVault(app.page)
-    await expect(app.page.getByText('O vault está vazio')).toBeVisible()
+    await expect(app.page.getByText('Ainda não há nada guardado')).toBeVisible()
 
     await app.page.reload()
     await expect(app.page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
@@ -66,25 +66,25 @@ test.describe('export and import', () => {
     const vaultId = await vaultIdShown(app.page)
 
     const downloading = app.page.waitForEvent('download')
-    await app.page.getByRole('button', { name: 'Exportar vault' }).click()
+    await app.page.getByRole('button', { name: 'Fazer cópia de segurança' }).click()
     const download = await downloading
     expect(download.suggestedFilename()).toMatch(/^study-dom-export-\d{4}-\d{2}-\d{2}\.zip$/)
     const zipPath = testInfo.outputPath(download.suggestedFilename())
     await download.saveAs(zipPath)
     expect((await readFile(zipPath)).subarray(0, 2).toString('latin1')).toBe('PK')
-    await expect(app.page.getByText(/^Exportado: study-dom-export-/)).toBeVisible()
+    await expect(app.page.getByText(/^Cópia salva: study-dom-export-/)).toBeVisible()
     await expect(
-      app.page.locator('.settings-facts > div').filter({ hasText: 'Última exportação' }),
+      app.page.locator('.settings-facts > div').filter({ hasText: 'Última cópia' }),
     ).not.toContainText('Nunca')
 
     // Lose the note, then bring it back from the export.
     await removeVaultFile(app.page, 'notes/grafos.md')
-    await app.page.getByLabel('Arquivo .zip do vault').setInputFiles(zipPath)
-    const confirm = app.page.getByRole('alertdialog', { name: 'Substituir o vault?' })
+    await app.page.getByLabel('Arquivo da cópia de segurança').setInputFiles(zipPath)
+    const confirm = app.page.getByRole('alertdialog', { name: 'Substituir seus dados?' })
     await expect(confirm).toContainText('2 arquivos')
-    await confirm.getByRole('button', { name: 'Substituir vault' }).click()
+    await confirm.getByRole('button', { name: 'Substituir meus dados' }).click()
 
-    await expect(app.page.getByText('Vault importado: 2 arquivos.')).toBeVisible()
+    await expect(app.page.getByText('Cópia restaurada: 2 arquivos.')).toBeVisible()
     const files = await vaultFiles(app.page)
     expect(Object.keys(files).sort()).toEqual(['.studydom/vault.json', 'notes/grafos.md'])
     expect(files['notes/grafos.md']).toMatch(/ # Grafos\n$/)
@@ -100,9 +100,11 @@ test.describe('export and import', () => {
     const notZip = testInfo.outputPath('notas.zip')
     await writeFile(notZip, 'isto não é um zip')
 
-    await app.page.getByLabel('Arquivo .zip do vault').setInputFiles(notZip)
+    await app.page.getByLabel('Arquivo da cópia de segurança').setInputFiles(notZip)
 
-    await expect(app.page.getByRole('alert')).toContainText('Este arquivo não é um .zip válido.')
+    await expect(app.page.getByRole('alert')).toContainText(
+      'Este arquivo não é uma cópia de segurança do study-dom.',
+    )
     await expect(app.page.getByRole('alertdialog')).toHaveCount(0)
     expect(await vaultFiles(app.page)).toEqual(before)
   })
@@ -248,12 +250,12 @@ test.describe('when the vault cannot be opened', () => {
     [
       'a damaged vault.json',
       '{ isto não é json',
-      'O arquivo de identificação do vault está danificado',
+      'Um arquivo de controle dos seus dados está danificado',
     ],
     [
       'a vault.json from a newer version',
       JSON.stringify({ schemaVersion: 99, vaultId: 'x', createdAt: 'y' }),
-      'Este vault é de uma versão mais nova do study-dom',
+      'Seus dados são de uma versão mais nova do study-dom',
     ],
   ] as const) {
     test(`${name} shows its screen and nothing is written (F5)`, async ({ app }) => {
@@ -279,7 +281,7 @@ test.describe('when the vault cannot be opened', () => {
     await app.page.reload()
 
     await expect(
-      app.page.getByRole('heading', { level: 1, name: 'Não foi possível encontrar o vault ativo' }),
+      app.page.getByRole('heading', { level: 1, name: 'Não foi possível encontrar seus dados' }),
     ).toBeVisible()
     await expect(app.page.getByText(/Não limpe os dados do site/)).toBeVisible()
   })
@@ -291,7 +293,7 @@ test.describe('two tabs', () => {
     await createVault(app.page)
     await openDataSettings(app.page)
     const downloading = app.page.waitForEvent('download')
-    await app.page.getByRole('button', { name: 'Exportar vault' }).click()
+    await app.page.getByRole('button', { name: 'Fazer cópia de segurança' }).click()
     const zipPath = testInfo.outputPath('vault.zip')
     await (await downloading).saveAs(zipPath)
 
@@ -304,13 +306,13 @@ test.describe('two tabs', () => {
     ).toBeVisible()
 
     // The first tab replaces the vault with the export, which has no note.
-    await app.page.getByLabel('Arquivo .zip do vault').setInputFiles(zipPath)
+    await app.page.getByLabel('Arquivo da cópia de segurança').setInputFiles(zipPath)
     await app.page
       .getByRole('alertdialog')
-      .getByRole('button', { name: 'Substituir vault' })
+      .getByRole('button', { name: 'Substituir meus dados' })
       .click()
-    await expect(app.page.getByText('Vault importado: 1 arquivo.')).toBeVisible()
+    await expect(app.page.getByText('Cópia restaurada: 1 arquivo.')).toBeVisible()
 
-    await expect(other.getByText('O vault está vazio')).toBeVisible()
+    await expect(other.getByText('Ainda não há nada guardado')).toBeVisible()
   })
 })

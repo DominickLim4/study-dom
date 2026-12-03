@@ -21,7 +21,7 @@ function outsideRequests(app: AppFixture): string[] {
 
 async function createVault(app: AppFixture): Promise<void> {
   await app.open()
-  await app.page.getByRole('button', { name: 'Criar vault' }).click()
+  await app.page.getByRole('button', { name: 'Começar' }).click()
   await expect(app.page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
@@ -69,7 +69,7 @@ test.describe('creation guides', () => {
     await createVault(app)
     await goTo(page, 'Cursos')
     await expect(
-      page.getByText(/Nenhum curso ainda: “Novo curso” guia passo a passo/),
+      page.getByText(/Nenhum curso ainda. .*“Novo curso” guia você passo a passo/),
     ).toBeVisible()
 
     await page.getByRole('button', { name: 'Novo curso' }).first().click()

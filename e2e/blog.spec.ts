@@ -97,7 +97,7 @@ test.describe('blog', () => {
   }, testInfo) => {
     const page = app.page
     await app.open()
-    await page.getByRole('button', { name: 'Criar vault' }).click()
+    await page.getByRole('button', { name: 'Começar' }).click()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 
     // The blog, before anything is written.
@@ -109,7 +109,8 @@ test.describe('blog', () => {
     await expect(page.getByText('Nenhum post publicado ainda.')).toBeVisible()
 
     // Configurar blog.
-    await page.getByRole('button', { name: 'Configurar blog' }).click()
+    await page.getByRole('button', { name: 'Mais ações do blog' }).click()
+    await page.getByRole('menuitem', { name: 'Configurar blog' }).click()
     const settings = page.getByRole('dialog', { name: 'Configurar blog' })
     await settings.getByLabel('Nome do blog').fill('Diário de bordo')
     await settings.getByLabel('Descrição').fill('Anotações de quem estuda')
@@ -191,7 +192,8 @@ test.describe('blog', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Primeiro post' })).toBeVisible()
 
     // Exportar como site.
-    await page.getByRole('button', { name: 'Exportar como site' }).click()
+    await page.getByRole('button', { name: 'Mais ações do blog' }).click()
+    await page.getByRole('menuitem', { name: 'Exportar como site' }).click()
     const exporting = page.getByRole('dialog', { name: 'Exportar como site' })
     await expect(exporting).toContainText('1 post publicado')
     await expect(exporting).toContainText('1 rascunho fica de fora.')

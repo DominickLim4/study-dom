@@ -2,7 +2,7 @@ import { ChevronRight, FolderPlus, Plus, Search } from 'lucide-react'
 import { useId, useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useDeckLibrary } from '@/session/decks'
-import { Button, EmptyState, Spinner } from '@/ui'
+import { Button, EmptyState, MenuItem, MoreMenu, Spinner } from '@/ui'
 import { pathKey, type DeckCategory, type DeckLibrary } from '@/vault'
 import {
   categoriesBelow,
@@ -203,15 +203,6 @@ export function LibraryScreen({ category, headingRef, services }: LibraryScreenP
           />
         </div>
         <Button
-          icon={<FolderPlus />}
-          collapsible
-          onClick={() => {
-            services.newCategory(here?.path ?? category)
-          }}
-        >
-          {text.newCategory}
-        </Button>
-        <Button
           variant="primary"
           icon={<Plus />}
           collapsible
@@ -221,6 +212,16 @@ export function LibraryScreen({ category, headingRef, services }: LibraryScreenP
         >
           {text.newDeck}
         </Button>
+        <MoreMenu label={text.more}>
+          <MenuItem
+            icon={<FolderPlus aria-hidden="true" />}
+            onSelect={() => {
+              services.newCategory(here?.path ?? category)
+            }}
+          >
+            {text.newCategory}
+          </MenuItem>
+        </MoreMenu>
       </div>
     </header>
   )

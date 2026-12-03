@@ -1,5 +1,5 @@
 import { Upload } from 'lucide-react'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } from 'react'
 import { useSession, useSessionSnapshot } from '@/session'
 import { Button, ConfirmDialog, Notice, type ButtonVariant } from '@/ui'
 import { formatBytes, formatCount, formatDate } from './format'
@@ -18,12 +18,20 @@ interface Pending {
 
 type Outcome = { tone: 'positive' | 'negative'; message: string } | null
 
+/** Opens the file picker from elsewhere (an item of a "⋯" menu). */
+export interface ImportVaultHandle {
+  open: () => void
+}
+
 export interface ImportVaultProps {
   variant?: ButtonVariant
+  /** Without its own button: something else opens the picker through `ref`. */
+  hideButton?: boolean
+  ref?: Ref<ImportVaultHandle>
 }
 
 /** Pick a .zip, see what it holds, confirm, replace the vault. Nothing is written before the confirmation. */
-export function ImportVault({ variant = 'secondary' }: ImportVaultProps) {
+export function ImportVault({ variant = 'secondary', hideButton = false, ref }: ImportVaultProps) {
   const session = useSession()
   const { task } = useSessionSnapshot()
   const input = useRef<HTMLInputElement>(null)
@@ -31,6 +39,7 @@ export function ImportVault({ variant = 'secondary' }: ImportVaultProps) {
   const [pending, setPending] = useState<Pending | null>(null)
   const [outcome, setOutcome] = useState<Outcome>(null)
   const importing = task === 'importing'
+  useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), [])
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -92,15 +101,17 @@ export function ImportVault({ variant = 'secondary' }: ImportVaultProps) {
           void onFile(event)
         }}
       />
-      <Button
-        variant={variant}
-        icon={<Upload aria-hidden="true" />}
-        busy={reading}
-        disabled={task !== null}
-        onClick={() => input.current?.click()}
-      >
-        {reading ? text.reading : text.action}
-      </Button>
+      {hideButton ? null : (
+        <Button
+          variant={variant}
+          icon={<Upload aria-hidden="true" />}
+          busy={reading}
+          disabled={task !== null}
+          onClick={() => input.current?.click()}
+        >
+          {reading ? text.reading : text.action}
+        </Button>
+      )}
       {outcome === null ? null : (
         <Notice tone={outcome.tone} role={outcome.tone === 'negative' ? 'alert' : 'status'}>
           {outcome.message}

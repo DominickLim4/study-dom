@@ -13,7 +13,7 @@ async function press(page: Page, shortcut: string): Promise<void> {
 }
 
 async function createVault(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 

@@ -9,37 +9,37 @@ export const notesStrings = {
 
   files: {
     heading: { notes: 'Minhas notas', all: 'Todos os arquivos' },
-    treeLabel: { notes: 'Minhas notas', all: 'Todos os arquivos do vault' },
+    treeLabel: { notes: 'Minhas notas', all: 'Todos os arquivos' },
     options: (heading: string) => `Opções de ${heading}`,
     view: {
       label: 'Mostrar',
       notes: 'Minhas notas',
       notesHint: 'Notas, diário e desenhos',
       all: 'Todos os arquivos',
-      allHint: 'O vault inteiro, com cursos, problemas, trilhas e anexos',
+      allHint: 'Tudo o que está guardado, com cursos, problemas, trilhas e anexos',
     },
     fixed: { daily: 'Diário', drawings: 'Desenhos' },
     collapseAll: 'Recolher pastas',
     newFolder: 'Nova pasta',
     openTrash: 'Abrir lixeira',
-    root: 'Raiz do vault',
+    root: 'Pasta principal',
     emptyNotes: 'Suas notas e desenhos aparecem aqui.',
-    emptyVault: 'O vault está vazio.',
+    emptyVault: 'Ainda não há nada guardado.',
     emptyVaultAction: 'Criar a primeira nota',
     emptyFolder: 'Pasta vazia',
     scanning: (done: number, total: number) =>
       total === 0
-        ? 'Lendo o vault…'
-        : `Lendo o vault: ${done.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} notas`,
-    indexFailed: 'O índice do vault falhou.',
+        ? 'Lendo seus dados…'
+        : `Lendo seus dados: ${done.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} notas`,
+    indexFailed: 'Não foi possível ler seus dados.',
     indexFailedDetail: (detail: string) => `Detalhe: ${detail}`,
     rebuild: 'Reconstruir',
     issue: {
-      unreadable: 'Não foi possível ler esta nota; ela fica fora da busca e dos backlinks.',
+      unreadable: 'Não foi possível ler esta nota; ela fica fora da busca e das menções.',
       'too-large':
-        'Nota grande demais para o índice: aparece pelo título, mas o texto não entra na busca.',
+        'Nota grande demais para a busca: aparece pelo título, mas o texto não entra na busca.',
       frontmatter:
-        'O cabeçalho (frontmatter) desta nota não é YAML válido; o texto foi indexado mesmo assim.',
+        'O cabeçalho desta nota está escrito de um jeito que o app não entende; o texto entrou na busca mesmo assim.',
     },
     kind: {
       dir: 'pasta',
@@ -138,8 +138,8 @@ export const notesStrings = {
     confirmTitle: 'Esvaziar a lixeira?',
     confirmBody: (count: number) =>
       count === 1
-        ? '1 item vai ser apagado de vez deste vault. Isso não pode ser desfeito.'
-        : `${count.toLocaleString('pt-BR')} itens vão ser apagados de vez deste vault. Isso não pode ser desfeito.`,
+        ? '1 item vai ser apagado de vez. Isso não pode ser desfeito.'
+        : `${count.toLocaleString('pt-BR')} itens vão ser apagados de vez. Isso não pode ser desfeito.`,
     confirm: 'Apagar de vez',
     loadFailed: 'Não foi possível ler a lixeira.',
     loading: 'Lendo a lixeira…',
@@ -148,7 +148,7 @@ export const notesStrings = {
       items: [
         {
           key: 'Excluir',
-          text: 'move a nota ou a pasta para .studydom/trash dentro do vault; nada é apagado de vez.',
+          text: 'manda a nota ou a pasta para esta lixeira; nada é apagado de vez.',
         },
         {
           key: 'Links',
@@ -176,23 +176,24 @@ export const notesStrings = {
   },
 
   backlinks: {
-    title: 'Backlinks',
-    show: 'Mostrar backlinks',
-    hide: 'Ocultar backlinks',
+    title: 'Menções',
+    show: 'Mostrar menções',
+    hide: 'Ocultar menções',
     toggle: (count: number | null) =>
-      count === null ? 'Backlinks' : `Backlinks: ${count.toLocaleString('pt-BR')}`,
+      count === null ? 'Menções' : `Menções: ${count.toLocaleString('pt-BR')}`,
     label: 'Notas que apontam para esta',
     count: (count: number) => plural(count, 'menção', 'menções'),
     empty: 'Nenhuma nota aponta para esta ainda.',
-    emptyHint: 'Escreva [[ e o nome desta nota em outra nota para ligá-las.',
+    emptyHint:
+      'Para ligar as notas, escolha “Link” no menu do / em outra nota e digite o nome desta.',
     loading: 'Lendo os links…',
-    failed: 'Não foi possível ler os backlinks agora.',
+    failed: 'Não foi possível ler as menções agora.',
     unresolvedTitle: 'Links sem destino',
     unresolvedHint: 'Links desta nota para notas que ainda não existem.',
     create: 'Criar',
     createLabel: (target: string) => `Criar a nota ${target}`,
-    resize: 'Largura do painel de backlinks',
-    sheetTitle: 'Backlinks',
+    resize: 'Largura do painel de menções',
+    sheetTitle: 'Menções',
   },
 
   rename: {
@@ -203,7 +204,9 @@ export const notesStrings = {
   recent: {
     title: 'Notas recentes',
     lead: 'Abra uma nota para continuar, ou comece outra.',
-    empty: 'Nenhuma nota ainda. Crie a primeira para começar a estudar.',
+    more: 'Mais ações de Notas',
+    empty:
+      'Nenhuma nota ainda. Notas são onde você escreve o que estuda; crie a primeira para começar.',
     howto: {
       title: 'Como as notas funcionam',
       items: [
@@ -212,22 +215,24 @@ export const notesStrings = {
           text: 'no começo de uma linha insere um bloco: título, lista, tarefa, tabela, código.',
         },
         {
-          key: '[[',
-          text: 'liga a outra nota pelo nome; um link para nota que não existe cria a nota ao clicar.',
+          key: 'Link',
+          text: 'no menu do / liga a outra nota pelo nome; um link para uma nota que não existe cria a nota ao clicar.',
         },
-        { key: 'Colar', text: 'uma imagem a guarda em attachments/ e a mostra na nota.' },
+        { key: 'Colar', text: 'uma imagem a guarda junto com a nota e a mostra no lugar.' },
         {
-          key: '.md',
-          text: 'cada nota é um arquivo Markdown no vault, salvo sozinho enquanto você escreve.',
+          key: 'Salvar',
+          text: 'não precisa: cada nota se salva sozinha enquanto você escreve.',
         },
       ],
     },
     indexing: (done: number, total: number) =>
-      total === 0 ? 'Lendo o vault…' : `Lendo o vault: ${String(done)} de ${String(total)} notas.`,
+      total === 0
+        ? 'Lendo seus dados…'
+        : `Lendo seus dados: ${String(done)} de ${String(total)} notas.`,
     failed:
-      'Não foi possível listar as notas agora. O índice tenta de novo sozinho; se continuar, reconstrua.',
-    rebuild: 'Reconstruir índice',
-    root: 'Na raiz do vault',
+      'Não foi possível listar as notas agora. O app tenta de novo sozinho; se continuar, peça para ler tudo de novo.',
+    rebuild: 'Ler tudo de novo',
+    root: 'Fora de pastas',
     changed: (when: string) => `Alterada ${when}`,
     count: (count: number) => (count === 1 ? '1 nota' : `${String(count)} notas`),
   },
@@ -272,7 +277,7 @@ export const notesStrings = {
   },
 
   note: {
-    folderRoot: 'Raiz do vault',
+    folderRoot: 'Pasta principal',
     /** The vault's own folders, by the names the sidebar gives them. */
     areas: {
       notes: 'Notas',
@@ -405,7 +410,7 @@ export const notesStrings = {
         codeBlock: 'Código com realce',
         table: '3 colunas, com cabeçalho',
         rule: 'Linha que separa seções',
-        image: 'Do computador, guardada no vault',
+        image: 'Do computador, guardada com a nota',
         drawing: 'Novo desenho, aberto ao lado',
         link: 'Digite o nome de outra nota',
         card: 'Frente e verso, para a revisão',
@@ -423,8 +428,8 @@ export const notesStrings = {
     linkSuggest: {
       label: 'Notas para o link',
       empty: (query: string) =>
-        query === '' ? 'Nenhuma nota no vault ainda.' : `Nenhuma nota chamada “${query}”.`,
-      loading: 'Lendo o vault…',
+        query === '' ? 'Nenhuma nota ainda.' : `Nenhuma nota chamada “${query}”.`,
+      loading: 'Lendo as notas…',
       root: 'raiz',
       create: (target: string) => `Criar link para “${target}”`,
     },

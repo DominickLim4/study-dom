@@ -52,15 +52,15 @@ export const tasksStrings = {
   },
 
   states: {
-    none: 'Nenhuma tarefa nas notas ainda.',
+    none: 'Nenhuma tarefa ainda. Aqui fica o que você tem para fazer, por dia ou por nota.',
     howTo:
-      'Numa nota, comece uma linha com “[ ] ” e escreva a tarefa; “@due(2026-12-05)” dá a data. Ou use “Anotar tarefa”.',
+      'Use “Anotar tarefa” para escrever a primeira. Dentro de uma nota, uma linha que começa com “[ ] ” também vira tarefa.',
     nothingToday: 'Nada vence hoje.',
     nothingUpcoming: 'Nenhuma tarefa aberta com data futura ou sem data.',
     allDone: 'Todas as tarefas das notas estão concluídas.',
-    building: 'O índice está lendo as notas; as tarefas aparecem em seguida.',
+    building: 'Lendo as notas; as tarefas aparecem em seguida.',
     loading: 'Lendo as tarefas…',
-    error: 'Não foi possível ler as tarefas do índice.',
+    error: 'Não foi possível ler as tarefas agora.',
     retry: 'Tentar de novo',
   },
 

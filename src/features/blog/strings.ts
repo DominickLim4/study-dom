@@ -36,6 +36,7 @@ export const blogStrings = {
   newPost: 'Novo post',
   configure: 'Configurar blog',
   exportSite: 'Exportar como site',
+  more: 'Mais ações do blog',
   loading: 'Lendo o blog…',
   loadError: 'Não foi possível ler o blog.',
   retry: 'Tentar de novo',
@@ -110,7 +111,7 @@ export const blogStrings = {
 
   settings: {
     title: 'Configurar blog',
-    description: 'Fica em blog/blog.md, no vault. Vale para o blog no app e para o site exportado.',
+    description: 'Guardado com seus dados. Vale para o blog no app e para o site exportado.',
     name: 'Nome do blog',
     namePlaceholder: 'Meu blog',
     tagline: 'Descrição',
@@ -118,7 +119,7 @@ export const blogStrings = {
     author: 'Autor',
     authorHint: 'Aparece em cada post: “Postado por …”.',
     about: 'Sobre',
-    aboutHint: 'O quadro “Sobre” da barra lateral. Aceita Markdown.',
+    aboutHint: 'O quadro “Sobre” da barra lateral. Aceita **negrito**, _itálico_ e links.',
     save: 'Salvar',
     cancel: 'Cancelar',
     saved: 'Blog configurado.',
@@ -131,16 +132,16 @@ export const blogStrings = {
   export: {
     title: 'Exportar como site',
     description:
-      'Gera um .zip com páginas HTML estáticas para hospedar onde quiser. Nada é publicado sozinho.',
+      'Baixa o blog como um site pronto (um arquivo .zip) para publicar onde quiser. Nada é publicado sozinho.',
     theme: 'Tema do site',
-    contents: 'O que vai no .zip',
+    contents: 'O que vai no site',
     posts: (n: number) => count(n, 'post publicado', 'posts publicados'),
     images: (n: number) => count(n, 'imagem usada nos posts', 'imagens usadas nos posts'),
     drafts: (n: number) =>
       n === 0
         ? 'Nenhum rascunho no blog.'
         : `${count(n, 'rascunho fica', 'rascunhos ficam')} de fora.`,
-    nothingElse: 'Nenhuma outra nota, arquivo ou dado do vault entra.',
+    nothingElse: 'Nenhuma outra nota, arquivo ou dado seu entra.',
     noScripts: 'O site não tem scripts e funciona aberto de qualquer pasta.',
     nothing: 'Não há posts publicados para exportar.',
     download: 'Baixar .zip',

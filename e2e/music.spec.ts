@@ -63,7 +63,7 @@ async function fakeProviders(net: NetworkGuard): Promise<string[]> {
 
 async function createVault(app: AppFixture): Promise<void> {
   await app.open()
-  await app.page.getByRole('button', { name: 'Criar vault' }).click()
+  await app.page.getByRole('button', { name: 'Começar' }).click()
   await expect(app.page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 

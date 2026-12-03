@@ -36,7 +36,7 @@ const files: Record<string, string> = {
 }
 
 async function createVault(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
@@ -96,7 +96,7 @@ test.describe('the sidebar tree', () => {
     // "Todos os arquivos", from the tree's options, shows the whole vault.
     await page.getByRole('button', { name: 'Opções de Minhas notas' }).click()
     await page.getByRole('menuitemradio', { name: /^Todos os arquivos/ }).click()
-    const all = page.getByRole('tree', { name: 'Todos os arquivos do vault' })
+    const all = page.getByRole('tree', { name: 'Todos os arquivos' })
     await expect(all.getByRole('treeitem', { name: 'courses', exact: true })).toBeVisible()
     for (const name of ['attachments', 'problems', 'tracks', 'notes', 'daily', 'drawings']) {
       await expect(all.getByRole('treeitem', { name, exact: true })).toBeVisible()
@@ -178,8 +178,8 @@ test.describe('the Novo menu', () => {
     await expect(page.getByRole('dialog', { name: 'Novo curso' })).toBeVisible()
     await page.keyboard.press('Escape')
 
-    await choose(page, 'Importar pacote…')
-    await expect(page.getByRole('dialog', { name: 'Importar pacote' })).toBeVisible()
+    await choose(page, 'Importar curso ou problema…')
+    await expect(page.getByRole('dialog', { name: 'Importar cursos e problemas' })).toBeVisible()
     await page.keyboard.press('Escape')
 
     await choose(page, 'Trilha')
@@ -214,19 +214,21 @@ test.describe('the first steps', () => {
 
     const steps = page.getByRole('region', { name: 'Primeiros passos' })
     await expect(steps).toBeVisible()
-    await expect(steps.getByRole('heading', { level: 3 })).toHaveText([
-      'Notas',
-      'Tarefas',
-      'Revisão',
-      'Cursos',
-      'Trilhas',
-      'Problemas',
+    await expect(steps.getByRole('listitem')).toHaveText([
+      'Escreva sua primeira nota',
+      'Crie um pacote de flashcards',
+      'Faça uma revisão',
     ])
-    await steps.getByRole('button', { name: 'Escrever a primeira nota' }).click()
+    await steps.getByRole('button', { name: 'Escreva sua primeira nota' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Sem título' })).toBeVisible()
 
+    // Back on Início, the step that happened is ticked and no longer a button.
     await page.getByRole('navigation').getByRole('link', { name: 'Início' }).click()
     await expect(steps).toBeVisible()
+    await expect(steps.getByRole('listitem').first()).toHaveText(
+      'Escreva sua primeira nota (feito)',
+    )
+    await expect(steps.getByRole('button', { name: 'Escreva sua primeira nota' })).toHaveCount(0)
     await steps.getByRole('button', { name: 'Dispensar' }).click()
     await expect(steps).toHaveCount(0)
 

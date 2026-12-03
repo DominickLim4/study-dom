@@ -10,9 +10,9 @@ export const tracksStrings = {
   loading: 'Lendo as trilhas…',
   building: (done: number, total: number) =>
     total === 0
-      ? 'Lendo o vault…'
-      : `Lendo o vault: ${num.format(done)} de ${num.format(total)} notas`,
-  loadError: 'Não foi possível ler as trilhas do índice.',
+      ? 'Lendo seus dados…'
+      : `Lendo seus dados: ${num.format(done)} de ${num.format(total)} notas`,
+  loadError: 'Não foi possível ler as trilhas agora.',
   retry: 'Tentar de novo',
   progress: (done: number, total: number) =>
     total === 0
@@ -26,7 +26,7 @@ export const tracksStrings = {
   back: 'Trilhas',
   edit: 'Editar trilha',
   open: 'Abrir a trilha',
-  notFound: 'Esta trilha não está no vault (ou o índice ainda não chegou a ela).',
+  notFound: 'Esta trilha não foi encontrada (ou o app ainda não terminou de ler seus dados).',
   issues: 'O que não pôde ser lido',
   kind: {
     note: 'Nota',
@@ -39,7 +39,8 @@ export const tracksStrings = {
   } as Record<string, string>,
   status: { done: 'Concluído', open: 'A fazer', none: 'Sem situação' } as Record<string, string>,
   nextMark: 'Próximo',
-  unresolved: (target: string) => `“${target}” não leva a nenhum arquivo do vault; não conta.`,
+  unresolved: (target: string) =>
+    `“${target}” não leva a nenhuma nota, aula ou problema; não conta.`,
   repeated: (n: number) =>
     n === 1
       ? 'Um item repete um anterior e conta uma vez só:'
@@ -48,7 +49,7 @@ export const tracksStrings = {
   markStudied: 'Marcar como estudada',
   studied: 'Estudada',
   noId: 'Sem id no cabeçalho: não pode ser marcada',
-  noIdHint: 'Uma nota sem id no frontmatter não pode ser marcada; uma nota nova já nasce com id.',
+  noIdHint: 'Uma nota sem id no cabeçalho não pode ser marcada; uma nota nova já nasce com id.',
   newDialog: {
     title: 'Nova trilha',
     name: 'Nome da trilha',
@@ -76,9 +77,9 @@ export const tracksStrings = {
     results: 'Resultados',
     suggestions: 'Para começar',
     noResults: (query: string) => `Nada com “${query}” nos títulos ou no texto.`,
-    noCandidates: 'O vault ainda não tem notas, aulas, problemas nem cursos para pôr numa trilha.',
-    loadingCandidates: 'Lendo o que há no vault…',
-    candidatesFailed: 'Não foi possível ler o índice do vault.',
+    noCandidates: 'Ainda não há notas, aulas, problemas nem cursos para pôr numa trilha.',
+    loadingCandidates: 'Lendo o que você já guardou…',
+    candidatesFailed: 'Não foi possível ler o que você já guardou.',
     add: (title: string) => `Adicionar ${title}`,
     addShort: 'Adicionar',
     inTrack: 'Na trilha',
@@ -96,7 +97,7 @@ export const tracksStrings = {
       other: 'Item',
     } as Record<string, string>,
     reviewStep: 'Confira antes de criar',
-    reviewIntro: 'É isto que vai ser gravado no vault. Nada existente é substituído.',
+    reviewIntro: 'É isto que vai ser guardado. Nada existente é substituído.',
     reviewEditStep: 'Confira antes de salvar',
     reviewEditIntro:
       'Só as linhas dos itens mudam; o resto da nota da trilha fica como está. Itens mantidos guardam o que você escreveu na linha.',
@@ -115,7 +116,7 @@ export const tracksStrings = {
     failed: 'Não foi possível gravar a trilha. Nada foi substituído; tente de novo.',
     changed:
       'A trilha mudou fora deste guia desde que ele abriu. Nada foi gravado; a lista foi lida de novo: confira e salve outra vez.',
-    missing: 'A trilha não está mais no vault. Nada foi gravado.',
+    missing: 'A trilha não existe mais. Nada foi gravado.',
     notOpen: 'Não foi possível abrir a trilha para editar.',
   },
 }

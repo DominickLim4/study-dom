@@ -11,7 +11,7 @@ export const attentionStrings = {
     saveFailed: 'Não foi possível gravar neste aparelho; a escolha vale até recarregar a página.',
     lean: 'Tela enxuta',
     leanText:
-      'Recolhe a barra lateral, fecha os backlinks, deixa um painel só, esconde os contadores e guarda os avisos que não são erro até a próxima pausa.',
+      'Recolhe a barra lateral, fecha as menções, deixa um painel só, esconde os contadores e guarda os avisos que não são erro até a próxima pausa.',
     time: 'Tempo visível',
     timeText:
       'Uma barra fina no topo que esvazia com a sessão de foco. Sem sessão, mostra há quanto tempo o passo ou a nota está aberto.',
@@ -62,7 +62,7 @@ export const attentionStrings = {
     fromNote: (title: string) => `em ${title}`,
     partsTitle: 'Quebrar em passos',
     partsField: 'Um passo por linha',
-    partsHint: 'Só o passo atual aparece na linha. Ficam neste aparelho, não no vault.',
+    partsHint: 'Só o passo atual aparece na linha. Ficam neste aparelho, não junto com seus dados.',
     partsSave: 'Guardar passos',
     partsClear: 'Desfazer a quebra',
     cancel: 'Cancelar',

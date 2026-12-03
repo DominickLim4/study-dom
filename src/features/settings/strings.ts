@@ -6,25 +6,26 @@ import { formatBytes } from './format'
 const importLimits = `${new Intl.NumberFormat('pt-BR').format(ARCHIVE_LIMITS.maxFiles)} arquivos ou ${formatBytes(ARCHIVE_LIMITS.maxTotalBytes)} descompactados`
 
 const archiveProblems: Record<ArchiveProblem, string> = {
-  'not-a-zip': 'Este arquivo não é um .zip válido.',
+  'not-a-zip': 'Este arquivo não é uma cópia de segurança do study-dom.',
   'no-vault':
-    'Este .zip não é um vault do study-dom: falta o arquivo .studydom/vault.json, ou ele está danificado.',
+    'Este arquivo não é uma cópia de segurança do study-dom, ou está danificado (falta o .studydom/vault.json).',
   'newer-schema':
-    'Este vault foi exportado por uma versão mais nova do study-dom. Recarregue a página para receber a versão mais recente e tente de novo.',
-  'unsafe-path': 'O .zip tem caminhos de arquivo inseguros ou inválidos e foi recusado.',
-  'too-large': `O .zip passa do limite de importação (${importLimits}).`,
+    'Esta cópia foi feita por uma versão mais nova do study-dom. Recarregue a página para receber a versão mais recente e tente de novo.',
+  'unsafe-path': 'Esta cópia tem nomes de arquivo inseguros ou inválidos e foi recusada.',
+  'too-large': `Esta cópia passa do limite que o app consegue restaurar (${importLimits}).`,
 }
 
 const importStorage: Partial<Record<VaultFsErrorCode, string>> = {
   changed:
-    'O vault foi alterado (em outra aba, por exemplo) durante a importação. Nada foi substituído; tente de novo.',
-  quota: 'Não há espaço suficiente neste navegador para importar este vault. Nada foi substituído.',
+    'Seus dados mudaram (em outra aba, por exemplo) enquanto a cópia era restaurada. Nada foi substituído; tente de novo.',
+  quota:
+    'Não há espaço suficiente neste navegador para restaurar esta cópia. Nada foi substituído.',
   unavailable:
-    'O armazenamento do navegador ficou indisponível durante a importação. Nada foi substituído.',
+    'O armazenamento do navegador ficou indisponível durante a restauração. Nada foi substituído.',
   io: 'O navegador falhou ao gravar os arquivos. Nada foi substituído.',
 }
 
-const busy = 'Já há uma importação ou exportação em andamento. Espere ela terminar.'
+const busy = 'Já há uma cópia sendo feita ou restaurada. Espere ela terminar.'
 
 export function importFailureMessage(failure: ActionFailure): string {
   switch (failure.kind) {
@@ -33,14 +34,14 @@ export function importFailureMessage(failure: ActionFailure): string {
     case 'storage':
       return (
         importStorage[failure.code] ??
-        `A importação falhou (${failure.code}). Nada foi substituído.`
+        `A restauração falhou (${failure.code}). Nada foi substituído.`
       )
     case 'busy':
       return busy
     case 'not-ready':
-      return 'Não há vault aberto para substituir.'
+      return 'Seus dados ainda não foram abertos; não há o que substituir.'
     case 'unexpected':
-      return `A importação falhou: ${failure.detail}. Nada foi substituído.`
+      return `A restauração falhou: ${failure.detail}. Nada foi substituído.`
   }
 }
 
@@ -50,13 +51,13 @@ export function exportFailureMessage(failure: ActionFailure): string {
       return busy
     case 'storage':
       return failure.code === 'unavailable'
-        ? 'O vault deixou de estar disponível (foi substituído em outra aba?). Recarregue e tente de novo.'
-        : `A exportação falhou (${failure.code}). O vault não foi alterado.`
+        ? 'Seus dados deixaram de estar disponíveis (foram substituídos em outra aba?). Recarregue e tente de novo.'
+        : `A cópia falhou (${failure.code}). Seus dados não foram alterados.`
     case 'not-ready':
-      return 'Não há vault aberto para exportar.'
+      return 'Seus dados ainda não foram abertos; não há o que copiar.'
     case 'archive':
     case 'unexpected':
-      return 'A exportação falhou. O vault não foi alterado.'
+      return 'A cópia falhou. Seus dados não foram alterados.'
   }
 }
 
@@ -78,7 +79,7 @@ export const settingsStrings = {
       'Quantos cartões novos entram por dia e quanto lembrar. Vale para todos os dispositivos.',
     musica:
       'Um player do Spotify ou do YouTube dentro do app. Desligado até você ligar, em cada aparelho.',
-    dados: 'Onde o vault fica, quanto ocupa e como guardar uma cópia.',
+    dados: 'Uma cópia de segurança do que você guardou, onde seus dados ficam e quanto ocupam.',
     sobre: 'Versão e compromissos do app.',
   },
 
@@ -135,15 +136,15 @@ export const settingsStrings = {
     playerTitle: 'Player de música',
     playerText: 'Ligado ou desligado só neste aparelho.',
     libraryTitle: 'Minhas músicas',
-    libraryText: 'Guardado no vault: segue para os outros aparelhos.',
+    libraryText: 'Guardado com seus dados: vai junto para os outros aparelhos.',
     accountsTitle: 'Contas',
     accountsText:
-      'Spotify ou YouTube vinculados para escolher das suas playlists. O vínculo fica só neste aparelho, nunca no vault.',
+      'Spotify ou YouTube vinculados para escolher das suas playlists. O vínculo fica só neste aparelho, nunca junto com seus dados.',
   },
 
   review: {
     title: 'Ritmo da revisão',
-    text: 'Guardado no vault, junto com as notas.',
+    text: 'Guardado com seus dados, junto com as notas.',
     loading: 'Lendo os ajustes…',
     newPerDay: 'Cartões novos por dia',
     newPerDayHint: 'Contados em todos os dispositivos. 0 pausa os cartões novos.',
@@ -151,18 +152,18 @@ export const settingsStrings = {
     retentionHint: 'Mais alta, revisões mais frequentes. O padrão é 90%.',
     outOfRange: (min: number, max: number) =>
       `Use um número inteiro de ${String(min)} a ${String(max)}.`,
-    saveFailed: 'Não foi possível salvar no vault. O valor anterior continua valendo.',
+    saveFailed: 'Não foi possível salvar. O valor anterior continua valendo.',
   },
 
   data: {
     whereTitle: 'Onde ficam',
-    whereText: 'Num armazenamento de arquivos do próprio navegador, só neste computador.',
+    whereText: 'Dentro deste navegador, só neste computador.',
     whereBody:
-      'Nenhum dado sai deste navegador. Outro navegador, outro computador ou outro endereço deste app têm um vault separado; para levar o vault, exporte aqui e importe lá.',
-    whereCaution: 'Limpar os dados deste site no navegador apaga o vault.',
+      'Nada sai deste navegador. Outro navegador ou outro computador começa vazio; para levar seus dados, faça uma cópia de segurança aqui e restaure lá.',
+    whereCaution: 'Limpar os dados deste site no navegador apaga tudo o que você guardou aqui.',
     usageTitle: 'Uso',
     usageText: 'O que o navegador informa para este site.',
-    vaultSize: 'Este vault',
+    vaultSize: 'Seus dados',
     siteUsage: 'Armazenamento do site',
     usageOf: (used: string, quota: string) => `${used} de ${quota}`,
     usageUnknown: 'O navegador não informa o uso.',
@@ -172,41 +173,41 @@ export const settingsStrings = {
     persistenceStates: {
       unknown: '—',
       asking: 'Aguardando resposta do navegador',
-      granted: 'Concedida: o navegador não apaga o vault para liberar espaço.',
+      granted: 'Concedida: o navegador não apaga seus dados para liberar espaço.',
       'not-granted':
         'Não concedida: se faltar espaço no disco, o navegador pode apagar os dados deste site.',
     },
     askPersistence: 'Pedir de novo',
-    overLimits: `Este vault passa do limite de importação (${importLimits}). A exportação funciona, mas o .zip não poderá ser importado de volta nesta versão.`,
+    overLimits: `Seus dados passam do limite que o app consegue restaurar (${importLimits}). A cópia de segurança funciona, mas não poderá ser restaurada nesta versão.`,
     exportTitle: 'Cópia de segurança',
-    exportText: 'Um .zip com todos os arquivos do vault.',
-    exportAction: 'Exportar vault',
-    lastExport: 'Última exportação',
+    exportText:
+      'Um arquivo com tudo o que você guardou aqui. Guarde-o fora do navegador para não perder nada.',
+    exportAction: 'Fazer cópia de segurança',
+    more: 'Mais opções de cópia de segurança',
+    lastExport: 'Última cópia',
     never: 'Nunca',
-    exported: (fileName: string) => `Exportado: ${fileName}`,
-    importTitle: 'Importar',
-    importText: 'Substitui o vault inteiro por um .zip exportado.',
-    vaultTitle: 'Este vault',
-    vaultText: 'Gravado no próprio vault, em .studydom/vault.json.',
+    exported: (fileName: string) => `Cópia salva: ${fileName}`,
+    vaultTitle: 'Detalhes técnicos',
+    vaultText: 'Para conferir de qual cópia se trata. Gravado em .studydom/vault.json.',
     createdAt: 'Criado em',
     vaultId: 'Identificador',
     schema: 'Formato',
   },
 
   import: {
-    action: 'Importar vault…',
+    action: 'Restaurar uma cópia…',
     reading: 'Lendo o arquivo…',
-    fileLabel: 'Arquivo .zip do vault',
-    confirmTitle: 'Substituir o vault?',
+    fileLabel: 'Arquivo da cópia de segurança',
+    confirmTitle: 'Substituir seus dados?',
     confirmBody:
-      'O vault atual será apagado e substituído pelo conteúdo deste arquivo. Se quiser guardar o atual, cancele e exporte antes.',
-    confirmAction: 'Substituir vault',
-    importing: 'Importando…',
+      'Tudo o que está aqui agora será apagado e trocado pelo conteúdo desta cópia. Se quiser guardar o que está aqui, cancele e faça uma cópia de segurança antes.',
+    confirmAction: 'Substituir meus dados',
+    importing: 'Restaurando…',
     file: 'Arquivo',
     contents: 'Conteúdo',
-    createdAt: 'Vault criado em',
+    createdAt: 'Começado em',
     busyNote: 'Arquivos grandes levam alguns segundos; não feche esta aba.',
-    done: (files: string) => `Vault importado: ${files}.`,
+    done: (files: string) => `Cópia restaurada: ${files}.`,
     readFailed: 'Não foi possível ler este arquivo.',
   },
 

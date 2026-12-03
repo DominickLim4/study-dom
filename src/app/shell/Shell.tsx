@@ -192,7 +192,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           id: 'vault.export',
           title: strings.commands.exportVault,
           group: strings.commands.groups.vault,
-          keywords: ['backup', 'copia', 'zip', 'baixar'],
+          keywords: ['backup', 'copia', 'seguranca', 'exportar', 'vault', 'zip', 'baixar'],
           run: async () => {
             const result = await session.exportArchive()
             if (result.ok) announce(strings.status.exported(result.fileName), 'positive')

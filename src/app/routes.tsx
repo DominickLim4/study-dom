@@ -175,6 +175,7 @@ const readReviewCount = (index: VaultIndex): Promise<number> =>
 
 /** Where a note sits in "Minhas notas"; null for a lesson, a statement or a track. */
 const notePlace = (path: VaultPath): string | null => notesViewFolderName(parentPath(path))
+const isMyNote = (path: VaultPath): boolean => notePlace(path) !== null
 
 function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { actions, today } = useTasksHost()
@@ -196,7 +197,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       noteHref={noteHref}
       openNote={actions.openNote}
       notePlace={notePlace}
-      start={<FirstSteps local={local} />}
+      start={<FirstSteps local={local} isMine={isMyNote} />}
     />
   )
 }
@@ -747,7 +748,7 @@ function useCourseNavigation() {
   )
 }
 
-/** Cursos: the list, with "Novo curso" and "Importar pacote" from the app's dialogs. */
+/** Cursos: the list, with "Novo curso" and "Importar curso…" from the app's dialogs. */
 function CoursesRoute({
   category,
   headingRef,

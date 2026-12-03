@@ -41,7 +41,7 @@ export function durationText(ms: number): string {
 export const reviewStrings = {
   title: 'Revisão',
   loading: 'Montando a fila de hoje…',
-  loadError: 'Não foi possível ler a fila de revisão do índice.',
+  loadError: 'Não foi possível ler a fila de revisão agora.',
   retry: 'Tentar de novo',
   due: 'Vencidos',
   fresh: 'Novos',
@@ -54,7 +54,7 @@ export const reviewStrings = {
   laterToday: (n: number) =>
     `${count(n, 'cartão volta', 'cartões voltam')} mais tarde hoje, no fim dos passos de aprendizado.`,
   noneSoon:
-    'Nenhum cartão vence nos próximos 30 dias. Um cartão é um bloco “card” em qualquer nota: digite /Cartão no editor para escrever um.',
+    'Nenhum cartão vence nos próximos 30 dias. Crie um pacote de flashcards, ou digite /Cartão dentro de uma nota para escrever um cartão.',
   howToWrite: 'Para escrever um cartão, digite /Cartão numa nota.',
   duplicates: (n: number) =>
     n === 1
@@ -97,7 +97,7 @@ export const reviewStrings = {
     skipKey: 'P',
     waiting: 'Lendo a fila…',
     recordFailed: 'A avaliação não pôde ser registrada. O cartão continua na fila.',
-    queued: 'Avaliação guardada no dispositivo; vai para o vault depois.',
+    queued: 'Avaliação guardada neste aparelho; vai para seus dados em seguida.',
     keys: 'Espaço mostra a resposta · 1 a 4 avaliam · F abre a fonte ao lado · Esc encerra',
     problemKeys: 'Enter abre o problema ao lado · P deixa para depois · Esc encerra',
     frontImage: 'Imagem da frente do cartão',

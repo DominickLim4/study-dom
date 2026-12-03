@@ -50,11 +50,13 @@ describe('importing a vault', () => {
     const before = session.getSnapshot().state
 
     await userEvent.upload(
-      page.getByLabelText('Arquivo .zip do vault'),
+      page.getByLabelText('Arquivo da cópia de segurança'),
       file(new TextEncoder().encode('texto qualquer'), 'notas.zip'),
     )
 
-    await expect.element(page.getByRole('alert')).toMatchTextContent(/não é um \.zip válido/)
+    await expect
+      .element(page.getByRole('alert'))
+      .toMatchTextContent(/não é uma cópia de segurança do study-dom/)
     expect(page.getByRole('alertdialog').query()).toBeNull()
     expect(session.getSnapshot().state).toBe(before)
   })
@@ -64,21 +66,21 @@ describe('importing a vault', () => {
     const { bytes, vaultId } = await archive()
 
     await userEvent.upload(
-      page.getByLabelText('Arquivo .zip do vault'),
+      page.getByLabelText('Arquivo da cópia de segurança'),
       file(bytes, 'study-dom-export-2026-11-20.zip'),
     )
 
-    const confirm = page.getByRole('alertdialog', { name: 'Substituir o vault?' })
+    const confirm = page.getByRole('alertdialog', { name: 'Substituir seus dados?' })
     await expect.element(confirm).toBeVisible()
     await expect.element(confirm).toMatchTextContent(/study-dom-export-2026-11-20\.zip/)
     await expect.element(confirm).toMatchTextContent(/2 arquivos/)
     await expect.element(confirm.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
 
-    await userEvent.click(confirm.getByRole('button', { name: 'Substituir vault' }))
+    await userEvent.click(confirm.getByRole('button', { name: 'Substituir meus dados' }))
 
     await expect
       .element(page.getByRole('status'))
-      .toMatchTextContent(/Vault importado: 2 arquivos\./)
+      .toMatchTextContent(/Cópia restaurada: 2 arquivos\./)
     const { state } = session.getSnapshot()
     expect(state.status === 'ready' && state.vault.info.vaultId).toBe(vaultId)
   })
@@ -88,7 +90,10 @@ describe('importing a vault', () => {
     const before = session.getSnapshot().state
     const { bytes } = await archive()
 
-    await userEvent.upload(page.getByLabelText('Arquivo .zip do vault'), file(bytes, 'a.zip'))
+    await userEvent.upload(
+      page.getByLabelText('Arquivo da cópia de segurança'),
+      file(bytes, 'a.zip'),
+    )
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await userEvent.keyboard('{Escape}')
 

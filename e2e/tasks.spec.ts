@@ -16,7 +16,7 @@ const tomorrow = localDate(new Date(Date.now() + 24 * 3_600_000 + 60_000))
 const daysAgo = (days: number) => localDate(new Date(Date.now() - days * 24 * 3_600_000))
 
 async function createVault(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 

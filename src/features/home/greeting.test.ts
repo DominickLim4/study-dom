@@ -24,8 +24,10 @@ describe('daysBetween', () => {
 })
 
 describe('greetingFact', () => {
-  it('states an empty vault', () => {
-    expect(greetingFact({ files: 0, tasks: none }, today)).toBe('O\u00a0vault está vazio.')
+  it('states that nothing is kept yet', () => {
+    expect(greetingFact({ files: 0, tasks: none }, today)).toBe(
+      'Ainda não há nada guardado\u00a0aqui.',
+    )
   })
 
   it('says when no note has a task', () => {
@@ -119,7 +121,7 @@ describe('greetingFact with reviews', () => {
       '3\u00a0tarefas para hoje.',
     )
     expect(greetingFact({ files: 0, tasks: none, reviews: 3 }, today)).toBe(
-      'O\u00a0vault está vazio.',
+      'Ainda não há nada guardado\u00a0aqui.',
     )
   })
 })

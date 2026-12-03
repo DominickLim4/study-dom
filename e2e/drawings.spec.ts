@@ -65,7 +65,7 @@ function noOutsideRequests(app: AppFixture): string[] {
 }
 
 async function createVault(page: Page, files: Record<string, string> = {}): Promise<void> {
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
   if (Object.keys(files).length > 0) {

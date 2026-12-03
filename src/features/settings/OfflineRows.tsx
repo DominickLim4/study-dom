@@ -1,7 +1,7 @@
-import { Download } from 'lucide-react'
+import { Download, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { GroupStatus } from '@/service-worker/protocol'
-import { Button, Meter, Notice } from '@/ui'
+import { Button, MenuItem, Meter, MoreMenu, Notice } from '@/ui'
 import { formatBytes } from './format'
 import { offlineSettingsStrings as text } from './offline-strings'
 import { SettingRow } from './SettingRow'
@@ -114,7 +114,7 @@ export function OfflineRow({ controls }: { controls: OfflineControls }) {
             </Button>
           ) : missing !== null && missing > 0 ? (
             <Button
-              variant="primary"
+              variant="secondary"
               icon={<Download aria-hidden="true" />}
               onClick={() => {
                 setCleared(null)
@@ -124,15 +124,17 @@ export function OfflineRow({ controls }: { controls: OfflineControls }) {
               {text.downloadAll(formatBytes(missing))}
             </Button>
           ) : null}
-          <Button
-            variant="secondary"
-            disabled={running}
-            onClick={() => {
-              void controls.clearCache().then(setCleared)
-            }}
-          >
-            {text.clear}
-          </Button>
+          <MoreMenu label={text.more}>
+            <MenuItem
+              icon={<Trash2 aria-hidden="true" />}
+              disabled={running}
+              onSelect={() => {
+                void controls.clearCache().then(setCleared)
+              }}
+            >
+              {text.clear}
+            </MenuItem>
+          </MoreMenu>
         </div>
       ) : null}
       {support === 'on' && !running && download !== null && download.status !== 'running' ? (

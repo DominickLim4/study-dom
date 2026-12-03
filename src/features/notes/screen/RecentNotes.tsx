@@ -2,7 +2,7 @@ import { CalendarDays, FilePlus2, FileText } from 'lucide-react'
 import { useCallback, useId, useState, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useVaultIndex } from '@/session'
-import { Button, EmptyState, Notice } from '@/ui'
+import { Button, EmptyState, MenuItem, MoreMenu, Notice } from '@/ui'
 import type { IndexStatus, NoteMeta, VaultIndex } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 
@@ -183,9 +183,6 @@ export function RecentNotes({
           </p>
         </div>
         <div className="notes-recent-actions">
-          <Button icon={<CalendarDays aria-hidden="true" />} onClick={onDaily}>
-            {notesStrings.dailyNote}
-          </Button>
           <Button
             variant="primary"
             icon={<FilePlus2 aria-hidden="true" />}
@@ -194,6 +191,11 @@ export function RecentNotes({
           >
             {notesStrings.newNote}
           </Button>
+          <MoreMenu label={text.more}>
+            <MenuItem icon={<CalendarDays aria-hidden="true" />} onSelect={onDaily}>
+              {notesStrings.dailyNote}
+            </MenuItem>
+          </MoreMenu>
         </div>
       </header>
       <h2 className="notes-recent-subtitle">{text.title}</h2>

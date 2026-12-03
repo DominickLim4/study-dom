@@ -30,7 +30,7 @@ const FACE_FILES = /bodoni|fraunces|newsreader|bricolage/u
 async function createVault(app: AppFixture, files: Record<string, string>): Promise<void> {
   const { page } = app
   await app.open()
-  await page.getByRole('button', { name: 'Criar vault' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
   await app.open()

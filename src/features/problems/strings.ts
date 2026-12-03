@@ -6,7 +6,8 @@ const plural = (count: number, one: string, many: string) =>
   `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`
 
 export const problemsStrings = {
-  importPackage: 'Importar pacote',
+  importPackage: 'Importar problemas…',
+  more: 'Mais ações de Problemas',
   title: 'Problemas',
   newProblem: 'Novo problema',
   count: (shown: number, total: number) =>
@@ -20,7 +21,7 @@ export const problemsStrings = {
   clearFilters: 'Limpar filtros',
   loading: 'Lendo os problemas…',
   building: (indexed: number, total: number) =>
-    `Lendo o vault: ${String(indexed)} de ${String(total)} arquivos. Os problemas aparecem em seguida.`,
+    `Lendo seus dados: ${String(indexed)} de ${String(total)} arquivos. Os problemas aparecem em seguida.`,
   loadError: 'Não foi possível ler os problemas.',
   retry: 'Tentar de novo',
 
@@ -58,11 +59,11 @@ export const problemsStrings = {
       case 'file':
         return 'problem.md não é texto UTF-8'
       case 'frontmatter':
-        return 'o frontmatter não pode ser lido'
+        return 'o cabeçalho do arquivo não pode ser lido'
       case 'type':
-        return 'falta "type: problem" no frontmatter'
+        return 'falta "type: problem" no cabeçalho do arquivo'
       case 'id':
-        return 'sem id no frontmatter: tentativas não podem ser registradas'
+        return 'sem id no cabeçalho do arquivo: tentativas não podem ser registradas'
       case 'title':
         return 'o título não é texto'
       case 'difficulty':
@@ -154,8 +155,7 @@ export const problemsStrings = {
     fixCases: (n: number) =>
       n === 1 ? 'Um caso tem um valor a corrigir.' : `${String(n)} casos têm valores a corrigir.`,
     reviewStep: 'Confira antes de criar',
-    reviewIntro:
-      'É isto que vai ser gravado no vault, numa pasta nova. Nada existente é substituído.',
+    reviewIntro: 'É isto que vai ser guardado, numa pasta nova. Nada existente é substituído.',
     folder: 'Pasta',
     folderTaken: 'Já existe uma pasta com esse nome: esta vai ficar ao lado, com um número.',
     files: 'Arquivos',
@@ -183,7 +183,7 @@ export const problemsStrings = {
     list: 'Problemas',
     loading: 'Abrindo o problema…',
     loadingEditor: 'Carregando o editor…',
-    notFound: 'Este problema não existe mais no vault.',
+    notFound: 'Este problema não existe mais.',
     readFailed: 'Não foi possível ler o problema.',
     retry: 'Tentar de novo',
     elsewhere: 'Este problema está aberto em outro painel.',
@@ -236,8 +236,8 @@ export const problemsStrings = {
       'O texto deste painel volta a ser o do arquivo. As alterações não salvas se perdem.',
     keptBoth: (name: string) => `Sua versão foi guardada em ${name}.`,
     failed: 'Não foi possível concluir. Nada mudou; tente de novo.',
-    missingSolution: (name: string) => `${name} não existe mais no vault`,
-    missingTests: 'O tests.json não existe mais no vault',
+    missingSolution: (name: string) => `${name} não existe mais`,
+    missingTests: 'O tests.json não existe mais',
     missingBody: 'O arquivo foi apagado ou movido. O seu texto continua aqui.',
     missingClean: 'O arquivo foi apagado ou movido.',
     saveCopy: 'Salvar uma cópia',
@@ -331,7 +331,7 @@ export const problemsStrings = {
     confirm: 'Registrar tentativa',
     cancel: 'Cancelar',
     written: 'Tentativa registrada.',
-    queued: 'Tentativa guardada no dispositivo; vai para o vault assim que der.',
+    queued: 'Tentativa guardada neste aparelho; vai para seus dados assim que der.',
     failed: 'Não foi possível guardar a tentativa. Ela continua aqui; tente de novo.',
   },
 }

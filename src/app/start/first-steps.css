@@ -1,22 +1,13 @@
 /*
- * The first steps on Início: one tonal panel under the greeting, as wide as today's work (8 of
- * the 12 columns at full width), with the six areas in three columns that end on one line.
+ * The first steps on Início: a short checklist under the greeting, on the sheet with no panel
+ * around it, so it reads as a note to self and not as a second greeting.
  */
 .first-steps {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 28px;
-  padding: var(--pad);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-}
-
-.first-steps-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--gap);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 20px;
 }
 
 .first-steps-title {
@@ -24,56 +15,80 @@
   font-weight: 600;
 }
 
-.first-steps-lead {
-  margin-top: 2px;
-  color: var(--muted);
-  text-wrap: pretty;
-}
-
 .first-steps-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gap);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .first-steps-item {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-row);
-  background: var(--sheet);
+  align-items: center;
+  gap: 8px;
 }
 
-.first-steps-name {
-  font-size: var(--fs-body);
-  font-weight: 600;
+.first-steps-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--control);
+  border-radius: 50%;
 }
 
-.first-steps-text {
-  flex: 1;
+.first-steps-item[data-done] .first-steps-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.first-steps-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.first-steps-item[data-done] .first-steps-name {
   color: var(--muted);
-  text-wrap: pretty;
 }
 
-.first-steps-item .ui-button {
-  margin-top: 4px;
+.first-steps-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
 }
 
-@container pane (max-width: 760px) {
-  .first-steps-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.first-steps-action:hover {
+  text-decoration-color: currentColor;
+}
+
+.first-steps-action:focus-visible {
+  border-radius: 3px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.first-steps-dismiss {
+  margin-left: auto;
 }
 
 @container pane (max-width: 480px) {
+  .first-steps,
   .first-steps-list {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .first-steps-head {
-    flex-direction: column;
+  .first-steps-dismiss {
+    margin-left: 0;
   }
 }
