@@ -24,8 +24,11 @@ import {
 // session's, so a second tab doing the same writes nothing new.
 
 export type FocusNotice =
-  /** The session reached its planned time, or was stopped, and was recorded. */
-  | { kind: 'recorded'; minutes: number; completed: boolean }
+  /**
+   * The session reached its planned time, or was stopped, and was recorded. A session that counted
+   * up carries the break it suggests, about a fifth of the time done.
+   */
+  | { kind: 'recorded'; minutes: number; completed: boolean; breakMinutes?: number }
   /** Stopped before the minimum: nothing was recorded. */
   | { kind: 'too-short' }
   /** The event could not reach the vault or the device's outbox. */
@@ -58,7 +61,12 @@ export interface FocusController {
   refresh: () => Promise<void>
   /** Recomputes the time left from the clock, and finishes the session if its time is up. */
   tick: () => void
-  start: (plannedMs: number, subject?: FocusSubject) => Promise<void>
+  /** Starts a session of `plannedMs`, or one that counts up (no planned end) with `countUp`. */
+  start: (
+    plannedMs: number,
+    subject?: FocusSubject,
+    options?: { countUp?: boolean },
+  ) => Promise<void>
   pause: () => Promise<void>
   resume: () => Promise<void>
   /** Ends now: recorded when long enough, discarded otherwise. */
@@ -66,7 +74,14 @@ export interface FocusController {
   setSubject: (subject: FocusSubject | null) => Promise<void>
 }
 
-export const FOCUS_PRESETS_MIN = [25, 50, 90] as const
+export const FOCUS_PRESETS_MIN = [10, 15, 25, 50, 90] as const
+/** The length proposed in the custom field. */
+export const FOCUS_DEFAULT_MIN = 25
+
+/** The break a count-up session suggests: about a fifth of the focused time, at least a minute. */
+export function suggestedBreakMinutes(focusedMinutes: number): number {
+  return Math.max(1, Math.round(focusedMinutes / 5))
+}
 
 /** A length the vault accepts, in whole minutes. */
 export function clampMinutes(minutes: number): number {
@@ -119,14 +134,18 @@ export function createFocusController(options: FocusControllerOptions): FocusCon
       else {
         try {
           const result = await options.record(finish.event)
+          const minutes = Math.round(finish.event.durationMs / 60_000)
           notice =
             result.status === 'failed'
               ? { kind: 'failed' }
-              : {
-                  kind: 'recorded',
-                  minutes: Math.round(finish.event.durationMs / 60_000),
-                  completed,
-                }
+              : session.countUp === true
+                ? {
+                    kind: 'recorded',
+                    minutes,
+                    completed,
+                    breakMinutes: suggestedBreakMinutes(minutes),
+                  }
+                : { kind: 'recorded', minutes, completed }
         } catch {
           notice = { kind: 'failed' }
         }
@@ -169,10 +188,13 @@ export function createFocusController(options: FocusControllerOptions): FocusCon
       finishIfDue(session)
     },
 
-    async start(plannedMs, subject) {
+    async start(plannedMs, subject, startOptions) {
       const device = await options.device()
+      const countUp = startOptions?.countUp === true
       const session = startFocus(
-        subject === undefined ? { device, plannedMs } : { device, plannedMs, subject },
+        subject === undefined
+          ? { device, plannedMs, countUp }
+          : { device, plannedMs, subject, countUp },
         now(),
       )
       await store(session)

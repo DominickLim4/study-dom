@@ -25,8 +25,13 @@ export interface FocusSession {
   id: string
   device: string
   startedAt: string
-  /** The focused time asked for; the session ends when it is reached. */
+  /**
+   * The focused time asked for; the session ends when it is reached. A session that counts up
+   * has no planned end of its own: it carries the longest length the log accepts, as a ceiling.
+   */
   plannedMs: number
+  /** Counts up from zero instead of down to a planned end; ended by the person. */
+  countUp?: true
   /** Pauses in order; only the last may be open (no `to`). */
   pauses: { from: string; to?: string }[]
   subject?: FocusSubject
@@ -43,6 +48,7 @@ const sessionSchema = z
     plannedMs: z.number().int().min(FOCUS_LIMITS.minDurationMs).max(FOCUS_LIMITS.maxDurationMs),
     pauses: z.array(z.object({ from: isoTime, to: isoTime.optional() })).max(1000),
     subject: focusSubjectSchema.optional(),
+    countUp: z.literal(true).optional(),
   })
   .refine((session) => {
     let previous = Date.parse(session.startedAt)
@@ -60,9 +66,10 @@ const sessionSchema = z
 export function parseFocusSession(value: unknown): FocusSession | null {
   const parsed = sessionSchema.safeParse(value)
   if (!parsed.success) return null
-  const { subject, pauses, ...rest } = parsed.data
+  const { subject, pauses, countUp, ...rest } = parsed.data
   const session: FocusSession = {
     ...rest,
+    ...(countUp === true ? { countUp } : {}),
     pauses: pauses.map((pause) =>
       pause.to === undefined ? { from: pause.from } : { from: pause.from, to: pause.to },
     ),
@@ -76,11 +83,12 @@ export function parseFocusSession(value: unknown): FocusSession | null {
 }
 
 /**
- * Starts a session of `plannedMs` focused milliseconds for `device`. Throws InvalidEventError for
- * a length outside FOCUS_LIMITS, a bad device id or subject.
+ * Starts a session of `plannedMs` focused milliseconds for `device`, or one that counts up (its
+ * ceiling is the longest length the log accepts, and `plannedMs` is ignored). Throws
+ * InvalidEventError for a length outside FOCUS_LIMITS, a bad device id or subject.
  */
 export function startFocus(
-  input: { device: string; plannedMs: number; subject?: FocusSubject },
+  input: { device: string; plannedMs: number; subject?: FocusSubject; countUp?: boolean },
   now: Date = new Date(),
 ): FocusSession {
   const session: FocusSession = {
@@ -88,9 +96,10 @@ export function startFocus(
     id: ulid(now.getTime()),
     device: input.device,
     startedAt: now.toISOString(),
-    plannedMs: input.plannedMs,
+    plannedMs: input.countUp === true ? FOCUS_LIMITS.maxDurationMs : input.plannedMs,
     pauses: [],
   }
+  if (input.countUp === true) session.countUp = true
   if (input.subject !== undefined) session.subject = input.subject
   if (parseFocusSession(session) === null) {
     throw new InvalidEventError(

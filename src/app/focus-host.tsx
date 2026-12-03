@@ -198,8 +198,9 @@ export function FocusSlot() {
   const host = useContext(FocusHostContext)
   const announce = useAnnounce()
   const say = useCallback(
-    (message: string, tone: 'positive' | 'negative' = 'positive') => {
-      announce(message, tone)
+    (message: string, tone: 'positive' | 'negative' = 'positive', ending = false) => {
+      // A session's ending is a break: news held by the attention mode comes out after it.
+      announce(message, tone, ending ? { ending: true } : {})
     },
     [announce],
   )
@@ -213,4 +214,32 @@ export function FocusSlot() {
       announce={say}
     />
   )
+}
+
+/** The running focus session's clock, for the attention mode's time bar; null when none runs. */
+export function useFocusClock(): {
+  elapsedMs: number
+  remainingMs: number
+  plannedMs: number
+  countUp: boolean
+  paused: boolean
+} | null {
+  const host = useContext(FocusHostContext)
+  const controller = host?.loaded?.controller ?? null
+  const state = useSyncExternalStore(
+    (listener) => controller?.subscribe(listener) ?? (() => undefined),
+    () => controller?.getState() ?? null,
+  )
+  return useMemo(() => {
+    const session = state?.session ?? null
+    const progress = state?.progress ?? null
+    if (session === null || progress === null) return null
+    return {
+      elapsedMs: progress.elapsedMs,
+      remainingMs: progress.remainingMs,
+      plannedMs: session.plannedMs,
+      countUp: session.countUp === true,
+      paused: progress.paused,
+    }
+  }, [state])
 }

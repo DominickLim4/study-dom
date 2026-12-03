@@ -31,6 +31,25 @@ function start(plannedMinutes = 25): FocusSession {
 }
 
 describe('focus sessions', () => {
+  it('counts up without a planned end and records the real time at the stop', () => {
+    const session = startFocus(
+      { device: DEVICE, plannedMs: 5 * MIN, countUp: true, subject: { kind: 'note', id: 'N1' } },
+      at(0),
+    )
+    expect(session.countUp).toBe(true)
+    // The ceiling is the longest session the log accepts, whatever was asked.
+    expect(session.plannedMs).toBe(FOCUS_LIMITS.maxDurationMs)
+    expect(parseFocusSession(JSON.parse(JSON.stringify(session)))).toEqual(session)
+    expect(focusProgress(session, at(40)).complete).toBe(false)
+    const finish = finishFocus(session, at(40))
+    if (finish.status !== 'event') throw new Error('expected an event')
+    expect(finish.event).toMatchObject({ type: 'focus', durationMs: 40 * MIN })
+    expect(finish.event).not.toHaveProperty('countUp')
+    // A session written without the flag reads back without it.
+    expect(parseFocusSession({ ...start(), countUp: false })).toBeNull()
+    expect(start().countUp).toBeUndefined()
+  })
+
   it('counts focused time only, pauses left out', () => {
     let session = start()
     session = pauseFocus(session, at(5))

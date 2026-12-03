@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryPlatform, createMemoryVaultFS } from '@/platform/memory/memory'
 import type { LocalStore, VaultFS } from '@/platform/types'
 import { createEventOutbox, focusStoreKey, recordEvent, type FocusEvent } from '@/vault'
-import { clampMinutes, clockText, createFocusController, type FocusController } from './controller'
+import {
+  clampMinutes,
+  clockText,
+  createFocusController,
+  suggestedBreakMinutes,
+  type FocusController,
+} from './controller'
 
 // The focus controller over the real session model, the real log and a clock the test moves.
 
@@ -143,6 +149,30 @@ describe('the focus timer', () => {
     await focus.stop()
     expect(focus.getState().notice).toEqual({ kind: 'recorded', minutes: 7, completed: false })
     expect(await focusLines(fs)).toHaveLength(1)
+  })
+
+  it('counts up until stopped, records the real time and suggests a break of about a fifth', async () => {
+    const { local } = createMemoryPlatform()
+    const fs = createMemoryVaultFS()
+    const time = clock()
+    const { focus, recorded } = controller(local, fs, time.now)
+    await focus.start(25 * MIN, undefined, { countUp: true })
+    expect(focus.getState().session?.countUp).toBe(true)
+    // Long past what a planned session of 25 min would have been: still running.
+    time.advance(40 * MIN)
+    focus.tick()
+    await settle()
+    expect(focus.getState().session).not.toBeNull()
+    await focus.stop()
+    expect(recorded[0]?.durationMs).toBe(40 * MIN)
+    expect(focus.getState().notice).toEqual({
+      kind: 'recorded',
+      minutes: 40,
+      completed: false,
+      breakMinutes: 8,
+    })
+    expect(suggestedBreakMinutes(2)).toBe(1)
+    expect(suggestedBreakMinutes(52)).toBe(10)
   })
 
   it('changes or clears the subject of the running session', async () => {

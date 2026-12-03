@@ -308,10 +308,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Sheet */
+/* Sheet: the attention mode's strip (when on) above the workspace. */
 .app-sheet {
   grid-area: sheet;
   display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   margin: 0 var(--sheet-inset) var(--sheet-inset) 0;
@@ -640,9 +641,87 @@
 }
 
 @media (max-width: 640px) {
-  .app-module-focus {
+  .app-module-focus,
+  .app-module-attention {
     border-color: transparent;
     background: transparent;
+  }
+}
+
+/* Tela enxuta: no numbers in the frame (the profile chip's level goes with the counts). */
+.app-shell[data-lean] .pf-chip-level {
+  display: none;
+}
+
+/*
+ * Atenção (only when shown in Configurações): a toggle between Foco and Música. On, it sits on the
+ * active fill with its target in the accent. The top bar folds in a set order as it narrows: the
+ * music's name (1360px), Atenção's label (1280px), Foco's label (1100px); folded, each keeps its
+ * name as accessible name and tooltip.
+ */
+.app-module-attention {
+  padding: 0;
+  overflow: hidden;
+}
+
+.app-attention-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: default;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.app-attention-trigger svg {
+  width: 16px;
+  height: 16px;
+}
+
+.app-attention-trigger:hover {
+  background: var(--hover-sheet);
+  color: var(--text);
+}
+
+.app-attention-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.app-attention-trigger[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--text);
+}
+
+.app-attention-trigger[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+
+@media (max-width: 1280px) {
+  .app-attention-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-module-attention {
+    height: var(--touch-target);
+  }
+
+  .app-attention-trigger {
+    min-width: var(--touch-target);
+    justify-content: center;
+    border-radius: var(--radius-control);
   }
 }
 
@@ -670,6 +749,11 @@
 
   .app-shell[data-nav='menubar'][data-nav-sidebar='hidden'] {
     grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  /* Tela enxuta puts the menu bar away (the palette brings it back). */
+  .app-shell[data-nav='menubar'][data-menubar-row='hidden'] {
+    --menubar-height: 0px;
   }
 
   .app-shell[data-nav='menubar'] .app-topbar {

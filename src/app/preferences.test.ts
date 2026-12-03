@@ -19,6 +19,7 @@ describe('device preferences', () => {
       navMode: 'sidebar',
       musicEnabled: false,
       noteFaces: { title: 'jost', text: 'jost' },
+      attention: DEFAULT_PREFERENCES.attention,
     })
   })
 

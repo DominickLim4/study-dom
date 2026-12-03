@@ -6,6 +6,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -22,7 +23,7 @@ import { OfflineHint } from './offline/OfflineContext'
 import { usePaneActions } from './panes/pane-actions'
 import { usePaneScope } from './panes/panes-host'
 import { navigate, routeForFile, routeHref, type Route } from './router'
-import { useAnnounce } from './shell/Announcer'
+import { useAnnounce, useAnnouncementHold } from './shell/Announcer'
 import { strings } from './strings'
 
 // The profile for the whole app. Right after the first screen, a small module loads with the
@@ -113,9 +114,23 @@ export function ProfileHostProvider({
     },
     [announce],
   )
+  // While the attention mode holds news, the chip's glow waits for the next break as well.
+  const { holding, breaks } = useAnnouncementHold()
+  const holdingNow = useRef(holding)
+  const glowLater = useRef(false)
+  const seenBreaks = useRef(breaks)
   const celebrate = useCallback(() => {
-    setCelebration((value) => value + 1)
+    if (holdingNow.current) glowLater.current = true
+    else setCelebration((value) => value + 1)
   }, [])
+  useEffect(() => {
+    holdingNow.current = holding
+    const broke = breaks !== seenBreaks.current
+    seenBreaks.current = breaks
+    if (!glowLater.current || (holding && !broke)) return
+    glowLater.current = false
+    setCelebration((value) => value + 1)
+  }, [breaks, holding])
 
   const host = useMemo(
     () => ({ chip, level, celebration, local }),

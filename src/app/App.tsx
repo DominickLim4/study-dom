@@ -33,6 +33,8 @@ import { NoteFacesProvider } from './NoteFacesContext'
 import type { NavModeState } from './shell/nav-mode'
 import type { NoteFacesState } from './note-faces'
 import { OfflineProvider } from './offline/OfflineContext'
+import { AttentionHostProvider } from './attention-host'
+import type { AttentionState } from './attention-state'
 
 export interface AppProps {
   platform: Platform
@@ -51,6 +53,8 @@ export interface AppProps {
   noteFaces?: NoteFacesState
   /** Sidebar or menu bar on this device; without it, the sidebar. */
   navMode?: NavModeState
+  /** The attention mode on this device; without it, no button and no mode. */
+  attention?: AttentionState
 }
 
 /** For callers that do not load the device preferences (tests, development pages): off. */
@@ -74,6 +78,7 @@ export function App({
   musicAccounts,
   noteFaces,
   navMode,
+  attention,
 }: AppProps) {
   const musicState = music ?? musicOff
   const [accounts] = useState(() => {
@@ -115,7 +120,13 @@ export function App({
                                                 controller={offline ?? inactiveOffline}
                                               >
                                                 <ProfileHostProvider local={platform.local}>
-                                                  <Shell sidebar={sidebar} apple={apple} />
+                                                  <AttentionHostProvider
+                                                    state={attention}
+                                                    sidebar={sidebar}
+                                                    local={platform.local}
+                                                  >
+                                                    <Shell sidebar={sidebar} apple={apple} />
+                                                  </AttentionHostProvider>
                                                   {/* After the shell, so its commands come first in the palette. */}
                                                   <ThemeCommands />
                                                 </ProfileHostProvider>

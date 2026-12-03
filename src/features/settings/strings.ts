@@ -65,6 +65,7 @@ export const settingsStrings = {
   sectionsLabel: 'Seções das configurações',
   sections: {
     aparencia: 'Aparência',
+    acessibilidade: 'Acessibilidade',
     revisao: 'Revisão',
     musica: 'Música',
     dados: 'Dados',
@@ -72,12 +73,19 @@ export const settingsStrings = {
   },
   leads: {
     aparencia: 'Como o study-dom aparece neste dispositivo.',
+    acessibilidade: 'Ajustes para estudar do seu jeito. Valem neste dispositivo.',
     revisao:
       'Quantos cartões novos entram por dia e quanto lembrar. Vale para todos os dispositivos.',
     musica:
       'Um player do Spotify ou do YouTube dentro do app. Desligado até você ligar, em cada aparelho.',
     dados: 'Onde o vault fica, quanto ocupa e como guardar uma cópia.',
     sobre: 'Versão e compromissos do app.',
+  },
+
+  accessibility: {
+    attentionTitle: 'Apoio à atenção (TDAH)',
+    attentionText:
+      'Um modo para manter o foco numa coisa de cada vez: menos distrações, o tempo à vista e o próximo passo claro. É para quem quiser, e liga e desliga na hora.',
   },
 
   appearance: {

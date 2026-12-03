@@ -1,27 +1,28 @@
 import { CircleAlert, CircleCheck } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Button, Dialog, DialogContent } from '@/ui'
 import { strings } from '@/app/strings'
+import {
+  EMPTY_LINE,
+  announceTo,
+  dismissFrom,
+  setHolding,
+  type Announcement,
+  type AnnouncementExtras,
+  type AnnouncementTone,
+  type HeldSummary,
+  type LineState,
+} from './announcement-queue'
 
-export type AnnouncementTone = 'positive' | 'negative'
-
-export interface AnnouncementExtras {
-  /** One action offered with the message (Desfazer); it ends the announcement. */
-  action?: { label: string; run: () => void }
-  /** A list behind a "details" button, for results that need more than one line. */
-  details?: { title: string; items: string[] }
-  /**
-   * Waits for the message on the line to end instead of replacing it: for news that is not the
-   * result of what the person just did (a level up, a badge), so it never hides that result.
-   */
-  wait?: boolean
-}
-
-interface Announcement extends AnnouncementExtras {
-  id: number
-  message: string
-  tone: AnnouncementTone
-}
+export type { AnnouncementExtras, AnnouncementTone }
 
 export type Announce = (
   message: string,
@@ -29,51 +30,69 @@ export type Announce = (
   extras?: AnnouncementExtras,
 ) => void
 
-const AnnouncerContext = createContext<{
+interface AnnouncerValue {
   current: Announcement | null
   announce: Announce
   dismiss: (id: number) => void
-} | null>(null)
+  holding: boolean
+  /** Holds non-error news until the next break (see announcement-queue). */
+  setHolding: (holding: boolean) => void
+  /** Changes at each break: what else was kept back may show then. */
+  breaks: number
+}
+
+const AnnouncerContext = createContext<AnnouncerValue | null>(null)
 
 const VISIBLE_MS = 8000
 /** Long enough to read the message and reach the action with the keyboard. */
 const ACTION_VISIBLE_MS = 15_000
 
+const summary: HeldSummary = (held) =>
+  held.length === 1
+    ? { message: strings.status.heldOne(held[0] ?? '') }
+    : {
+        message: strings.status.heldMany(held.length),
+        details: { title: strings.status.heldTitle, items: [...held] },
+      }
+
 /** Results of actions that run outside a screen (from the palette, the file tree): a quiet line. */
 export function AnnouncerProvider({ children }: { children: ReactNode }) {
-  const [line, setLine] = useState<{
-    current: Announcement | null
-    waiting: Announcement[]
-    last: number
-  }>({ current: null, waiting: [], last: 0 })
+  const [line, setLine] = useState<LineState>(EMPTY_LINE)
   const announce = useCallback<Announce>((message, tone, extras = {}) => {
-    setLine((before) => {
-      const next = { id: before.last + 1, message, tone, ...extras }
-      if (extras.wait === true && before.current !== null) {
-        return { ...before, waiting: [...before.waiting, next], last: next.id }
-      }
-      return { ...before, current: next, last: next.id }
-    })
+    setLine((before) => announceTo(before, message, tone, extras, summary))
   }, [])
   const dismiss = useCallback((id: number) => {
-    setLine((before) => {
-      if (before.current?.id !== id) return before
-      const [next = null, ...rest] = before.waiting
-      return { ...before, current: next, waiting: rest }
-    })
+    setLine((before) => dismissFrom(before, id))
   }, [])
-
-  return (
-    <AnnouncerContext value={{ current: line.current, announce, dismiss }}>
-      {children}
-    </AnnouncerContext>
+  const hold = useCallback((holding: boolean) => {
+    setLine((before) => setHolding(before, holding, summary))
+  }, [])
+  const { current, holding, breaks } = line
+  const value = useMemo(
+    () => ({
+      current,
+      announce,
+      dismiss,
+      holding,
+      setHolding: hold,
+      breaks,
+    }),
+    [announce, breaks, current, dismiss, hold, holding],
   )
+
+  return <AnnouncerContext value={value}>{children}</AnnouncerContext>
 }
 
 function useAnnouncerContext() {
   const value = useContext(AnnouncerContext)
   if (value === null) throw new Error('the announcer needs an AnnouncerProvider above it')
   return value
+}
+
+/** Whether news is held now, the way to hold it, and the count of breaks so far. */
+export function useAnnouncementHold(): Pick<AnnouncerValue, 'holding' | 'setHolding' | 'breaks'> {
+  const { holding, setHolding: hold, breaks } = useAnnouncerContext()
+  return useMemo(() => ({ holding, setHolding: hold, breaks }), [breaks, hold, holding])
 }
 
 export function useAnnounce(): Announce {

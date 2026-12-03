@@ -22,6 +22,7 @@ import { useDrawingCommands } from '@/app/drawings-host'
 import { useCoursesCommands } from '@/app/courses-host'
 import { useReviewCommands } from '@/app/review-host'
 import { FocusSlot } from '@/app/focus-host'
+import { AttentionStripSlot, AttentionTopBarSlot, useAttention } from '@/app/attention-host'
 import { useDecksCommands } from '@/app/decks-host'
 import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
@@ -62,6 +63,7 @@ const LazyMenuBar = lazy<ComponentType<AppMenuBarProps>>(() =>
   ),
 )
 const PHONE_QUERY = '(max-width: 640px)'
+const NO_COUNTS = {}
 
 function prefersReducedMotion(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -223,7 +225,11 @@ export function Shell({ sidebar, apple }: ShellProps) {
   const paletteNotes = usePaletteNotes()
   const { actions } = useFilesHost()
   const { today } = useTasksHost()
-  const counts = useNavCounts(today, useLogVersion())
+  const allCounts = useNavCounts(today, useLogVersion())
+  const attention = useAttention()
+  // Tela enxuta hides the quiet numbers of the navigation.
+  const counts = attention.lean ? NO_COUNTS : allCounts
+  const menuBarRow = menubar && !attention.menuBarHidden
 
   const sidebarLabel = collapsed ? strings.shell.expandSidebar : strings.shell.collapseSidebar
   const paletteShortcut = formatShortcut('Mod+K', apple)
@@ -234,6 +240,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
       data-sidebar={state}
       data-nav={navMode}
       data-nav-sidebar={sidebarHidden ? 'hidden' : 'shown'}
+      data-menubar-row={menubar && !menuBarRow ? 'hidden' : undefined}
+      data-lean={attention.lean ? '' : undefined}
     >
       <aside className="app-sidebar" id={sidebarId} inert={collapsed || sidebarHidden}>
         <div className="app-brand">
@@ -302,6 +310,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           <div className="app-module app-module-focus">
             <FocusSlot />
           </div>
+          <AttentionTopBarSlot />
           <MusicTopBarSlot />
           <span className="app-phone-only">
             <PaneSwitcher />
@@ -323,7 +332,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         </div>
       </header>
 
-      {menubar ? (
+      {menuBarRow ? (
         <div className="app-menubar-row app-desktop-only">
           <Suspense fallback={<MenuBarStandIn route={route} />}>
             <LazyMenuBar route={route} counts={counts} showSidebar={showSidebar} />
@@ -335,6 +344,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
       ) : null}
 
       <main className="app-sheet" data-route={route.name}>
+        <AttentionStripSlot />
         <Workspace apple={apple} />
       </main>
 

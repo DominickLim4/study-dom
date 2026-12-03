@@ -3,6 +3,8 @@ import { createSession, type SessionOptions } from '@/session'
 import { isApplePlatform } from './commands/shortcuts'
 import { downloadFile } from './download'
 import type { LoginReturn } from '@/features/music'
+import { loadAttention } from './attention-loader'
+import { createAttentionState } from './attention-state'
 import { createAppMusicAccounts, startMusicAccounts } from './music-accounts'
 import { createMusicEnabledState } from './music-enabled'
 import { applyNoteFacesToDocument, createNoteFacesState } from './note-faces'
@@ -53,12 +55,15 @@ export async function bootstrap(
   void startMusicAccounts(musicAccounts, options.loginReturn ?? null)
   // The menu bar's code is apart from the first load; fetched now when it is the one shown.
   if (preferences.navMode === 'menubar') void loadMenuBar().catch(() => undefined)
+  // So is the attention mode's, when its button is in the top bar.
+  if (preferences.attention.shown) void loadAttention().catch(() => undefined)
   return {
     platform,
     session,
     theme,
     sidebar: createSidebarState(platform.local, preferences.sidebarCollapsed),
     navMode: createNavModeState(platform.local, preferences.navMode),
+    attention: createAttentionState(platform.local, preferences.attention),
     music,
     musicAccounts,
     noteFaces,

@@ -1,4 +1,6 @@
+import { DEFAULT_ATTENTION, type AttentionPrefs } from '@/features/attention/prefs'
 import type { LocalStore } from '@/platform/types'
+import { loadAttentionPrefs } from './attention-state'
 import { loadMusicEnabled } from './music-enabled'
 import { DEFAULT_NOTE_FACES, loadNoteFaces, type NoteFaces } from './note-faces'
 import { loadNavMode, type NavMode } from './shell/nav-mode'
@@ -14,6 +16,8 @@ export interface DevicePreferences {
   musicEnabled: boolean
   /** The faces of notes that do not pick their own, and of the greeting. */
   noteFaces: NoteFaces
+  /** The attention mode: its button, whether it is on, and its parts. */
+  attention: AttentionPrefs
 }
 
 export const DEFAULT_PREFERENCES: DevicePreferences = {
@@ -22,6 +26,7 @@ export const DEFAULT_PREFERENCES: DevicePreferences = {
   navMode: 'sidebar',
   musicEnabled: false,
   noteFaces: DEFAULT_NOTE_FACES,
+  attention: DEFAULT_ATTENTION,
 }
 
 /**
@@ -38,12 +43,14 @@ export async function loadDevicePreferences(
     loadNavMode(local),
     loadMusicEnabled(local),
     loadNoteFaces(local),
-  ]).then(([theme, sidebarCollapsed, navMode, musicEnabled, noteFaces]) => ({
+    loadAttentionPrefs(local),
+  ]).then(([theme, sidebarCollapsed, navMode, musicEnabled, noteFaces, attention]) => ({
     theme,
     sidebarCollapsed,
     navMode,
     musicEnabled,
     noteFaces,
+    attention,
   }))
   let timer: ReturnType<typeof setTimeout> | undefined
   const fallback = new Promise<DevicePreferences>((resolve) => {

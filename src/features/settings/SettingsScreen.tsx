@@ -15,6 +15,8 @@ export interface SettingsScreenProps {
   appearance: AppearanceControls
   /** Offline use and updates; without it the settings say they are unavailable. */
   offline?: OfflineControls
+  /** Acessibilidade: the attention mode's settings, from the attention feature. */
+  accessibility?: { attention: ReactNode }
   /** Música: the player's switch, the linked accounts and the saved list, from the music feature. */
   music?: { player: ReactNode; accounts?: ReactNode; library: ReactNode }
   /** The screen's h1, so the shell can move focus to it after navigating. */
@@ -28,6 +30,7 @@ export function SettingsScreen({
   appearance,
   offline = NO_OFFLINE,
   music,
+  accessibility,
   headingRef,
 }: SettingsScreenProps) {
   return (
@@ -51,6 +54,14 @@ export function SettingsScreen({
         <p className="settings-lead">{settingsStrings.leads[section]}</p>
       </header>
       {section === 'aparencia' ? <AppearanceSection controls={appearance} /> : null}
+      {section === 'acessibilidade' && accessibility !== undefined ? (
+        <SettingRow
+          title={settingsStrings.accessibility.attentionTitle}
+          text={settingsStrings.accessibility.attentionText}
+        >
+          {accessibility.attention}
+        </SettingRow>
+      ) : null}
       {section === 'revisao' ? <ReviewSection /> : null}
       {section === 'musica' && music !== undefined ? (
         <>

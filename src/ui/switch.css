@@ -1,0 +1,89 @@
+/*
+ * A switch: a 36×20 track that fills with the accent when on, its name beside it in the label
+ * role, and an optional line under the name in the small role, aligned with the name.
+ */
+.ui-switch-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  font: var(--type-label);
+  text-align: left;
+}
+
+.ui-switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ui-switch:disabled {
+  color: var(--muted);
+}
+
+.ui-switch-track {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out);
+}
+
+.ui-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) var(--ease-out);
+}
+
+.ui-switch[aria-checked='true'] .ui-switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ui-switch[aria-checked='true'] .ui-switch-thumb {
+  background: var(--on-accent);
+  transform: translateX(16px);
+}
+
+.ui-switch-text {
+  padding-left: 46px;
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+@media (max-width: 640px) {
+  .ui-switch {
+    min-height: var(--touch-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-switch-thumb {
+    transition: background-color var(--duration-press) var(--ease-out);
+  }
+}

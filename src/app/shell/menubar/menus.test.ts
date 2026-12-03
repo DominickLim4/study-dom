@@ -459,6 +459,7 @@ describe('menu bar: Problemas, Flashcards, Trilhas, Blog, Configurações', () =
     const settings = menu(menus, 'settings').entries()
     expect(items(settings).map((entry) => entry.label)).toEqual([
       'Aparência',
+      'Acessibilidade',
       'Revisão',
       'Música',
       'Dados',

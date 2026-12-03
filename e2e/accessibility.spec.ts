@@ -410,6 +410,42 @@ const screens: {
       await expect(page.getByRole('textbox', { name: 'Texto da nota Ilhas' })).toBeVisible()
     },
   },
+  {
+    name: 'Configurações › Acessibilidade',
+    open: async (page) => {
+      await go(page, '#/configuracoes/acessibilidade')
+      await expect(page.getByRole('heading', { level: 1, name: 'Acessibilidade' })).toBeVisible()
+      await expect(
+        page.getByRole('switch', { name: 'Mostrar o botão Atenção na barra superior' }),
+      ).toBeVisible()
+    },
+  },
+  {
+    // Last: the mode changes the layout, and turning it off puts the layout back.
+    name: 'o modo Atenção ligado, numa nota, com o passo e o seletor de passos',
+    open: async (page) => {
+      await go(page, '#/configuracoes/acessibilidade')
+      const shown = page.getByRole('switch', { name: 'Mostrar o botão Atenção na barra superior' })
+      if ((await shown.getAttribute('aria-checked')) !== 'true') await shown.click()
+      await go(page, '#/notes/notes/Grafos.md')
+      const button = page.getByRole('button', { name: 'Atenção', exact: true })
+      await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      const row = page.getByRole('region', { name: 'Próximo passo' })
+      await row.getByRole('button', { name: 'Escolher o passo' }).click()
+      await page.keyboard.type('Rever a definição de grafo')
+      await page.keyboard.press('Enter')
+      await expect(row).toContainText('Rever a definição de grafo')
+      await row.getByRole('button', { name: 'Quebrar em passos' }).click()
+      await expect(page.getByRole('dialog', { name: 'Quebrar em passos' })).toBeVisible()
+    },
+    close: async (page) => {
+      await page.keyboard.press('Escape')
+      const button = page.getByRole('button', { name: 'Atenção', exact: true })
+      await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'false')
+    },
+  },
 ]
 
 const chosen: { id: string; name: string }[] = [

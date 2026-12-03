@@ -75,7 +75,19 @@ export const strings = {
     createFailed: 'Não foi possível criar a nota.',
   },
 
+  attention: {
+    button: 'Atenção',
+    onTip: 'Modo Atenção: ligado',
+    offTip: 'Modo Atenção: desligado',
+  },
+
   commands: {
+    attention: {
+      turnOn: 'Ligar o modo Atenção',
+      turnOff: 'Desligar o modo Atenção',
+      setStep: 'Definir o próximo passo',
+      showMenuBar: 'Mostrar a barra de menus',
+    },
     groups: {
       navigation: 'Navegação',
       appearance: 'Aparência',
@@ -90,6 +102,7 @@ export const strings = {
       tracks: 'Trilhas',
       decks: 'Flashcards',
       blog: 'Blog',
+      attention: 'Atenção',
     },
     panes: {
       new: 'Novo painel',
@@ -271,6 +284,9 @@ export const strings = {
 
   status: {
     details: 'Ver detalhes',
+    heldOne: (message: string) => `Enquanto você focava: ${message}`,
+    heldMany: (n: number) => `Enquanto você focava: ${n.toLocaleString('pt-BR')} avisos.`,
+    heldTitle: 'Enquanto você focava',
     rebuilding: 'Reconstruindo o índice; o progresso aparece na lista de arquivos.',
     rebuilt: 'Índice reconstruído.',
     rebuildFailed: 'Não foi possível reconstruir o índice.',

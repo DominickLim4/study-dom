@@ -1,0 +1,393 @@
+/*
+ * The attention mode at the top of the sheet: a 4px time bar on the sheet's top edge, and under it
+ * a 44px row with the step, its time and its actions, ruled off from the work below. Floating
+ * prompts (coming back, the gentle reminder) sit at the top right of the work area, as small
+ * floating blocks: they never cover the step row and never take the focus.
+ */
+.att-strip {
+  /* Narrow sheets fold the row's secondary buttons to their icon, as a narrow pane does. */
+  container: att-strip / inline-size;
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  user-select: none;
+}
+
+.att-time {
+  height: 4px;
+}
+
+.att-time-track {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--active);
+}
+
+.att-time[data-quiet] .att-time-track {
+  background: transparent;
+}
+
+.att-time-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform 1s linear;
+}
+
+.att-time[data-paused] .att-time-fill {
+  background: var(--muted);
+}
+
+.att-time-words {
+  flex: none;
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.att-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 8px 4px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.att-step-time {
+  justify-content: flex-end;
+  min-height: 32px;
+}
+
+.att-step-empty {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.att-step-empty + * {
+  margin-right: auto;
+}
+
+.att-step-now {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.att-step-kicker {
+  flex: none;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.att-step-text {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Broken into parts, the part in hand leads and the step steps back. */
+.att-step-now:has(.att-step-part) .att-step-text {
+  flex: 0 1 auto;
+  max-width: 40%;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.att-step-part {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.att-step-count {
+  flex: none;
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.att-step-part-text {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.att-step-error {
+  color: var(--negative);
+  font: var(--type-small);
+}
+
+.att-step-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+@container att-strip (max-width: 760px) {
+  .att-step .ui-button[data-collapsible] {
+    width: var(--control-height-sm);
+    padding: 0;
+  }
+
+  .att-step .ui-button[data-collapsible] .ui-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container att-strip (max-width: 520px) {
+  .att-step {
+    flex-wrap: wrap;
+    padding-left: 12px;
+  }
+
+  .att-step-now,
+  .att-step-empty {
+    flex-basis: 100%;
+  }
+
+  .att-step-actions {
+    margin-left: auto;
+  }
+}
+
+/* The step picker and the parts editor. */
+.ui-popover.att-popover {
+  width: min(380px, calc(100vw - 24px));
+}
+
+.att-picker,
+.att-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  user-select: none;
+}
+
+.att-picker-input {
+  position: relative;
+}
+
+.att-picker-input svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.att-picker-input .ui-input {
+  padding-left: 36px;
+}
+
+.att-picker-typed {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.att-picker-typed .ui-button-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.att-picker-heading {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.att-picker-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 248px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.att-picker-task {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.att-picker-task:hover {
+  background: var(--highlight);
+}
+
+.att-picker-task:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.att-picker-task-text {
+  overflow-wrap: anywhere;
+}
+
+.att-picker-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.att-parts-input {
+  height: auto;
+  min-height: 120px;
+  padding: 10px 14px;
+  line-height: var(--lh-body);
+  resize: vertical;
+  user-select: text;
+}
+
+.att-quiet {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+/* Coming back, and the gentle reminder: a small floating block at the top right of the work. */
+.att-float {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(360px, calc(100% - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--raised);
+  box-shadow: var(--shadow-float);
+  animation: ui-fade-in var(--duration-panel) var(--ease-out);
+}
+
+.att-float-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.att-float-text .att-quiet {
+  overflow-wrap: anywhere;
+}
+
+.att-float-title {
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+.att-float-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.att-nudge {
+  width: min(300px, calc(100% - 32px));
+}
+
+@media (max-width: 640px) {
+  .att-step {
+    padding-left: 12px;
+  }
+
+  .att-float {
+    right: 8px;
+    width: calc(100% - 16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Stepwise: the bar moves in whole minutes (see timeBarView), without sliding. */
+  .att-time-fill {
+    transition: none;
+  }
+
+  .att-float {
+    animation: none;
+  }
+}
+
+/* Configurações › Acessibilidade: the switches of the mode, each with its one line. */
+.att-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.att-settings-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.att-settings-parts legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 2px;
+  font: var(--type-heading);
+}
+
+.att-settings-parts legend + p {
+  clear: both;
+}
+
+.att-minutes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 46px;
+}
+
+.att-minutes label {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.att-minutes .ui-input {
+  width: 76px;
+  height: var(--control-height-sm);
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.att-settings-error {
+  color: var(--negative);
+  font: var(--type-small);
+}

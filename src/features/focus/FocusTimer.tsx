@@ -1,8 +1,9 @@
-import { Pause, Play, Square, Timer, X } from 'lucide-react'
+import { ArrowUpFromDot, Pause, Play, Square, Timer, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/ui'
 import type { FocusSubject } from '@/vault'
 import {
+  FOCUS_DEFAULT_MIN,
   FOCUS_PRESETS_MIN,
   clampMinutes,
   clockText,
@@ -25,7 +26,8 @@ export interface FocusTimerProps {
   topic: () => Promise<FocusTopic | null>
   /** The name of a running session's subject. */
   labelOf: (subject: FocusSubject) => string
-  announce: (message: string, tone?: 'positive' | 'negative') => void
+  /** `ending` marks the message that a session ended: a break, where held news may come out. */
+  announce: (message: string, tone?: 'positive' | 'negative', ending?: boolean) => void
 }
 
 const TICK_MS = 1000
@@ -33,7 +35,10 @@ const TICK_MS = 1000
 export function noticeText(notice: FocusNotice): string {
   switch (notice.kind) {
     case 'recorded':
-      return notice.completed ? text.completed(notice.minutes) : text.stopped(notice.minutes)
+      if (notice.completed) return text.completed(notice.minutes)
+      return notice.breakMinutes === undefined
+        ? text.stopped(notice.minutes)
+        : text.stoppedWithBreak(notice.minutes, notice.breakMinutes)
     case 'too-short':
       return text.tooShort
     case 'failed':
@@ -53,7 +58,7 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
   const running = session !== null && progress !== null
   const paused = progress?.paused === true
   const [open, setOpen] = useState(false)
-  const [minutes, setMinutes] = useState(String(FOCUS_PRESETS_MIN[0]))
+  const [minutes, setMinutes] = useState(String(FOCUS_DEFAULT_MIN))
   const [next, setNext] = useState<FocusTopic | null>(null)
   const [withTopic, setWithTopic] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -88,12 +93,14 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
   useEffect(() => {
     if (notice === null || notice === said.current) return
     said.current = notice
-    announce(noticeText(notice), notice.kind === 'failed' ? 'negative' : 'positive')
+    announce(noticeText(notice), notice.kind === 'failed' ? 'negative' : 'positive', true)
   }, [announce, notice])
 
   // The window title carries the time left, and an ending until the next session.
   const base = useRef<string | null>(null)
-  const clock = progress === null ? null : clockText(progress.remainingMs)
+  const countUp = session?.countUp === true
+  const clock =
+    progress === null ? null : clockText(countUp ? progress.elapsedMs : progress.remainingMs)
   useEffect(() => {
     base.current ??= document.title
     const title = base.current
@@ -139,10 +146,12 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
         setBusy(false)
       })
   }
-  const start = (length: number) => {
+  const start = (length: number | 'count-up') => {
     act(async () => {
       const subject = withTopic && next !== null ? next.subject : undefined
-      await controller.start(clampMinutes(length) * 60_000, subject)
+      if (length === 'count-up') {
+        await controller.start(FOCUS_DEFAULT_MIN * 60_000, subject, { countUp: true })
+      } else await controller.start(clampMinutes(length) * 60_000, subject)
       setOpen(false)
     })
   }
@@ -173,9 +182,13 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
             aria-label={
               clock === null
                 ? text.open
-                : paused
-                  ? text.pausedLabel(clock)
-                  : text.runningLabel(clock)
+                : countUp
+                  ? paused
+                    ? text.pausedCountingLabel(clock)
+                    : text.countingLabel(clock)
+                  : paused
+                    ? text.pausedLabel(clock)
+                    : text.runningLabel(clock)
             }
             onPointerEnter={() => {
               returning.current = false
@@ -201,11 +214,15 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
       <PopoverContent label={text.title} className="focus-panel">
         {session !== null && progress !== null ? (
           <div className="focus-running">
-            <p className="focus-kicker">{paused ? text.paused : text.running}</p>
-            <p className="focus-clock" aria-live="off">
-              {clockText(progress.remainingMs)}
+            <p className="focus-kicker">
+              {paused ? text.paused : countUp ? text.counting : text.running}
             </p>
-            <p className="focus-quiet">{text.ofPlanned(Math.round(session.plannedMs / 60_000))}</p>
+            <p className="focus-clock" aria-live="off">
+              {clockText(countUp ? progress.elapsedMs : progress.remainingMs)}
+            </p>
+            <p className="focus-quiet">
+              {countUp ? text.noEnd : text.ofPlanned(Math.round(session.plannedMs / 60_000))}
+            </p>
             {session.subject === undefined ? (
               <p className="focus-quiet">{text.noSubject}</p>
             ) : (
@@ -279,6 +296,16 @@ export function FocusTimer({ controller, topic, labelOf, announce }: FocusTimerP
                   {text.minutes(preset)}
                 </Button>
               ))}
+              <Button
+                size="sm"
+                icon={<ArrowUpFromDot />}
+                disabled={busy}
+                onClick={() => {
+                  start('count-up')
+                }}
+              >
+                {text.countUp}
+              </Button>
             </div>
             <form
               className="focus-custom"
