@@ -898,9 +898,9 @@ function TracksLoadingView({
   )
 }
 
-/** Trilhas: the list, with "Nova trilha" from the app's dialog. */
+/** Roadmaps: the list, with "Novo roadmap" and "Importar roadmap…" from the app's guide. */
 function TracksRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
-  const { services, openNew } = useTracksHost()
+  const { services, openNew, openImport } = useTracksHost()
   const { module, failed, retry } = useTracksLoaded()
   const local = useLocalTrackServices(services)
   if (module === null) {
@@ -914,7 +914,9 @@ function TracksRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
     )
   }
   const { TracksScreen } = module
-  return <TracksScreen headingRef={headingRef} services={local} onNew={openNew} />
+  return (
+    <TracksScreen headingRef={headingRef} services={local} onNew={openNew} onImport={openImport} />
+  )
 }
 
 /** A track, with its items opening in this pane (or beside it with the modifier). */

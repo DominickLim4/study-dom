@@ -32,6 +32,12 @@
   user-select: none;
 }
 
+.rml-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .rml-heading {
   display: flex;
   align-items: baseline;

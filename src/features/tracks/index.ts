@@ -9,4 +9,3 @@ export {
   type TracksServices,
 } from './screens'
 export type { ItemTarget } from './data'
-export { TrackGuide, type TrackGuideMode, type TrackGuideProps } from './guide'

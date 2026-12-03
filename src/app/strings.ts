@@ -182,6 +182,7 @@ export const strings = {
     stopFocus: 'Encerrar foco',
     goTracks: 'Ir para Roadmaps',
     newTrack: 'Novo roadmap',
+    importTrack: 'Importar roadmap',
     markStudied: 'Marcar nota como estudada',
     goDecks: 'Ir para Flashcards',
     newDeck: 'Novo pacote de flashcards',
@@ -211,7 +212,6 @@ export const strings = {
     notNote: 'O painel em foco não mostra uma nota.',
     recordFailed: 'Não foi possível registrar. Tente de novo.',
     created: (title: string) => `Roadmap “${title}” criado.`,
-    itemsSaved: 'Itens da trilha salvos.',
   },
 
   profile: {

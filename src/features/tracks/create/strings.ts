@@ -6,12 +6,14 @@ const count = (n: number, one: string, many: string) => `${num.format(n)} ${n ==
 
 export const createStrings = {
   title: 'Novo roadmap',
+  importTitle: 'Importar roadmap',
   continue: 'Continuar',
   steps: {
     start: ['Como começar', 'Nome', 'Conferir'] as const,
     blank: ['Como começar', 'Nome', 'Conferir'] as const,
     template: ['Como começar', 'Modelo', 'Conferir'] as const,
     ai: ['Como começar', 'Tema', 'Copiar o pedido', 'Colar a resposta', 'Conferir'] as const,
+    import: ['Colar a resposta', 'Conferir'] as const,
   },
 
   wayStep: 'Como você quer começar?',
@@ -110,6 +112,15 @@ export const createStrings = {
   oneBlock:
     'A resposta tem só um bloco principal. Dá para seguir assim, ou pedir de novo com mais blocos.',
   toReview: 'Conferir',
+
+  // Importar (an outline the person already has: no form, no request)
+  importIntro: 'Cole um roadmap que você gerou no Claude ou no ChatGPT, ou que alguém te mandou.',
+  importField: 'Roadmap',
+  importEmpty: 'Cole o roadmap para ver o que o app entendeu.',
+  importNothing:
+    'Não encontrei um roadmap neste texto. Confira se colou o texto inteiro, com os blocos em lista.',
+  importOneBlock:
+    'O roadmap tem só um bloco principal. Dá para seguir assim e acrescentar blocos depois.',
 
   // Conferir
   reviewStep: 'Confira antes de criar',

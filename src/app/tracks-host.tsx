@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { ItemTarget, TrackGuideMode, TracksServices } from '@/features/tracks'
+import type { ItemTarget, TracksServices } from '@/features/tracks'
 import type { LocalStore } from '@/platform/types'
 import type { NoteAccessoryProps } from '@/features/notes'
 import { useOpenVault, useSession } from '@/session'
@@ -24,7 +24,7 @@ import { strings } from './strings'
 
 // Roadmaps (tracks) for the whole app: the feature loads on first use; the bar shown with a track's
 // note loads it when such a note is first shown; the "Novo roadmap" guide (with its templates) loads
-// on its own the first time it opens. "Marcar nota como estudada" records a `studied` event
+// on its own the first time it opens, also as "Importar roadmap…" (straight to the paste). "Marcar nota como estudada" records a `studied` event
 // through the device's outbox.
 
 type TracksModule = typeof import('@/features/tracks')
@@ -60,6 +60,8 @@ interface TracksHost {
   /** The bar shown with a track's note, for the notes runtime. */
   accessory: (props: NoteAccessoryProps) => ReactNode
   openNew: () => void
+  /** "Importar roadmap…": the guide straight on the paste, for a roadmap the person already has. */
+  openImport: () => void
   /** Records the note at the focused pane, or the one given, as studied. */
   markStudied: (noteId: string, title: string) => Promise<void>
   bridgeRef: { current: { openBeside: (route: Route) => Promise<void> } | null }
@@ -95,12 +97,11 @@ export function TracksHostProvider({
   const vault = useOpenVault()
   const bridgeRef = useRef<{ openBeside: (route: Route) => Promise<void> } | null>(null)
   const [loaded, setLoaded] = useState<TracksModule | null>(null)
-  const [guide, setGuide] = useState<{ open: boolean; mode: TrackGuideMode }>({
-    open: false,
-    mode: { kind: 'edit', path: '' },
-  })
   const [creator, setCreator] = useState<CreateModule | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<{ open: boolean; mode: 'new' | 'import' }>({
+    open: false,
+    mode: 'new',
+  })
 
   const ensure = useCallback(() => {
     const promise = loadTracksModule()
@@ -126,20 +127,6 @@ export function TracksHostProvider({
     }
   }, [])
 
-  const openGuide = useCallback(
-    (mode: TrackGuideMode) => {
-      ensure().then(
-        () => {
-          setGuide({ open: true, mode })
-        },
-        () => {
-          announce(strings.tracks.loadFailed, 'negative')
-        },
-      )
-    },
-    [announce, ensure],
-  )
-
   const services = useMemo<TracksServices>(() => {
     const go = (route: Route, beside: boolean) => {
       if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
@@ -152,9 +139,6 @@ export function TracksHostProvider({
       },
       editTrack: (path, beside) => {
         go({ name: 'note', path }, beside)
-      },
-      editItems: (path) => {
-        openGuide({ kind: 'edit', path })
       },
       openItem: (target, beside) => {
         go(routeOf(target), beside)
@@ -174,7 +158,7 @@ export function TracksHostProvider({
         latest.current.announce(message, tone)
       },
     }
-  }, [markStudied, openGuide])
+  }, [markStudied])
 
   const accessory = useMemo(() => {
     function TrackSlot(props: NoteAccessoryProps) {
@@ -183,48 +167,45 @@ export function TracksHostProvider({
     return TrackSlot
   }, [services])
 
+  const openCreator = useCallback(
+    (mode: 'new' | 'import') => {
+      loadCreateModule().then(
+        (module) => {
+          setCreator(module)
+          setCreating({ open: true, mode })
+        },
+        () => {
+          announce(strings.tracks.loadFailed, 'negative')
+        },
+      )
+    },
+    [announce],
+  )
   const openNew = useCallback(() => {
-    loadCreateModule().then(
-      (module) => {
-        setCreator(module)
-        setCreating(true)
-      },
-      () => {
-        announce(strings.tracks.loadFailed, 'negative')
-      },
-    )
-  }, [announce])
+    openCreator('new')
+  }, [openCreator])
+  const openImport = useCallback(() => {
+    openCreator('import')
+  }, [openCreator])
 
   const host = useMemo<TracksHost>(
-    () => ({ ensure, loaded, services, accessory, openNew, markStudied, bridgeRef }),
-    [accessory, ensure, loaded, markStudied, openNew, services],
+    () => ({ ensure, loaded, services, accessory, openNew, openImport, markStudied, bridgeRef }),
+    [accessory, ensure, loaded, markStudied, openImport, openNew, services],
   )
   return (
     <TracksHostContext value={host}>
       {children}
-      {loaded === null ? null : (
-        <loaded.TrackGuide
-          key={vault.info.vaultId}
-          open={guide.open}
-          mode={guide.mode}
-          onClose={() => {
-            setGuide((previous) => ({ ...previous, open: false }))
-          }}
-          onSaved={() => {
-            announce(strings.tracks.itemsSaved, 'positive')
-          }}
-        />
-      )}
       {creator === null ? null : (
         <creator.RoadmapGuide
-          key={vault.info.vaultId}
-          open={creating}
+          key={`${vault.info.vaultId}:${creating.mode}`}
+          open={creating.open}
+          mode={creating.mode}
           local={local}
           announce={(message, tone = 'positive') => {
             announce(message, tone)
           }}
           onClose={() => {
-            setCreating(false)
+            setCreating((previous) => ({ ...previous, open: false }))
           }}
           onCreated={(path, title) => {
             navigate({ name: 'track', path })
@@ -244,7 +225,7 @@ export function useTracksHost(): TracksHost {
 
 /** The tracks commands of the palette, and the pane actions the tracks use; in the shell. */
 export function useTracksCommands(): void {
-  const { openNew, markStudied, bridgeRef } = useTracksHost()
+  const { openNew, openImport, markStudied, bridgeRef } = useTracksHost()
   const session = useSession()
   const panes = usePanes()
   const actions = usePaneActions()
@@ -276,8 +257,25 @@ export function useTracksCommands(): void {
         id: 'tracks.new',
         title: strings.commands.newTrack,
         group: strings.commands.groups.tracks,
-        keywords: ['roadmap', 'novo', 'criar', 'modelo', 'ia', 'mapa', 'trilha', 'roteiro', 'track'],
+        keywords: [
+          'roadmap',
+          'novo',
+          'criar',
+          'modelo',
+          'ia',
+          'mapa',
+          'trilha',
+          'roteiro',
+          'track',
+        ],
         run: openNew,
+      },
+      {
+        id: 'tracks.import',
+        title: strings.commands.importTrack,
+        group: strings.commands.groups.tracks,
+        keywords: ['roadmap', 'importar', 'colar', 'claude', 'chatgpt', 'ia', 'trilha', 'import'],
+        run: openImport,
       },
       {
         id: 'tracks.studied',
@@ -303,5 +301,5 @@ export function useTracksCommands(): void {
         when: () => focusedNote() !== null,
       },
     ])
-  }, [announce, markStudied, openNew, panes.store, session])
+  }, [announce, markStudied, openImport, openNew, panes.store, session])
 }

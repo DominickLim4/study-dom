@@ -1,8 +1,8 @@
-import { CircleAlert, Plus } from 'lucide-react'
+import { CircleAlert, ClipboardPaste, Plus } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
-import { Button, EmptyState, Meter, Spinner } from '@/ui'
+import { Button, EmptyState, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import { readNote, readRoadmap, type IndexedTrack, type RoadmapMark } from '@/vault'
 import { trackAt, useTracksData, type ItemTarget, type TracksData } from './data'
@@ -15,8 +15,6 @@ export interface TracksServices {
   openTrack: (path: VaultPath, beside: boolean) => void
   /** Opens the track's note in the editor. */
   editTrack: (path: VaultPath, beside: boolean) => void
-  /** Opens the old guide that picks and orders a track's items. */
-  editItems: (path: VaultPath) => void
   openItem: (target: ItemTarget, beside: boolean) => void
   /** Records a `studied` event for the note with this id (the app says how it went). */
   markStudied: (noteId: string, title: string) => Promise<void>
@@ -115,10 +113,12 @@ export interface TracksScreenProps {
   headingRef?: Ref<HTMLHeadingElement>
   services: TracksServices
   onNew: () => void
+  /** "Importar roadmap…": a roadmap the person already has, pasted. */
+  onImport: () => void
 }
 
 /** Roadmaps: a card for each, with its progress and the next block. */
-export function TracksScreen({ headingRef, services, onNew }: TracksScreenProps) {
+export function TracksScreen({ headingRef, services, onNew, onImport }: TracksScreenProps) {
   const { data, refresh } = useTracksData()
   const tracks = data.status === 'ready' ? data.tracks : null
   const descriptions = useDescriptions(tracks)
@@ -134,9 +134,16 @@ export function TracksScreen({ headingRef, services, onNew }: TracksScreenProps)
             <p className="rml-quiet">{text.count(tracks.length)}</p>
           )}
         </div>
-        <Button variant="primary" icon={<Plus />} onClick={onNew}>
-          {text.newRoadmap}
-        </Button>
+        <div className="rml-actions">
+          <Button variant="primary" icon={<Plus />} onClick={onNew}>
+            {text.newRoadmap}
+          </Button>
+          <MoreMenu label={text.listMore}>
+            <MenuItem icon={<ClipboardPaste aria-hidden="true" />} onSelect={onImport}>
+              {text.importRoadmap}
+            </MenuItem>
+          </MoreMenu>
+        </div>
       </header>
       {tracks === null ? (
         <DataState data={data} refresh={refresh} />

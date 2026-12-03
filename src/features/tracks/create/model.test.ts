@@ -6,7 +6,9 @@ import {
   blankRoadmap,
   checkReply,
   clampBlocks,
+  emptyDraftFor,
   emptyGuideDraft,
+  guideDraftKeys,
   isGuideDirty,
   nameError,
   outcomeOf,
@@ -177,6 +179,20 @@ describe('the guide draft', () => {
     expect(isGuideDirty(draftOf({ way: 'ai' }), ai)).toBe(true)
   })
 
+  it('"Importar roadmap…" starts at the paste, on drafts of its own', () => {
+    expect(stepNames('import')).toEqual(['Colar a resposta', 'Conferir'])
+    expect(emptyDraftFor('import')).toEqual({ ...emptyGuideDraft(), way: 'import', step: 0 })
+    expect(emptyDraftFor('new')).toEqual(emptyGuideDraft())
+    const imported = guideDraftKeys('import', 'v1')
+    const created = guideDraftKeys('new', 'v1')
+    expect(created).toEqual({ session: 'roadmap-guide:v1', device: aiRequestKey('v1') })
+    expect(imported.session).not.toBe(created.session)
+    expect(imported.device).not.toBe(created.device)
+    expect(isGuideDirty(emptyDraftFor('import'), null)).toBe(false)
+    expect(isGuideDirty(emptyDraftFor('import'), EMPTY_AI)).toBe(false)
+    expect(isGuideDirty(emptyDraftFor('import'), ai)).toBe(true)
+  })
+
   it('checks a name a file can hold', () => {
     expect(nameError('Grafos')).toBeNull()
     expect(nameError('   ')).toBe(createStrings.nameMissing)
@@ -221,6 +237,26 @@ describe('what the guide writes', () => {
     const outcome = outcomeOf(draft, { ...EMPTY_AI, reply: MESSY_REPLY })
     expect(outcome?.roadmap.nodes.filter((node) => node.kind === 'main')).toHaveLength(3)
     expect(planOf(outcome)?.name.stem).toBe('Docker')
+  })
+
+  it('an imported roadmap from the pasted text, named after its title', () => {
+    const pasted: AiDraft = { ...EMPTY_AI, reply: MESSY_REPLY }
+    const reply = checkReply(pasted.reply)
+    // No form in an import: the name comes from the pasted title, else the person writes one.
+    expect(proposedAiTitle(reply, EMPTY_AI.form)).toBe('Docker na prática')
+    expect(proposedAiTitle(checkReply(['- Um', '- Dois'].join('\n')), EMPTY_AI.form)).toBe('')
+    const draft = draftOf({
+      way: 'import',
+      ai: { title: 'Docker na prática', from: 'Docker na prática' },
+    })
+    expect(outcomeOf(draft, null)).toBeNull()
+    expect(outcomeOf(draft, { ...EMPTY_AI, reply: 'só conversa' })).toBeNull()
+    const plan = planOf(outcomeOf(draft, pasted))
+    expect(plan?.name.stem).toBe('Docker na prática')
+    expect(readRoadmap(bodyOf(plan?.text ?? '')).roadmap.nodes).toHaveLength(
+      reply.roadmap.nodes.length,
+    )
+    expect(planOf(outcomeOf(draftOf({ way: 'import' }), pasted))).toBeNull()
   })
 
   it('no file without a usable name or way', () => {

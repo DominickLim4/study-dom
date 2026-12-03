@@ -6,6 +6,8 @@ export const roadmapStrings = {
   title: 'Roadmaps',
   count: (n: number) => count(n, 'roadmap', 'roadmaps'),
   newRoadmap: 'Novo roadmap',
+  listMore: 'Mais ações de Roadmaps',
+  importRoadmap: 'Importar roadmap…',
   empty:
     'Nenhum roadmap ainda. Um roadmap é um mapa do que estudar: blocos principais em sequência, com tópicos ao lado. “Novo roadmap” ajuda a montar o primeiro.',
   loading: 'Lendo os roadmaps…',

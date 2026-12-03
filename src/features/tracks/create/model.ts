@@ -20,19 +20,23 @@ import { readTemplate } from './templates'
 
 const text = createStrings
 
-export type RoadmapWay = 'blank' | 'template' | 'ai'
+/** How the roadmap starts; 'import' is "Importar roadmap…": an outline the person already has. */
+export type RoadmapWay = 'blank' | 'template' | 'ai' | 'import'
 
 /** The guide's draft for the session (the AI form and reply are kept on the device: AiDraft). */
 export interface RoadmapGuideDraft {
   way: RoadmapWay | null
-  /** 0: choosing the way; then that way's steps (see stepNames). */
+  /** 0: choosing the way (the paste, for an import); then that way's steps (see stepNames). */
   step: number
   blank: { title: string; description: string }
   /** The template chosen, and the name it will have (its own until renamed). */
   template: { id: string | null; title: string }
-  /** The name of a generated roadmap, and the reply title it was proposed from. */
+  /** The name of a generated or imported roadmap, and the reply title it was proposed from. */
   ai: { title: string; from: string | null }
 }
+
+/** The guide's way of opening: "Novo roadmap", or "Importar roadmap…" straight on the paste. */
+export type RoadmapGuideMode = 'new' | 'import'
 
 export function emptyGuideDraft(): RoadmapGuideDraft {
   return {
@@ -92,6 +96,21 @@ export function aiRequestKey(vaultId: string): string {
   return `roadmap-request:${vaultId}`
 }
 
+/** Where each mode keeps its draft: an import never touches a "Novo roadmap" in progress. */
+export function guideDraftKeys(
+  mode: RoadmapGuideMode,
+  vaultId: string,
+): { session: string; device: string } {
+  return mode === 'import'
+    ? { session: `roadmap-import:${vaultId}`, device: `roadmap-import-text:${vaultId}` }
+    : { session: `roadmap-guide:${vaultId}`, device: aiRequestKey(vaultId) }
+}
+
+/** The empty draft of a mode: an import starts on its own way, at the paste. */
+export function emptyDraftFor(mode: RoadmapGuideMode): RoadmapGuideDraft {
+  return mode === 'import' ? { ...emptyGuideDraft(), way: 'import' } : emptyGuideDraft()
+}
+
 /** The guide holds something the person typed or chose: closing it asks first. */
 export function isGuideDirty(draft: RoadmapGuideDraft, ai: AiDraft | null): boolean {
   if (draft.way === 'blank') {
@@ -99,6 +118,7 @@ export function isGuideDirty(draft: RoadmapGuideDraft, ai: AiDraft | null): bool
   }
   if (draft.way === 'template') return draft.template.id !== null
   if (draft.way === 'ai') return ai !== null && (ai.form.topic.trim() !== '' || ai.reply !== '')
+  if (draft.way === 'import') return ai !== null && ai.reply !== ''
   return false
 }
 
@@ -208,7 +228,8 @@ export function outcomeOf(
         ? null
         : { title: draft.template.title.trim(), roadmap: template.roadmap }
     }
-    case 'ai': {
+    case 'ai':
+    case 'import': {
       if (ai === null) return null
       const reply = checkReply(ai.reply)
       return reply.usable ? { title: draft.ai.title.trim(), roadmap: reply.roadmap } : null
