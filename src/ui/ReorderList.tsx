@@ -51,7 +51,11 @@ export function ReorderList<T>({
   const id = useId()
   const handles = useRef(new Map<string, HTMLButtonElement>())
   const [dragging, setDragging] = useState<number | null>(null)
-  const [drop, setDrop] = useState<{ index: number; side: 'before' | 'after' } | null>(null)
+  // The row being dragged, read by the drop handler. A ref, not the state: a fast release can
+  // bring the drop before React has rendered what the last dragover set.
+  const draggingRef = useRef<number | null>(null)
+  // Where the row would land: 0 is before the first row, items.length after the last.
+  const [slot, setSlot] = useState<number | null>(null)
   const [message, setMessage] = useState('')
   const focusAfter = useRef<string | null>(null)
 
@@ -80,22 +84,48 @@ export function ReorderList<T>({
     }
   }
 
-  const dropIndex = (
-    event: DragEvent<HTMLElement>,
-    index: number,
-  ): { index: number; side: 'before' | 'after' } => {
-    const box = event.currentTarget.getBoundingClientRect()
-    return { index, side: event.clientY < box.top + box.height / 2 ? 'before' : 'after' }
+  /**
+   * The slot under the pointer, from this list's own rows (not nested lists' rows): before the
+   * first row whose middle is below the pointer. Taken from the event itself, so it also works in
+   * the gaps between rows and does not depend on what has rendered since the last dragover.
+   */
+  const slotAt = (list: HTMLElement, clientY: number): number => {
+    const rows = [...list.children]
+    const below = rows.findIndex((row) => {
+      const box = row.getBoundingClientRect()
+      return clientY < box.top + box.height / 2
+    })
+    return below === -1 ? rows.length : below
   }
 
-  const finishDrop = () => {
-    if (dragging !== null && drop !== null) {
-      let to = drop.side === 'before' ? drop.index : drop.index + 1
-      if (to > dragging) to -= 1
-      move(dragging, to, false)
-    }
+  const endDrag = () => {
+    draggingRef.current = null
     setDragging(null)
-    setDrop(null)
+    setSlot(null)
+  }
+
+  const onListDragOver = (event: DragEvent<HTMLOListElement>) => {
+    if (draggingRef.current === null) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    const next = slotAt(event.currentTarget, event.clientY)
+    if (next !== slot) setSlot(next)
+  }
+
+  const onListDrop = (event: DragEvent<HTMLOListElement>) => {
+    const from = draggingRef.current
+    if (from === null) return
+    event.preventDefault()
+    let to = slotAt(event.currentTarget, event.clientY)
+    if (to > from) to -= 1
+    move(from, to, false)
+    endDrag()
+  }
+
+  const dropSide = (index: number): 'before' | 'after' | undefined => {
+    if (slot === index) return 'before'
+    if (slot === items.length && index === items.length - 1) return 'after'
+    return undefined
   }
 
   return (
@@ -103,7 +133,12 @@ export function ReorderList<T>({
       <p id={`${id}-hint`} className={showHint ? 'ui-reorder-hint' : 'ui-visually-hidden'}>
         {text.hint}
       </p>
-      <ol className={['ui-reorder', className].filter(Boolean).join(' ')} aria-label={label}>
+      <ol
+        className={['ui-reorder', className].filter(Boolean).join(' ')}
+        aria-label={label}
+        onDragOver={onListDragOver}
+        onDrop={onListDrop}
+      >
         {items.map((item, index) => {
           const key = itemKey(item)
           const name = itemName(item)
@@ -112,18 +147,7 @@ export function ReorderList<T>({
               key={key}
               className="ui-reorder-row"
               data-dragging={dragging === index || undefined}
-              data-drop={drop?.index === index ? drop.side : undefined}
-              onDragOver={(event) => {
-                if (dragging === null) return
-                event.preventDefault()
-                event.dataTransfer.dropEffect = 'move'
-                const next = dropIndex(event, index)
-                if (next.index !== drop?.index || next.side !== drop.side) setDrop(next)
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                finishDrop()
-              }}
+              data-drop={dropSide(index)}
             >
               <button
                 ref={(element) => {
@@ -141,12 +165,12 @@ export function ReorderList<T>({
                   event.dataTransfer.setData('text/plain', name)
                   const row = event.currentTarget.parentElement
                   if (row !== null) event.dataTransfer.setDragImage(row, 16, 16)
+                  draggingRef.current = index
                   setDragging(index)
                 }}
                 onDragEnd={(event) => {
                   event.stopPropagation()
-                  setDragging(null)
-                  setDrop(null)
+                  endDrag()
                 }}
                 onKeyDown={(event) => {
                   onHandleKey(event, index)
