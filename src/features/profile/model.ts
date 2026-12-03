@@ -1,5 +1,14 @@
-import type { ActivityGrid, BadgeState, DayStats, GridCell, ProfileSummary } from '@/vault'
-import { profileStrings as text } from './strings'
+import type {
+  ActivityGrid,
+  BadgeState,
+  BadgeTier,
+  DayStats,
+  GridCell,
+  Level,
+  PointsRule,
+  ProfileSummary,
+} from '@/vault'
+import { GOAL_SENTENCES, profileStrings as text } from './strings'
 
 // What the profile screen shows, worked out from the summary: pure, so it is tested in Node.
 
@@ -236,6 +245,122 @@ export function initials(name: string): string {
   const letter = (word: string) => Array.from(word.replace(/^[^\p{L}\p{N}]+/u, ''))[0] ?? ''
   const last = words.length > 1 ? words[words.length - 1] : undefined
   return (letter(first) + (last === undefined ? '' : letter(last))).toLocaleUpperCase('pt-BR')
+}
+
+// ---- the way forward: level, streak, next badges, how points are earned --------------------------
+
+/** Points still missing to reach the next level. */
+export function pointsToNext(level: Pick<Level, 'points' | 'next'>): number {
+  return Math.max(0, level.next - level.points)
+}
+
+export type StreakHint = keyof typeof text.streakHint
+
+/**
+ * What to say under the streak: already kept today, keep it by studying today, or start one.
+ * `series` is every day with something, oldest first.
+ */
+export function streakHint(
+  current: number,
+  series: readonly DayStats[],
+  today: string,
+): StreakHint {
+  const last = series[series.length - 1]
+  if (last?.date === today && last.studied) return 'kept'
+  return current > 0 ? 'keep' : 'start'
+}
+
+/** What to do for a badge to reach `target`, in everyday words. */
+export function goalSentence(
+  badge: Pick<BadgeState, 'id' | 'description'>,
+  target: number,
+): string {
+  return GOAL_SENTENCES[badge.id]?.(target) ?? badge.description
+}
+
+export interface Goal {
+  badge: BadgeState
+  /** The tier to reach next. */
+  tier: BadgeTier
+  value: number
+  target: number
+  missing: number
+  /** value / target, 0 to just below 1. */
+  ratio: number
+  /** What to do, in everyday words. */
+  sentence: string
+}
+
+/** The badge's next tier to reach and how far along it is; null once every tier is reached. */
+export function nextGoal(badge: BadgeState): Goal | null {
+  const next = badge.tiers.find((tier) => tier.unlockedAt === null)
+  if (next === undefined) return null
+  const target = next.threshold
+  const value = Math.max(0, Math.min(badge.progress.value, target))
+  return {
+    badge,
+    tier: next.tier,
+    value,
+    target,
+    missing: Math.max(0, target - value),
+    ratio: target <= 0 ? 0 : value / target,
+    sentence: goalSentence(badge, target),
+  }
+}
+
+/**
+ * The `count` badge tiers closest to being reached: the largest share done first, then the fewest
+ * missing, then the catalog's order. Suggests what to do next.
+ */
+export function nextGoals(badges: readonly BadgeState[], count = 3): Goal[] {
+  return badges
+    .map((badge, order) => ({ goal: nextGoal(badge), order }))
+    .filter((entry): entry is { goal: Goal; order: number } => entry.goal !== null)
+    .sort(
+      (a, b) => b.goal.ratio - a.goal.ratio || a.goal.missing - b.goal.missing || a.order - b.order,
+    )
+    .slice(0, Math.max(0, count))
+    .map((entry) => entry.goal)
+}
+
+/** The points table, as the subset `pointsGuide` reads. */
+export interface GuideRules {
+  focus: { perMinute: number; maxPerSession: number }
+  review: number
+  attempt: number
+  solved: { easy: number; medium: number; hard: number; unknown: number }
+  activity: number
+  lesson: number
+  course: number
+  studied: number
+  post: number
+}
+
+/** "Como ganhar pontos": one line per way of earning, from the smallest reward to the largest. */
+export function pointsGuide(
+  rules: GuideRules,
+): { rule: PointsRule; label: string; points: string }[] {
+  const g = text.guide
+  const low = Math.min(rules.solved.easy, rules.solved.unknown)
+  return [
+    {
+      rule: 'focus',
+      label: g.focus,
+      points: g.focusPoints(rules.focus.perMinute, rules.focus.maxPerSession),
+      value: rules.focus.perMinute,
+    },
+    { rule: 'review', label: g.review, points: g.plus(rules.review), value: rules.review },
+    { rule: 'attempt', label: g.attempt, points: g.plus(rules.attempt), value: rules.attempt },
+    { rule: 'activity', label: g.activity, points: g.plus(rules.activity), value: rules.activity },
+    { rule: 'studied', label: g.studied, points: g.plus(rules.studied), value: rules.studied },
+    { rule: 'solved', label: g.solved, points: g.solvedPoints(low, rules.solved.hard), value: low },
+    { rule: 'lesson', label: g.lesson, points: g.plus(rules.lesson), value: rules.lesson },
+    { rule: 'post', label: g.post, points: g.plus(rules.post), value: rules.post },
+    { rule: 'course', label: g.course, points: g.plus(rules.course), value: rules.course },
+  ]
+    .map((line, order) => ({ ...line, order }))
+    .sort((a, b) => a.value - b.value || a.order - b.order)
+    .map(({ rule, label, points }) => ({ rule: rule as PointsRule, label, points }))
 }
 
 // ---- celebrations -----------------------------------------------------------------------------

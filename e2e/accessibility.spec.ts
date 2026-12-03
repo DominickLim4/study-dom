@@ -383,14 +383,15 @@ const screens: {
     },
   },
   {
-    name: 'Perfil, com a dica de um dia da grade e as regras de pontos',
+    name: 'Perfil, com a dica de um dia da grade e como ganhar pontos',
     open: async (page) => {
       await go(page, '#/perfil')
       await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible()
       await page.locator('.pf-cell[data-today]').focus()
       await expect(page.locator('.pf-grid-tip')).toBeVisible()
-      await page.getByRole('button', { name: 'Como ganhar pontos' }).click()
-      await expect(page.getByText(/Revisão de cartão ou problema/)).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Como ganhar pontos' })).toContainText(
+        'Revisar um cartão ou problema',
+      )
     },
   },
   {

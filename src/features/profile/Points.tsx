@@ -1,8 +1,5 @@
-import { ChevronDown } from 'lucide-react'
-import { useId, useState } from 'react'
 import type { PointsByRule, PointsRule } from '@/vault'
-import { POINTS_RULES_V1 } from '@/session/profile'
-import { RULE_NAMES, profileStrings as text, rulesInWords } from './strings'
+import { RULE_NAMES, profileStrings as text } from './strings'
 
 const ORDER: readonly PointsRule[] = [
   'focus',
@@ -17,12 +14,10 @@ const ORDER: readonly PointsRule[] = [
 ]
 
 /**
- * Where the points came from, rule by rule (bars at the true share of the largest, a zero without
- * a stub, the number in text beside each), and how they are earned, behind a disclosure.
+ * Where the points came from, rule by rule: bars at the true share of the largest, a zero without
+ * a stub, the number in text beside each. How they are earned is its own panel (PointsGuide).
  */
-export function Points({ byRule, version }: { byRule: PointsByRule; version: number }) {
-  const id = useId()
-  const [open, setOpen] = useState(false)
+export function Points({ byRule }: { byRule: PointsByRule }) {
   const rows = ORDER.map((rule) => ({ rule, points: byRule[rule] })).sort(
     (a, b) => b.points - a.points || ORDER.indexOf(a.rule) - ORDER.indexOf(b.rule),
   )
@@ -51,31 +46,9 @@ export function Points({ byRule, version }: { byRule: PointsByRule; version: num
           ))}
         </tbody>
       </table>
-      <p className="pf-quiet">{text.points.future}</p>
-      <div className="pf-disclosure">
-        <button
-          type="button"
-          className="pf-disclosure-button"
-          aria-expanded={open}
-          aria-controls={`${id}-rules`}
-          onClick={() => {
-            setOpen((value) => !value)
-          }}
-        >
-          <ChevronDown aria-hidden="true" />
-          {text.points.rulesToggle}
-        </button>
-        <div id={`${id}-rules`} className="pf-disclosure-body" hidden={!open}>
-          <ul className="pf-rules">
-            {rulesInWords(POINTS_RULES_V1).map((rule) => (
-              <li key={rule.rule}>{rule.text}</li>
-            ))}
-          </ul>
-          <p className="pf-quiet">
-            {text.points.packs} {text.points.version(version)}
-          </p>
-        </div>
-      </div>
+      <p className="pf-quiet">
+        {text.points.future} {text.points.packs}
+      </p>
     </div>
   )
 }

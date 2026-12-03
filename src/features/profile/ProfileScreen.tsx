@@ -1,15 +1,20 @@
-import { Flame, Pencil, Sparkles } from 'lucide-react'
+import { Flame, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState, type Ref } from 'react'
-import type { HistoryItem, ProfileSummary, ProfileTotals } from '@/vault'
+import type { HistoryItem, ProfileSummary } from '@/vault'
 import { useProfile, useProfileHistory, useProfileStats } from '@/session/profile'
-import { Button, Meter, Panel, Spinner } from '@/ui'
+import { Button, Panel, Spinner } from '@/ui'
 import { ActivityGrid } from './ActivityGrid'
 import { Avatar } from './Avatar'
 import { Badges } from './Badges'
+import { CountUp } from './CountUp'
 import { EditProfileDialog } from './EditProfileDialog'
+import { Goals } from './Goals'
 import { History } from './History'
-import { newlyUnlocked, readSeen, seenOf } from './model'
+import { LevelRing } from './LevelRing'
+import { newlyUnlocked, pointsToNext, readSeen, seenOf, streakHint } from './model'
+import { Numbers } from './Numbers'
 import { Points } from './Points'
+import { PointsGuide } from './PointsGuide'
 import { profileStrings as text } from './strings'
 import './profile.css'
 
@@ -29,7 +34,6 @@ export interface ProfileScreenProps {
   services: ProfileServices
 }
 
-const n = (value: number) => value.toLocaleString('pt-BR')
 /** Entries of the history read at a time. */
 const HISTORY_PAGE_SIZE = 25
 
@@ -61,53 +65,6 @@ function useReveal(summary: ProfileSummary | null, store: ProfileServices['revea
   return reveal
 }
 
-function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return (
-    <div className="pf-tile">
-      <dt className="pf-tile-label">{label}</dt>
-      <dd className="pf-tile-value">{value}</dd>
-      {detail === undefined ? null : <dd className="pf-tile-detail">{detail}</dd>}
-    </div>
-  )
-}
-
-function Numbers({ totals, longest }: { totals: ProfileTotals; longest: number }) {
-  const solved = totals.solvedByDifficulty
-  return (
-    <dl className="pf-tiles">
-      <Tile
-        label={text.numbers.focus}
-        value={n(totals.focusSessions)}
-        detail={text.numbers.focusHours(totals.focusMinutes)}
-      />
-      <Tile
-        label={text.numbers.reviews}
-        value={n(totals.reviews)}
-        detail={text.numbers.reviewsSplit(
-          Math.max(0, totals.cardReviews - totals.packReviews),
-          totals.packReviews,
-          totals.problemReviews,
-        )}
-      />
-      <Tile
-        label={text.numbers.solved}
-        value={n(totals.problemsSolved)}
-        detail={text.numbers.solvedSplit(solved.easy, solved.medium, solved.hard, solved.unknown)}
-      />
-      <Tile
-        label={text.numbers.lessons}
-        value={n(totals.lessonsDone)}
-        detail={text.numbers.courses(totals.coursesDone)}
-      />
-      <Tile label={text.numbers.notes} value={n(totals.notesStudied)} />
-      <Tile label={text.numbers.posts} value={n(totals.postsPublished)} />
-      <Tile label={text.numbers.packs} value={n(totals.packs)} />
-      <Tile label={text.numbers.studyDays} value={n(totals.studyDays)} />
-      <Tile label={text.numbers.longest} value={text.days(longest)} />
-    </dl>
-  )
-}
-
 /**
  * The profile: who (avatar, name, bio), how far (level and the way to the next, points, streak),
  * the numbers, the year of study, the badges, where the points came from and the history. A work
@@ -125,10 +82,15 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
   const bio = profile.identity.status === 'ready' ? profile.identity.value.bio : ''
   const level = summary?.level ?? null
 
+  const hint =
+    summary === null ? null : streakHint(summary.streak.current, summary.series, summary.today)
+
   return (
     <div className="pf">
-      <header className="pf-head">
-        <Avatar image={profile.avatar} name={name} size="lg" className="pf-head-avatar" />
+      <header className="pf-head pf-enter">
+        <LevelRing level={level}>
+          <Avatar image={profile.avatar} name={name} size="lg" className="pf-head-avatar" />
+        </LevelRing>
         <div className="pf-head-who">
           <h1
             ref={headingRef}
@@ -146,23 +108,9 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
             <p className="pf-bio">{bio}</p>
           )}
           {level === null ? null : (
-            <div className="pf-level">
-              <span className="pf-level-badge">
-                <Sparkles aria-hidden="true" />
-                {text.level(level.level)}
-              </span>
-              <div className="pf-level-way">
-                <Meter
-                  label={text.levelMeter}
-                  value={level.into}
-                  max={level.span}
-                  valueText={text.levelProgress(level.into, level.span, level.level + 1)}
-                />
-                <p className="pf-level-text">
-                  {text.levelProgress(level.into, level.span, level.level + 1)}
-                </p>
-              </div>
-            </div>
+            <p className="pf-level-text">
+              {text.toNextLevel(pointsToNext(level), level.level + 1)}
+            </p>
           )}
         </div>
         <div className="pf-head-side">
@@ -175,17 +123,23 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
           >
             {text.edit}
           </Button>
-          {summary === null ? null : (
+          {summary === null || hint === null ? null : (
             <dl className="pf-head-facts">
               <div>
                 <dt>{text.totalPoints}</dt>
-                <dd>{n(summary.level.points)}</dd>
+                <dd className="pf-fact-value">
+                  <CountUp value={summary.level.points} />
+                </dd>
+                <dd className="pf-fact-hint">{text.pointsHint}</dd>
               </div>
               <div>
                 <dt>{text.streak}</dt>
-                <dd>
+                <dd className="pf-fact-value">
                   <Flame aria-hidden="true" data-on={summary.streak.current > 0 || undefined} />
-                  {text.days(summary.streak.current)}
+                  <CountUp value={summary.streak.current} />
+                </dd>
+                <dd className="pf-fact-hint" data-tone={hint}>
+                  {text.streakHint[hint]}
                 </dd>
               </div>
             </dl>
@@ -207,15 +161,23 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
 
       {summary === null ? null : (
         <>
-          <Panel title={text.numbers.title} className="pf-panel">
+          <div className="pf-columns">
+            <Panel title={text.goals.title} className="pf-panel pf-goals-panel pf-enter">
+              <Goals badges={summary.badges} />
+            </Panel>
+            <Panel title={text.guide.title} className="pf-panel pf-guide-panel pf-enter">
+              <PointsGuide />
+            </Panel>
+          </div>
+          <Panel title={text.numbers.title} className="pf-panel pf-enter">
             <Numbers totals={summary.totals} longest={summary.streak.longest} />
           </Panel>
-          <Panel title={text.grid.title} className="pf-panel">
+          <Panel title={text.grid.title} className="pf-panel pf-enter">
             <ActivityGrid grid={summary.grid} />
           </Panel>
           <Panel
             title={text.badges.title}
-            className="pf-panel"
+            className="pf-panel pf-enter"
             actions={
               <span className="pf-quiet">
                 {text.badges.count(
@@ -228,7 +190,7 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
             <Badges badges={summary.badges} today={summary.today} reveal={reveal} />
           </Panel>
           <div className="pf-columns">
-            <Panel title={text.history.title} className="pf-panel pf-history-panel">
+            <Panel title={text.history.title} className="pf-panel pf-history-panel pf-enter">
               <History
                 history={history}
                 today={summary.today}
@@ -236,8 +198,8 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
                 openItem={services.openItem}
               />
             </Panel>
-            <Panel title={text.points.title} className="pf-panel pf-points-panel">
-              <Points byRule={summary.pointsByRule} version={summary.rulesVersion} />
+            <Panel title={text.points.title} className="pf-panel pf-points-panel pf-enter">
+              <Points byRule={summary.pointsByRule} />
             </Panel>
           </div>
         </>

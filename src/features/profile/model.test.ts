@@ -5,15 +5,22 @@ import {
   cellDescription,
   dayBreakdown,
   gridColumns,
+  goalSentence,
   gridSummary,
   historyDay,
   initials,
   monthLabels,
   newlyUnlocked,
+  nextGoal,
+  nextGoals,
+  pointsGuide,
+  pointsToNext,
   readSeen,
   seenOf,
   sortBadges,
+  streakHint,
 } from './model'
+import { POINTS_RULES_V1, levelOf } from '@/session/profile'
 
 function stats(date: string, fields: Partial<DayStats>): DayStats {
   return {
@@ -211,5 +218,83 @@ describe('celebrations', () => {
     expect(readSeen({ level: 3, tiers: { a: 1, b: 'x' } })).toEqual({ level: 3, tiers: { a: 1 } })
     expect(readSeen('nope')).toBeNull()
     expect(readSeen({ tiers: {} })).toBeNull()
+  })
+})
+
+describe('the way forward', () => {
+  it('counts the points still missing to the next level', () => {
+    // Level 2 starts at 100 and level 3 at 300.
+    expect(pointsToNext(levelOf(0))).toBe(100)
+    expect(pointsToNext(levelOf(100))).toBe(200)
+    expect(pointsToNext(levelOf(230))).toBe(70)
+    expect(pointsToNext({ points: 500, next: 300 })).toBe(0)
+  })
+
+  it('says whether the streak is kept today, to keep, or to start', () => {
+    const today = '2026-12-03'
+    expect(streakHint(3, [stats(today, { studied: true })], today)).toBe('kept')
+    expect(streakHint(3, [stats('2026-12-02', { studied: true })], today)).toBe('keep')
+    // A day with something that is not study (a pack created) does not keep the streak.
+    expect(streakHint(2, [stats(today, { studied: false, packs: 1 })], today)).toBe('keep')
+    expect(streakHint(0, [], today)).toBe('start')
+  })
+
+  it('finds the next tier of a badge, and none once every tier is reached', () => {
+    const goal = nextGoal(badge('coruja', ['2026-01-01', null, null], 13, 20))
+    expect(goal).toMatchObject({ tier: 'prata', value: 13, target: 20, missing: 7 })
+    expect(goal?.ratio).toBeCloseTo(0.65)
+    expect(goal?.sentence).toBe('Estude entre 23h e 4h da madrugada em 20 dias.')
+    expect(nextGoal(badge('x', ['2026-01-01', '2026-02-01', '2026-03-01'], 40, 30))).toBeNull()
+  })
+
+  it('suggests the tiers closest to being reached: largest share, then fewest missing', () => {
+    const badges = [
+      badge('a', [null, null, null], 2, 10), // 20 %
+      badge('b', ['2026-01-01', null, null], 18, 20), // 90 %
+      badge('c', [null, null, null], 9, 10), // 90 %, 1 missing
+      badge('d', ['2026-01-01', '2026-01-02', '2026-01-03'], 99, 30), // done
+      badge('e', [null, null, null], 0, 10),
+      badge('f', [null, null, null], 5, 10), // 50 %
+    ]
+    expect(nextGoals(badges).map((goal) => goal.badge.id)).toEqual(['c', 'b', 'f'])
+    expect(nextGoals(badges, 10).map((goal) => goal.badge.id)).toEqual(['c', 'b', 'f', 'a', 'e'])
+    // Nothing started yet: the catalog's order breaks the tie.
+    expect(
+      nextGoals([badge('p', [null, null, null], 0, 10), badge('q', [null, null, null], 0, 10)], 1),
+    ).toMatchObject([{ badge: { id: 'p' } }])
+    expect(nextGoals(badges.filter((entry) => entry.id === 'd'))).toEqual([])
+  })
+
+  it('puts a badge without a sentence in its own description', () => {
+    expect(goalSentence({ id: 'pacotes', description: '' }, 1)).toBe(
+      'Crie seu primeiro pacote de flashcards.',
+    )
+    expect(goalSentence({ id: 'maratona', description: '' }, 120)).toBe(
+      'Fique 2 horas seguidas no Foco, numa sessão só.',
+    )
+    expect(goalSentence({ id: 'nova', description: 'Algo novo.' }, 3)).toBe('Algo novo.')
+  })
+
+  it('lists every way of earning points with the real values, smallest first', () => {
+    const guide = pointsGuide(POINTS_RULES_V1)
+    expect(guide.map((line) => line.rule).sort()).toEqual([
+      'activity',
+      'attempt',
+      'course',
+      'focus',
+      'lesson',
+      'post',
+      'review',
+      'solved',
+      'studied',
+    ])
+    expect(guide[0]).toEqual({
+      rule: 'focus',
+      label: 'Estudar com o Foco ligado',
+      points: '+1 por minuto (até 120)',
+    })
+    expect(guide.find((line) => line.rule === 'review')?.points).toBe('+2')
+    expect(guide.find((line) => line.rule === 'solved')?.points).toBe('+10 a +40')
+    expect(guide[guide.length - 1]).toMatchObject({ rule: 'course', points: '+100' })
   })
 })

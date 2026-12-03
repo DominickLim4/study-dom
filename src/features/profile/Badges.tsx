@@ -22,8 +22,8 @@ import {
 import type { CSSProperties } from 'react'
 import type { BadgeState, BadgeTier } from '@/vault'
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui'
-import { lastUnlock, longDate, sortBadges, tiersReached } from './model'
-import { TIER_NAMES, profileStrings as text } from './strings'
+import { goalSentence, lastUnlock, longDate, nextGoal, sortBadges, tiersReached } from './model'
+import { TIER_NAMES, capital, profileStrings as text } from './strings'
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   'primeiros-passos': Footprints,
@@ -65,16 +65,28 @@ function rosette(): string {
   return `M${points.join('L')}z`
 }
 
-/** The medal: the tier's shape in the tier's hue with the badge's sign; muted while locked. */
-export function Medal({ badge, size = 56 }: { badge: BadgeState; size?: number }) {
+/**
+ * The medal: the tier's shape in the tier's hue with the badge's sign; muted while locked.
+ * `next` draws, muted, the shape of a tier still to reach (the goals).
+ */
+export function Medal({
+  badge,
+  size = 56,
+  next,
+}: {
+  badge: BadgeState
+  size?: number
+  next?: BadgeTier
+}) {
   const Icon = ICONS[badge.id] ?? Award
-  const locked = badge.tier === null
-  const shape = badge.tier ?? badge.tiers[0]?.tier ?? 'unico'
+  const locked = next === undefined && badge.tier === null
+  const shape = next ?? badge.tier ?? badge.tiers[0]?.tier ?? 'unico'
   return (
     <span
       className="pf-medal"
-      data-tier={locked ? undefined : badge.tier}
+      data-tier={locked ? undefined : shape}
       data-locked={locked || undefined}
+      data-goal={next !== undefined || undefined}
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
@@ -91,13 +103,16 @@ function shortDate(iso: string, year: number): string {
 }
 
 function BadgeDetail({ badge, year }: { badge: BadgeState; year: number }) {
+  const goal = nextGoal(badge)
   return (
     <div className="pf-badge-detail">
       <div className="pf-badge-detail-head">
         <Medal badge={badge} size={44} />
         <div>
           <p className="pf-badge-detail-name">{badge.name}</p>
-          <p className="pf-quiet">{badge.description}</p>
+          <p className="pf-quiet">
+            {goal === null ? badge.description : `${text.badges.toUnlock} ${goal.sentence}`}
+          </p>
         </div>
       </div>
       <ol className="pf-badge-tiers">
@@ -143,9 +158,12 @@ export function Badges({
         const locked = badge.tier === null
         const last = lastUnlock(badge)
         const complete = tiersReached(badge) === badge.tiers.length
+        const earned = text.badges.unlockedOn(shortDate(last ?? '', year))
         const state = locked
-          ? text.badges.progress(badge.progress.value, badge.progress.target, badge.unit)
-          : `${badge.tier === 'unico' ? '' : `${capital(TIER_NAMES[badge.tier ?? 'unico'])} · `}${text.badges.unlockedOn(shortDate(last ?? '', year))}`
+          ? goalSentence(badge, badge.tiers[0]?.threshold ?? badge.progress.target)
+          : badge.tier === 'unico' || badge.tier === null
+            ? capital(earned)
+            : `${capital(TIER_NAMES[badge.tier])} · ${earned}`
         const ratio =
           badge.progress.target <= 0 ? 0 : Math.min(1, badge.progress.value / badge.progress.target)
         return (
@@ -158,28 +176,14 @@ export function Badges({
           >
             <Popover>
               <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="pf-badge-button"
-                  aria-label={text.badges.open(
-                    badge.name,
-                    [
-                      text.badges.tierState(badge.tier),
-                      state,
-                      ...(!locked && !complete
-                        ? [
-                            text.badges.progress(
-                              badge.progress.value,
-                              badge.progress.target,
-                              badge.unit,
-                            ),
-                          ]
-                        : []),
-                    ].join('; '),
-                  )}
-                >
+                <button type="button" className="pf-badge-button">
                   <Medal badge={badge} />
-                  <span className="pf-badge-name">{badge.name}</span>
+                  <span className="pf-badge-name">
+                    {badge.name}
+                    <span className="ui-visually-hidden">
+                      , {text.badges.tierState(badge.tier)};
+                    </span>
+                  </span>
                   <span className="pf-badge-state">{state}</span>
                   {locked || !complete ? (
                     <span className="pf-badge-bar" aria-hidden="true">
@@ -189,7 +193,7 @@ export function Badges({
                       />
                     </span>
                   ) : null}
-                  {!locked && !complete ? (
+                  {locked || !complete ? (
                     <span className="pf-badge-next">
                       {text.badges.progress(
                         badge.progress.value,
@@ -221,8 +225,4 @@ export function Badges({
       })}
     </ul>
   )
-}
-
-function capital(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1)
 }

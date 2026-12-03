@@ -136,6 +136,16 @@ test.describe('profile', () => {
     await expect(page.locator('.focus-trigger')).toHaveAttribute('aria-label', /Foco: faltam/u)
     await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible()
     await expect(page.locator('.pf-level-badge')).toHaveText('Nível 1')
+    await expect(page.locator('.pf-level-text')).toHaveText('Faltam 100 pontos para o nível 2')
+    await expect(page.locator('.pf-head-facts')).toContainText('estude hoje para começar')
+    // How to earn points, with the real values, and the badges closest to being earned.
+    const guide = page.getByRole('region', { name: 'Como ganhar pontos' })
+    await expect(
+      guide.getByRole('listitem').filter({ hasText: 'Concluir uma aula' }),
+    ).toContainText('+15')
+    const goals = page.getByRole('region', { name: 'Próximas conquistas' })
+    await expect(goals.locator('.pf-goal')).toHaveCount(3)
+    await expect(goals.locator('.pf-goal').first()).toContainText('Primeiros passos')
 
     await page.locator('.focus-trigger').click()
     await page
@@ -150,9 +160,14 @@ test.describe('profile', () => {
     await expect(status(page)).toContainText('Primeiros passos')
     await expect(page.locator('.pf-level-badge')).toHaveText('Nível 2')
     await expect(page.locator('.pf-head-facts')).toContainText('100')
-    await expect(page.locator('.pf-level-text')).toHaveText('0 de 200 pontos para o nível 3')
+    await expect(page.locator('.pf-level-text')).toHaveText('Faltam 200 pontos para o nível 3')
+    await expect(page.locator('.pf-head-facts')).toContainText('você já estudou hoje')
+    await expect(page.getByRole('meter', { name: 'Caminho até o próximo nível' })).toHaveAttribute(
+      'aria-valuetext',
+      'Nível 2; faltam 200 pontos para o nível 3',
+    )
     await expect(page.locator('.pf-cell[data-today]')).not.toHaveAttribute('data-level', '0')
-    await expect(page.getByRole('button', { name: /^Maratona, nível bronze/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Maratona\s*, nível bronze/ })).toBeVisible()
     await expect(chip(page)).toHaveAttribute('data-level', '2')
 
     // Two reviews from another device, synced into the vault.
@@ -174,7 +189,7 @@ test.describe('profile', () => {
     )
     await page.reload()
     await expect(page.locator('.pf-head-facts')).toContainText('104')
-    await expect(page.locator('.pf-level-text')).toHaveText('4 de 200 pontos para o nível 3')
+    await expect(page.locator('.pf-level-text')).toHaveText('Faltam 196 pontos para o nível 3')
     await expect(chip(page)).toHaveAttribute('data-level', '2')
     // Said once: after the reload, nothing to celebrate.
     await expect(status(page)).not.toContainText('Nível 2!')
