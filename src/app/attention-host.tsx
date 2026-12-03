@@ -23,7 +23,7 @@ import { useFocusClock } from './focus-host'
 import { useNavMode } from './NavModeContext'
 import { useNotesHost } from './notes-host'
 import { usePanes } from './panes/panes-host'
-import { focusInto, paneTitle } from './panes/Workspace'
+import { focusInto, paneTitle, useTypedTitles } from './panes/Workspace'
 import { routeHref, useRoute } from './router'
 import { useAnnouncementHold } from './shell/Announcer'
 import type { SidebarState } from './shell/sidebar-state'
@@ -383,6 +383,7 @@ function StripWiring({
   const vault = useOpenVault()
   const focus = useFocusClock()
   const route = useRoute()
+  const types = useTypedTitles()
   const panes = usePanes()
   const index = useVaultIndex()
   const { actions, today } = useTasksHost()
@@ -403,7 +404,7 @@ function StripWiring({
       vaultId={vault.info.vaultId}
       focus={focus}
       pageKey={routeHref(route)}
-      pageTitle={paneTitle(route)}
+      pageTitle={paneTitle(route, types)}
       tasks={data.status === 'ready' ? data.tasks : null}
       today={today}
       readTasks={readTasks}

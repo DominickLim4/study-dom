@@ -7,12 +7,15 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
+import type { TypedNotes } from '@/features/notes'
 import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
+import { useNotesHost } from '@/app/notes-host'
 import { routeHref, type Route } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { routeLabel } from '@/app/shell/NavList'
@@ -27,16 +30,29 @@ import './panes.css'
 // arrangement, or a hidden parking spot), so changing the arrangement, maximizing or hiding a pane
 // never remounts its screen: an editor keeps its focus, cursor and undo history.
 
-/** The title of what a pane shows, for its header, its region label and the pane switcher. */
-export function paneTitle(route: Route): string {
+/**
+ * The title of what a pane shows, for its header, its region label and the pane switcher: a typed
+ * note (a problem's statement, a lesson, a post) by its title, as its tab and heading show it.
+ */
+export function paneTitle(route: Route, types: TypedNotes | null = null): string {
   if (route.name === 'note' || route.name === 'file' || route.name === 'drawing') {
     const name = route.path.slice(route.path.lastIndexOf('/') + 1)
-    if (route.name === 'note') return name.replace(/\.md$/i, '')
+    if (route.name === 'note') return types?.get(route.path)?.title ?? name.replace(/\.md$/i, '')
     return route.name === 'drawing' ? name.replace(/\.excalidraw$/i, '') : name
   }
   if (route.name === 'trash') return strings.panes.trash
   if (route.name === 'problem') return route.dir.slice(route.dir.lastIndexOf('/') + 1)
   return routeLabel(route)
+}
+
+/** The typed notes' titles, re-rendering whenever they change. */
+export function useTypedTitles(): TypedNotes {
+  const { types } = useNotesHost()
+  useSyncExternalStore(
+    (listener) => types.subscribe(listener),
+    () => types.version(),
+  )
+  return types
 }
 
 /** Screens whose top strip is the pane's header: the pane's controls go at its end. */
@@ -234,7 +250,7 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
     isFocused.current = focused
   }, [focused])
   const split = count > 1
-  const title = paneTitle(pane.route)
+  const title = paneTitle(pane.route, useTypedTitles())
 
   // A new screen in this pane starts at its last scroll position; in the focused pane, the
   // keyboard goes to its title.
@@ -367,6 +383,7 @@ export function PaneSwitcher() {
   const panes = usePanes()
   const layout = usePaneLayout()
   const actions = usePaneActions()
+  const types = useTypedTitles()
   if (layout.panes.length < 2) return null
   const at = layout.panes.findIndex((pane) => pane.id === layout.focused)
   return (
@@ -399,7 +416,7 @@ export function PaneSwitcher() {
           >
             {strings.panes.switcherItem(
               index + 1,
-              paneTitle(pane.route),
+              paneTitle(pane.route, types),
               pane.id === layout.focused,
             )}
           </MenuItem>

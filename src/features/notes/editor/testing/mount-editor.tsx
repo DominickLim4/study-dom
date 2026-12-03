@@ -42,6 +42,8 @@ export interface MountedEditor {
   writes: string[]
   /** Calls of buffer.edit: real document changes handed over by the editor. */
   updates: () => number
+  /** Renders the same editor again under another title, as a typed note's title arriving does. */
+  retitle: (title: string) => void
   unmount: () => void
 }
 
@@ -84,21 +86,29 @@ export async function mountEditor(
   document.body.append(container)
   root = createRoot(container)
   let editor: Editor | null = null
-  root.render(
-    <NoteEditor
-      buffer={buffer}
-      context={context}
-      title="teste"
-      onEditor={(created) => {
-        editor = created
-      }}
-    />,
-  )
+  const onEditor = (created: Editor | null) => {
+    editor = created
+  }
+  const mounted = root
+  const show = (title: string) => {
+    mounted.render(
+      <NoteEditor buffer={buffer} context={context} title={title} onEditor={onEditor} />,
+    )
+  }
+  show('teste')
   const ready = await vi.waitFor(() => {
     if (editor === null) throw new Error('no editor yet')
     return editor
   })
-  return { editor: ready, buffer, fs, writes, updates: () => updates, unmount: unmountEditor }
+  return {
+    editor: ready,
+    buffer,
+    fs,
+    writes,
+    updates: () => updates,
+    retitle: show,
+    unmount: unmountEditor,
+  }
 }
 
 /** Lets the debounce run out, then saves what is left. */

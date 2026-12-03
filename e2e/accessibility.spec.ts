@@ -407,6 +407,8 @@ const screens: {
     open: async (page) => {
       await go(page, '#/problems/Ilhas')
       await expect(page.getByRole('region', { name: /^Painel \d de 2:/ })).toHaveCount(2)
+      // The statement is named by its title, also when it opened before the titles were known.
+      await expect(page.getByRole('region', { name: 'Painel 2 de 2: Ilhas' })).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Texto da nota Ilhas' })).toBeVisible()
     },
   },

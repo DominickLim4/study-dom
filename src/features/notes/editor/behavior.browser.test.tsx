@@ -68,6 +68,26 @@ function select(editor: Editor, text: string): void {
   editor.commands.setTextSelection({ from, to: from + text.length })
 }
 
+describe("the editor's name", () => {
+  it('follows the title given after the editor was made, keeping the editor and its role', async () => {
+    const { editor, retitle, buffer, writes } = await mountEditor(
+      createMemoryVaultFS(),
+      '---\ntype: problem\ntitle: Ilhas\n---\nContar ilhas.\n',
+    )
+    expect(editor.view.dom.getAttribute('aria-label')).toBe('Texto da nota teste')
+
+    retitle('Ilhas')
+    await vi.waitFor(() => {
+      expect(editor.view.dom.getAttribute('aria-label')).toBe('Texto da nota Ilhas')
+    })
+    expect(editor.isDestroyed).toBe(false)
+    expect(editor.view.dom.getAttribute('role')).toBe('textbox')
+    expect(editor.view.dom.getAttribute('aria-multiline')).toBe('true')
+    await settle(buffer)
+    expect(writes).toEqual([])
+  })
+})
+
 describe('links between notes', () => {
   it('turns a typed [[x]] into a link, saved as written', async () => {
     const { editor, buffer, fs } = await mountEditor(createMemoryVaultFS(), 'Ver também:\n')

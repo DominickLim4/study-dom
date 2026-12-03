@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { NotesRuntime } from '@/features/notes'
+import type { NotesRuntime, TypedNotes } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { CourseFileBar, ProblemFileBar } from './area-bars'
@@ -51,6 +51,8 @@ interface NotesHost {
   /** Loads the feature and makes the runtime of the open vault (once), with its tabs restored. */
   ensure: () => Promise<LoadedNotes>
   loaded: LoadedNotes | null
+  /** Titles of typed notes (lessons, problems, posts…), for names shown outside the notes area. */
+  types: TypedNotes
 }
 
 const NotesHostContext = createContext<NotesHost | null>(null)
@@ -184,7 +186,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
     }
   }, [ensure, session])
 
-  const host = useMemo(() => ({ ensure, loaded }), [ensure, loaded])
+  const host = useMemo(() => ({ ensure, loaded, types }), [ensure, loaded, types])
   return <NotesHostContext value={host}>{children}</NotesHostContext>
 }
 

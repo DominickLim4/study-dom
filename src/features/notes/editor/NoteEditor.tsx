@@ -177,6 +177,19 @@ export function NoteEditor({
     editor.setEditable(editable, false)
   }, [editor, editable])
 
+  // The editor's options are read when it is made (a new one only for a new document), so its
+  // name follows the note's title here: a typed note's title can arrive after the editor.
+  const label = text.note.editorLabel(title)
+  useEffect(() => {
+    if (editor.isDestroyed) return
+    const props = editor.options.editorProps
+    if (props.attributes instanceof Function) return
+    if (props.attributes?.['aria-label'] === label) return
+    editor.setOptions({
+      editorProps: { ...props, attributes: { ...props.attributes, 'aria-label': label } },
+    })
+  }, [editor, label])
+
   // An editor that had the focus and could not load the new version hands it to the read-only
   // text in its place, not to the page.
   useEffect(() => {
