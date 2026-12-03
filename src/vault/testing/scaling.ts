@@ -21,7 +21,9 @@ export interface Scaling {
 
 /** A measurement this short is too coarse to compare; runs are repeated until they reach it. */
 const MIN_SAMPLE_MS = 10
-const MAX_REPEAT = 256
+// Windows counts processor time in steps of about 15 ms: a fast base input can read 0 ms after a
+// few hundred runs there, so the cap leaves room to repeat until the sample is long enough.
+const MAX_REPEAT = 4096
 const ROUNDS = 2
 
 /** Processor time, in milliseconds, of `repeat` runs. */
