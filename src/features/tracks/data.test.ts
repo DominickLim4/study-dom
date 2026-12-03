@@ -8,6 +8,7 @@ function item(
   return {
     text: '',
     line: 0,
+    node: patch.target.toLowerCase(),
     path: null,
     title: patch.target,
     status: 'none',
@@ -45,6 +46,9 @@ const TRACK: IndexedTrack = {
   size: 1,
   mtime: 1,
   issues: [],
+  format: 'track',
+  nodes: [],
+  roadmap: { done: 0, doing: 0, skipped: 0, total: 0, next: null },
 }
 
 describe('the track screen data', () => {

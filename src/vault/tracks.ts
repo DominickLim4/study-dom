@@ -28,6 +28,8 @@ export function isTrackPath(path: VaultPath): boolean {
 export interface TrackEntry {
   /** The link target as written. */
   target: string
+  /** The heading the link points into (`[[Nota#Seção]]`), if any. */
+  heading?: string
   /** The link's alias, if any. */
   alias?: string
   /** The rest of the item's line, as the owner's note on it. */
@@ -42,15 +44,16 @@ const EDGES = /^[\s\-–—:|,;.]+|[\s\-–—:|,;]+$/gu
 /**
  * The items of a track body, in order: every list item (nested ones flattened in place) whose first
  * line holds a wikilink; the first link of the line is the item and the rest of the line its text.
- * Links in code, comments and embeds ('![[…]]') are not items. Never throws.
+ * Links in code, comments and embeds ('![[…]]') are not items. At most `limit` items are read.
+ * Never throws.
  */
-export function readTrackItems(body: string): TrackEntry[] {
+export function readTrackItems(body: string, limit: number = MAX_TRACK_ITEMS): TrackEntry[] {
   const scan = scanBody(body)
   const links: WikiLink[] = scan.links.map((parsed) => parsed.link).filter((link) => !link.embed)
   const items: TrackEntry[] = []
   let next = 0
   let start = body.startsWith('﻿') ? 1 : 0
-  for (let line = 0; start <= body.length && items.length < MAX_TRACK_ITEMS; line++) {
+  for (let line = 0; start <= body.length && items.length < limit; line++) {
     const newline = body.indexOf('\n', start)
     const end = newline === -1 ? body.length : newline
     while (next < links.length && (links[next]?.start ?? 0) < start) next++
@@ -64,6 +67,7 @@ export function readTrackItems(body: string): TrackEntry[] {
         .replace(/\s+/gu, ' ')
         .trim()
       const entry: TrackEntry = { target: link.target, text, line }
+      if (link.heading !== undefined && link.heading !== '') entry.heading = link.heading
       const alias = link.alias?.trim()
       if (alias !== undefined && alias !== '') entry.alias = alias
       items.push(entry)
@@ -115,20 +119,42 @@ export function planTrack(
   input: { title: string; description?: string; targets?: readonly string[] },
   now: Date = new Date(),
 ): TrackPlan {
-  const name = noteFileName(input.title)
+  const name = trackFileName(input.title)
+  const items = (input.targets ?? []).map(trackItemLine)
+  const description = descriptionText(input.description ?? '')
+  return trackPlan(
+    name,
+    input.title,
+    `${description === '' ? '' : `${description}\n${items.length === 0 ? '' : '\n'}`}${items
+      .map((line) => `${line}\n`)
+      .join('')}`,
+    now,
+  )
+}
+
+function trackFileName(title: string): string {
+  const name = noteFileName(title)
   if (name === null) {
     throw new VaultFsError('invalid-path', TRACKS_DIR, {
       detail: 'the title has no character a file name can hold',
     })
   }
-  const items = (input.targets ?? []).map(trackItemLine)
+  return name
+}
+
+function trackPlan(name: string, title: string, body: string, now: Date): TrackPlan {
   const id = ulid(now.getTime())
-  const heading = input.title.replace(/\s+/gu, ' ').trim() || splitExtension(name).stem
-  const description = descriptionText(input.description ?? '')
-  const text = `---\ntype: ${TRACK_TYPE}\nid: ${id}\ntitle: ${JSON.stringify(heading)}\n---\n${
-    description === '' ? '' : `${description}\n${items.length === 0 ? '' : '\n'}`
-  }${items.map((line) => `${line}\n`).join('')}`
+  const heading = title.replace(/\s+/gu, ' ').trim() || splitExtension(name).stem
+  const text = `---\ntype: ${TRACK_TYPE}\nid: ${id}\ntitle: ${JSON.stringify(heading)}\n---\n${body}`
   return { name: splitExtension(name), text, id }
+}
+
+/**
+ * A new track file named after `title` (frontmatter `type: track`, a new id and the title) with
+ * `body` as its body. Throws VaultFsError('invalid-path') for a title with no usable character.
+ */
+export function planTrackFile(title: string, body: string, now: Date = new Date()): TrackPlan {
+  return trackPlan(trackFileName(title), title, body, now)
 }
 
 /** Where a track planned now would be written (see firstFreeName): what a preview shows. */

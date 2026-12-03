@@ -146,6 +146,21 @@ export const focusEventSchema = z
     error: 'more focused time than between the start and the end',
   })
 
+/** The marks a block of a roadmap can be given by hand (see roadmap-progress). */
+export const ROADMAP_MARKS = ['done', 'doing', 'skip'] as const
+
+/**
+ * A block of a roadmap marked by hand: `track` is the `id` of the track's note, `node` the block's
+ * key in it (as isRoadmapKey says), `status` the mark, null to take it away. The last one counts.
+ */
+export const roadmapNodeEventSchema = z.object({
+  ...envelope,
+  type: z.literal('roadmap-node'),
+  track: fileId,
+  node: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u),
+  status: z.enum(ROADMAP_MARKS).nullable(),
+})
+
 /** Every kind of event; later phases add theirs to this union. */
 export const logEventSchema = z.discriminatedUnion('type', [
   attemptEventSchema,
@@ -154,6 +169,7 @@ export const logEventSchema = z.discriminatedUnion('type', [
   reviewEventSchema,
   studiedEventSchema,
   focusEventSchema,
+  roadmapNodeEventSchema,
 ])
 
 export type AttemptEvent = z.infer<typeof attemptEventSchema>
@@ -163,6 +179,8 @@ export type ReviewEvent = z.infer<typeof reviewEventSchema>
 export type StudiedEvent = z.infer<typeof studiedEventSchema>
 export type FocusEvent = z.infer<typeof focusEventSchema>
 export type FocusSubject = z.infer<typeof focusSubjectSchema>
+export type RoadmapNodeEvent = z.infer<typeof roadmapNodeEventSchema>
+export type RoadmapMark = (typeof ROADMAP_MARKS)[number]
 export type ReviewKind = (typeof REVIEW_KINDS)[number]
 export type ReviewRating = (typeof REVIEW_RATINGS)[number]
 export type LogEvent = z.infer<typeof logEventSchema>
@@ -258,4 +276,16 @@ export function newStudiedEvent(
   now: Date = new Date(),
 ): StudiedEvent {
   return newEvent<StudiedEvent>('studied', input, device, now)
+}
+
+/**
+ * A new roadmap-node event of `device`: the block `node` of the track whose id is `track` marked
+ * `status` (null takes the mark away). Throws InvalidEventError for an unusable id, key or mark.
+ */
+export function newRoadmapNodeEvent(
+  input: { track: string; node: string; status: RoadmapMark | null },
+  device: string,
+  now: Date = new Date(),
+): RoadmapNodeEvent {
+  return newEvent<RoadmapNodeEvent>('roadmap-node', input, device, now)
 }

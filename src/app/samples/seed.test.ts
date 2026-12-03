@@ -68,7 +68,7 @@ describe('the example content', () => {
       desenhos: 2,
       problemas: 8,
       cursos: 3,
-      trilhas: 3,
+      trilhas: 4,
       pacotes: 7,
       posts: 3,
     })
@@ -107,8 +107,22 @@ describe('the example content', () => {
     ])
 
     const tracks = await index.tracks()
-    expect(tracks).toHaveLength(3)
+    expect(tracks).toHaveLength(4)
     expect(tracks.flatMap((track) => track.issues)).toEqual([])
+    expect(tracks.every((track) => track.format === 'roadmap')).toBe(true)
+    // Every roadmap has a spine and topics; the big one has subtopics, both sides and hand marks.
+    for (const track of tracks) {
+      expect(track.nodes.filter((node) => node.kind === 'main').length).toBeGreaterThan(2)
+      expect(track.nodes.some((node) => node.kind === 'topic')).toBe(true)
+      expect(track.roadmap.done).toBeGreaterThan(0)
+      expect(track.roadmap.done).toBeLessThan(track.roadmap.total)
+    }
+    const python = tracks.find((track) => track.title === 'Python')
+    expect(python?.nodes.filter((node) => node.kind === 'main')).toHaveLength(9)
+    expect(
+      python?.nodes.filter((node) => node.source === 'mark').map((node) => node.status),
+    ).toEqual(expect.arrayContaining(['done', 'doing', 'skip']))
+    expect(python?.nodes.filter((node) => node.source === 'mark')).toHaveLength(8)
     const items = tracks.flatMap((track) => track.items)
     expect(items.filter((item) => item.kind === 'unresolved')).toEqual([])
     expect(new Set(items.map((item) => item.kind))).toEqual(

@@ -6,6 +6,7 @@ import {
   newAttemptEvent,
   newLessonDoneEvent,
   newReviewEvent,
+  newRoadmapNodeEvent,
   newStudiedEvent,
   startFocus,
   type FocusSubject,
@@ -15,6 +16,7 @@ import {
 import type { WrittenCourse } from './courses'
 import { NOTE_IDS, NOTES_DIR } from './notes'
 import type { WrittenProblem } from './problems'
+import type { SampleMark } from './roadmaps'
 import type { Clock, SampleWriter } from './writer'
 
 // Months of study history for the example content: focus sessions (busier lately, a streak up to
@@ -93,6 +95,8 @@ export interface HistoryInput {
   courses: WrittenCourse[]
   /** Card ids, in a fixed order, that the history reviews. */
   cards: string[]
+  /** Blocks of the example roadmaps marked by hand. */
+  marks?: SampleMark[]
 }
 
 function focusEvents(clock: Clock, events: LogEvent[]): void {
@@ -243,6 +247,8 @@ function itemsOf(event: LogEvent): string[] {
       return [event.activity]
     case 'studied':
       return [event.note]
+    case 'roadmap-node':
+      return [event.track]
     default:
       return []
   }
@@ -258,6 +264,12 @@ export async function writeHistory(writer: SampleWriter, input: HistoryInput): P
   problemEvents(clock, input.problems, events)
   courseEvents(clock, input.courses, events)
   studiedEvents(clock, events)
+  for (const mark of input.marks ?? []) {
+    const { track, node, status } = mark
+    events.push(
+      newRoadmapNodeEvent({ track, node, status }, SAMPLE_DEVICE, clock.ago(mark.ago, 21, 10)),
+    )
+  }
   const kept = events
     .filter((event) => itemsOf(event).every((id) => writer.owned.has(id)))
     .filter((event) => event.at <= clock.now.toISOString())

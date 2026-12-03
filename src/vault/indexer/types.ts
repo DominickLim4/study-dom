@@ -9,6 +9,7 @@ import type { ReviewMemory, ReviewQueue } from '@/vault/review-format'
 import type { ProblemProgress } from '@/vault/log/progress'
 import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
+import type { RoadmapNodeStatus } from '@/vault/roadmap-progress'
 
 /** A file or folder of the vault as listed; `.studydom/` and folder placeholders are left out. */
 export interface TreeEntry {
@@ -274,6 +275,8 @@ export interface ReviewIndex {
 export interface IndexedTrackItem {
   target: string
   alias?: string
+  /** The key of the roadmap block the item is in (its first block, for an item named twice). */
+  node: string
   /** The rest of the item's line. */
   text: string
   /** 0-based line in the track's body. */
@@ -310,6 +313,27 @@ export interface IndexedTrack {
   size: number
   mtime: number
   issues: { field: string; message: string }[]
+  /** 'roadmap': written as a roadmap; 'track': an old track, read as a spine of its items. */
+  format: 'roadmap' | 'track'
+  /** The roadmap's blocks in reading order, each with its state (see roadmapProgress). */
+  nodes: IndexedRoadmapNode[]
+  /** The blocks' totals: `total` is every block but the skipped ones; `next` a block's key. */
+  roadmap: { done: number; doing: number; skipped: number; total: number; next: string | null }
+}
+
+/** A block of a track's roadmap with its state from its items or from the log. */
+export interface IndexedRoadmapNode {
+  key: string
+  /** As written; for an old track, the title of the block's item. */
+  title: string
+  kind: 'main' | 'topic'
+  parent?: string
+  status: RoadmapNodeStatus
+  /** 'items': from the block's items; 'mark': a mark by hand; 'none': neither. */
+  source: 'items' | 'mark' | 'none'
+  /** The block's items with a state, and how many of them are done. */
+  done: number
+  total: number
 }
 
 /** Track queries of the index. */

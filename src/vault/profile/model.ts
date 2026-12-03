@@ -182,8 +182,18 @@ function compareItems(a: { at: string; id: string }, b: { at: string; id: string
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-/** The events by (at, id), each id once (the first kept), as mergeEvents gives them. */
-function distinctSorted(events: readonly LogEvent[]): readonly LogEvent[] {
+/** The events the profile counts: a block of a roadmap marked by hand earns nothing. */
+type ProfileEvent = Exclude<LogEvent, { type: 'roadmap-node' }>
+
+function counts(event: LogEvent): event is ProfileEvent {
+  return event.type !== 'roadmap-node'
+}
+
+/**
+ * The events by (at, id), each id once (the first kept), as mergeEvents gives them; only those the
+ * profile counts.
+ */
+function distinctSorted(events: readonly LogEvent[]): readonly ProfileEvent[] {
   let sorted = true
   let previous: LogEvent | undefined
   for (const event of events) {
@@ -195,11 +205,11 @@ function distinctSorted(events: readonly LogEvent[]): readonly LogEvent[] {
   }
   const list = sorted ? events : [...events].sort(compareItems)
   const seen = new Set<string>()
-  const result: LogEvent[] = []
+  const result: ProfileEvent[] = []
   for (const event of list) {
     if (seen.has(event.id)) continue
     seen.add(event.id)
-    result.push(event)
+    if (counts(event)) result.push(event)
   }
   return result
 }
@@ -384,7 +394,7 @@ export function buildProfileModel(
     return stats
   }
 
-  const take = (dated: Dated | LogEvent) => {
+  const take = (dated: Dated | ProfileEvent) => {
     const event = 'type' in dated ? dated : undefined
     const ms = Date.parse(dated.at)
     const local = calendar.at(ms)

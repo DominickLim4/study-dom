@@ -7,6 +7,7 @@ export {
   newAttemptEvent,
   newLessonDoneEvent,
   newReviewEvent,
+  newRoadmapNodeEvent,
   newStudiedEvent,
   recordEvent,
 } from '@/vault'

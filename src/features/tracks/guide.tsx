@@ -150,6 +150,8 @@ function TrackGuideFlow({
       const note = await readNote(vault.fs, mode.path)
       const tracks = (await index?.tracks()) ?? []
       const track = trackAt(tracks, mode.path)
+      // This guide rewrites the item lines in place, which would scramble a roadmap's blocks.
+      if (track?.format === 'roadmap') throw new Error('a roadmap is edited as a roadmap')
       const entries = readTrackItems(note.body)
       const seen = new Set<string>()
       const items: PickedItem[] = []

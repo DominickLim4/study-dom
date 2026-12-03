@@ -13,7 +13,14 @@ import {
 import { readCourseFrontmatter, readLessonFrontmatter } from '@/vault/courses'
 import { DECK_COLORS, DECK_LIMITS, type DeckFacts } from '@/vault/deck-format'
 import { readDeckFrontmatter } from '@/vault/decks'
-import { MAX_TRACK_ITEMS, TRACK_TYPE, readTrackItems, type TrackEntry } from '@/vault/tracks'
+import {
+  MAX_KEY_LENGTH,
+  MAX_ROADMAP_NODES,
+  readRoadmap,
+  type RoadmapEntry,
+  type RoadmapNodeKind,
+} from '@/vault/roadmap-format'
+import { MAX_TRACK_ITEMS, TRACK_TYPE } from '@/vault/tracks'
 import { BLOG_LIMITS, postFields } from '@/vault/blog'
 import { CATEGORY_LIMITS } from '@/vault/course-category'
 import { isCalendarDate, localDate } from '@/vault/dates'
@@ -46,8 +53,14 @@ import type { NoteHeading, NoteIssue } from './types'
  *    facts of a flashcard pack's deck.md (flashcards/…/<pack>/deck.md).
  * 8: the post facts of a note under blog/ with `type: post` (title, date, draft, created).
  * 9: a course's category (`category: Backend/Python`).
+ * 10: tracks are read as roadmaps: their blocks (key, title, kind, parent), each item with its
+ *     block, the format and the roadmap's problems; events roadmap-node.
  */
-export const INDEX_VERSION = 9
+export const INDEX_VERSION = 10
+/** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
+export const MAX_ROADMAP_ISSUES = 50
+/** A block's title is cut to this length in the index. */
+export const MAX_NODE_TITLE = 300
 /** Beyond this count a note's extra cards are left out of the index. */
 export const MAX_CARDS = ACTIVITY_LIMITS.maxBlocks
 /** Beyond this count a note's extra tasks are left out of the index. */
@@ -115,11 +128,25 @@ export interface PostRecord {
   created?: string
 }
 
-/** What a track says: its title, its items as written, and what is wrong with its frontmatter. */
+/**
+ * What a track says, read as a roadmap (see readRoadmap): its title, its blocks in reading order,
+ * its vault items (each with its block) as written, and what is wrong with it.
+ */
 export interface TrackRecord {
   title?: string
-  items: TrackEntry[]
-  issues: { field: 'frontmatter' | 'type'; message: string }[]
+  /** 'roadmap': written as a roadmap; 'track': an old track (each item a main block). */
+  format: 'roadmap' | 'track'
+  nodes: TrackNodeRecord[]
+  items: RoadmapEntry[]
+  issues: { field: 'frontmatter' | 'type' | 'roadmap'; message: string }[]
+}
+
+/** A block of a track's roadmap, as the index keeps it (titles cut to MAX_NODE_TITLE). */
+export interface TrackNodeRecord {
+  key: string
+  title: string
+  kind: RoadmapNodeKind
+  parent?: string
 }
 
 /**
@@ -183,7 +210,31 @@ export function analyzeNote(
     const issues: TrackRecord['issues'] = []
     if (front.problem !== undefined) issues.push({ field: 'frontmatter', message: front.problem })
     else if (front.type !== TRACK_TYPE) issues.push({ field: 'type', message: 'no "type: track"' })
-    record.track = { items: readTrackItems(body), issues }
+    const reading = readRoadmap(body)
+    const problems = reading.problems.map((problem) => ({
+      field: 'roadmap' as const,
+      message: `${problem.line < 0 ? '' : `line ${String(problem.line + 1)}: `}${problem.message} (${problem.code})`,
+    }))
+    if (problems.length > MAX_ROADMAP_ISSUES) {
+      const more = problems.length - MAX_ROADMAP_ISSUES + 1
+      problems.splice(MAX_ROADMAP_ISSUES - 1)
+      problems.push({ field: 'roadmap', message: `${String(more)} more problems` })
+    }
+    issues.push(...problems)
+    record.track = {
+      format: reading.format,
+      nodes: reading.roadmap.nodes.map((node) => {
+        const kept: TrackNodeRecord = {
+          key: node.key,
+          title: node.title.slice(0, MAX_NODE_TITLE),
+          kind: node.kind,
+        }
+        if (node.parent !== undefined) kept.parent = node.parent
+        return kept
+      }),
+      items: reading.entries,
+      issues,
+    }
     if (front.title !== undefined) record.track.title = front.title
   }
   if (options.deck === true) record.deck = readDeckFrontmatter(frontmatterRaw)
@@ -422,17 +473,30 @@ const recordSchema = z.object({
   track: z
     .object({
       title: shortText(200).optional(),
+      format: z.enum(['roadmap', 'track']),
+      nodes: z
+        .array(
+          z.object({
+            key: z.string().min(1).max(MAX_KEY_LENGTH),
+            title: z.string().max(MAX_NODE_TITLE),
+            kind: z.enum(['main', 'topic']),
+            parent: z.string().min(1).max(MAX_KEY_LENGTH).optional(),
+          }),
+        )
+        .max(MAX_ROADMAP_NODES),
       items: z
         .array(
           z.object({
             target: z.string().min(1),
+            heading: z.string().min(1).optional(),
             alias: z.string().min(1).optional(),
             text: z.string(),
             line: z.number().int().min(0),
+            node: z.string().min(1).max(MAX_KEY_LENGTH),
           }),
         )
         .max(MAX_TRACK_ITEMS),
-      issues: issueList(['frontmatter', 'type']),
+      issues: issueList(['frontmatter', 'type', 'roadmap']),
     })
     .optional(),
   deck: z
@@ -513,7 +577,8 @@ export function parseRecord(value: unknown): NoteRecord | null {
     // The schema checked every field; only undefined values are dropped here.
     record.track = {
       ...defined(track),
-      items: track.items.map((item) => defined(item) as TrackEntry),
+      nodes: track.nodes.map((node) => defined(node) as TrackNodeRecord),
+      items: track.items.map((item) => defined(item) as RoadmapEntry),
     } as TrackRecord
   }
   return record

@@ -218,15 +218,18 @@ function TrackBody({
         </h1>
         <div className="trk-track-meta">
           <Progress track={track} />
-          <Button
-            size="sm"
-            icon={<ListOrdered />}
-            onClick={() => {
-              services.editItems(track.path)
-            }}
-          >
-            {text.editItems}
-          </Button>
+          {/* The guide rewrites item lines in place: a roadmap's own editor replaces it. */}
+          {track.format === 'roadmap' ? null : (
+            <Button
+              size="sm"
+              icon={<ListOrdered />}
+              onClick={() => {
+                services.editItems(track.path)
+              }}
+            >
+              {text.editItems}
+            </Button>
+          )}
           <a
             className="trk-quiet-link"
             href={services.trackHref(track.path)}

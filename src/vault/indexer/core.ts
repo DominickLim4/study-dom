@@ -22,6 +22,7 @@ import {
 } from '@/vault/deck-format'
 import { DRAWING_EXTENSION } from '@/vault/drawings'
 import { isTrackPath } from '@/vault/tracks'
+import { roadmapMarks, roadmapProgress, type RoadmapItemState } from '@/vault/roadmap-progress'
 import { courseProgress, type CourseProgress } from '@/vault/log/course-progress'
 import { logEventSchema, type LogEvent, type ReviewRating } from '@/vault/log/events'
 import {
@@ -77,6 +78,7 @@ import type {
   IndexedLesson,
   IndexedProblem,
   IndexedTask,
+  IndexedRoadmapNode,
   IndexedTrack,
   IndexedTrackItem,
   StudyActivity,
@@ -771,6 +773,7 @@ class Index implements VaultIndexHandle, TaskIndex {
     }
     const studied = new Set<string>()
     for (const event of picture.events) if (event.type === 'studied') studied.add(event.note)
+    const marks = roadmapMarks(picture.events)
     const tracks: IndexedTrack[] = []
     for (const path of [...picture.notes.keys()].sort(byPath)) {
       const note = picture.notes.get(path)
@@ -780,22 +783,32 @@ class Index implements VaultIndexHandle, TaskIndex {
       if (note.issue !== undefined) issues.unshift({ field: 'file', message: note.issue.message })
       const items: IndexedTrackItem[] = []
       const repeated: IndexedTrack['repeated'] = []
-      const seen = new Set<string>()
+      const byKey = new Map<string, IndexedTrackItem>()
+      const states = new Map<string, RoadmapItemState[]>()
+      const itemTitles = new Map<string, string>()
       for (const entry of facts?.items ?? []) {
         const resolved =
           picture.links.resolve(entry.target, path)?.path ??
           folders.get(pathKey(entry.target)) ??
           null
         const key = resolved === null ? `?${pathKey(entry.target)}` : pathKey(resolved)
-        if (seen.has(key)) {
-          repeated.push({ target: entry.target, line: entry.line })
-          continue
-        }
-        seen.add(key)
-        items.push(this.trackItem(picture, entry, resolved, courses, studied))
+        let item = byKey.get(key)
+        if (item === undefined) {
+          item = this.trackItem(picture, entry, resolved, courses, studied)
+          byKey.set(key, item)
+          items.push(item)
+        } else repeated.push({ target: entry.target, line: entry.line })
+        states.set(entry.node, [...(states.get(entry.node) ?? []), item.status])
+        if (!itemTitles.has(entry.node)) itemTitles.set(entry.node, item.title)
       }
       const counted = items.filter((item) => item.status !== 'none')
       const next = counted.find((item) => item.status === 'open')
+      const id = note.record?.id
+      const blocks = facts?.nodes ?? []
+      const progress = roadmapProgress(
+        blocks.map((node) => ({ key: node.key, items: states.get(node.key) ?? [] })),
+        (id === undefined ? undefined : marks.get(id)) ?? new Map(),
+      )
       const track: IndexedTrack = {
         path,
         title: facts?.title ?? titleOf(path),
@@ -807,8 +820,31 @@ class Index implements VaultIndexHandle, TaskIndex {
         size: note.size,
         mtime: note.mtime,
         issues,
+        format: facts?.format ?? 'track',
+        nodes: blocks.map((node, index) => {
+          const state = progress.nodes[index]
+          const block: IndexedRoadmapNode = {
+            key: node.key,
+            title:
+              facts?.format === 'track' ? (itemTitles.get(node.key) ?? node.title) : node.title,
+            kind: node.kind,
+            status: state?.status ?? null,
+            source: state?.source ?? 'none',
+            done: state?.done ?? 0,
+            total: state?.total ?? 0,
+          }
+          if (node.parent !== undefined) block.parent = node.parent
+          return block
+        }),
+        roadmap: {
+          done: progress.done,
+          doing: progress.doing,
+          skipped: progress.skipped,
+          total: progress.total,
+          next: progress.next,
+        },
       }
-      if (note.record?.id !== undefined) track.id = note.record.id
+      if (id !== undefined) track.id = id
       tracks.push(track)
     }
     return tracks
@@ -817,12 +853,18 @@ class Index implements VaultIndexHandle, TaskIndex {
   /** One item of a track: what it points to and its state from the log. */
   private trackItem(
     picture: Picture,
-    entry: { target: string; alias?: string; text: string; line: number },
+    entry: { target: string; alias?: string; text: string; line: number; node: string },
     path: VaultPath | null,
     courses: ReadonlyMap<VaultPath, IndexedCourse>,
     studied: ReadonlySet<string>,
   ): IndexedTrackItem {
-    const base = { target: entry.target, text: entry.text, line: entry.line, path }
+    const base = {
+      target: entry.target,
+      text: entry.text,
+      line: entry.line,
+      node: entry.node,
+      path,
+    }
     const item: IndexedTrackItem = {
       ...base,
       ...(entry.alias === undefined ? {} : { alias: entry.alias }),
