@@ -27,3 +27,4 @@ export {
   type StorageEstimate,
 } from './react'
 export { clearSessionDraft, sessionDraft, setSessionDraft, useSessionDraft } from './drafts'
+export { useDeviceDraft } from './device-draft'

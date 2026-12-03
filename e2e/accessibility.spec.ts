@@ -355,15 +355,45 @@ const screens: {
     close: discardGuide,
   },
   {
-    name: 'o guia de nova trilha, escolhendo itens',
+    name: 'o guia de novo roadmap, nos modelos',
     open: async (page) => {
       await go(page, '#/tracks')
-      await page.getByRole('button', { name: 'Nova trilha' }).first().click()
-      const dialog = page.getByRole('dialog', { name: 'Nova trilha' })
-      await dialog.getByRole('textbox', { name: 'Nome da trilha' }).fill('Plano')
+      await page.getByRole('button', { name: 'Novo', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Roadmap', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Novo roadmap' })
+      await dialog.getByRole('radio', { name: /A partir de um modelo/ }).check()
       await dialog.getByRole('button', { name: 'Continuar' }).click()
-      await dialog.getByRole('button', { name: 'Adicionar Ilhas' }).click()
-      await expect(dialog.getByRole('list', { name: 'Itens da trilha, na ordem' })).toBeVisible()
+      await dialog.getByRole('radio', { name: /Python do zero/ }).check()
+      await expect(dialog.getByRole('radiogroup', { name: 'Modelos' })).toBeVisible()
+    },
+    close: discardGuide,
+  },
+  {
+    name: 'o guia de novo roadmap, colando a resposta',
+    open: async (page) => {
+      await go(page, '#/tracks')
+      await page.getByRole('button', { name: 'Novo', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Roadmap', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Novo roadmap' })
+      await dialog.getByRole('radio', { name: /Gerar com IA/ }).check()
+      await dialog.getByRole('button', { name: 'Continuar' }).click()
+      await dialog.getByRole('textbox', { name: 'Tema' }).fill('Docker')
+      await dialog.getByRole('button', { name: 'Montar o pedido' }).click()
+      await dialog.getByRole('button', { name: 'Já tenho a resposta' }).click()
+      await dialog
+        .getByRole('textbox', { name: 'Resposta' })
+        .fill(
+          [
+            'Aqui está:',
+            '- Base',
+            '  - Imagens [x](ftp://a)',
+            '- Compose',
+            '  - Serviços',
+            'Fim.',
+          ].join('\n'),
+        )
+      await dialog.getByText(/O que ficou de fora/).click()
+      await expect(dialog.getByText(/Entendi 2 blocos principais/)).toBeVisible()
     },
     close: discardGuide,
   },

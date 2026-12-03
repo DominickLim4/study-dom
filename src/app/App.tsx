@@ -116,7 +116,7 @@ export function App({
                         <EventsHostProvider local={platform.local}>
                           <DrawingsHostProvider>
                             <CoursesHostProvider local={platform.local} apple={apple}>
-                              <TracksHostProvider>
+                              <TracksHostProvider local={platform.local}>
                                 <DecksHostProvider>
                                   <BlogHostProvider>
                                     <NotesHostProvider local={platform.local}>

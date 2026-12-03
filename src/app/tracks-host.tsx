@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { ItemTarget, TrackGuideMode, TracksServices } from '@/features/tracks'
+import type { LocalStore } from '@/platform/types'
 import type { NoteAccessoryProps } from '@/features/notes'
 import { useOpenVault, useSession } from '@/session'
 import { registerCommands } from './commands/registry'
@@ -21,8 +22,9 @@ import { navigate, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 
-// Tracks for the whole app: the feature loads on first use; the bar shown with a track's note
-// loads it when such a note is first shown. "Marcar nota como estudada" records a `studied` event
+// Tracks (roadmaps) for the whole app: the feature loads on first use; the bar shown with a
+// track's note loads it when such a note is first shown; the "Novo roadmap" guide (with its
+// templates) loads on its own the first time it opens. "Marcar nota como estudada" records a `studied` event
 // through the device's outbox.
 
 type TracksModule = typeof import('@/features/tracks')
@@ -35,6 +37,18 @@ function loadTracksModule(): Promise<TracksModule> {
     throw error
   })
   return modulePromise
+}
+
+type CreateModule = typeof import('@/features/tracks/create')
+
+let createPromise: Promise<CreateModule> | null = null
+
+function loadCreateModule(): Promise<CreateModule> {
+  createPromise ??= import('@/features/tracks/create').catch((error: unknown) => {
+    createPromise = null
+    throw error
+  })
+  return createPromise
 }
 
 const LazyTrackBar = lazy(() => loadTracksModule().then((module) => ({ default: module.TrackBar })))
@@ -68,7 +82,14 @@ function routeOf(target: ItemTarget): Route {
   }
 }
 
-export function TracksHostProvider({ children }: { children: ReactNode }) {
+export function TracksHostProvider({
+  local,
+  children,
+}: {
+  /** Where the "Gerar com IA" form and reply wait, on this device. */
+  local: LocalStore
+  children: ReactNode
+}) {
   const events = useEventsHost()
   const announce = useAnnounce()
   const vault = useOpenVault()
@@ -76,8 +97,10 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState<TracksModule | null>(null)
   const [guide, setGuide] = useState<{ open: boolean; mode: TrackGuideMode }>({
     open: false,
-    mode: { kind: 'new' },
+    mode: { kind: 'edit', path: '' },
   })
+  const [creator, setCreator] = useState<CreateModule | null>(null)
+  const [creating, setCreating] = useState(false)
 
   const ensure = useCallback(() => {
     const promise = loadTracksModule()
@@ -148,8 +171,16 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
   }, [services])
 
   const openNew = useCallback(() => {
-    openGuide({ kind: 'new' })
-  }, [openGuide])
+    loadCreateModule().then(
+      (module) => {
+        setCreator(module)
+        setCreating(true)
+      },
+      () => {
+        announce(strings.tracks.loadFailed, 'negative')
+      },
+    )
+  }, [announce])
 
   const host = useMemo<TracksHost>(
     () => ({ ensure, loaded, services, accessory, openNew, markStudied, bridgeRef }),
@@ -166,12 +197,25 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
           onClose={() => {
             setGuide((previous) => ({ ...previous, open: false }))
           }}
+          onSaved={() => {
+            announce(strings.tracks.itemsSaved, 'positive')
+          }}
+        />
+      )}
+      {creator === null ? null : (
+        <creator.RoadmapGuide
+          key={vault.info.vaultId}
+          open={creating}
+          local={local}
+          announce={(message, tone = 'positive') => {
+            announce(message, tone)
+          }}
+          onClose={() => {
+            setCreating(false)
+          }}
           onCreated={(path, title) => {
             navigate({ name: 'track', path })
             announce(strings.tracks.created(title), 'positive')
-          }}
-          onSaved={() => {
-            announce(strings.tracks.itemsSaved, 'positive')
           }}
         />
       )}
@@ -219,7 +263,7 @@ export function useTracksCommands(): void {
         id: 'tracks.new',
         title: strings.commands.newTrack,
         group: strings.commands.groups.tracks,
-        keywords: ['trilha', 'nova', 'criar', 'roteiro', 'track'],
+        keywords: ['roadmap', 'novo', 'criar', 'modelo', 'ia', 'trilha', 'roteiro', 'track'],
         run: openNew,
       },
       {

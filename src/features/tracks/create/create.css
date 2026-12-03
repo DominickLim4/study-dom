@@ -1,0 +1,304 @@
+/*
+ * "Novo roadmap": the three ways to start as big cards, the templates as a grid of cards with a
+ * small preview of their spine, the live check of a pasted reply and the preview of what is
+ * written. Cards lift under the pointer (.ui-lift, from the motion layer); lists deal in once
+ * (data-stagger); reduced motion and Comemorações off are handled there.
+ */
+
+.rmc-quiet {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+/* ---- ways and templates: radio cards --------------------------------------------------------- */
+
+.rmc-ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rmc-way,
+.rmc-template {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-panel);
+  background: var(--sheet);
+  cursor: default;
+}
+
+.rmc-way:hover,
+.rmc-template:hover {
+  border-color: var(--muted);
+}
+
+.rmc-way:has(input:checked),
+.rmc-template:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.rmc-way:has(input:focus-visible),
+.rmc-template:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* The radio is there for the keyboard and screen readers; the card shows the choice. */
+.rmc-way input,
+.rmc-template input {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.rmc-way-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.rmc-way-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.rmc-way-name,
+.rmc-template-name {
+  padding-right: 24px;
+  font: var(--type-label);
+}
+
+.rmc-way-line {
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+.rmc-templates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rmc-template {
+  padding: 14px 16px;
+}
+
+.rmc-template-about {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rmc-template-line {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.rmc-template-size {
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The spine in miniature: the main blocks as small steps joined by a line. */
+.rmc-mini-spine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule);
+  font: var(--type-small);
+}
+
+.rmc-mini-spine > span {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rmc-mini-spine > span:not(.rmc-quiet)::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -17px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--sheet);
+  translate: 0 -50%;
+}
+
+/* ---- the AI way ----------------------------------------------------------------------------- */
+
+.rmc-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rmc-howto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 1.3em;
+}
+
+.rmc-copy {
+  align-self: flex-start;
+}
+
+.rmc-code {
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-ligatures: none;
+}
+
+.rmc-check {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-row);
+  background: var(--surface);
+}
+
+.rmc-check-good {
+  font: var(--type-label);
+  color: var(--positive);
+}
+
+.rmc-check-bad {
+  color: var(--negative);
+}
+
+.rmc-notes summary {
+  color: var(--muted);
+  font: var(--type-small);
+  cursor: default;
+}
+
+.rmc-notes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding-left: 1.2em;
+  font: var(--type-small);
+}
+
+.rmc-note-line {
+  margin-right: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rmc-note-quote {
+  font-family: var(--font-code);
+  overflow-wrap: anywhere;
+}
+
+/* ---- the spine (reply check and preview) ---------------------------------------------------- */
+
+.rmc-spine {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: 6px;
+  padding-left: 16px;
+  border-left: 2px solid var(--rule);
+  list-style: none;
+}
+
+.rmc-spine li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.rmc-spine li:not(.rmc-spine-more)::before {
+  content: '';
+  position: absolute;
+  top: 0.6em;
+  left: -22px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--sheet);
+}
+
+.rmc-spine-title {
+  font-weight: 500;
+}
+
+/* ---- preview -------------------------------------------------------------------------------- */
+
+.rmc-review {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px 16px;
+}
+
+.rmc-review dt {
+  padding-top: 2px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.rmc-review dd {
+  min-width: 0;
+}
+
+.rmc-review-path {
+  font: 13px / 1.5 var(--font-code);
+  overflow-wrap: anywhere;
+}
+
+.rmc-file summary {
+  color: var(--muted);
+  font: var(--type-small);
+  cursor: default;
+}
+
+.rmc-file pre {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  font: 13px / 1.5 var(--font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .rmc-ways,
+  .rmc-templates,
+  .rmc-row {
+    grid-template-columns: 1fr;
+  }
+
+  .rmc-review {
+    grid-template-columns: 1fr;
+  }
+}

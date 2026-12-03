@@ -1,4 +1,4 @@
-import { Check, FilePlus2, Plus, Save, Search } from 'lucide-react'
+import { Check, Plus, Save, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault, useSession, useSessionDraft, useVaultIndex } from '@/session'
@@ -7,18 +7,13 @@ import { Field, GuideDialog, GuideStep, GuideSteps } from '@/ui/Guide'
 import { ReorderList } from '@/ui/ReorderList'
 import {
   composedNoteText,
-  createPlannedTrack,
   isLinkTarget,
-  noteFileName,
-  planTrack,
-  plannedTrackPath,
   readNote,
   readTrackItems,
   rewriteTrackItems,
   saveNoteBody,
   type NoteFile,
   type SearchHit,
-  type TrackPlan,
   type VaultIndex,
 } from '@/vault'
 import { trackAt } from './data'
@@ -34,14 +29,16 @@ import { tracksStrings } from './strings'
 
 const text = tracksStrings.guide
 
-export type TrackGuideMode = { kind: 'new' } | { kind: 'edit'; path: VaultPath }
+/** The track whose items are edited (a new roadmap is made by the "Novo roadmap" guide). */
+export interface TrackGuideMode {
+  kind: 'edit'
+  path: VaultPath
+}
 
 export interface TrackGuideProps {
   open: boolean
   mode: TrackGuideMode
   onClose: () => void
-  /** A new track was written at `path`. */
-  onCreated: (path: VaultPath, title: string) => void
   /** The items of the track at `path` were saved. */
   onSaved: (path: VaultPath) => void
 }
@@ -51,13 +48,13 @@ interface TrackDraft {
   title: string
   description: string
   items: PickedItem[]
-  /** Editing: the track as read when the guide opened; saving checks it has not changed. */
+  /** The track as read when the guide opened; saving checks it has not changed. */
   base: NoteFile | null
-  /** Editing: lines that repeat an earlier item; they leave the list. */
+  /** Lines that repeat an earlier item; they leave the list. */
   repeated: number
-  /** Editing: the guide's items when it opened, to tell whether anything changed. */
+  /** The guide's items when it opened, to tell whether anything changed. */
   initialKeys: string
-  /** Editing: why the list was read again (the track changed outside the guide). */
+  /** Why the list was read again (the track changed outside the guide). */
   notice?: string
 }
 
@@ -78,26 +75,20 @@ function keysOf(items: readonly PickedItem[]): string {
 }
 
 /**
- * "Nova trilha" and "Editar itens": a name and a description, then the items picked by searching
- * the vault and put in order, then a preview of exactly what is written. Editing changes only the
- * item lines of the track's note, and only if it did not change since the guide read it.
+ * "Editar itens" of an old track: the items picked by searching the vault and put in order, then
+ * a preview of exactly what is written. Only the item lines of the track's note change, and only
+ * if it did not change since the guide read it.
  */
-export function TrackGuide({ open, mode, onClose, onCreated, onSaved }: TrackGuideProps) {
+export function TrackGuide({ open, mode, onClose, onSaved }: TrackGuideProps) {
   const vault = useOpenVault()
-  const key =
-    mode.kind === 'new'
-      ? `track-guide:${vault.info.vaultId}`
-      : `track-items:${vault.info.vaultId}:${mode.path}`
+  const key = `track-items:${vault.info.vaultId}:${mode.path}`
   const draft = useSessionDraft<TrackDraft>(key, emptyDraft)
   const value = draft.value
-  const dirty =
-    mode.kind === 'new'
-      ? value.title.trim() !== '' || value.description.trim() !== '' || value.items.length > 0
-      : value.base !== null && keysOf(value.items) !== value.initialKeys
+  const dirty = value.base !== null && keysOf(value.items) !== value.initialKeys
   return (
     <GuideDialog
       open={open}
-      title={mode.kind === 'new' ? tracksStrings.newDialog.title : text.editTitle(value.title)}
+      title={text.editTitle(value.title)}
       dirty={dirty}
       onClose={(discard) => {
         if (discard) draft.clear()
@@ -113,8 +104,7 @@ export function TrackGuide({ open, mode, onClose, onCreated, onSaved }: TrackGui
           finish={(path) => {
             draft.clear()
             onClose()
-            if (mode.kind === 'new') onCreated(path, value.title.trim())
-            else onSaved(path)
+            onSaved(path)
           }}
         />
       ) : null}
@@ -138,12 +128,11 @@ function TrackGuideFlow({
   const vault = useOpenVault()
   const session = useSession()
   const index = useVaultIndex()
-  const editing = mode.kind === 'edit'
   const [loadFailed, setLoadFailed] = useState(false)
 
   // Editing: read the track (after the editor saves it) once per opening of a fresh draft.
   useEffect(() => {
-    if (mode.kind !== 'edit' || draft.base !== null) return
+    if (draft.base !== null) return
     let alive = true
     const load = async () => {
       await session.flushPending(mode.path)
@@ -198,12 +187,10 @@ function TrackGuideFlow({
     }
   }, [draft.base, index, mode, session, setDraft, vault])
 
-  const names = editing ? text.editSteps : text.steps
-  const offset = editing ? 1 : 0
-  const step = draft.step
-  const shown = step + offset // 0 name, 1 items, 2 review
+  const names = text.editSteps
+  const step = draft.step // 0 items, 1 review
 
-  if (editing && draft.base === null) {
+  if (draft.base === null) {
     return loadFailed ? (
       <Notice tone="negative" role="alert">
         {text.notOpen}
@@ -226,21 +213,13 @@ function TrackGuideFlow({
   return (
     <>
       <GuideSteps names={names} current={step} />
-      {shown === 0 ? (
-        <NameStep draft={draft} setDraft={setDraft} onNext={to(1)} />
-      ) : shown === 1 ? (
-        <ItemsStep
-          draft={draft}
-          setDraft={setDraft}
-          index={index}
-          {...(editing ? {} : { onBack: to(0) })}
-          onNext={to(step + 1)}
-        />
+      {step === 0 ? (
+        <ItemsStep draft={draft} setDraft={setDraft} index={index} onNext={to(1)} />
       ) : (
         <ReviewStep
           mode={mode}
           draft={draft}
-          onBack={to(step - 1)}
+          onBack={to(0)}
           finish={finish}
           reload={() => {
             // The track changed outside the guide: read it again and say so on the list.
@@ -249,65 +228,6 @@ function TrackGuideFlow({
         />
       )}
     </>
-  )
-}
-
-function NameStep({
-  draft,
-  setDraft,
-  onNext,
-}: {
-  draft: TrackDraft
-  setDraft: Setter
-  onNext: () => void
-}) {
-  const [tried, setTried] = useState(false)
-  const nameError =
-    draft.title.trim() === '' || noteFileName(draft.title) === null
-      ? tracksStrings.newDialog.nameMissing
-      : null
-  const shownError = tried ? nameError : null
-  return (
-    <GuideStep
-      stepKey="name"
-      title={text.nameStep}
-      intro={text.nameIntro}
-      nextLabel={text.continue}
-      error={shownError}
-      onNext={() => {
-        setTried(true)
-        if (nameError === null) onNext()
-      }}
-    >
-      <Field label={tracksStrings.newDialog.name} hint={text.nameHint} error={shownError}>
-        {(control) => (
-          <input
-            {...control}
-            className="ui-input"
-            value={draft.title}
-            autoComplete="off"
-            onChange={(event) => {
-              const title = event.target.value
-              setDraft((previous) => ({ ...previous, title }))
-            }}
-          />
-        )}
-      </Field>
-      <Field label={text.description} hint={text.descriptionHint} optional>
-        {(control) => (
-          <textarea
-            {...control}
-            className="ui-input"
-            rows={3}
-            value={draft.description}
-            onChange={(event) => {
-              const description = event.target.value
-              setDraft((previous) => ({ ...previous, description }))
-            }}
-          />
-        )}
-      </Field>
-    </GuideStep>
   )
 }
 
@@ -531,23 +451,10 @@ function ItemsStep({
   )
 }
 
-/** The file a new track will be, or the body an edit will save: what the preview shows. */
-function useOutcome(mode: TrackGuideMode, draft: TrackDraft) {
-  const vault = useOpenVault()
-  const plan = useMemo<TrackPlan | null>(() => {
-    if (mode.kind !== 'new') return null
-    try {
-      return planTrack({
-        title: draft.title,
-        description: draft.description,
-        targets: draft.items.map((item) => item.target ?? ''),
-      })
-    } catch {
-      return null
-    }
-  }, [draft.description, draft.items, draft.title, mode.kind])
-  const body = useMemo(() => {
-    if (mode.kind !== 'edit' || draft.base === null) return null
+/** The body the edit will save: what the preview shows. */
+function useOutcome(draft: TrackDraft): string | null {
+  return useMemo(() => {
+    if (draft.base === null) return null
     try {
       return rewriteTrackItems(
         draft.base.body,
@@ -558,22 +465,7 @@ function useOutcome(mode: TrackGuideMode, draft: TrackDraft) {
     } catch {
       return null
     }
-  }, [draft.base, draft.items, mode.kind])
-  const [path, setPath] = useState<VaultPath | null>(null)
-  useEffect(() => {
-    if (plan === null) return
-    let alive = true
-    plannedTrackPath(vault.fs, plan).then(
-      (next) => {
-        if (alive) setPath(next)
-      },
-      () => undefined,
-    )
-    return () => {
-      alive = false
-    }
-  }, [plan, vault])
-  return { plan, body, path }
+  }, [draft.base, draft.items])
 }
 
 function ReviewStep({
@@ -587,33 +479,20 @@ function ReviewStep({
   draft: TrackDraft
   onBack: () => void
   finish: (path: VaultPath) => void
-  /** Editing: the track changed since it was read; start over from what it holds now. */
+  /** The track changed since it was read; start over from what it holds now. */
   reload: () => void
 }) {
   const vault = useOpenVault()
   const session = useSession()
-  const { plan, body, path } = useOutcome(mode, draft)
+  const body = useOutcome(draft)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const wanted = mode.kind === 'new' ? `tracks/${noteFileName(draft.title) ?? ''}` : mode.path
-  const shownPath = mode.kind === 'new' ? path : mode.path
-  const fileText =
-    mode.kind === 'new'
-      ? (plan?.text ?? '')
-      : draft.base === null || body === null
-        ? ''
-        : composedNoteText(draft.base, body)
+  const fileText = draft.base === null || body === null ? '' : composedNoteText(draft.base, body)
 
   const run = async () => {
     setBusy(true)
     setFailure(null)
     try {
-      if (mode.kind === 'new') {
-        if (plan === null) throw new Error('no plan')
-        const created = await createPlannedTrack(vault.fs, plan)
-        finish(created.path)
-        return
-      }
       if (draft.base === null || body === null) throw new Error('no body')
       await session.flushPending(mode.path)
       const result = await saveNoteBody(vault.fs, draft.base, body)
@@ -630,13 +509,13 @@ function ReviewStep({
   return (
     <GuideStep
       stepKey="review"
-      title={mode.kind === 'new' ? text.reviewStep : text.reviewEditStep}
-      intro={mode.kind === 'new' ? text.reviewIntro : text.reviewEditIntro}
+      title={text.reviewEditStep}
+      intro={text.reviewEditIntro}
       onBack={onBack}
-      nextLabel={mode.kind === 'new' ? text.create : text.save}
-      nextIcon={mode.kind === 'new' ? <FilePlus2 /> : <Save />}
+      nextLabel={text.save}
+      nextIcon={<Save />}
       nextBusy={busy}
-      nextDisabled={mode.kind === 'new' ? plan === null || path === null : body === null}
+      nextDisabled={body === null}
       error={failure}
       onNext={() => {
         void run()
@@ -646,11 +525,8 @@ function ReviewStep({
         <dt>{text.file}</dt>
         <dd>
           <code className="trk-review-path" data-testid="track-preview-path">
-            {shownPath ?? '…'}
+            {mode.path}
           </code>
-          {mode.kind === 'new' && path !== null && path !== wanted ? (
-            <p className="trk-quiet">{text.fileTaken}</p>
-          ) : null}
         </dd>
         <dt>{text.order}</dt>
         <dd>
@@ -664,7 +540,7 @@ function ReviewStep({
               </li>
             ))}
           </ol>
-          {mode.kind === 'edit' && draft.repeated > 0 ? (
+          {draft.repeated > 0 ? (
             <p className="trk-quiet">{text.repeatedOut(draft.repeated)}</p>
           ) : null}
         </dd>
