@@ -1,9 +1,34 @@
-import { ArrowLeft, CircleAlert, CircleCheck, Circle, FilePen, Sparkles } from 'lucide-react'
+import {
+  ArrowLeft,
+  CircleAlert,
+  CircleCheck,
+  Circle,
+  Ellipsis,
+  FilePen,
+  Folder,
+  Sparkles,
+} from 'lucide-react'
 import { useEffect, useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
-import { Button, Meter, Notice, Spinner } from '@/ui'
-import { splitFrontmatter, type IndexedCourse, type IndexedLesson } from '@/vault'
+import {
+  Button,
+  IconButton,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  Meter,
+  Notice,
+  Spinner,
+} from '@/ui'
+import {
+  formatCourseCategory,
+  splitFrontmatter,
+  type IndexedCourse,
+  type IndexedLesson,
+} from '@/vault'
+import { CategoryDialog } from './CategoryDialog'
 import { courseAt, nextLesson, useCoursesData } from '@/features/courses/data'
 import { coursesStrings } from '@/features/courses/strings'
 
@@ -17,6 +42,9 @@ export interface CourseScreenProps {
   onBack: () => void
   onOpenLesson: (path: VaultPath, beside: boolean) => void
   onGenerate: (dir: VaultPath, target: string) => void
+  categoryHref: (category: string) => string
+  onOpenCategory: (category: string) => void
+  announce: (message: string, tone?: 'positive' | 'negative') => void
 }
 
 function withModifier(event: MouseEvent): boolean {
@@ -117,7 +145,12 @@ function CourseBody({
   noteHref,
   onOpenLesson,
   onGenerate,
+  categoryHref,
+  onOpenCategory,
+  announce,
 }: CourseScreenProps & { course: IndexedCourse; intro: string[] | null }) {
+  const [categoryOpen, setCategoryOpen] = useState(false)
+  const category = course.category === undefined ? null : formatCourseCategory(course.category)
   const next = nextLesson(course)
   const facts = [
     course.level === undefined ? null : text.level(course.level),
@@ -137,14 +170,54 @@ function CourseBody({
   return (
     <>
       <header className="crs-course-head">
-        <h1 ref={headingRef} tabIndex={-1} className="crs-course-title">
-          {course.title}
-        </h1>
+        <div className="crs-course-title-row">
+          <h1 ref={headingRef} tabIndex={-1} className="crs-course-title">
+            {course.title}
+          </h1>
+          <Menu>
+            <MenuTrigger asChild>
+              <IconButton label={text.category.menu} icon={<Ellipsis />} />
+            </MenuTrigger>
+            <MenuContent align="end">
+              <MenuItem
+                icon={<Folder />}
+                onSelect={() => {
+                  setCategoryOpen(true)
+                }}
+              >
+                {text.category.set}
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        </div>
+        {category === null ? null : (
+          <p className="crs-course-category">
+            <Folder aria-hidden="true" />
+            <a
+              href={categoryHref(category)}
+              onClick={(event) => {
+                event.preventDefault()
+                onOpenCategory(category)
+              }}
+            >
+              {category.split('/').join(' › ')}
+            </a>
+          </p>
+        )}
         {facts.length === 0 ? null : <p className="crs-course-facts">{facts.join(' · ')}</p>}
         {generated ? (
           <p className="crs-quiet crs-course-origin">
             {text.origin(course.origin?.at)}. {text.originHint}
           </p>
+        ) : null}
+        {categoryOpen ? (
+          <CategoryDialog
+            open
+            onOpenChange={setCategoryOpen}
+            dir={course.dir}
+            current={course.category}
+            announce={announce}
+          />
         ) : null}
       </header>
 

@@ -98,6 +98,17 @@ export const settingsStrings = {
     pairDark: 'Quando o sistema estiver escuro',
     systemNow: (dark: boolean, name: string) =>
       `O sistema operacional está ${dark ? 'escuro' : 'claro'} agora, então o app usa ${name}.`,
+    navigation: {
+      rowTitle: 'Navegação',
+      rowText:
+        'Como chegar às áreas do app. Salvo neste dispositivo; no telefone, o menu é sempre o mesmo.',
+      label: 'Navegação',
+      sidebar: 'Barra lateral',
+      sidebarDescription: 'As áreas em grupos à esquerda, com “Minhas notas” embaixo.',
+      menubar: 'Barra de menus',
+      menubarDescription:
+        'As áreas numa barra no alto; cada uma abre um menu com o que tem dentro. A barra lateral aparece só em Notas.',
+    },
     faces: {
       rowTitle: 'Fontes das notas',
       rowText:

@@ -15,6 +15,7 @@ import { DECK_COLORS, DECK_LIMITS, type DeckFacts } from '@/vault/deck-format'
 import { readDeckFrontmatter } from '@/vault/decks'
 import { MAX_TRACK_ITEMS, TRACK_TYPE, readTrackItems, type TrackEntry } from '@/vault/tracks'
 import { BLOG_LIMITS, postFields } from '@/vault/blog'
+import { CATEGORY_LIMITS } from '@/vault/course-category'
 import { isCalendarDate, localDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
@@ -44,8 +45,9 @@ import type { NoteHeading, NoteIssue } from './types'
  * 7: cards may be images on a side (front_image, back_image; text may then be ''); the frontmatter
  *    facts of a flashcard pack's deck.md (flashcards/…/<pack>/deck.md).
  * 8: the post facts of a note under blog/ with `type: post` (title, date, draft, created).
+ * 9: a course's category (`category: Backend/Python`).
  */
-export const INDEX_VERSION = 8
+export const INDEX_VERSION = 9
 /** Beyond this count a note's extra cards are left out of the index. */
 export const MAX_CARDS = ACTIVITY_LIMITS.maxBlocks
 /** Beyond this count a note's extra tasks are left out of the index. */
@@ -310,6 +312,11 @@ const courseSchema = z.object({
       at: shortText(64).optional(),
     })
     .optional(),
+  category: z
+    .array(shortText(CATEGORY_LIMITS.maxNameLength))
+    .min(1)
+    .max(CATEGORY_LIMITS.maxDepth)
+    .optional(),
   issues: issueList([
     'file',
     'frontmatter',
@@ -319,6 +326,7 @@ const courseSchema = z.object({
     'level',
     'language',
     'origin',
+    'category',
     'outline',
   ]),
   modules: z.array(z.string()).max(COURSE_LIMITS.maxModules),

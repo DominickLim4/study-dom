@@ -224,6 +224,21 @@ export {
   type ResolvedOutlineEntry,
 } from './course-format'
 export {
+  CATEGORY_FIELD,
+  CATEGORY_LIMITS,
+  categoryKey,
+  categoryTree,
+  findCategory,
+  formatCourseCategory,
+  isInCategory,
+  itemsBelow,
+  parseCourseCategory,
+  withCourseCategory,
+  writeCourseCategory,
+  type CategoryNode,
+  type CategoryWriteResult,
+} from './course-category'
+export {
   DECKS_DIR,
   DECK_COLORS,
   DECK_FIELDS,

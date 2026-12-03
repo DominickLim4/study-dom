@@ -675,3 +675,64 @@
     transform: none;
   }
 }
+
+/* Navegação: two choices side by side, each with a sketch of where the areas sit. */
+.nav-picker {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.nav-sketch {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 6px;
+  height: 84px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--frame);
+  pointer-events: none;
+}
+
+.nav-sketch[data-choice='menubar'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 10px minmax(0, 1fr);
+}
+
+.nav-sketch-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.nav-sketch[data-choice='menubar'] .nav-sketch-bar {
+  flex-direction: row;
+  gap: 5px;
+  padding: 2px 0 0 2px;
+}
+
+.nav-sketch-bar span {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.nav-sketch[data-choice='menubar'] .nav-sketch-bar span {
+  width: 22px;
+}
+
+.nav-sketch-bar span[data-active] {
+  background: var(--muted);
+}
+
+.nav-sketch-sheet {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--sheet);
+}
+
+@container pane (max-width: 520px) {
+  .nav-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,110 @@
+/*
+ * The application menu bar: a row of top items on the frame, each a quiet pill like the sidebar's
+ * destinations (the place on screen in the active tone), with its menu below in the menu surface.
+ */
+.ui-menubar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  user-select: none;
+}
+
+.ui-menubar-trigger {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: var(--type-label);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+.ui-menubar-trigger svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ui-menubar-trigger:hover,
+.ui-menubar-trigger[data-state='open'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.ui-menubar-trigger[aria-current='page'] {
+  background: var(--active);
+  color: var(--text);
+}
+
+.ui-menubar-trigger:focus-visible {
+  outline-offset: -2px;
+}
+
+.ui-menubar-trigger .ui-menu-meta {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A new group: a little room and a short rule, drawn so it never takes the keyboard. */
+.ui-menubar-trigger[data-group-start] {
+  margin-left: 13px;
+}
+
+.ui-menubar-trigger[data-group-start]::before {
+  position: absolute;
+  top: 9px;
+  left: -8px;
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  content: '';
+}
+
+.ui-menubar-trigger[data-end] {
+  margin-left: auto;
+}
+
+.ui-menubar-trigger[data-end]::before {
+  display: none;
+}
+
+.ui-menubar-menu {
+  min-width: 220px;
+  max-height: min(var(--radix-menubar-content-available-height, 70vh), 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform-origin: var(--radix-menubar-content-transform-origin);
+}
+
+/* A fact after an item's label: a count, "3 de 10". */
+.ui-menu-meta {
+  flex: none;
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-menu-item[data-current] .ui-menu-label {
+  font-weight: 500;
+}
+
+.ui-menu-item[data-current]::after {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+  content: '';
+}

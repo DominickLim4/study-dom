@@ -702,6 +702,7 @@ class Index implements VaultIndexHandle, TaskIndex {
       if (facts?.level !== undefined) course.level = facts.level
       if (facts?.language !== undefined) course.language = facts.language
       if (facts?.origin !== undefined) course.origin = { ...facts.origin }
+      if (facts?.category !== undefined) course.category = [...facts.category]
       courses.push(course)
     }
     return courses

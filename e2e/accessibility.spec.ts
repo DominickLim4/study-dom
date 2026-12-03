@@ -92,12 +92,76 @@ axe.configure({ standards: { ariaAttrs: Object.fromEntries(${JSON.stringify([
   'aria-owns',
 ])}.map((name) => [name, { prop: '' }])) } });`
 
+/**
+ * Makes the profile's next reading a silent baseline. The files below are written behind the app's
+ * back after the profile watcher has recorded the empty vault, so on reload it rightly announces
+ * the badge they earn ("Conquista: Primeiros passos") in the status line, some time after the
+ * screen appears: axe then measured the message mid fade-in (2.5 to 3.6 to 1 against 4.5), a
+ * different value each attempt. Waits (bounded) for the watcher's record of the empty vault, then
+ * forgets it in the device store (idb-keyval: database 'study-dom-local', store 'values').
+ */
+async function forgetProfileBaseline(page: Page): Promise<void> {
+  const forgotten = await page.evaluate(async () => {
+    const request = (open: IDBOpenDBRequest) =>
+      new Promise<IDBDatabase>((resolve, reject) => {
+        open.onsuccess = () => {
+          resolve(open.result)
+        }
+        open.onerror = () => {
+          reject(open.error ?? new Error('cannot open the device store'))
+        }
+      })
+    const keys = async (): Promise<string[]> => {
+      const db = await request(indexedDB.open('study-dom-local'))
+      try {
+        if (!db.objectStoreNames.contains('values')) return []
+        const all = db.transaction('values').objectStore('values').getAllKeys()
+        return await new Promise<string[]>((resolve) => {
+          all.onsuccess = () => {
+            resolve(all.result.map(String).filter((key) => key.startsWith('profile-seen:')))
+          }
+          all.onerror = () => {
+            resolve([])
+          }
+        })
+      } finally {
+        db.close()
+      }
+    }
+    const limit = performance.now() + 10_000
+    let found = await keys()
+    while (found.length === 0 && performance.now() < limit) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      found = await keys()
+    }
+    if (found.length === 0) return false
+    const db = await request(indexedDB.open('study-dom-local'))
+    try {
+      const transaction = db.transaction('values', 'readwrite')
+      for (const key of found) transaction.objectStore('values').delete(key)
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => {
+          resolve()
+        }
+        transaction.onerror = () => {
+          reject(transaction.error ?? new Error('cannot forget the profile baseline'))
+        }
+      })
+    } finally {
+      db.close()
+    }
+    return true
+  })
+  if (!forgotten) throw new Error('The profile never recorded what it saw in the new vault (10 s)')
+}
+
 async function setUp(app: AppFixture): Promise<Page> {
   const { page } = app
   await app.open()
   await page.getByRole('button', { name: 'Criar vault' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
+  await forgetProfileBaseline(page)
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   return page
@@ -380,6 +444,33 @@ for (const scheme of ['light', 'dark'] as const) {
       const page = await setUp(app)
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
       expect(await checkScreens(page)).toEqual([])
+    })
+  })
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`accessibility checks, menu bar, ${scheme} theme`, () => {
+    test('the menu bar with a menu and a submenu open has no violations a tool can find', async ({
+      app,
+    }) => {
+      await app.page.emulateMedia({ colorScheme: scheme })
+      const page = await setUp(app)
+      await go(page, '#/configuracoes/aparencia')
+      await page
+        .getByRole('radiogroup', { name: 'Navegação' })
+        .getByRole('radio', { name: /^Barra de menus/ })
+        .click()
+      const found = (await violations(page)).map((line) => `Aparência — ${line}`)
+      await go(page, '#/courses')
+      await expect(page.getByRole('heading', { level: 1, name: 'Cursos' })).toBeVisible()
+      const bar = page.getByRole('menubar', { name: 'Áreas' })
+      await bar.getByRole('menuitem', { name: 'Cursos' }).focus()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('ArrowRight')
+      await expect(page.getByRole('menu')).toHaveCount(2)
+      await expect(page.getByRole('menuitem', { name: 'Introdução' }).first()).toBeVisible()
+      found.push(...(await violations(page)).map((line) => `barra de menus — ${line}`))
+      expect(found).toEqual([])
     })
   })
 }

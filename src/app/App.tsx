@@ -28,7 +28,9 @@ import type { MusicAccounts } from '@/features/music'
 import { createAppMusicAccounts } from './music-accounts'
 import { createMusicEnabledState, type MusicEnabledState } from './music-enabled'
 import { MusicHostProvider } from './music-host'
+import { NavModeProvider } from './NavModeContext'
 import { NoteFacesProvider } from './NoteFacesContext'
+import type { NavModeState } from './shell/nav-mode'
 import type { NoteFacesState } from './note-faces'
 import { OfflineProvider } from './offline/OfflineContext'
 
@@ -47,6 +49,8 @@ export interface AppProps {
   musicAccounts?: MusicAccounts
   /** The default faces of notes on this device; without it, the app's own pair. */
   noteFaces?: NoteFacesState
+  /** Sidebar or menu bar on this device; without it, the sidebar. */
+  navMode?: NavModeState
 }
 
 /** For callers that do not load the device preferences (tests, development pages): off. */
@@ -69,6 +73,7 @@ export function App({
   music,
   musicAccounts,
   noteFaces,
+  navMode,
 }: AppProps) {
   const musicState = music ?? musicOff
   const [accounts] = useState(() => {
@@ -84,51 +89,56 @@ export function App({
   return (
     <ErrorBoundary>
       <ThemeProvider controller={theme}>
-        <NoteFacesProvider state={noteFaces}>
-          <SessionProvider session={session} storage={platform.storage}>
-            <TooltipProvider>
-              <AnnouncerProvider>
-                <VaultGate local={platform.local}>
-                  <PanesProvider local={platform.local}>
-                    <EventsHostProvider local={platform.local}>
-                      <DrawingsHostProvider>
-                        <CoursesHostProvider local={platform.local} apple={apple}>
-                          <TracksHostProvider>
-                            <DecksHostProvider>
-                              <BlogHostProvider>
-                                <NotesHostProvider local={platform.local}>
-                                  <FilesHostProvider local={platform.local}>
-                                    <TasksHostProvider local={platform.local}>
-                                      <ProblemsHostProvider local={platform.local}>
-                                        <FocusHostProvider local={platform.local}>
-                                          <MusicHostProvider state={musicState} accounts={accounts}>
-                                            <OfflineProvider
-                                              controller={offline ?? inactiveOffline}
+        <NavModeProvider state={navMode}>
+          <NoteFacesProvider state={noteFaces}>
+            <SessionProvider session={session} storage={platform.storage}>
+              <TooltipProvider>
+                <AnnouncerProvider>
+                  <VaultGate local={platform.local}>
+                    <PanesProvider local={platform.local}>
+                      <EventsHostProvider local={platform.local}>
+                        <DrawingsHostProvider>
+                          <CoursesHostProvider local={platform.local} apple={apple}>
+                            <TracksHostProvider>
+                              <DecksHostProvider>
+                                <BlogHostProvider>
+                                  <NotesHostProvider local={platform.local}>
+                                    <FilesHostProvider local={platform.local}>
+                                      <TasksHostProvider local={platform.local}>
+                                        <ProblemsHostProvider local={platform.local}>
+                                          <FocusHostProvider local={platform.local}>
+                                            <MusicHostProvider
+                                              state={musicState}
+                                              accounts={accounts}
                                             >
-                                              <ProfileHostProvider local={platform.local}>
-                                                <Shell sidebar={sidebar} apple={apple} />
-                                                {/* After the shell, so its commands come first in the palette. */}
-                                                <ThemeCommands />
-                                              </ProfileHostProvider>
-                                            </OfflineProvider>
-                                          </MusicHostProvider>
-                                        </FocusHostProvider>
-                                      </ProblemsHostProvider>
-                                    </TasksHostProvider>
-                                  </FilesHostProvider>
-                                </NotesHostProvider>
-                              </BlogHostProvider>
-                            </DecksHostProvider>
-                          </TracksHostProvider>
-                        </CoursesHostProvider>
-                      </DrawingsHostProvider>
-                    </EventsHostProvider>
-                  </PanesProvider>
-                </VaultGate>
-              </AnnouncerProvider>
-            </TooltipProvider>
-          </SessionProvider>
-        </NoteFacesProvider>
+                                              <OfflineProvider
+                                                controller={offline ?? inactiveOffline}
+                                              >
+                                                <ProfileHostProvider local={platform.local}>
+                                                  <Shell sidebar={sidebar} apple={apple} />
+                                                  {/* After the shell, so its commands come first in the palette. */}
+                                                  <ThemeCommands />
+                                                </ProfileHostProvider>
+                                              </OfflineProvider>
+                                            </MusicHostProvider>
+                                          </FocusHostProvider>
+                                        </ProblemsHostProvider>
+                                      </TasksHostProvider>
+                                    </FilesHostProvider>
+                                  </NotesHostProvider>
+                                </BlogHostProvider>
+                              </DecksHostProvider>
+                            </TracksHostProvider>
+                          </CoursesHostProvider>
+                        </DrawingsHostProvider>
+                      </EventsHostProvider>
+                    </PanesProvider>
+                  </VaultGate>
+                </AnnouncerProvider>
+              </TooltipProvider>
+            </SessionProvider>
+          </NoteFacesProvider>
+        </NavModeProvider>
       </ThemeProvider>
     </ErrorBoundary>
   )

@@ -23,6 +23,10 @@ export const strings = {
     },
   },
 
+  menubar: {
+    label: 'Áreas',
+  },
+
   shell: {
     collapseSidebar: 'Recolher barra lateral',
     expandSidebar: 'Mostrar barra lateral',
@@ -114,6 +118,8 @@ export const strings = {
     followSystemTheme: 'Seguir o tema do sistema',
     collapseSidebar: 'Recolher barra lateral',
     expandSidebar: 'Mostrar barra lateral',
+    useMenuBar: 'Usar barra de menus',
+    useSidebar: 'Usar barra lateral',
     exportVault: 'Exportar vault',
     goNotes: 'Ir para Notas',
     goTasks: 'Ir para Tarefas',

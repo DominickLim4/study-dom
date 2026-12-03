@@ -244,6 +244,37 @@
   color: var(--muted);
 }
 
+.crs-course-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.crs-course-category {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.crs-course-category svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.crs-course-category a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.crs-course-category a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 .crs-course-intro {
   display: flex;
   flex-direction: column;
@@ -1151,4 +1182,110 @@ textarea.crs-input {
   .crs-guide-review {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---- categories ----------------------------------------------------------------------------- */
+
+.crs-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: -8px;
+  padding: 0 12px;
+  color: var(--muted);
+  font: var(--type-small);
+  list-style: none;
+}
+
+.crs-path li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.crs-path a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.crs-path a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.crs-path svg {
+  width: 14px;
+  height: 14px;
+}
+
+.crs-path [aria-current='page'] {
+  color: var(--text);
+}
+
+.crs-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.crs-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crs-cat-title {
+  padding: 0 12px;
+  font: var(--type-heading);
+}
+
+.crs-cat-title a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.crs-cat-title a:hover {
+  text-decoration: underline;
+}
+
+.crs-cat-count {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.crs-narrower {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.crs-narrower-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font: var(--type-label);
+  text-decoration: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.crs-narrower-link:hover {
+  background: var(--hover-sheet);
+}
+
+.crs-narrower-link svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
 }

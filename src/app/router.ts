@@ -2,7 +2,13 @@ import { useSyncExternalStore } from 'react'
 import { SETTINGS_SECTIONS, type SettingsSection } from '@/features/settings/sections'
 import { isTaskView, type TaskViewName } from '@/features/tasks/views'
 import type { VaultPath } from '@/platform/types'
-import { normalizePath } from '@/vault'
+import {
+  DIFFICULTIES,
+  formatCourseCategory,
+  normalizePath,
+  parseCourseCategory,
+  type Difficulty,
+} from '@/vault'
 
 // Hash routes: the same static build works under any subpath (GitHub Pages) and in a desktop shell.
 // A few destinations do not need a routing library; this file is the only place that knows the URLs.
@@ -21,12 +27,15 @@ export type Route =
   | { name: 'drawing'; path: VaultPath }
   /** Tarefas; without a view, the one used last on this device. */
   | { name: 'tasks'; view: TaskViewName | null }
-  /** Problemas: the list of problems. */
-  | { name: 'problems' }
+  /** Problemas: the list of problems, filtered by a topic or a difficulty when given. */
+  | { name: 'problems'; topic?: string; difficulty?: Difficulty }
   /** A problem's workspace; `dir` is 'problems/<folder>'. */
   | { name: 'problem'; dir: VaultPath }
-  /** Cursos: the list of courses. */
-  | { name: 'courses' }
+  /**
+   * Cursos: the list of courses; with `category` ('Backend/Python'), the courses of that category
+   * and below it; '' for the courses without one.
+   */
+  | { name: 'courses'; category?: string }
   /** A course: its presentation and outline; `dir` is 'courses/<folder>'. */
   | { name: 'course'; dir: VaultPath }
   /** Trilhas: the list of tracks. */
@@ -72,6 +81,11 @@ const POST_SEGMENT = '/post/'
 const LABEL_PARAM = 'marcador'
 const MONTH_PARAM = 'mes'
 const PAGE_PARAM = 'pagina'
+const CATEGORY_PARAM = 'categoria'
+const NO_CATEGORY_PARAM = 'sem-categoria'
+const TOPIC_PARAM = 'topico'
+const DIFFICULTY_PARAM = 'dificuldade'
+const MAX_TOPIC_LENGTH = 100
 const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u
 const MAX_LABEL_LENGTH = 60
 
@@ -87,6 +101,27 @@ function blogRoute(query: string): Route {
     month: MONTH.test(month) ? month : null,
     page: Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1,
   }
+}
+
+/** Cursos from the query after '/courses' ('?categoria=Backend%2FPython' or '?sem-categoria'). */
+function coursesRoute(query: string): Route {
+  const params = new URLSearchParams(query)
+  if (params.has(NO_CATEGORY_PARAM)) return { name: 'courses', category: '' }
+  const names = parseCourseCategory(params.get(CATEGORY_PARAM) ?? '')
+  return names === null
+    ? { name: 'courses' }
+    : { name: 'courses', category: formatCourseCategory(names) }
+}
+
+/** Problemas from the query after '/problems' ('?topico=grafos&dificuldade=easy'). */
+function problemsRoute(query: string): Route {
+  const params = new URLSearchParams(query)
+  const route: Route = { name: 'problems' }
+  const topic = params.get(TOPIC_PARAM)?.replace(/\s+/gu, ' ').trim() ?? ''
+  if (topic !== '' && topic.length <= MAX_TOPIC_LENGTH) route.topic = topic
+  const difficulty = DIFFICULTIES.find((value) => value === params.get(DIFFICULTY_PARAM))
+  if (difficulty !== undefined) route.difficulty = difficulty
+  return route
 }
 
 function isSection(value: string): value is SettingsSection {
@@ -167,6 +202,7 @@ export function parseHash(hash: string): Route {
     return routeForFile(path)
   }
   if (raw === PROBLEMS_PATH || raw === `${PROBLEMS_PATH}/`) return { name: 'problems' }
+  if (raw.startsWith(`${PROBLEMS_PATH}?`)) return problemsRoute(raw.slice(PROBLEMS_PATH.length + 1))
   if (raw.startsWith(`${PROBLEMS_PATH}/`)) {
     const dir = folderIn(PROBLEMS_DIR, raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
     return dir === null ? { name: 'problems' } : { name: 'problem', dir }
@@ -198,6 +234,7 @@ export function parseHash(hash: string): Route {
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
+  if (raw.startsWith(`${COURSES_PATH}?`)) return coursesRoute(raw.slice(COURSES_PATH.length + 1))
   if (raw.startsWith(`${COURSES_PATH}/`)) {
     const dir = folderIn(COURSES_DIR, raw.slice(COURSES_PATH.length + 1).replace(/\/+$/, ''))
     return dir === null ? { name: 'courses' } : { name: 'course', dir }
@@ -240,8 +277,13 @@ export function routeHref(route: Route): string {
       return `#${DRAWINGS_PATH}/${encodePath(route.path)}`
     case 'tasks':
       return route.view === null ? `#${TASKS_PATH}` : `#${TASKS_PATH}/${route.view}`
-    case 'problems':
-      return `#${PROBLEMS_PATH}`
+    case 'problems': {
+      const params = new URLSearchParams()
+      if (route.topic !== undefined) params.set(TOPIC_PARAM, route.topic)
+      if (route.difficulty !== undefined) params.set(DIFFICULTY_PARAM, route.difficulty)
+      const query = params.toString()
+      return query === '' ? `#${PROBLEMS_PATH}` : `#${PROBLEMS_PATH}?${query}`
+    }
     case 'problem':
       return `#${PROBLEMS_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
     case 'tracks':
@@ -271,7 +313,9 @@ export function routeHref(route: Route): string {
     case 'profile':
       return `#${PROFILE_PATH}`
     case 'courses':
-      return `#${COURSES_PATH}`
+      if (route.category === undefined) return `#${COURSES_PATH}`
+      if (route.category === '') return `#${COURSES_PATH}?${NO_CATEGORY_PARAM}`
+      return `#${COURSES_PATH}?${new URLSearchParams({ [CATEGORY_PARAM]: route.category }).toString()}`
     case 'course':
       return `#${COURSES_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
   }

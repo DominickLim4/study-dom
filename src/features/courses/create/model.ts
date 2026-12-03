@@ -1,4 +1,4 @@
-import { folderName, type NewCourse } from '@/vault'
+import { folderName, parseCourseCategory, type NewCourse } from '@/vault'
 
 // What the course guide holds while "Escrever eu mesmo" is filled in, and how it becomes the
 // vault's NewCourse. Pure: the checks the guide shows and the input it writes come from here.
@@ -19,6 +19,8 @@ export interface ModuleRow {
 export interface WrittenCourse {
   title: string
   level: string
+  /** As typed: 'Backend/Python'; empty for none. */
+  category: string
   description: string
   modules: ModuleRow[]
 }
@@ -38,6 +40,7 @@ export function emptyCourseDraft(): CourseDraft {
     course: {
       title: '',
       level: '',
+      category: '',
       description: '',
       modules: [{ key: 'm1', title: 'Módulo 1', lessons: [{ key: 'l2', title: '' }] }],
     },
@@ -58,6 +61,12 @@ export function isCourseDraftDirty(draft: CourseDraft): boolean {
 
 export function courseTitleError(course: WrittenCourse, message: string): string | null {
   return folderName(course.title) === null ? message : null
+}
+
+/** The category typed, when it is not one the vault can write ('a//b'); empty is fine. */
+export function courseCategoryError(course: WrittenCourse, message: string): string | null {
+  const category = course.category.trim()
+  return category === '' || parseCourseCategory(category) !== null ? null : message
 }
 
 export interface OutlineProblems {
@@ -90,6 +99,7 @@ export function newCourseOf(course: WrittenCourse): NewCourse {
   return {
     title: course.title.trim(),
     ...(course.level.trim() === '' ? {} : { level: course.level.trim() }),
+    ...(course.category.trim() === '' ? {} : { category: course.category.trim() }),
     ...(course.description.trim() === '' ? {} : { description: course.description }),
     modules: course.modules
       .filter((module) => module.lessons.length > 0)

@@ -1,5 +1,15 @@
 import { PanelLeft, Search } from 'lucide-react'
-import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+} from 'react'
 import { IconButton, Kbd } from '@/ui'
 import { useSession } from '@/session'
 import { CommandPalette } from '@/app/commands/CommandPalette'
@@ -32,6 +42,10 @@ import { useNavCounts } from './nav-counts'
 import { NavList, routeLabel } from './NavList'
 import { areaOf } from './nav-model'
 import { ProfileEntry } from '@/app/profile-host'
+import { useNavMode, useNavModeState } from '@/app/NavModeContext'
+import { loadMenuBar } from './menubar-loader'
+import type { AppMenuBarProps } from './menubar/AppMenuBar'
+import { MenuBarStandIn } from './MenuBarStandIn'
 import { NewMenu } from './NewMenu'
 import { PhoneMenu } from './PhoneMenu'
 import { SidebarFiles } from './SidebarFiles'
@@ -39,6 +53,14 @@ import type { SidebarState } from './sidebar-state'
 import './shell.css'
 
 const SIDEBAR_MOTION_MS = 180
+
+/** The menu bar loads apart; until it is there (or if it cannot load), plain links stand in. */
+const LazyMenuBar = lazy<ComponentType<AppMenuBarProps>>(() =>
+  loadMenuBar().then(
+    (module) => ({ default: module.AppMenuBar }),
+    () => ({ default: MenuBarStandIn }),
+  ),
+)
 const PHONE_QUERY = '(max-width: 640px)'
 
 function prefersReducedMotion(): boolean {
@@ -99,6 +121,12 @@ export function Shell({ sidebar, apple }: ShellProps) {
   const session = useSession()
   const announce = useAnnounce()
   const { collapsed, state, toggle } = useSidebar(sidebar)
+  const navMode = useNavMode()
+  const navModeState = useNavModeState()
+  const menubar = navMode === 'menubar'
+  // With the menu bar, the sidebar belongs to Notas: it shows only "Minhas notas", and only there.
+  const inNotes = areaOf(route) === 'notes'
+  const sidebarHidden = menubar && !inNotes
   const [paletteOpen, setPaletteOpen] = useState(false)
   const paletteOpener = useRef<HTMLElement | null>(null)
   const sidebarId = useId()
@@ -150,6 +178,14 @@ export function Shell({ sidebar, apple }: ShellProps) {
           shortcut: 'Mod+B',
           keywords: ['barra lateral', 'sidebar'],
           run: toggle,
+          when: () => !matchMedia(PHONE_QUERY).matches && !sidebarHidden,
+        },
+        {
+          id: 'nav.mode',
+          title: menubar ? strings.commands.useSidebar : strings.commands.useMenuBar,
+          group: strings.commands.groups.appearance,
+          keywords: ['barra de menus', 'menu', 'barra lateral', 'navegacao', 'sidebar', 'menubar'],
+          run: () => navModeState.setMode(menubar ? 'sidebar' : 'menubar'),
           when: () => !matchMedia(PHONE_QUERY).matches,
         },
         {
@@ -168,7 +204,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           },
         },
       ]),
-    [announce, collapsed, session, theme, toggle],
+    [announce, collapsed, menubar, navModeState, session, sidebarHidden, theme, toggle],
   )
   useGlobalShortcuts(apple)
   useNotesCommands()
@@ -193,8 +229,13 @@ export function Shell({ sidebar, apple }: ShellProps) {
   const paletteShortcut = formatShortcut('Mod+K', apple)
 
   return (
-    <div className="app-shell" data-sidebar={state}>
-      <aside className="app-sidebar" id={sidebarId} inert={collapsed}>
+    <div
+      className="app-shell"
+      data-sidebar={state}
+      data-nav={navMode}
+      data-nav-sidebar={sidebarHidden ? 'hidden' : 'shown'}
+    >
+      <aside className="app-sidebar" id={sidebarId} inert={collapsed || sidebarHidden}>
         <div className="app-brand">
           <span className="app-brand-name">{strings.appName}</span>
         </div>
@@ -211,7 +252,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
       <header className="app-topbar">
         <div className="app-topbar-start">
           <IconButton
-            className="app-desktop-only"
+            className="app-desktop-only app-sidebar-toggle"
+            hidden={sidebarHidden}
             label={sidebarLabel}
             icon={<PanelLeft />}
             shortcut={formatShortcut('Mod+B', apple)}
@@ -223,7 +265,11 @@ export function Shell({ sidebar, apple }: ShellProps) {
           <span className="app-phone-only">
             <PhoneMenu route={route} apple={apple} counts={counts} />
           </span>
-          {collapsed ? (
+          {menubar ? (
+            <p className="app-module app-where app-desktop-only">
+              <span className="app-brand-name">{strings.appName}</span>
+            </p>
+          ) : collapsed ? (
             <p className="app-module app-where app-desktop-only">
               <span className="app-brand-name">{strings.appName}</span>
               <span className="app-where-area">{routeLabel(route)}</span>
@@ -276,6 +322,17 @@ export function Shell({ sidebar, apple }: ShellProps) {
           />
         </div>
       </header>
+
+      {menubar ? (
+        <div className="app-menubar-row app-desktop-only">
+          <Suspense fallback={<MenuBarStandIn route={route} />}>
+            <LazyMenuBar route={route} counts={counts} showSidebar={showSidebar} />
+          </Suspense>
+          <div className="app-menubar-profile">
+            <ProfileEntry current={areaOf(route) === 'profile'} />
+          </div>
+        </div>
+      ) : null}
 
       <main className="app-sheet" data-route={route.name}>
         <Workspace apple={apple} />

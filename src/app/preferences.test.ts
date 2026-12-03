@@ -3,6 +3,7 @@ import { createMemoryPlatform } from '@/platform/memory/memory'
 import type { LocalStore } from '@/platform/types'
 import { MUSIC_ENABLED_KEY, createMusicEnabledState, loadMusicEnabled } from './music-enabled'
 import { DEFAULT_PREFERENCES, loadDevicePreferences } from './preferences'
+import { NAV_MODE_KEY, createNavModeState, loadNavMode } from './shell/nav-mode'
 import { createSidebarState, loadSidebarCollapsed, SIDEBAR_KEY } from './shell/sidebar-state'
 import { THEME_KEY } from './theme/theme'
 
@@ -15,6 +16,7 @@ describe('device preferences', () => {
     expect(await loadDevicePreferences(local)).toEqual({
       theme: { choice: 'dark', light: 'light', dark: 'dark' },
       sidebarCollapsed: true,
+      navMode: 'sidebar',
       musicEnabled: false,
       noteFaces: { title: 'jost', text: 'jost' },
     })
@@ -101,6 +103,58 @@ describe('sidebar state', () => {
     const sidebar = createSidebarState(broken, false)
     await sidebar.setCollapsed(true)
     expect(sidebar.getSnapshot()).toBe(true)
+  })
+})
+
+describe('navigation mode', () => {
+  it('is the sidebar unless a saved mode says otherwise', async () => {
+    const { local } = createMemoryPlatform()
+    expect(await loadNavMode(local)).toBe('sidebar')
+    await local.set(NAV_MODE_KEY, 'barra')
+    expect(await loadNavMode(local)).toBe('sidebar')
+    await local.set(NAV_MODE_KEY, 'menubar')
+    expect(await loadDevicePreferences(local)).toMatchObject({ navMode: 'menubar' })
+    const broken: LocalStore = {
+      get: () => Promise.reject(new Error('unavailable')),
+      set: () => Promise.reject(new Error('unavailable')),
+      delete: () => Promise.resolve(),
+    }
+    expect(await loadNavMode(broken)).toBe('sidebar')
+    const state = createNavModeState(broken, 'sidebar')
+    await state.setMode('menubar')
+    expect(state.getSnapshot()).toBe('menubar')
+  })
+
+  it('is saved before it is shown, and overlapping changes end at the last one', async () => {
+    const { local } = createMemoryPlatform()
+    let release: () => void = () => undefined
+    const slow: LocalStore = {
+      get: (key) => local.get(key),
+      set: (key, value) =>
+        new Promise((resolve) => {
+          release = () => {
+            void local.set(key, value).then(resolve)
+          }
+        }),
+      delete: (key) => local.delete(key),
+    }
+    const state = createNavModeState(slow, 'sidebar')
+    let notified = 0
+    state.subscribe(() => {
+      notified++
+    })
+    const switching = state.setMode('menubar')
+    expect(state.getSnapshot()).toBe('sidebar')
+    release()
+    await switching
+    expect(state.getSnapshot()).toBe('menubar')
+    expect(await loadNavMode(local)).toBe('menubar')
+    expect(notified).toBe(1)
+
+    const quick = createNavModeState(local, 'menubar')
+    await Promise.all([quick.setMode('sidebar'), quick.setMode('menubar')])
+    expect(quick.getSnapshot()).toBe('menubar')
+    expect(await loadNavMode(local)).toBe('menubar')
   })
 })
 

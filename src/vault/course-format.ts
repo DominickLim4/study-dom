@@ -5,7 +5,8 @@ import { scanBody, type WikiLink } from './scan'
 // The format of courses, without the YAML library (page code may import this module; reading the
 // frontmatter of a course or lesson is in courses.ts, which loads it).
 //
-//   courses/<course>/course.md      type: course, id, title, level, language, origin {by, at}
+//   courses/<course>/course.md      type: course, id, title, level, language, origin {by, at},
+//                                   category ('Backend/Python', optional)
 //                                   body: presentation, then the outline: '## module' headings and
 //                                   '- [[lesson]]' items, in order
 //   courses/<course>/NN-<lesson>.md type: lesson, id, course: <the course's id>, title
@@ -18,7 +19,15 @@ export const COURSE_TYPE = 'course'
 export const LESSON_TYPE = 'lesson'
 
 /** The frontmatter fields of each, in the order the app writes them. */
-export const COURSE_FIELDS = ['type', 'id', 'title', 'level', 'language', 'origin'] as const
+export const COURSE_FIELDS = [
+  'type',
+  'id',
+  'title',
+  'level',
+  'language',
+  'origin',
+  'category',
+] as const
 export const LESSON_FIELDS = ['type', 'id', 'course', 'title'] as const
 
 export const COURSE_LIMITS = {
@@ -54,7 +63,16 @@ export function courseDirOf(path: VaultPath): VaultPath | null {
 /** A field of a course.md that is missing or could not be used; the rest is read anyway. */
 export interface CourseIssue {
   field:
-    'file' | 'frontmatter' | 'type' | 'id' | 'title' | 'level' | 'language' | 'origin' | 'outline'
+    | 'file'
+    | 'frontmatter'
+    | 'type'
+    | 'id'
+    | 'title'
+    | 'level'
+    | 'language'
+    | 'origin'
+    | 'category'
+    | 'outline'
   message: string
 }
 
@@ -67,6 +85,8 @@ export interface CourseFacts {
   language?: string
   /** Who made the course and when, as written. */
   origin?: { by?: string; at?: string }
+  /** Its category's names, widest first ('Backend/Python' → ['Backend', 'Python']). */
+  category?: string[]
   issues: CourseIssue[]
 }
 

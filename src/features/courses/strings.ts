@@ -34,6 +34,33 @@ export const coursesStrings = {
     at === undefined ? 'Conteúdo gerado' : `Conteúdo gerado em ${at}`,
   originHint: 'Pode conter erros: corrija a aula como corrige qualquer nota.',
 
+  category: {
+    none: 'Sem categoria',
+    path: 'Caminho da categoria',
+    narrower: 'Categorias dentro desta',
+    empty: 'Nenhum curso nesta categoria.',
+    all: 'Todos os cursos',
+    count: (n: number) => count(n, 'curso', 'cursos'),
+    menu: 'Mais ações do curso',
+    set: 'Definir categoria…',
+    dialogTitle: 'Categoria do curso',
+    dialogText:
+      'Agrupa o curso na lista e no menu de Cursos. Use “/” para uma categoria dentro de outra.',
+    field: 'Categoria',
+    hint: 'Por exemplo: Backend/Python. Deixe vazio para tirar a categoria.',
+    invalid: 'Use de 1 a 4 nomes separados por “/”, sem nome vazio entre as barras.',
+    save: 'Salvar categoria',
+    cancel: 'Cancelar',
+    saved: (category: string | null) =>
+      category === null ? 'Categoria removida.' : `Categoria: ${category}.`,
+    refused:
+      'O course.md tem um cabeçalho que o app não edita linha a linha; edite a categoria no arquivo.',
+    changed: 'O course.md mudou enquanto era salvo; nada foi gravado. Tente de novo.',
+    failed: 'Não foi possível salvar a categoria.',
+    guideField: 'Categoria',
+    guideHint: 'Opcional. Por exemplo: Backend/Python.',
+  },
+
   course: {
     back: 'Cursos',
     notFound: 'Este curso não está no vault (ou o índice ainda não chegou a ele).',

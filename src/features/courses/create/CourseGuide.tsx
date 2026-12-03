@@ -12,6 +12,7 @@ import { courseRequestKey } from '@/features/courses/import/drafts'
 import { ImportFlowView } from '@/features/courses/import/ImportPackageDialog'
 import { AiCourse } from './AiCourse'
 import {
+  courseCategoryError,
   courseTitleError,
   emptyCourseDraft,
   hasOutlineProblems,
@@ -259,7 +260,9 @@ function AboutStep({
 }) {
   const [tried, setTried] = useState(false)
   const error = courseTitleError(course, text.titleMissing)
+  const categoryError = courseCategoryError(course, coursesStrings.category.invalid)
   const shown = tried ? error : null
+  const categoryShown = tried ? categoryError : null
   return (
     <GuideStep
       stepKey="about"
@@ -267,10 +270,10 @@ function AboutStep({
       intro={text.aboutIntro}
       onBack={onBack}
       nextLabel={text.continue}
-      error={shown}
+      error={shown ?? categoryShown}
       onNext={() => {
         setTried(true)
-        if (error === null) onNext()
+        if (error === null && categoryError === null) onNext()
       }}
     >
       <Field label={text.title} hint={text.titleHint} error={shown}>
@@ -302,6 +305,25 @@ function AboutStep({
           }}
         />
       </div>
+      <Field
+        label={coursesStrings.category.guideField}
+        hint={coursesStrings.category.guideHint}
+        error={categoryShown}
+        optional
+      >
+        {(control) => (
+          <input
+            {...control}
+            className="ui-input"
+            value={course.category}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              setCourse({ category: event.target.value })
+            }}
+          />
+        )}
+      </Field>
       <Field label={text.description} hint={text.descriptionHint} optional>
         {(control) => (
           <textarea

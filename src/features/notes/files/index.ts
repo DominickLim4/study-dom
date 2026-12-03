@@ -16,11 +16,15 @@ export { MoveDialogHost } from './MoveDialog'
 export { NameField } from './NameField'
 export { checkName } from './names'
 export {
+  buildTree,
   displayName,
+  isHiddenIn,
   isNotePath,
   isWithin,
   notesViewFolderName,
   parentPath,
+  viewTree,
   type TreeKind,
+  type TreeNode,
   type TreeView,
 } from './tree-model'

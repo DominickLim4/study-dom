@@ -239,6 +239,8 @@ export interface IndexedCourse {
   level?: string
   language?: string
   origin?: { by?: string; at?: string }
+  /** Its category's names, widest first; absent when it has none or it could not be read. */
+  category?: string[]
   modules: string[]
   /** Every lesson of the outline, in order, written or not. */
   lessons: IndexedLesson[]

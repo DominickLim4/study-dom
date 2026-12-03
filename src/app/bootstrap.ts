@@ -7,6 +7,8 @@ import { createAppMusicAccounts, startMusicAccounts } from './music-accounts'
 import { createMusicEnabledState } from './music-enabled'
 import { applyNoteFacesToDocument, createNoteFacesState } from './note-faces'
 import { loadDevicePreferences } from './preferences'
+import { loadMenuBar } from './shell/menubar-loader'
+import { createNavModeState } from './shell/nav-mode'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
 import { createThemeController } from './theme/theme'
@@ -49,11 +51,14 @@ export async function bootstrap(
     flush: () => session.flushPending(),
   })
   void startMusicAccounts(musicAccounts, options.loginReturn ?? null)
+  // The menu bar's code is apart from the first load; fetched now when it is the one shown.
+  if (preferences.navMode === 'menubar') void loadMenuBar().catch(() => undefined)
   return {
     platform,
     session,
     theme,
     sidebar: createSidebarState(platform.local, preferences.sidebarCollapsed),
+    navMode: createNavModeState(platform.local, preferences.navMode),
     music,
     musicAccounts,
     noteFaces,

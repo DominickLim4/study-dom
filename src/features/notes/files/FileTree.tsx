@@ -60,6 +60,7 @@ import { useExpandedFolders, useTreeData } from './tree-data'
 import { isTypeAheadKey, treeKeyAction } from './tree-keys'
 import {
   NOTES_DIR,
+  isHiddenIn,
   isWithin,
   parentPath,
   placeIn,
@@ -369,7 +370,9 @@ export function FileTree({
       actions.onRequest((request) => {
         if (request.type === 'reveal') {
           if (variant !== 'sidebar') return
-          setExpanded((open) => new Set([...open, ...revealFolders(view, request.path)]))
+          const opening = revealFolders(view, request.path)
+          if (request.open === true && !isHiddenIn(view, request.path)) opening.push(request.path)
+          setExpanded((open) => new Set([...open, ...opening]))
           focusRow(request.path)
           return
         }

@@ -1,12 +1,15 @@
 import type { LocalStore } from '@/platform/types'
 import { loadMusicEnabled } from './music-enabled'
 import { DEFAULT_NOTE_FACES, loadNoteFaces, type NoteFaces } from './note-faces'
+import { loadNavMode, type NavMode } from './shell/nav-mode'
 import { loadSidebarCollapsed } from './shell/sidebar-state'
 import { DEFAULT_THEME_SETTING, loadThemeSetting, type ThemeSetting } from './theme/theme'
 
 export interface DevicePreferences {
   theme: ThemeSetting
   sidebarCollapsed: boolean
+  /** The sidebar, or the menu bar across the top. */
+  navMode: NavMode
   /** The music player, off unless turned on on this device. */
   musicEnabled: boolean
   /** The faces of notes that do not pick their own, and of the greeting. */
@@ -16,6 +19,7 @@ export interface DevicePreferences {
 export const DEFAULT_PREFERENCES: DevicePreferences = {
   theme: DEFAULT_THEME_SETTING,
   sidebarCollapsed: false,
+  navMode: 'sidebar',
   musicEnabled: false,
   noteFaces: DEFAULT_NOTE_FACES,
 }
@@ -31,11 +35,13 @@ export async function loadDevicePreferences(
   const loaded = Promise.all([
     loadThemeSetting(local),
     loadSidebarCollapsed(local),
+    loadNavMode(local),
     loadMusicEnabled(local),
     loadNoteFaces(local),
-  ]).then(([theme, sidebarCollapsed, musicEnabled, noteFaces]) => ({
+  ]).then(([theme, sidebarCollapsed, navMode, musicEnabled, noteFaces]) => ({
     theme,
     sidebarCollapsed,
+    navMode,
     musicEnabled,
     noteFaces,
   }))

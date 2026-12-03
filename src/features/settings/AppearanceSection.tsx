@@ -17,6 +17,9 @@ import { settingsStrings } from './strings'
 
 export type ThemeChoice = 'system' | ThemeId
 
+/** How the app's areas are reached on this device. */
+export type NavigationChoice = 'sidebar' | 'menubar'
+
 /** The theme setting as the app stores it: the choice, and the light and dark pair. */
 export interface ThemeSettingValue {
   choice: ThemeChoice
@@ -35,6 +38,8 @@ export interface AppearanceControls {
   onChange: (setting: ThemeSettingValue) => void
   /** The default faces of notes on this device. */
   faces: NoteFacesControls
+  /** Sidebar or menu bar, on this device. */
+  navigation: { value: NavigationChoice; onChange: (choice: NavigationChoice) => void }
 }
 
 const text = settingsStrings.appearance
@@ -77,7 +82,7 @@ function ThemeOption({
   description,
   children,
 }: {
-  value: ThemeChoice
+  value: string
   name: string
   description: string
   children: ReactNode
@@ -104,6 +109,58 @@ function ThemeOption({
         <Check aria-hidden="true" />
       </RadioGroup.Indicator>
     </RadioGroup.Item>
+  )
+}
+
+/** A sketch of each way of moving around: the frame, the sheet, and where the areas sit. */
+function NavigationSketch({ choice }: { choice: NavigationChoice }) {
+  return (
+    <span className="nav-sketch" data-choice={choice} aria-hidden="true">
+      <span className="nav-sketch-bar">
+        <span />
+        <span data-active="" />
+        <span />
+        <span />
+      </span>
+      <span className="nav-sketch-sheet" />
+    </span>
+  )
+}
+
+function NavigationPicker({ controls }: { controls: AppearanceControls['navigation'] }) {
+  const options: { value: NavigationChoice; name: string; description: string }[] = [
+    {
+      value: 'sidebar',
+      name: text.navigation.sidebar,
+      description: text.navigation.sidebarDescription,
+    },
+    {
+      value: 'menubar',
+      name: text.navigation.menubar,
+      description: text.navigation.menubarDescription,
+    },
+  ]
+  return (
+    <RadioGroup.Root
+      className="theme-picker nav-picker"
+      aria-label={text.navigation.label}
+      value={controls.value}
+      onValueChange={(next) => {
+        const choice = options.find((option) => option.value === next)?.value
+        if (choice !== undefined) controls.onChange(choice)
+      }}
+    >
+      {options.map((option) => (
+        <ThemeOption
+          key={option.value}
+          value={option.value}
+          name={option.name}
+          description={option.description}
+        >
+          <NavigationSketch choice={option.value} />
+        </ThemeOption>
+      ))}
+    </RadioGroup.Root>
   )
 }
 
@@ -186,6 +243,9 @@ export function AppearanceSection({ controls }: { controls: AppearanceControls }
             />
           </div>
         </div>
+      </SettingRow>
+      <SettingRow title={text.navigation.rowTitle} text={text.navigation.rowText}>
+        <NavigationPicker controls={controls.navigation} />
       </SettingRow>
       <SettingRow title={text.faces.rowTitle} text={text.faces.rowText}>
         <NoteFacesSetting controls={controls.faces} />

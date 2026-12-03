@@ -645,3 +645,102 @@
     background: transparent;
   }
 }
+
+/*
+ * Menu bar mode (a choice in Aparência): the top bar spans the window, the menu bar runs under it
+ * on the frame, and the sidebar belongs to Notas, where it holds only "Minhas notas". Elsewhere
+ * the sheet takes the whole width; the sidebar stays in the page, out of sight and out of reach,
+ * so its tree keeps its open folders and its scroll for when Notas comes back. Not on a phone.
+ */
+.app-sidebar-toggle[hidden] {
+  display: none !important;
+}
+
+@media (min-width: 641px) {
+  .app-shell[data-nav='menubar'] {
+    --menubar-height: 44px;
+
+    position: relative;
+    grid-template-rows: var(--topbar-height) var(--menubar-height) minmax(0, 1fr);
+    grid-template-areas:
+      'topbar topbar'
+      'menubar menubar'
+      'sidebar sheet';
+  }
+
+  .app-shell[data-nav='menubar'][data-nav-sidebar='hidden'] {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  .app-shell[data-nav='menubar'] .app-topbar {
+    padding-left: var(--sheet-inset);
+  }
+
+  .app-shell[data-nav='menubar'][data-nav-sidebar='hidden'] .app-sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    height: 100%;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .app-shell[data-nav='menubar'][data-nav-sidebar='hidden'] .app-sheet {
+    margin-left: var(--sheet-inset);
+  }
+
+  /* In Notas the sidebar is the tree alone: no brand (it is in the top bar), no destinations. */
+  .app-shell[data-nav='menubar'] .app-brand,
+  .app-shell[data-nav='menubar'] .app-nav-destinations,
+  .app-shell[data-nav='menubar'] .app-nav-utilities {
+    display: none;
+  }
+
+  .app-shell[data-nav='menubar'] .app-nav {
+    padding-top: 0;
+  }
+}
+
+.app-menubar-row {
+  grid-area: menubar;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 var(--sheet-inset);
+}
+
+.app-menubar-row .app-menubar {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-menubar-profile {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* The profile chip, compact in a row: avatar, a name cut short, the level. */
+.app-menubar-profile .app-nav-item {
+  max-width: 220px;
+  height: 32px;
+}
+
+/* Narrower windows keep every name and drop the icons first, then Configurações' name. */
+@media (max-width: 1279px) {
+  .app-menubar .ui-menubar-trigger > svg {
+    display: none;
+  }
+
+  .app-menubar .ui-menubar-trigger {
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .app-menubar-profile .app-nav-item {
+    max-width: 150px;
+  }
+}

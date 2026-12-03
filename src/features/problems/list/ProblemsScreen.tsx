@@ -27,6 +27,8 @@ export interface ProblemsScreenProps {
   onNew: () => void
   /** "Importar pacote": problems (and courses) from a .zip or pasted text. */
   onImport?: () => void
+  /** The filters the list opens with (a topic or difficulty chosen elsewhere). */
+  initialFilters?: Partial<ProblemFilters>
 }
 
 /** Problemas: every problem of the vault, with filters that combine. */
@@ -36,9 +38,13 @@ export function ProblemsScreen({
   onOpen,
   onNew,
   onImport,
+  initialFilters,
 }: ProblemsScreenProps) {
   const { data, refresh } = useProblemsData()
-  const [chosen, setFilters] = useState<ProblemFilters>(NO_FILTERS)
+  const [chosen, setFilters] = useState<ProblemFilters>(() => ({
+    ...NO_FILTERS,
+    ...initialFilters,
+  }))
   const problems = data.status === 'ready' ? data.problems : null
   const available = useMemo(() => facets(problems ?? []), [problems])
   const filters = problems === null ? chosen : reconcileFilters(chosen, available)

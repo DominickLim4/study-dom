@@ -20,11 +20,13 @@
 //   decks (three flashcard packs in two categories, one with images, on the Flashcards screen)
 //   profile (Perfil with a name, a bio and a synthetic year of study)
 // &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
+// &nav=menubar opens it with the menu bar instead of the sidebar.
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
 import { layoutKey } from '@/app/panes/store'
+import { NAV_MODE_KEY } from '@/app/shell/nav-mode'
 import { THEME_KEY } from '@/app/theme/theme'
 import { createMemoryPlatform, createMemoryRecoveryDevice } from '@/platform/memory/memory'
 import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
@@ -36,6 +38,7 @@ import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
 import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawings-seed'
 import { TWO_SUM_DIR, seedProblems } from './problems-seed'
 import { COURSE_DIR, LESSON_WITH_ACTIVITIES, seedCourses } from './courses-seed'
+import { seedMenuBar } from './menubar-seed'
 import { seedCards, seedDueProblem, seedReviewedYesterday } from './review-seed'
 import {
   CODE_NOTE,
@@ -289,6 +292,10 @@ if (state !== 'first-run') {
     await seedCourses(fs)
     await seedTrack(fs)
     await seedCards(fs)
+    if (new URL(location.href).searchParams.get('nav') === 'menubar') {
+      await seedMenuBar(fs)
+      await seedDeckSample(fs)
+    }
     routes[state] = `#/notes/${encode(GRAPHS)}`
     const view = new URL(location.href).searchParams.get('tree')
     if (view === 'all') await memory.local.set('file-tree-view', 'all')
@@ -338,6 +345,8 @@ if (route !== undefined)
 
 const theme = new URL(location.href).searchParams.get('theme')
 if (theme !== null) await platform.local.set(THEME_KEY, theme)
+const nav = new URL(location.href).searchParams.get('nav')
+if (nav === 'menubar' || nav === 'sidebar') await platform.local.set(NAV_MODE_KEY, nav)
 
 const container = document.getElementById('root')
 if (container === null) throw new Error('Missing #root')

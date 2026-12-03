@@ -1,5 +1,6 @@
 import { isVaultFsError, type Stat, type VaultFS, type VaultPath } from '@/platform/types'
 import { extractActivities, type ActivityBlock } from './activities'
+import { parseCourseCategory } from './course-category'
 import {
   COURSE_FILE,
   COURSE_LIMITS,
@@ -50,7 +51,7 @@ function readId(raw: string | null, data: Record<string, unknown>): string | nul
 /**
  * What a course's frontmatter says, field by field: a field missing or of the wrong kind is
  * reported in `issues` and left out; nothing here throws on what the file holds. Missing `level`,
- * `language` and `origin` are normal; missing `type`, `id` and `title` are issues.
+ * `language`, `origin` and `category` are normal; missing `type`, `id` and `title` are issues.
  */
 export function readCourseFrontmatter(raw: string | null): CourseFacts {
   const facts: CourseFacts = { issues: [] }
@@ -96,6 +97,17 @@ export function readCourseFrontmatter(raw: string | null): CourseFacts {
     if (at !== null) facts.origin.at = at
   } else if (origin !== undefined && origin !== null) {
     issues.push({ field: 'origin', message: 'origin is not a set of fields (by, at)' })
+  }
+
+  // A category that cannot be read is reported and the course is listed without one.
+  const category = ownField(data, 'category')
+  const names = parseCourseCategory(category)
+  if (names !== null) facts.category = names
+  else if (category !== undefined && category !== null) {
+    issues.push({
+      field: 'category',
+      message: 'category is not a path of 1 to 4 names, as "Backend/Python"',
+    })
   }
   return facts
 }

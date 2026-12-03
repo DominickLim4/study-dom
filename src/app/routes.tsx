@@ -39,6 +39,7 @@ import { strings } from './strings'
 import { useTasksHost } from './tasks-host'
 import { useTheme, useThemeController } from './theme/ThemeContext'
 import { useNoteFaces, useNoteFacesState } from './NoteFacesContext'
+import { useNavMode, useNavModeState } from './NavModeContext'
 
 export interface RouteViewProps {
   route: Route
@@ -58,6 +59,8 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
   const offline = useOfflineControls()
   const faces = useNoteFaces()
   const facesState = useNoteFacesState()
+  const navModeState = useNavModeState()
+  const navMode = useNavMode()
 
   switch (route.name) {
     case 'home':
@@ -81,7 +84,8 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
         />
       )
     case 'problems':
-      return <ProblemsRoute headingRef={headingRef} />
+      // A new topic or difficulty asked for from elsewhere starts the list over with it.
+      return <ProblemsRoute key={routeHref(route)} route={route} headingRef={headingRef} />
     case 'problem':
       return (
         <ProblemRoute
@@ -92,7 +96,12 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
         />
       )
     case 'courses':
-      return <CoursesRoute headingRef={headingRef} />
+      return (
+        <CoursesRoute
+          {...(route.category === undefined ? {} : { category: route.category })}
+          headingRef={headingRef}
+        />
+      )
     case 'course':
       return <CourseRoute dir={route.dir} headingRef={headingRef} />
     case 'review':
@@ -138,6 +147,12 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
               value: faces,
               onChange: (next) => {
                 void facesState.set(next)
+              },
+            },
+            navigation: {
+              value: navMode,
+              onChange: (next) => {
+                void navModeState.setMode(next)
               },
             },
           }}
@@ -604,7 +619,13 @@ function ProblemsLoadingView({
 }
 
 /** Problemas: the list, with "Novo problema" from the app's dialog. */
-function ProblemsRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
+function ProblemsRoute({
+  route,
+  headingRef,
+}: {
+  route: Extract<Route, { name: 'problems' }>
+  headingRef: Ref<HTMLHeadingElement>
+}) {
   const { openNew } = useProblemsHost()
   const courses = useCoursesHost()
   const { state, retry } = useProblemsLoaded()
@@ -632,6 +653,10 @@ function ProblemsRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) 
       }}
       onNew={openNew}
       onImport={courses.openImport}
+      initialFilters={{
+        ...(route.topic === undefined ? {} : { topic: route.topic }),
+        ...(route.difficulty === undefined ? {} : { difficulty: route.difficulty }),
+      }}
     />
   )
 }
@@ -720,10 +745,17 @@ function useCourseNavigation() {
 }
 
 /** Cursos: the list, with "Novo curso" and "Importar pacote" from the app's dialogs. */
-function CoursesRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
+function CoursesRoute({
+  category,
+  headingRef,
+}: {
+  category?: string
+  headingRef: Ref<HTMLHeadingElement>
+}) {
   const { openNew, openImport, generate } = useCoursesHost()
   const { state, retry } = useCoursesLoaded()
   const { open } = useCourseNavigation()
+  const pane = usePaneScope()
   if (state.status !== 'ready') {
     return (
       <CoursesLoadingView
@@ -749,6 +781,12 @@ function CoursesRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       onGenerate={generate}
       onNew={openNew}
       onImport={openImport}
+      {...(category === undefined ? {} : { category })}
+      coursesHref={routeHref({ name: 'courses' })}
+      categoryHref={(next) => routeHref({ name: 'courses', category: next })}
+      onOpenCategory={(next) => {
+        pane.navigate(next === null ? { name: 'courses' } : { name: 'courses', category: next })
+      }}
     />
   )
 }
@@ -756,6 +794,7 @@ function CoursesRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
 /** A course: its presentation and outline; lessons open as notes in this pane or beside it. */
 function CourseRoute({ dir, headingRef }: { dir: VaultPath; headingRef: Ref<HTMLHeadingElement> }) {
   const { generate } = useCoursesHost()
+  const announce = useAnnounce()
   const { state, retry } = useCoursesLoaded()
   const { open } = useCourseNavigation()
   const pane = usePaneScope()
@@ -783,6 +822,13 @@ function CourseRoute({ dir, headingRef }: { dir: VaultPath; headingRef: Ref<HTML
         open({ name: 'note', path }, beside)
       }}
       onGenerate={generate}
+      categoryHref={(category) => routeHref({ name: 'courses', category })}
+      onOpenCategory={(category) => {
+        pane.navigate({ name: 'courses', category })
+      }}
+      announce={(message, tone = 'positive') => {
+        announce(message, tone)
+      }}
     />
   )
 }

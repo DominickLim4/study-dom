@@ -96,8 +96,11 @@ export type FileRequest =
    * the top of what the tree shows).
    */
   | { type: 'create'; kind: 'note' | 'dir'; parent?: VaultPath }
-  /** Show `path` in the tree and give it the keyboard (after it moved). */
-  | { type: 'reveal'; path: VaultPath }
+  /**
+   * Show `path` in the tree and give it the keyboard (after it moved); with `open`, a folder is
+   * opened too (chosen from elsewhere, to see what it holds).
+   */
+  | { type: 'reveal'; path: VaultPath; open?: boolean }
 
 function quote(name: string): string {
   return `“${name}”`

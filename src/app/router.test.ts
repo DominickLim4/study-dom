@@ -106,9 +106,15 @@ describe('hash routes', () => {
       { name: 'file', path: 'anexos/Árvore.PDF' },
       { name: 'drawing', path: 'drawings/Busca em largura.excalidraw' },
       { name: 'problems' },
+      { name: 'problems', topic: 'Grafos & árvores' },
+      { name: 'problems', difficulty: 'hard' },
+      { name: 'problems', topic: 'heap', difficulty: 'easy' },
       { name: 'problem', dir: 'problems/Two Sum' },
       { name: 'problem', dir: 'problems/Árvore & grafo (2)' },
       { name: 'courses' },
+      { name: 'courses', category: 'Backend/Python' },
+      { name: 'courses', category: 'Ciência de dados' },
+      { name: 'courses', category: '' },
       { name: 'course', dir: 'courses/Grafos em Python' },
       { name: 'review', start: false },
       { name: 'tracks' },
@@ -144,6 +150,38 @@ describe('hash routes', () => {
     expect(parseHash('#/courses/a%2Fb')).toEqual({ name: 'courses' })
     expect(parseHash('#/courses/..')).toEqual({ name: 'courses' })
     expect(routeHref({ name: 'course', dir: 'courses/Heaps 2' })).toBe('#/courses/Heaps%202')
+  })
+
+  it('reads a course category, and the courses without one', () => {
+    expect(routeHref({ name: 'courses', category: 'Backend/Python' })).toBe(
+      '#/courses?categoria=Backend%2FPython',
+    )
+    expect(parseHash('#/courses?categoria=Backend/Python')).toEqual({
+      name: 'courses',
+      category: 'Backend/Python',
+    })
+    expect(parseHash('#/courses?categoria=%20Backend%20/%20Python%20')).toEqual({
+      name: 'courses',
+      category: 'Backend/Python',
+    })
+    expect(parseHash('#/courses?sem-categoria')).toEqual({ name: 'courses', category: '' })
+    for (const wrong of ['?categoria=', '?categoria=a//b', '?outra=1', '?categoria=%E0%A4']) {
+      expect(parseHash(`#/courses${wrong}`), wrong).toEqual({ name: 'courses' })
+    }
+  })
+
+  it('reads the filters of the problems list, leaving out what is not one', () => {
+    expect(routeHref({ name: 'problems', topic: 'grafos', difficulty: 'easy' })).toBe(
+      '#/problems?topico=grafos&dificuldade=easy',
+    )
+    expect(parseHash('#/problems?dificuldade=impossivel&topico=%20%20')).toEqual({
+      name: 'problems',
+    })
+    expect(parseHash(`#/problems?topico=${'x'.repeat(101)}`)).toEqual({ name: 'problems' })
+    expect(parseHash('#/problems?dificuldade=medium')).toEqual({
+      name: 'problems',
+      difficulty: 'medium',
+    })
   })
 
   it('reads flashcard routes, falling back to the collection', () => {

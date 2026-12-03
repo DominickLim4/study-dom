@@ -33,6 +33,7 @@
     "dev/screens/notes-seed.ts",
     "dev/screens/tasks-seed.ts",
     "dev/screens/drawings-seed.ts",
+    "dev/screens/menubar-seed.ts",
     "dev/screens/problems-seed.ts",
     "dev/screens/courses-seed.ts",
     "dev/screens/review-seed.ts",
