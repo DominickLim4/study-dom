@@ -9,7 +9,7 @@ export const strings = {
     problems: 'Problemas',
     courses: 'Cursos',
     review: 'Revisão',
-    tracks: 'Trilhas',
+    tracks: 'Roadmaps',
     decks: 'Flashcards',
     blog: 'Blog',
     settings: 'Configurações',
@@ -104,7 +104,7 @@ export const strings = {
       courses: 'Cursos',
       review: 'Revisão',
       focus: 'Foco',
-      tracks: 'Trilhas',
+      tracks: 'Roadmaps',
       decks: 'Flashcards',
       blog: 'Blog',
       attention: 'Atenção',
@@ -180,7 +180,7 @@ export const strings = {
     pauseFocus: 'Pausar foco',
     resumeFocus: 'Retomar foco',
     stopFocus: 'Encerrar foco',
-    goTracks: 'Ir para Trilhas',
+    goTracks: 'Ir para Roadmaps',
     newTrack: 'Novo roadmap',
     markStudied: 'Marcar nota como estudada',
     goDecks: 'Ir para Flashcards',
@@ -202,8 +202,8 @@ export const strings = {
   },
 
   tracks: {
-    loading: 'Carregando as trilhas…',
-    loadFailed: 'Não foi possível carregar as trilhas.',
+    loading: 'Carregando os roadmaps…',
+    loadFailed: 'Não foi possível carregar os roadmaps.',
     studied: (title: string) => `“${title}” marcada como estudada.`,
     studiedQueued:
       'Marcada como estudada. O registro ficou neste aparelho e vai para seus dados em seguida.',

@@ -1,5 +1,5 @@
-// Trilhas: the list of tracks, a track's items with their situation from the log, the bar shown
-// with a track's note, and the guide that makes a track or edits its items. Loaded on first use.
+// Roadmaps: the list, a roadmap on its canvas (with its editor, loaded with that screen), the bar
+// shown with a roadmap's note, and the guide that makes one. Loaded on first use.
 export {
   TrackBar,
   TrackScreen,

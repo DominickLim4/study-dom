@@ -1,41 +1,33 @@
-import {
-  ArrowLeft,
-  CircleAlert,
-  CircleCheck,
-  Circle,
-  FilePen,
-  ListOrdered,
-  Plus,
-} from 'lucide-react'
-import { useState, type MouseEvent, type Ref } from 'react'
+import { CircleAlert, Plus } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { Button, EmptyState, Meter, Notice, Spinner } from '@/ui'
+import { useOpenVault } from '@/session'
+import { Button, EmptyState, Meter, Spinner } from '@/ui'
 import { useEntrance } from '@/ui/motion'
-import type { IndexedTrack } from '@/vault'
-import {
-  itemTarget,
-  progressOf,
-  trackAt,
-  trackRows,
-  useTracksData,
-  type ItemTarget,
-  type TrackRow,
-  type TracksData,
-} from './data'
-import { tracksStrings as text } from './strings'
-import './tracks.css'
+import { readNote, readRoadmap, type IndexedTrack, type RoadmapMark } from '@/vault'
+import { trackAt, useTracksData, type ItemTarget, type TracksData } from './data'
+import { roadmapStrings as text } from './roadmap-strings'
+import './roadmap-list.css'
 
-/** What the track screens need from the app. */
+/** What the roadmap screens need from the app. */
 export interface TracksServices {
   trackHref: (path: VaultPath) => string
   openTrack: (path: VaultPath, beside: boolean) => void
   /** Opens the track's note in the editor. */
   editTrack: (path: VaultPath, beside: boolean) => void
-  /** Opens the guide that picks and orders the track's items. */
+  /** Opens the old guide that picks and orders a track's items. */
   editItems: (path: VaultPath) => void
   openItem: (target: ItemTarget, beside: boolean) => void
   /** Records a `studied` event for the note with this id (the app says how it went). */
   markStudied: (noteId: string, title: string) => Promise<void>
+  /** Records a hand mark on the block `node` of the track whose id is `track` (null: none). */
+  markNode: (
+    track: string,
+    node: string,
+    status: RoadmapMark | null,
+  ) => Promise<'written' | 'queued' | 'failed'>
+  /** Says something in the app's status line. */
+  announce: (message: string, tone: 'positive' | 'negative') => void
 }
 
 function withModifier(event: MouseEvent): boolean {
@@ -45,7 +37,7 @@ function withModifier(event: MouseEvent): boolean {
 function DataState({ data, refresh }: { data: TracksData; refresh: () => void }) {
   if (data.status === 'error') {
     return (
-      <div className="trk-state" role="alert">
+      <div className="rml-state" role="alert">
         <p>{text.loadError}</p>
         <Button size="sm" onClick={refresh}>
           {text.retry}
@@ -54,26 +46,69 @@ function DataState({ data, refresh }: { data: TracksData; refresh: () => void })
     )
   }
   return (
-    <p className="trk-state" role="status">
+    <p className="rml-state" role="status">
       <Spinner size={14} label={null} />
       {data.status === 'building' ? text.building(data.indexed, data.total) : text.loading}
     </p>
   )
 }
 
+/** The title of a roadmap's next block, or what to say instead. */
+function nextLine(track: IndexedTrack): string {
+  if (track.nodes.length === 0) return text.noBlocks
+  const next = track.roadmap.next
+  if (next === null) return text.allDone
+  return text.next(track.nodes.find((node) => node.key === next)?.title ?? next)
+}
+
 function Progress({ track }: { track: IndexedTrack }) {
-  const { done, total } = progressOf(track)
+  const { done, total } = track.roadmap
   return (
-    <div className="trk-progress">
+    <div className="rml-progress">
       <Meter
         label={text.progressLabel(track.title)}
         value={done}
         max={total}
         valueText={text.progress(done, total)}
       />
-      <span className="trk-count">{text.progress(done, total)}</span>
+      <span className="rml-count">{text.progress(done, total)}</span>
     </div>
   )
+}
+
+/** The first line of each roadmap's description, read from its file (a short list of files). */
+function useDescriptions(tracks: readonly IndexedTrack[] | null): ReadonlyMap<string, string> {
+  const vault = useOpenVault()
+  const [found, setFound] = useState<ReadonlyMap<string, string>>(new Map())
+  const key =
+    tracks === null ? '' : tracks.map((track) => `${track.path}:${String(track.mtime)}`).join('\n')
+  useEffect(() => {
+    if (tracks === null) return
+    let alive = true
+    const read = async () => {
+      const next = new Map<string, string>()
+      for (const track of tracks.slice(0, 60)) {
+        try {
+          const note = await readNote(vault.fs, track.path)
+          const line = readRoadmap(note.body)
+            .roadmap.description.split('\n')
+            .map((part) => part.trim())
+            .find((part) => part !== '')
+          if (line !== undefined) next.set(track.path, line)
+        } catch {
+          // A file that cannot be read shows no description.
+        }
+      }
+      if (alive) setFound(next)
+    }
+    void read()
+    return () => {
+      alive = false
+    }
+    // `key` says when the list changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, vault])
+  return found
 }
 
 export interface TracksScreenProps {
@@ -82,68 +117,56 @@ export interface TracksScreenProps {
   onNew: () => void
 }
 
-/** Trilhas: every track with its progress and the next item. */
+/** Roadmaps: a card for each, with its progress and the next block. */
 export function TracksScreen({ headingRef, services, onNew }: TracksScreenProps) {
   const { data, refresh } = useTracksData()
   const tracks = data.status === 'ready' ? data.tracks : null
+  const descriptions = useDescriptions(tracks)
   const entering = useEntrance(tracks !== null)
   return (
-    <div className="trk">
-      <header className="trk-head">
-        <div className="trk-heading">
+    <div className="rml">
+      <header className="rml-head">
+        <div className="rml-heading">
           <h1 ref={headingRef} tabIndex={-1}>
             {text.title}
           </h1>
           {tracks === null || tracks.length === 0 ? null : (
-            <p className="trk-quiet">{text.count(tracks.length)}</p>
+            <p className="rml-quiet">{text.count(tracks.length)}</p>
           )}
         </div>
         <Button variant="primary" icon={<Plus />} onClick={onNew}>
-          {text.newTrack}
+          {text.newRoadmap}
         </Button>
       </header>
       {tracks === null ? (
         <DataState data={data} refresh={refresh} />
       ) : tracks.length === 0 ? (
-        <EmptyState
-          action={
-            <Button icon={<Plus />} onClick={onNew}>
-              {text.newTrack}
-            </Button>
-          }
-        >
-          {text.empty}
-        </EmptyState>
+        <EmptyState>{text.empty}</EmptyState>
       ) : (
-        <ul className="trk-rows" aria-label={text.title} data-stagger={entering ? '' : undefined}>
+        <ul className="rml-cards" aria-label={text.title} data-stagger={entering ? '' : undefined}>
           {tracks.map((track) => (
-            <li key={track.path} className="trk-row ui-lift">
+            <li key={track.path} className="rml-card ui-lift">
               <a
-                className="trk-row-main"
+                className="rml-card-main"
                 href={services.trackHref(track.path)}
                 onClick={(event) => {
                   event.preventDefault()
                   services.openTrack(track.path, withModifier(event))
                 }}
               >
-                <span className="trk-row-title">
+                <span className="rml-card-title">
                   {track.title}
                   {track.issues.length > 0 ? (
-                    <CircleAlert className="trk-alert" aria-label={text.issues} />
+                    <CircleAlert className="rml-alert" aria-label={text.issues} />
                   ) : null}
                 </span>
-                <span className="trk-quiet">
-                  {track.next === null
-                    ? track.total === 0
-                      ? text.noItems
-                      : text.allDone
-                    : text.next(
-                        track.items.find((entry) => entry.target === track.next?.target)?.title ??
-                          track.next.target,
-                      )}
-                </span>
+                <span className="rml-card-description">{descriptions.get(track.path) ?? ''}</span>
+                <span className="rml-quiet rml-card-next">{nextLine(track)}</span>
               </a>
-              <Progress track={track} />
+              <div className="rml-card-foot">
+                <Progress track={track} />
+                <span className="rml-quiet">{text.blocks(track.nodes.length)}</span>
+              </div>
             </li>
           ))}
         </ul>
@@ -151,6 +174,10 @@ export function TracksScreen({ headingRef, services, onNew }: TracksScreenProps)
     </div>
   )
 }
+
+const LazyRoadmapScreen = lazy(() =>
+  import('./roadmap-screen').then((module) => ({ default: module.RoadmapScreen })),
+)
 
 export interface TrackScreenProps {
   path: VaultPath
@@ -160,196 +187,35 @@ export interface TrackScreenProps {
   services: TracksServices
 }
 
-/** A track: its items in order, each with its kind and situation, the next one marked. */
+/** A roadmap: its map, loaded with the screen. */
 export function TrackScreen({ path, headingRef, tracksHref, onBack, services }: TrackScreenProps) {
-  const { data } = useTracksData()
-  const track = data.status === 'ready' ? trackAt(data.tracks, path) : null
   const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/iu, '')
   return (
-    <div className="trk">
-      <nav className="trk-back">
-        <a
-          href={tracksHref}
-          onClick={(event) => {
-            event.preventDefault()
-            onBack()
-          }}
-        >
-          <ArrowLeft aria-hidden="true" />
-          {text.back}
-        </a>
-      </nav>
-      {track === null ? (
-        <>
-          <h1 ref={headingRef} tabIndex={-1} className="trk-title">
+    <Suspense
+      fallback={
+        <div className="rml rml-loading">
+          <h1 ref={headingRef} tabIndex={-1}>
             {name}
           </h1>
-          {data.status === 'ready' ? (
-            <Notice tone="warning">{text.notFound}</Notice>
-          ) : (
-            <p className="trk-state" role="status">
-              <Spinner size={14} label={null} />
-              {text.loading}
-            </p>
-          )}
-        </>
-      ) : (
-        <TrackBody track={track} headingRef={headingRef} services={services} />
-      )}
-    </div>
-  )
-}
-
-function TrackBody({
-  track,
-  headingRef,
-  services,
-}: {
-  track: IndexedTrack
-  headingRef?: Ref<HTMLHeadingElement> | undefined
-  services: TracksServices
-}) {
-  const rows = trackRows(track)
-  return (
-    <>
-      <header className="trk-track-head">
-        <h1 ref={headingRef} tabIndex={-1} className="trk-title">
-          {track.title}
-        </h1>
-        <div className="trk-track-meta">
-          <Progress track={track} />
-          {/* The guide rewrites item lines in place: a roadmap's own editor replaces it. */}
-          {track.format === 'roadmap' ? null : (
-            <Button
-              size="sm"
-              icon={<ListOrdered />}
-              onClick={() => {
-                services.editItems(track.path)
-              }}
-            >
-              {text.editItems}
-            </Button>
-          )}
-          <a
-            className="trk-quiet-link"
-            href={services.trackHref(track.path)}
-            onClick={(event) => {
-              event.preventDefault()
-              services.editTrack(track.path, withModifier(event))
-            }}
-          >
-            <FilePen aria-hidden="true" />
-            {text.edit}
-          </a>
+          <p className="rml-state" role="status">
+            <Spinner size={14} label={null} />
+            {text.loading}
+          </p>
         </div>
-      </header>
-      {track.issues.length > 0 ? (
-        <Notice tone="warning" title={text.issues}>
-          <ul className="trk-issues">
-            {track.issues.map((issue, index) => (
-              <li key={index}>
-                {issue.field}: {issue.message}
-              </li>
-            ))}
-          </ul>
-        </Notice>
-      ) : null}
-      {rows.length === 0 ? <p className="trk-quiet">{text.noItems}</p> : null}
-      <ol className="trk-items">
-        {rows.map((row) => (
-          <ItemRow
-            key={`${row.item.target}:${String(row.item.line)}`}
-            row={row}
-            services={services}
-          />
-        ))}
-      </ol>
-      {track.repeated.length > 0 ? (
-        <div className="trk-repeated">
-          <p className="trk-quiet">{text.repeated(track.repeated.length)}</p>
-          <ul>
-            {track.repeated.map((entry) => (
-              <li key={`${entry.target}:${String(entry.line)}`} className="trk-quiet">
-                [[{entry.target}]] · {text.line(entry.line)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </>
-  )
-}
-
-function ItemRow({ row, services }: { row: TrackRow; services: TracksServices }) {
-  const { item } = row
-  const target = itemTarget(item)
-  const [busy, setBusy] = useState(false)
-  const Mark = item.status === 'done' ? CircleCheck : Circle
-  return (
-    <li
-      className="trk-item"
-      data-status={item.status}
-      data-next={row.isNext || undefined}
-      data-kind={item.kind}
+      }
     >
-      <Mark className="trk-item-mark" aria-label={text.status[item.status]} />
-      <span className="trk-item-number" aria-hidden="true">
-        {String(row.number).padStart(2, '0')}
-      </span>
-      <span className="trk-item-main">
-        {target === null ? (
-          <span className="trk-item-title">{item.alias ?? item.target}</span>
-        ) : (
-          <a
-            className="trk-item-title"
-            href="#"
-            onClick={(event) => {
-              event.preventDefault()
-              services.openItem(target, withModifier(event))
-            }}
-          >
-            {item.title}
-          </a>
-        )}
-        <span className="trk-quiet">
-          {text.kind[item.kind]}
-          {row.isNext ? ` · ${text.nextMark}` : ''}
-          {item.kind === 'unresolved' ? ` · ${text.unresolved(item.target)}` : ''}
-          {item.issue === undefined || row.studied === 'no-id' || item.kind === 'unresolved'
-            ? ''
-            : ` · ${item.issue}`}
-        </span>
-      </span>
-      {row.studied === 'ready' && item.id !== undefined ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          busy={busy}
-          onClick={() => {
-            const id = item.id
-            if (id === undefined) return
-            setBusy(true)
-            void services.markStudied(id, item.title).finally(() => {
-              setBusy(false)
-            })
-          }}
-        >
-          {text.markStudied}
-        </Button>
-      ) : row.studied === 'done' ? (
-        <span className="trk-quiet">{text.studied}</span>
-      ) : row.studied === 'no-id' ? (
-        <span className="trk-quiet" title={text.noIdHint}>
-          {text.noId}
-        </span>
-      ) : (
-        <span />
-      )}
-    </li>
+      <LazyRoadmapScreen
+        path={path}
+        headingRef={headingRef}
+        tracksHref={tracksHref}
+        onBack={onBack}
+        services={services}
+      />
+    </Suspense>
   )
 }
 
-/** The bar shown with a track's note: its progress and a link to the track's screen. */
+/** The bar shown with a roadmap's note: its progress and a link to the roadmap. */
 export function TrackBar({
   path,
   placement,
@@ -363,17 +229,12 @@ export function TrackBar({
   if (placement !== 'top' || data.status !== 'ready') return null
   const track = trackAt(data.tracks, path)
   if (track === null) return null
-  const next =
-    track.next === null
-      ? null
-      : (track.items.find((entry) => entry.target === track.next?.target)?.title ??
-        track.next.target)
   return (
-    <nav className="trk-bar" aria-label={text.title}>
+    <nav className="rml-bar" aria-label={text.title}>
       <Progress track={track} />
-      <span className="trk-quiet">{next === null ? text.allDone : text.next(next)}</span>
+      <span className="rml-quiet">{nextLine(track)}</span>
       <a
-        className="trk-quiet-link"
+        className="rml-link"
         href={services.trackHref(track.path)}
         onClick={(event) => {
           event.preventDefault()

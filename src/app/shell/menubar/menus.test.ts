@@ -92,7 +92,7 @@ describe('menu bar: the top items', () => {
       'Revisão',
       'Notas',
       'Cursos',
-      'Trilhas',
+      'Roadmaps',
       'Flashcards',
       'Problemas',
       'Blog',
@@ -340,7 +340,7 @@ describe('menu bar: Cursos', () => {
   })
 })
 
-describe('menu bar: Problemas, Flashcards, Trilhas, Blog, Configurações', () => {
+describe('menu bar: Problemas, Flashcards, Roadmaps, Blog, Configurações', () => {
   it('Problemas by topic, by difficulty and the recent ones', () => {
     const problem = (dir: string, topics: string[], difficulty?: 'easy' | 'hard', at?: string) =>
       ({
@@ -440,7 +440,7 @@ describe('menu bar: Problemas, Flashcards, Trilhas, Blog, Configurações', () =
     ])
   })
 
-  it('Trilhas, the blog’s labels and posts, and the sections of Configurações', () => {
+  it('Roadmaps, the blog’s labels and posts, and the sections of Configurações', () => {
     const { ctx, went } = context({ name: 'settings', section: 'dados' })
     const menus = buildMenus(
       data({

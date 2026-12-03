@@ -313,12 +313,39 @@ const screens: {
     },
   },
   {
-    name: 'Trilhas e uma trilha',
+    name: 'Roadmaps e um roadmap com o painel de um bloco',
     open: async (page) => {
       await go(page, '#/tracks')
-      await expect(page.getByRole('heading', { level: 1, name: 'Trilhas' })).toBeVisible()
-      await page.locator('.trk-row').filter({ hasText: 'Grafos do zero' }).getByRole('link').click()
-      await expect(page.locator('.trk-item')).toHaveCount(2)
+      await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+      await page
+        .locator('.rml-card')
+        .filter({ hasText: 'Grafos do zero' })
+        .getByRole('link')
+        .click()
+      const map = page.getByRole('tree', { name: 'Mapa do roadmap Grafos do zero' })
+      await expect(map.getByRole('treeitem')).toHaveCount(2)
+      await map.getByRole('treeitem', { name: /^Bloco: Ilhas/ }).click()
+      await expect(page.getByRole('complementary', { name: 'Ilhas' })).toBeVisible()
+    },
+  },
+  {
+    name: 'um roadmap no modo de edição, com um bloco escolhido',
+    open: async (page) => {
+      await go(page, '#/tracks')
+      await page
+        .locator('.rml-card')
+        .filter({ hasText: 'Grafos do zero' })
+        .getByRole('link')
+        .click()
+      await page.getByRole('button', { name: 'Editar', exact: true }).click()
+      const map = page.getByRole('tree', { name: 'Mapa do roadmap Grafos do zero' })
+      await map.getByRole('treeitem', { name: /^Bloco: Grafos/ }).click()
+      await expect(page.getByRole('complementary', { name: 'Grafos' })).toBeVisible()
+      await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toBeVisible()
+    },
+    close: async (page) => {
+      await page.getByRole('button', { name: 'Concluir' }).click()
+      await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible()
     },
   },
   {

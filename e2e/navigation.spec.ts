@@ -142,14 +142,15 @@ test.describe('the sidebar tree', () => {
     await page.getByRole('link', { name: 'Problemas', exact: true }).last().click()
     await expect(page.getByRole('heading', { level: 1, name: 'Problemas' })).toBeVisible()
 
-    // The track's note, from the track.
-    await nav.getByRole('link', { name: 'Trilhas' }).click()
-    await page.locator('.trk-row').filter({ hasText: 'Grafos do zero' }).getByRole('link').click()
-    await page.getByRole('link', { name: 'Editar trilha' }).click()
+    // The roadmap's note, from the roadmap.
+    await nav.getByRole('link', { name: 'Roadmaps' }).click()
+    await page.locator('.rml-card').filter({ hasText: 'Grafos do zero' }).getByRole('link').click()
+    await page.getByRole('button', { name: 'Mais ações de Grafos do zero' }).click()
+    await page.getByRole('menuitem', { name: 'Editar arquivo' }).click()
     await expect(page.getByRole('textbox', { name: 'Texto da nota Grafos do zero' })).toContainText(
       'Grafos',
     )
-    await expect(page.getByRole('link', { name: 'Abrir a trilha' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Abrir o roadmap' })).toBeVisible()
   })
 })
 

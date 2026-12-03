@@ -213,11 +213,12 @@ const readers: Record<MenuArea, Read> = {
   },
   problems: async (index) => ({ problems: problemsSummary(await index.problems()) }),
   tracks: async (index) => ({
-    tracks: (await index.tracks()).map(({ path, title, done, total }) => ({
+    // A roadmap counts its blocks (see IndexedTrack.roadmap), not its items.
+    tracks: (await index.tracks()).map(({ path, title, roadmap }) => ({
       path,
       title,
-      done,
-      total,
+      done: roadmap.done,
+      total: roadmap.total,
     })),
   }),
   blog: async (_index, fs) => {

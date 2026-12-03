@@ -22,9 +22,9 @@ import { navigate, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 
-// Tracks (roadmaps) for the whole app: the feature loads on first use; the bar shown with a
-// track's note loads it when such a note is first shown; the "Novo roadmap" guide (with its
-// templates) loads on its own the first time it opens. "Marcar nota como estudada" records a `studied` event
+// Roadmaps (tracks) for the whole app: the feature loads on first use; the bar shown with a track's
+// note loads it when such a note is first shown; the "Novo roadmap" guide (with its templates) loads
+// on its own the first time it opens. "Marcar nota como estudada" records a `studied` event
 // through the device's outbox.
 
 type TracksModule = typeof import('@/features/tracks')
@@ -160,6 +160,19 @@ export function TracksHostProvider({
         go(routeOf(target), beside)
       },
       markStudied,
+      markNode: async (track, node, status) => {
+        try {
+          const result = await latest.current.events.record((module, device) =>
+            module.newRoadmapNodeEvent({ track, node, status }, device),
+          )
+          return result.status
+        } catch {
+          return 'failed'
+        }
+      },
+      announce: (message, tone) => {
+        latest.current.announce(message, tone)
+      },
     }
   }, [markStudied, openGuide])
 
@@ -254,7 +267,7 @@ export function useTracksCommands(): void {
         id: 'nav.tracks',
         title: strings.commands.goTracks,
         group: strings.commands.groups.navigation,
-        keywords: ['trilhas', 'trilha', 'roteiro', 'tracks'],
+        keywords: ['roadmaps', 'roadmap', 'trilhas', 'trilha', 'mapa', 'tracks'],
         run: () => {
           navigate({ name: 'tracks' })
         },
@@ -263,14 +276,14 @@ export function useTracksCommands(): void {
         id: 'tracks.new',
         title: strings.commands.newTrack,
         group: strings.commands.groups.tracks,
-        keywords: ['roadmap', 'novo', 'criar', 'modelo', 'ia', 'trilha', 'roteiro', 'track'],
+        keywords: ['roadmap', 'novo', 'criar', 'modelo', 'ia', 'mapa', 'trilha', 'roteiro', 'track'],
         run: openNew,
       },
       {
         id: 'tracks.studied',
         title: strings.commands.markStudied,
         group: strings.commands.groups.tracks,
-        keywords: ['estudada', 'marcar', 'nota', 'trilha', 'studied'],
+        keywords: ['estudada', 'marcar', 'nota', 'roadmap', 'trilha', 'studied'],
         run: async () => {
           const path = focusedNote()
           if (path === null) {

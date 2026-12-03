@@ -1,10 +1,11 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
 
-// Trilhas and code blocks in the built app: a track created and filled in the editor with a note
-// and a sample problem, the note marked as studied and the progress counted; JavaScript and
-// Python blocks of a note run with their output under them, and the file's bytes do not change.
-// No request leaves the app's address.
+// Roadmaps and code blocks in the built app: a roadmap opened, a block marked and the progress
+// counted, the keyboard walking the map; the editor adding, moving, linking, renaming and saving
+// blocks; a save that meets a file changed elsewhere never overwrites it; an old track turns into a
+// roadmap on its first save. JavaScript and Python blocks of a note run with their output under
+// them, and the file's bytes do not change. No request leaves the app's address.
 
 const greeting = /^Bo(m dia|a tarde|a noite)\./
 
@@ -24,76 +25,257 @@ async function createVault(app: AppFixture): Promise<void> {
   await expect(app.page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 }
 
-function editor(page: Page) {
-  return page.getByRole('textbox', { name: /^Texto da nota/ })
+const ROADMAP = [
+  '---',
+  'type: track',
+  'id: t-caminhos',
+  'title: Caminhos',
+  '---',
+  'Do BFS ao Dijkstra.',
+  '',
+  '## Fundamentos',
+  '',
+  '- [[Grafos]]',
+  '- BFS',
+  '- DFS ^dfs',
+  '',
+  '## Pesos',
+  '',
+  '- Relaxamento',
+  '',
+  '```roadmap',
+  'version 1',
+  '```',
+  '',
+].join('\n')
+
+const OLD_TRACK =
+  '---\ntype: track\nid: t-antiga\ntitle: Antiga\n---\nUma trilha.\n\n- [[Grafos]]\n- [[BFS]]\n'
+
+/** A vault with a note, a roadmap and an old track; the roadmap opened from the list. */
+async function openRoadmapScreen(app: AppFixture, title = 'Caminhos'): Promise<void> {
+  const { page } = app
+  await createVault(app)
+  await writeVaultFile(page, 'notes/Grafos.md', '---\nid: n-grafos\n---\nVértices e arestas.\n')
+  await writeVaultFile(page, 'tracks/Caminhos.md', ROADMAP)
+  await writeVaultFile(page, 'tracks/Antiga.md', OLD_TRACK)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.getByRole('navigation').getByRole('link', { name: 'Roadmaps' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+  await page.locator('.rml-card').filter({ hasText: title }).getByRole('link').first().click()
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
 }
 
-/** Types `[[name`, then takes the first suggestion. */
-async function linkTo(page: Page, name: string): Promise<void> {
-  await page.keyboard.type(`[[${name}`)
-  await expect(page.getByRole('option').first()).toBeVisible()
-  await page.keyboard.press('Enter')
+/** The text of a vault file, without the modification time `vaultFiles` puts before it. */
+async function fileText(page: Page, path: string): Promise<string | undefined> {
+  return (await vaultFiles(page))[path]?.replace(/^\d+ /u, '')
 }
 
-test.describe('tracks', () => {
-  test('a track with a note and a problem; the note marked as studied counts', async ({ app }) => {
+function map(page: Page, title = 'Caminhos') {
+  return page.getByRole('tree', { name: `Mapa do roadmap ${title}` })
+}
+
+function block(page: Page, name: string, title = 'Caminhos') {
+  return map(page, title).getByRole('treeitem', { name: new RegExp(`^Bloco: ${name}(,|$)`) })
+}
+
+async function center(locator: Locator): Promise<{ x: number; y: number }> {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('not on screen')
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** Drags with the mouse from one point to another in small steps. */
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + (to.x - from.x) / 4, from.y + (to.y - from.y) / 4, { steps: 4 })
+  await page.mouse.move(to.x, to.y, { steps: 8 })
+  await page.mouse.up()
+}
+
+/** Adds a topic to the right of `parent` and names it. */
+async function addTopic(page: Page, parent: string, name: string): Promise<void> {
+  await block(page, parent).click()
+  await page.getByRole('button', { name: 'Tópico à direita' }).first().click()
+  const field = page.getByRole('textbox', { name: 'Nome do bloco' })
+  await expect(field).toBeFocused()
+  await field.fill(name)
+  await field.press('Enter')
+  await expect(block(page, name)).toBeVisible()
+}
+
+test.describe('roadmaps', () => {
+  test('a roadmap opens, a block is marked and counted, and the keyboard walks the map', async ({
+    app,
+  }) => {
     test.setTimeout(90_000)
     const outside = outsideRequests(app)
     const { page } = app
-    await createVault(app)
-    await writeVaultFile(page, 'notes/Grafos.md', '---\nid: n-grafos\n---\nVértices e arestas.\n')
-    await writeVaultFile(
-      page,
-      'problems/Ilhas/problem.md',
-      '---\ntype: problem\nid: p-ilhas\ncreated: 2026-10-01T10:00:00.000Z\ntitle: Ilhas\n---\n## Enunciado\n\nContar ilhas.\n',
-    )
-    await writeVaultFile(
-      page,
-      'problems/Ilhas/tests.json',
-      JSON.stringify({ v: 1, entry: 'ilhas', cases: [{ id: 'c1', args: [[1]], expected: 1 }] }),
-    )
-    await page.reload()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await openRoadmapScreen(app)
+    await expect(map(page).getByRole('treeitem')).toHaveCount(5)
+    await expect(page.getByText('0 de 5 blocos')).toBeVisible()
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Trilhas' }).click()
-    await expect(page.getByText(/Nenhuma trilha ainda/u)).toBeVisible()
-    await page.getByRole('button', { name: 'Nova trilha' }).first().click()
-    const dialog = page.getByRole('dialog', { name: 'Nova trilha' })
-    await dialog.getByLabel('Nome da trilha').fill('Grafos do zero')
-    await dialog.getByRole('button', { name: 'Continuar' }).click()
-    // No items yet: they are written in the editor below.
-    await dialog.getByRole('button', { name: 'Continuar' }).click()
-    await dialog.getByRole('button', { name: 'Criar trilha' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Grafos do zero' })).toBeVisible()
+    // A block with a linked note gets done by its items; the others are marked by hand.
+    await block(page, 'Fundamentos').click()
+    let panel = page.getByRole('complementary', { name: 'Fundamentos' })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Feito' })).toBeDisabled()
+    await expect(panel.getByText(/fica feito sozinho/u)).toBeVisible()
+    await expect(panel.getByRole('link', { name: /Grafos/u })).toBeVisible()
 
-    // The track is a note: its items are written in the editor.
-    await page.getByRole('link', { name: 'Editar trilha' }).click()
-    await expect(editor(page)).toBeVisible()
-    await editor(page).click()
-    await page.keyboard.press('ControlOrMeta+End')
-    await page.keyboard.type('- ')
-    await linkTo(page, 'Grafos')
+    await block(page, 'BFS').click()
+    panel = page.getByRole('complementary', { name: 'BFS' })
+    await panel.getByRole('button', { name: 'Feito' }).click()
+    await expect(panel.getByRole('button', { name: 'Feito' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(block(page, 'BFS')).toHaveAccessibleName(/^Bloco: BFS, feito/u)
+    await expect(page.getByText('1 de 5 blocos')).toBeVisible()
+    await panel.getByRole('button', { name: 'Fechar' }).click()
+    await expect(panel).toBeHidden()
+
+    // Up and down in reading order; Enter opens the block, Esc closes it.
+    await block(page, 'BFS').focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(block(page, 'DFS')).toBeFocused()
+    await page.keyboard.press('Home')
+    await expect(block(page, 'Fundamentos')).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(block(page, 'Relaxamento')).toBeFocused()
     await page.keyboard.press('Enter')
-    await linkTo(page, 'Ilhas')
-    await expect(page.locator('.note-status')).toContainText('Salvo')
+    await expect(page.getByRole('complementary', { name: 'Relaxamento' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('complementary', { name: 'Relaxamento' })).toBeHidden()
 
-    await page.getByRole('navigation').getByRole('link', { name: 'Trilhas' }).click()
-    const row = page.locator('.trk-row').filter({ hasText: 'Grafos do zero' })
-    await expect(row).toContainText('0 de 2 itens')
-    await row.getByRole('link').click()
-    const items = page.locator('.trk-item')
-    await expect(items).toHaveCount(2)
-    await expect(items.nth(0)).toContainText('Nota')
-    await expect(items.nth(1)).toContainText('Problema')
-
-    await items.nth(0).getByRole('button', { name: 'Marcar como estudada' }).click()
-    await expect(items.nth(0)).toContainText('Estudada')
-    await expect(page.locator('.trk-track-head')).toContainText('1 de 2 itens')
-
-    // The problem opens in its workspace.
-    await items.nth(1).getByRole('link', { name: 'Ilhas' }).click()
-    await expect(page.locator('.prob-ws').first()).toBeVisible()
+    // The mark stays after a reload.
+    await page.reload()
+    await expect(block(page, 'BFS')).toHaveAccessibleName(/^Bloco: BFS, feito/u)
+    await expect(page.getByText('1 de 5 blocos')).toBeVisible()
     expect(outside).toEqual([])
+  })
+
+  test('the editor adds, moves, links, renames and saves blocks', async ({ app }) => {
+    test.setTimeout(90_000)
+    const outside = outsideRequests(app)
+    const { page } = app
+    await openRoadmapScreen(app)
+    await page.getByRole('button', { name: 'Editar', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Salvar' })).toBeVisible()
+
+    await addTopic(page, 'Pesos', 'Dijkstra')
+
+    // Moved by dragging.
+    const before = await center(block(page, 'Relaxamento'))
+    await drag(page, before, { x: before.x - 40, y: before.y + 120 })
+    await expect
+      .poll(async () => (await center(block(page, 'Relaxamento'))).y)
+      .toBeGreaterThan(before.y + 60)
+
+    // Linked by pulling a handle onto another block; the line is then restyled.
+    await page
+      .getByRole('complementary', { name: 'Dijkstra' })
+      .getByRole('button', { name: 'Fechar' })
+      .click()
+    await page.getByRole('button', { name: 'Ajustar à tela' }).click()
+    await block(page, 'Dijkstra').hover()
+    const handle = page.locator('[data-handle="dijkstra"][data-at="right"]')
+    await drag(page, await center(handle), await center(block(page, 'Fundamentos')))
+    const lineBar = page.getByRole('toolbar', { name: 'Tipo de linha' })
+    await expect(lineBar).toBeVisible()
+    await lineBar.getByRole('button', { name: 'Linha cheia' }).click()
+    await expect(lineBar.getByRole('button', { name: 'Linha cheia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    // Renamed in place: the key stays.
+    await block(page, 'DFS').dblclick()
+    const field = page.getByRole('textbox', { name: 'Nome do bloco' })
+    await field.fill('Busca em profundidade')
+    await field.press('Enter')
+    await expect(block(page, 'Busca em profundidade')).toBeVisible()
+
+    // Deleted, then brought back.
+    await block(page, 'Busca em profundidade').click()
+    await page.keyboard.press('Delete')
+    await expect(block(page, 'Busca em profundidade')).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(block(page, 'Busca em profundidade')).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+    const text = (await fileText(page, 'tracks/Caminhos.md')) ?? ''
+    expect(text).toContain('- Dijkstra')
+    expect(text).toContain('- Busca em profundidade ^dfs')
+    expect(text).toContain('edge dijkstra -> fundamentos solid')
+    expect(text).toMatch(/node relaxamento .*x=-?\d+ y=-?\d+/u)
+    expect(text).toContain('- [[Grafos]]')
+
+    // Leaving the editor shows the saved map.
+    await page.getByRole('button', { name: 'Concluir' }).click()
+    await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible()
+    await expect(map(page).getByRole('treeitem')).toHaveCount(6)
+    expect(outside).toEqual([])
+  })
+
+  test('a save never overwrites a file changed elsewhere; the edits go to a copy', async ({
+    app,
+  }) => {
+    test.setTimeout(90_000)
+    const { page } = app
+    await openRoadmapScreen(app)
+    await page.getByRole('button', { name: 'Editar', exact: true }).click()
+    await addTopic(page, 'Pesos', 'Dijkstra')
+
+    const theirs = ROADMAP.replace('- Relaxamento', '- Relaxamento\n- Bellman-Ford')
+    await writeVaultFile(page, 'tracks/Caminhos.md', theirs)
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      page.getByText('Este roadmap mudou em outro lugar enquanto você editava'),
+    ).toBeVisible()
+    expect(await fileText(page, 'tracks/Caminhos.md')).toBe(theirs)
+
+    await page.getByRole('button', { name: 'Manter as duas' }).click()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Caminhos (minha versão)' }),
+    ).toBeVisible()
+    const files = await vaultFiles(page)
+    expect(files['tracks/Caminhos.md']?.replace(/^\d+ /u, '')).toBe(theirs)
+    const copies = Object.entries(files).filter(
+      ([path, text]) => path !== 'tracks/Caminhos.md' && text.includes('- Dijkstra'),
+    )
+    expect(copies).toHaveLength(1)
+    expect(copies[0]?.[1]).toContain('Caminhos (minha versão)')
+  })
+
+  test('an old track opens as a roadmap and is written as one on its first save', async ({
+    app,
+  }) => {
+    test.setTimeout(90_000)
+    const { page } = app
+    await openRoadmapScreen(app, 'Antiga')
+    await expect(map(page, 'Antiga').getByRole('treeitem')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Editar', exact: true }).click()
+    await expect(page.getByText(/formato antigo/u)).toBeVisible()
+    // Opening the editor writes nothing.
+    expect(await fileText(page, 'tracks/Antiga.md')).toBe(OLD_TRACK)
+
+    await block(page, 'BFS', 'Antiga').click()
+    await page.getByRole('button', { name: 'Tópico à direita' }).first().click()
+    const field = page.getByRole('textbox', { name: 'Nome do bloco' })
+    await field.fill('Fila')
+    await field.press('Enter')
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+    const text = (await fileText(page, 'tracks/Antiga.md')) ?? ''
+    expect(text).toContain('```roadmap')
+    expect(text).toContain('[[Grafos]]')
+    expect(text).toContain('[[BFS]]')
+    expect(text).toContain('- Fila')
+    expect(text).toContain('id: t-antiga')
   })
 
   test('code blocks of a note run, and the note is not written', async ({ app }) => {

@@ -70,7 +70,7 @@ async function createVault(app: AppFixture): Promise<void> {
 /** Every main screen through the sidebar, and each section of Settings. */
 async function walkThroughScreens(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Principal' })
-  for (const name of ['Tarefas', 'Revisão', 'Notas', 'Cursos', 'Trilhas', 'Problemas', 'Início']) {
+  for (const name of ['Tarefas', 'Revisão', 'Notas', 'Cursos', 'Roadmaps', 'Problemas', 'Início']) {
     await nav.getByRole('link', { name: new RegExp(`^${name}`) }).click()
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   }

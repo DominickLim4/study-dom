@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IndexedTrack, IndexedTrackItem } from '@/vault'
-import { itemTarget, progressOf, trackAt, trackRows } from './data'
+import { itemTarget, trackAt } from './data'
 
 function item(
   patch: Partial<IndexedTrackItem> & Pick<IndexedTrackItem, 'target' | 'kind'>,
@@ -51,28 +51,7 @@ const TRACK: IndexedTrack = {
   roadmap: { done: 0, doing: 0, skipped: 0, total: 0, next: null },
 }
 
-describe('the track screen data', () => {
-  it('marks the next item and what can be marked as studied', () => {
-    const rows = trackRows(TRACK)
-    expect(rows.map((row) => row.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
-    expect(rows.filter((row) => row.isNext).map((row) => row.item.target)).toEqual(['Heaps'])
-    expect(rows.map((row) => row.studied)).toEqual([
-      'done',
-      'ready',
-      'no-id',
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-    ])
-  })
-
-  it('has no next item when everything is done', () => {
-    expect(trackRows({ ...TRACK, next: null }).some((row) => row.isNext)).toBe(false)
-  })
-
+describe('the roadmap screen data', () => {
   it('opens each kind of item on its own screen', () => {
     expect(ITEMS.map(itemTarget)).toEqual([
       { kind: 'note', path: 'notes/Grafos.md' },
@@ -87,9 +66,7 @@ describe('the track screen data', () => {
     ])
   })
 
-  it('counts progress and finds a track by path', () => {
-    expect(progressOf(TRACK)).toEqual({ done: 2, total: 6, ratio: 2 / 6 })
-    expect(progressOf({ ...TRACK, done: 0, total: 0 }).ratio).toBe(0)
+  it('finds a track by path', () => {
     expect(trackAt([TRACK], 'tracks/algoritmos.md')).toBe(TRACK)
     expect(trackAt([TRACK], 'tracks/Outra.md')).toBeNull()
   })

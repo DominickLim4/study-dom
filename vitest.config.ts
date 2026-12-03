@@ -82,6 +82,7 @@ export default mergeConfig(
           'src/features/attention/{prefs,lean,steps,presence}.ts',
           'src/features/music/{links,embed}.ts',
           'src/features/music/accounts/*.ts',
+          'src/features/tracks/{roadmap-edit,roadmap-history,roadmap-nav,roadmap-geometry}.ts',
         ],
         exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],

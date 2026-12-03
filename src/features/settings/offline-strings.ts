@@ -19,7 +19,7 @@ export const offlineSettingsStrings = {
     code: 'Editor de código e JavaScript',
     python: 'Python',
     drawings: 'Desenhos (Excalidraw e fontes)',
-    other: 'Problemas, cursos, revisão e trilhas',
+    other: 'Problemas, cursos, revisão e roadmaps',
   } satisfies Record<FileGroup, string>,
   downloaded: 'baixado',
   partly: (have: string, total: string) => `${have} de ${total}`,

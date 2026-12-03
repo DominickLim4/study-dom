@@ -13,7 +13,7 @@ describe('the sidebar groups', () => {
   it('go in the order of a study day, each destination once, Configurações apart', () => {
     expect(NAV_GROUPS.map((group) => [group.label, group.items.map(destinationLabel)])).toEqual([
       ['Hoje', ['Início', 'Tarefas', 'Revisão']],
-      ['Biblioteca', ['Notas', 'Cursos', 'Trilhas', 'Flashcards']],
+      ['Biblioteca', ['Notas', 'Cursos', 'Roadmaps', 'Flashcards']],
       ['Prática', ['Problemas']],
       ['Escrita', ['Blog']],
     ])
