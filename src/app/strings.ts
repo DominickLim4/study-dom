@@ -13,6 +13,7 @@ export const strings = {
     decks: 'Flashcards',
     blog: 'Blog',
     settings: 'Configurações',
+    profile: 'Perfil',
     groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática', writing: 'Escrita' },
     counts: {
       tasks: (n: number) =>
@@ -107,6 +108,7 @@ export const strings = {
     },
     goHome: 'Ir para Início',
     goSettings: 'Ir para Configurações',
+    goProfile: 'Ir para Perfil',
     toggleTheme: 'Alternar tema',
     useTheme: (name: string) => `Usar o tema ${name}`,
     followSystemTheme: 'Seguir o tema do sistema',
@@ -184,6 +186,11 @@ export const strings = {
     recordFailed: 'Não foi possível registrar. Tente de novo.',
     created: (title: string) => `Trilha “${title}” criada.`,
     itemsSaved: 'Itens da trilha salvos.',
+  },
+
+  profile: {
+    loading: 'Carregando o perfil…',
+    loadFailed: 'Não foi possível carregar o perfil.',
   },
 
   blog: {

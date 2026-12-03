@@ -1,0 +1,56 @@
+/*
+ * The avatar: a circle with the image, or the initials in the theme's accent (text on the accent
+ * as the primary button has it), or a quiet figure when there is no name either.
+ */
+.pf-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  user-select: none;
+}
+
+.pf-avatar[data-kind='empty'] {
+  background: var(--active);
+  color: var(--muted);
+}
+
+.pf-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pf-avatar[data-size='sm'] {
+  width: 20px;
+  height: 20px;
+  font: 600 0.625rem / 1 var(--font-sans);
+}
+
+.pf-avatar[data-size='sm'] svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pf-avatar[data-size='md'] {
+  width: 64px;
+  height: 64px;
+  font: 500 1.375rem / 1 var(--font-sans);
+}
+
+.pf-avatar[data-size='lg'] {
+  width: 96px;
+  height: 96px;
+  font: 500 2rem / 1 var(--font-sans);
+  letter-spacing: 0.01em;
+}
+
+.pf-avatar[data-size='md'] svg,
+.pf-avatar[data-size='lg'] svg {
+  width: 45%;
+  height: 45%;
+}

@@ -164,6 +164,12 @@ describe('hash routes', () => {
     )
   })
 
+  it('reads Perfil and writes it back', () => {
+    expect(parseHash('#/perfil')).toEqual({ name: 'profile' })
+    expect(parseHash('#/perfil/')).toEqual({ name: 'profile' })
+    expect(routeHref({ name: 'profile' })).toBe('#/perfil')
+  })
+
   it('reads blog routes: filters, pages and posts, falling back to the home', () => {
     const home = { name: 'blog', label: null, month: null, page: 1 }
     expect(parseHash('#/blog')).toEqual(home)

@@ -30,6 +30,8 @@ import { useFilesHost } from '@/app/files-host'
 import { useLogVersion } from '@/app/events-host'
 import { useNavCounts } from './nav-counts'
 import { NavList, routeLabel } from './NavList'
+import { areaOf } from './nav-model'
+import { ProfileEntry } from '@/app/profile-host'
 import { NewMenu } from './NewMenu'
 import { PhoneMenu } from './PhoneMenu'
 import { SidebarFiles } from './SidebarFiles'
@@ -201,6 +203,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
             current={route}
             counts={counts}
             between={<SidebarFiles route={route} apple={apple} />}
+            profile={<ProfileEntry current={areaOf(route) === 'profile'} />}
           />
         </nav>
       </aside>

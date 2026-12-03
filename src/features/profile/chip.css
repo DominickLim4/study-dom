@@ -1,0 +1,60 @@
+/*
+ * The profile chip at the foot of the sidebar: a navigation row like its neighbours, with the
+ * avatar where they have an icon and the level as a quiet count. When there is something to
+ * celebrate it glows once (a ring of the accent that swells and fades: transform and opacity
+ * only); under reduced motion the status line says it and nothing moves.
+ */
+.pf-chip {
+  position: relative;
+}
+
+.app-nav-item.pf-chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pf-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-chip-level {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-chip-glow {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: pf-chip-glow 1600ms var(--ease-out) 1;
+}
+
+@keyframes pf-chip-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-chip-glow {
+    animation: none;
+  }
+}

@@ -58,6 +58,15 @@ const files: Record<string, string> = {
   ].join('\n'),
   'tracks/Grafos do zero.md':
     '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
+  '.studydom/log/web-aaaaaaaaaaaa/2026-12-01T10-00.jsonl': `${JSON.stringify({
+    v: 1,
+    id: '01JC00000000000000000000F1',
+    at: '2026-12-01T10:30:00.000Z',
+    device: 'web-aaaaaaaaaaaa',
+    type: 'focus',
+    startedAt: '2026-12-01T10:00:00.000Z',
+    durationMs: 30 * 60_000,
+  })}\n`,
   'flashcards/Programação/Python/Básico/deck.md':
     '---\ntype: deck\nid: d-basico\ntitle: "Python básico"\ncolor: blue\n---\n```card\nid: c-py-1\nfront: Como criar uma **lista** vazia?\nback: "`[]`"\n```\n',
 }
@@ -307,6 +316,25 @@ const screens: {
       await expect(page.getByRole('timer')).toBeVisible()
       await page.keyboard.press(' ')
       await expect(page.getByRole('button', { name: /Acertei/ })).toBeVisible()
+    },
+  },
+  {
+    name: 'Perfil, com a dica de um dia da grade e as regras de pontos',
+    open: async (page) => {
+      await go(page, '#/perfil')
+      await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible()
+      await page.locator('.pf-cell[data-today]').focus()
+      await expect(page.locator('.pf-grid-tip')).toBeVisible()
+      await page.getByRole('button', { name: 'Como ganhar pontos' }).click()
+      await expect(page.getByText(/Revisão de cartão ou problema/)).toBeVisible()
+    },
+  },
+  {
+    name: 'Editar perfil',
+    open: async (page) => {
+      await go(page, '#/perfil')
+      await page.getByRole('button', { name: 'Editar perfil' }).click()
+      await expect(page.getByRole('dialog', { name: 'Editar perfil' })).toBeVisible()
     },
   },
   {

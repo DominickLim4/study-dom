@@ -130,4 +130,24 @@ describe('themes', () => {
     }
     expect(failures).toEqual([])
   })
+
+  it('draws the activity steps at 3:1 or more on panels, each step distinct from the one before', () => {
+    const failures: string[] = []
+    for (const [id, tokens] of blocks) {
+      const surface = tokens.get('--surface') ?? ''
+      const steps = [1, 2, 3, 4].map((step) => tokens.get(`--activity-${String(step)}`) ?? '')
+      steps.forEach((step, index) => {
+        const ratio = contrast(step, surface)
+        if (ratio < 3) failures.push(`${id}: activity-${String(index + 1)} = ${ratio.toFixed(2)}`)
+        const before = index === 0 ? null : steps[index - 1]
+        // Growing contrast: each step further from the panel than the one before, by a clear step.
+        if (before !== null && before !== undefined) {
+          if (contrast(step, before) < 1.3 || ratio <= contrast(before, surface)) {
+            failures.push(`${id}: activity-${String(index + 1)} too close to the step before`)
+          }
+        }
+      })
+    }
+    expect(failures).toEqual([])
+  })
 })

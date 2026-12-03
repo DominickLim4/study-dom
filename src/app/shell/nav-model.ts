@@ -59,7 +59,7 @@ export function destinationRoute(name: Destination | 'settings'): Route {
  * to Trilhas; a note, a file or a drawing to Notas, unless it lives in a course, a problem or a
  * track, which it then belongs to (a lesson knows its course).
  */
-export function areaOf(route: Route): Destination | 'settings' {
+export function areaOf(route: Route): Destination | 'settings' | 'profile' {
   switch (route.name) {
     case 'problem':
     case 'problems':
@@ -92,7 +92,7 @@ export function areaOf(route: Route): Destination | 'settings' {
   }
 }
 
-export function destinationLabel(name: Destination | 'settings'): string {
+export function destinationLabel(name: Destination | 'settings' | 'profile'): string {
   return strings.nav[name]
 }
 

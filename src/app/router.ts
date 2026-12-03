@@ -43,6 +43,8 @@ export type Route =
   | { name: 'blog'; label: string | null; month: string | null; page: number }
   /** A post of the blog, in the blog's layout; `path` is its note under blog/. */
   | { name: 'post'; path: VaultPath }
+  /** Perfil: who, the numbers, the year of study, badges, points and history. */
+  | { name: 'profile' }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
@@ -58,6 +60,7 @@ const COURSES_DIR = 'courses'
 const TRACKS_PATH = '/tracks'
 const TRACKS_DIR = 'tracks'
 const REVIEW_PATH = '/review'
+const PROFILE_PATH = '/perfil'
 const DECKS_PATH = '/flashcards'
 const DECKS_DIR = 'flashcards'
 const CATEGORY_SEGMENT = '/c/'
@@ -210,6 +213,7 @@ export function parseHash(hash: string): Route {
     const view = path.slice(TASKS_PATH.length + 1)
     return { name: 'tasks', view: isTaskView(view) ? view : null }
   }
+  if (path === PROFILE_PATH) return { name: 'profile' }
   if (path === SETTINGS_PATH) return { name: 'settings', section: 'aparencia' }
   if (path.startsWith(`${SETTINGS_PATH}/`)) {
     const section = path.slice(SETTINGS_PATH.length + 1)
@@ -264,6 +268,8 @@ export function routeHref(route: Route): string {
     }
     case 'post':
       return `#${BLOG_PATH}${POST_SEGMENT}${encodePath(route.path.slice(route.path.indexOf('/') + 1))}`
+    case 'profile':
+      return `#${PROFILE_PATH}`
     case 'courses':
       return `#${COURSES_PATH}`
     case 'course':

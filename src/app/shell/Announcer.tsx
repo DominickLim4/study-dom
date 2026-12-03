@@ -10,6 +10,11 @@ export interface AnnouncementExtras {
   action?: { label: string; run: () => void }
   /** A list behind a "details" button, for results that need more than one line. */
   details?: { title: string; items: string[] }
+  /**
+   * Waits for the message on the line to end instead of replacing it: for news that is not the
+   * result of what the person just did (a level up, a badge), so it never hides that result.
+   */
+  wait?: boolean
 }
 
 interface Announcement extends AnnouncementExtras {
@@ -36,15 +41,33 @@ const ACTION_VISIBLE_MS = 15_000
 
 /** Results of actions that run outside a screen (from the palette, the file tree): a quiet line. */
 export function AnnouncerProvider({ children }: { children: ReactNode }) {
-  const [current, setCurrent] = useState<Announcement | null>(null)
+  const [line, setLine] = useState<{
+    current: Announcement | null
+    waiting: Announcement[]
+    last: number
+  }>({ current: null, waiting: [], last: 0 })
   const announce = useCallback<Announce>((message, tone, extras = {}) => {
-    setCurrent((previous) => ({ id: (previous?.id ?? 0) + 1, message, tone, ...extras }))
+    setLine((before) => {
+      const next = { id: before.last + 1, message, tone, ...extras }
+      if (extras.wait === true && before.current !== null) {
+        return { ...before, waiting: [...before.waiting, next], last: next.id }
+      }
+      return { ...before, current: next, last: next.id }
+    })
   }, [])
   const dismiss = useCallback((id: number) => {
-    setCurrent((previous) => (previous?.id === id ? null : previous))
+    setLine((before) => {
+      if (before.current?.id !== id) return before
+      const [next = null, ...rest] = before.waiting
+      return { ...before, current: next, waiting: rest }
+    })
   }, [])
 
-  return <AnnouncerContext value={{ current, announce, dismiss }}>{children}</AnnouncerContext>
+  return (
+    <AnnouncerContext value={{ current: line.current, announce, dismiss }}>
+      {children}
+    </AnnouncerContext>
+  )
 }
 
 function useAnnouncerContext() {

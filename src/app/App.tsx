@@ -8,6 +8,7 @@ import { EventsHostProvider } from './events-host'
 import { FocusHostProvider } from './focus-host'
 import { DecksHostProvider } from './decks-host'
 import { BlogHostProvider } from './blog-host'
+import { ProfileHostProvider } from './profile-host'
 import { TracksHostProvider } from './tracks-host'
 import { ErrorBoundary } from './ErrorBoundary'
 import { FilesHostProvider } from './files-host'
@@ -104,9 +105,11 @@ export function App({
                                             <OfflineProvider
                                               controller={offline ?? inactiveOffline}
                                             >
-                                              <Shell sidebar={sidebar} apple={apple} />
-                                              {/* After the shell, so its commands come first in the palette. */}
-                                              <ThemeCommands />
+                                              <ProfileHostProvider local={platform.local}>
+                                                <Shell sidebar={sidebar} apple={apple} />
+                                                {/* After the shell, so its commands come first in the palette. */}
+                                                <ThemeCommands />
+                                              </ProfileHostProvider>
                                             </OfflineProvider>
                                           </MusicHostProvider>
                                         </FocusHostProvider>

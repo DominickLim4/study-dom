@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTrigger, IconButton } from '@/ui'
 import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
+import { ProfileEntry } from '@/app/profile-host'
+import { areaOf } from './nav-model'
 import { NavList, type NavCounts } from './NavList'
 import { SidebarFiles } from './SidebarFiles'
 
@@ -52,6 +54,15 @@ export function PhoneMenu({
               navigated.current = event.currentTarget.getAttribute('aria-current') !== 'page'
               setOpen(false)
             }}
+            profile={
+              <ProfileEntry
+                current={areaOf(route) === 'profile'}
+                onNavigate={(event) => {
+                  navigated.current = event.currentTarget.getAttribute('aria-current') !== 'page'
+                  setOpen(false)
+                }}
+              />
+            }
             between={
               <SidebarFiles
                 route={route}

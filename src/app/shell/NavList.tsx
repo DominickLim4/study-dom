@@ -47,6 +47,8 @@ export interface NavListProps {
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void
   /** Shown between the destinations and the utilities at the bottom (the file tree). */
   between?: ReactNode
+  /** The way to the profile, at the bottom beside Configurações. */
+  profile?: ReactNode
 }
 
 function NavItem({
@@ -95,9 +97,9 @@ function NavItem({
 
 /**
  * The destinations in labelled groups (Hoje, Biblioteca, Prática), then what goes between (the
- * file tree), and Configurações apart at the bottom.
+ * file tree), and the profile and Configurações apart at the bottom.
  */
-export function NavList({ current, counts = {}, onNavigate, between }: NavListProps) {
+export function NavList({ current, counts = {}, onNavigate, between, profile }: NavListProps) {
   const id = useId()
   return (
     <div className="app-nav-groups">
@@ -123,6 +125,7 @@ export function NavList({ current, counts = {}, onNavigate, between }: NavListPr
       </div>
       {between}
       <ul className="app-nav-list app-nav-utilities">
+        {profile === undefined ? null : <li>{profile}</li>}
         <NavItem name="settings" current={current} count={null} onNavigate={onNavigate} />
       </ul>
     </div>
