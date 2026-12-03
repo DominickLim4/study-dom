@@ -1100,3 +1100,190 @@ textarea.prob-input {
     animation: none;
   }
 }
+
+/* ---- the guide that makes a problem --------------------------------------------------------- */
+
+.prob-guide-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.prob-guide-quiet {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.prob-guide-statement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.prob-guide-statement-input {
+  min-height: 220px;
+}
+
+.prob-guide-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+  padding: 12px 14px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-row);
+}
+
+.prob-guide-starter pre,
+.prob-guide-files pre {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  font: 13px / 1.5 var(--font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prob-guide-cases {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+}
+
+.prob-guide-cases th {
+  padding: 0 6px;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+  text-align: left;
+}
+
+.prob-guide-cases td {
+  padding: 0 4px;
+  vertical-align: top;
+}
+
+.prob-guide-cases td:first-child {
+  width: 22%;
+}
+
+.prob-guide-cases td .ui-field-error {
+  margin-top: 4px;
+}
+
+.prob-guide-call {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.prob-guide-call code {
+  color: var(--muted);
+  font: 13px / 1 var(--font-code);
+  white-space: nowrap;
+}
+
+.prob-guide-case-remove {
+  width: 1%;
+  padding-top: 1px;
+}
+
+.prob-guide-review {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px 16px;
+}
+
+.prob-guide-review dt {
+  padding-top: 2px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.prob-guide-review code {
+  font: 13px / 1.5 var(--font-code);
+  overflow-wrap: anywhere;
+}
+
+.prob-guide-calls,
+.prob-guide-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.prob-guide-files summary {
+  cursor: default;
+}
+
+.prob-first-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+@media (max-width: 640px) {
+  .prob-guide-row,
+  .prob-guide-statement,
+  .prob-guide-review {
+    grid-template-columns: 1fr;
+  }
+
+  .prob-guide-cases thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .prob-guide-cases,
+  .prob-guide-cases tbody,
+  .prob-guide-cases tr,
+  .prob-guide-cases td {
+    display: block;
+    width: 100%;
+  }
+
+  .prob-guide-cases tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-row);
+  }
+
+  .prob-guide-cases td {
+    grid-column: 1;
+    padding: 0;
+  }
+
+  .prob-guide-cases td:first-child {
+    width: 100%;
+  }
+
+  .prob-guide-cases td::before {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font: var(--type-small);
+    content: attr(data-label);
+  }
+
+  .prob-guide-cases td.prob-guide-case-remove {
+    grid-row: 1;
+    grid-column: 2;
+    width: auto;
+  }
+
+  .prob-guide-cases td.prob-guide-case-remove::before {
+    content: none;
+  }
+}

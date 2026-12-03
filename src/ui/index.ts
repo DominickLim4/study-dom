@@ -21,6 +21,8 @@ export {
   type DialogContentProps,
 } from './Dialog'
 export { EmptyState, type EmptyStateProps } from './EmptyState'
+// Guides (Guide, ReorderList, MarkdownBlocks) are imported from their own modules, '@/ui/Guide'
+// and so on: only the screens that make things load them, never the first page.
 export { IconButton, type IconButtonProps } from './IconButton'
 export { InlineMarkdown, type InlineMarkdownProps } from './InlineMarkdown'
 export { Kbd } from './Kbd'

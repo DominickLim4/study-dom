@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import { VaultFsError } from '@/platform/types'
 import { readFrontmatter } from './indexer/frontmatter'
-import { splitFrontmatter } from './notes'
+import { composedNoteText, readNote, saveNoteBody, splitFrontmatter } from './notes'
 import {
   MAX_TRACK_ITEMS,
   TrackInputError,
   createTrack,
   isTrackPath,
   readTrackItems,
+  rewriteTrackItems,
 } from './tracks'
 
 describe('readTrackItems', () => {
@@ -79,5 +80,68 @@ describe('createTrack', () => {
     expect(isTrackPath('tracks/a.txt')).toBe(false)
     expect(isTrackPath('Tracks/sub/a.md')).toBe(true)
     expect(isTrackPath('notes/a.md')).toBe(false)
+  })
+})
+
+describe('rewriteTrackItems', () => {
+  const body = [
+    'Uma trilha de grafos.',
+    '',
+    '## Semana 1',
+    '- [[Grafos|O que é]] — ler antes',
+    '  - [[BFS]]',
+    '',
+    '## Semana 2',
+    '- [[Dijkstra]]',
+    '',
+  ].join('\n')
+
+  it('puts the new order where the first item was, keeping kept lines as written', () => {
+    const next = rewriteTrackItems(body, [{ line: 7 }, { line: 3 }, { target: 'Heap' }])
+    expect(next).toBe(
+      [
+        'Uma trilha de grafos.',
+        '',
+        '## Semana 1',
+        '- [[Dijkstra]]',
+        '- [[Grafos|O que é]] — ler antes',
+        '- [[Heap]]',
+        '',
+        '## Semana 2',
+        '',
+      ].join('\n'),
+    )
+    expect(readTrackItems(next).map((item) => item.target)).toEqual(['Dijkstra', 'Grafos', 'Heap'])
+  })
+
+  it('adds a list after the text when there was none, and leaves the body alone for nothing', () => {
+    expect(rewriteTrackItems('Só texto.\n', [{ target: 'A' }, { target: 'B' }])).toBe(
+      'Só texto.\n\n- [[A]]\n- [[B]]\n',
+    )
+    expect(rewriteTrackItems('', [{ target: 'A' }])).toBe('- [[A]]\n')
+    expect(rewriteTrackItems('Só texto.\n', [])).toBe('Só texto.\n')
+  })
+
+  it('refuses a kept line that is not an item, or a target a link cannot hold', () => {
+    expect(() => rewriteTrackItems(body, [{ line: 0 }])).toThrow(TrackInputError)
+    expect(() => rewriteTrackItems(body, [{ target: 'a]]b' }])).toThrow(TrackInputError)
+  })
+})
+
+describe('editing the items of a track', () => {
+  it('writes exactly the text a preview composes from the rewritten body', async () => {
+    const fs = createMemoryVaultFS()
+    const created = await createTrack(fs, 'Plano', ['A', 'B'])
+    const note = await readNote(fs, created.path)
+    const body = rewriteTrackItems(note.body, [{ line: 1 }, { target: 'C' }, { line: 0 }])
+    const shown = composedNoteText(note, body)
+    const saved = await saveNoteBody(fs, note, body)
+    expect(saved.status).toBe('saved')
+    expect((await fs.readText(created.path)).text).toBe(shown)
+    expect(readTrackItems(splitFrontmatter(shown).body).map((item) => item.target)).toEqual([
+      'B',
+      'C',
+      'A',
+    ])
   })
 })

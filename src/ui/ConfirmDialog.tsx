@@ -17,6 +17,8 @@ export interface ConfirmDialogProps {
   /** While the action runs, the dialog stays open and cannot be dismissed. */
   busy?: boolean
   onConfirm: () => void
+  /** A third answer, between cancelling and confirming (as "Guardar e fechar"). */
+  secondary?: { label: string; onSelect: () => void }
 }
 
 /** A confirmation that must be answered: Escape or Cancel dismiss it, focus starts on Cancel. */
@@ -31,6 +33,7 @@ export function ConfirmDialog({
   tone = 'danger',
   busy = false,
   onConfirm,
+  secondary,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog.Root
@@ -53,6 +56,11 @@ export function ConfirmDialog({
                 {cancelLabel}
               </Button>
             </AlertDialog.Cancel>
+            {secondary === undefined ? null : (
+              <Button variant="secondary" disabled={busy} onClick={secondary.onSelect}>
+                {secondary.label}
+              </Button>
+            )}
             <Button
               variant={tone === 'danger' ? 'danger' : 'primary'}
               busy={busy}

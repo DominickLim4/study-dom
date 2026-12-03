@@ -12,7 +12,7 @@ import {
 import type { AreaLayout, AreaSizes, ProblemsRuntime, WorkspaceActions } from '@/features/problems'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
-import type { AttemptInput, NewProblem, RecordResult } from '@/vault'
+import type { AttemptInput, RecordResult } from '@/vault'
 import { registerCommands } from './commands/registry'
 import { useEventsHost } from './events-host'
 import { usePanes } from './panes/panes-host'
@@ -22,7 +22,7 @@ import { strings } from './strings'
 
 // Problems for the whole app. The feature (list, workspace, save pipeline) loads on first use;
 // CodeMirror and the code runner load later still, with a workspace. What must work without it
-// lives here: the "Novo problema" dialog, the palette commands, and the remembered sizes of the workspace areas.
+// lives here: the "Novo problema" guide, the palette commands, and the remembered sizes of the workspace areas.
 
 type ProblemsModule = typeof import('@/features/problems')
 
@@ -273,16 +273,12 @@ export function ProblemsHostProvider({
     )
   }, [announce, ensure])
 
-  const create = useCallback(
-    async (input: NewProblem) => {
-      // Through the feature: creating a problem writes YAML, which stays out of the first load.
-      const { module } = await ensure()
-      const created = await module.createProblem(vault.fs, input)
-      setNewOpen(false)
-      navigate({ name: 'problem', dir: created.dir })
-      announce(strings.problems.created(input.title), 'positive')
+  const created = useCallback(
+    (dir: VaultPath, title: string) => {
+      navigate({ name: 'problem', dir })
+      announce(strings.problems.created(title), 'positive')
     },
-    [announce, ensure, vault],
+    [announce],
   )
 
   useEffect(
@@ -332,12 +328,19 @@ export function ProblemsHostProvider({
     () => ({ ensure, loaded, openNew, registerWorkspace, areas }),
     [areas, ensure, loaded, openNew, registerWorkspace],
   )
-  const Dialog = loaded?.module.NewProblemDialog
+  const Guide = loaded?.module.ProblemGuide
   return (
     <ProblemsHostContext value={host}>
       {children}
-      {Dialog === undefined ? null : (
-        <Dialog open={newOpen} onOpenChange={setNewOpen} onCreate={create} />
+      {Guide === undefined ? null : (
+        <Guide
+          key={vault.info.vaultId}
+          open={newOpen}
+          onClose={() => {
+            setNewOpen(false)
+          }}
+          onCreated={created}
+        />
       )}
     </ProblemsHostContext>
   )

@@ -10,7 +10,7 @@ export const coursesStrings = {
   newCourse: 'Novo curso',
   importPackage: 'Importar pacote',
   empty:
-    'Nenhum curso ainda. Um curso é uma pasta de aulas em Markdown com atividades: peça um a uma IA ou importe um pacote.',
+    'Nenhum curso ainda: “Novo curso” guia passo a passo, para escrever você mesmo, gerar com uma IA ou importar um pacote.',
   loading: 'Lendo os cursos…',
   building: (done: number, total: number) =>
     total === 0
@@ -225,6 +225,97 @@ export const coursesStrings = {
       course: 'agora aponta para o curso',
     },
     lessonPending: 'Esta aula ainda não foi escrita.',
+  },
+
+  guide: {
+    continue: 'Continuar',
+    wayStep: 'Como você quer criar o curso?',
+    wayIntro:
+      'Dá para trocar depois: um curso é uma pasta de aulas que você edita como qualquer nota.',
+    way: 'Jeito de criar',
+    ways: {
+      write: {
+        name: 'Escrever eu mesmo',
+        line: 'Você dá o nome, monta os módulos e as aulas; cada aula começa com um modelo para preencher.',
+      },
+      ai: {
+        name: 'Gerar com uma IA',
+        line: 'O app monta um pedido; você cola numa conversa com uma IA e traz a resposta de volta.',
+      },
+      import: {
+        name: 'Importar pacote',
+        line: 'Você já tem um pacote (.zip ou texto) com um curso ou problemas.',
+      },
+    },
+    chooseWay: 'Escolha um jeito para continuar.',
+    writeSteps: ['Como criar', 'O curso', 'Aulas', 'Conferir'] as const,
+    aiSteps: ['Como criar', 'O curso', 'Pedido', 'Resposta', 'Pronto'] as const,
+    importSteps: ['Como criar', 'Pacote'] as const,
+
+    aboutStep: 'Sobre o curso',
+    aboutIntro: 'O nome e uma frase de apresentação aparecem no topo do curso.',
+    title: 'Nome do curso',
+    titleHint: 'Por exemplo: Grafos do zero, SQL para análise de dados.',
+    titleMissing: 'Dê um nome com letras ou números.',
+    level: 'Nível',
+    noLevel: 'Sem nível',
+    description: 'Apresentação',
+    descriptionHint:
+      'Uma ou duas frases: o que se aprende e para quem é. Por exemplo: “De listas a caminhos mínimos, com exercícios em Python.”',
+
+    lessonsStep: 'Módulos e aulas',
+    lessonsIntro:
+      'Um módulo junta aulas de um mesmo tema. Dê um nome a cada aula; a ordem aqui é a ordem do curso. Cada aula começa com um modelo (objetivo, explicação, exemplo, atividades) para você preencher depois.',
+    modules: 'Módulos',
+    module: (n: number) => `Módulo ${String(n)}`,
+    moduleName: (n: number) => `Nome do módulo ${String(n)}`,
+    moduleMissing: 'Dê um nome ao módulo.',
+    lessons: (module: string) => `Aulas de ${module}`,
+    lessonName: (n: number) => `Nome da aula ${String(n)}`,
+    lessonPlaceholder: 'Por exemplo: O que é um grafo',
+    lessonMissing: 'Dê um nome à aula ou remova a linha.',
+    lessonUntitled: 'Aula sem nome',
+    addLesson: 'Adicionar aula',
+    addModule: 'Adicionar módulo',
+    removeModule: (name: string) => `Remover o módulo ${name}`,
+    removeLesson: (name: string) => `Remover a aula ${name}`,
+    noLessonsInModule: 'Nenhuma aula neste módulo ainda.',
+    needLesson: 'O curso precisa de pelo menos uma aula.',
+    fixLessons: 'Há nomes faltando nos módulos ou nas aulas.',
+
+    reviewStep: 'Confira antes de criar',
+    reviewIntro:
+      'É isto que vai ser gravado no vault, numa pasta nova. Nada existente é substituído.',
+    folder: 'Pasta',
+    folderTaken: 'Já existe uma pasta com esse nome: este curso vai ficar ao lado, com um número.',
+    outline: 'Sumário',
+    files: 'Arquivos',
+    lessonTemplate: 'Cada aula começa assim',
+    create: 'Criar curso',
+    created: (title: string) => `Curso “${title}” criado.`,
+    failed: 'Não foi possível criar o curso. Nada foi substituído; tente de novo.',
+    invalid: 'Algum nome não pode ser gravado; volte e confira.',
+
+    requestStep: 'Copie o pedido',
+    requestSteps: [
+      'Copie o pedido abaixo.',
+      'Cole numa conversa com a IA que você usa (um assistente de texto).',
+      'Quando ela responder, copie a resposta inteira e volte aqui.',
+    ],
+    exampleSummary: 'Ver um exemplo de boa resposta',
+    exampleIntro:
+      'Uma boa resposta é só o pacote: começa na primeira linha “=== arquivo: …” e termina em “=== fim ===”, sem texto antes nem depois.',
+    replyStep: 'Cole a resposta',
+    replyIntro:
+      'Cole a resposta inteira. O app confere antes de gravar e diz o que vai criar; nada é substituído.',
+    doneStep: 'Pronto',
+    doneIntro: (dir: string) =>
+      `O curso está em ${dir}. As aulas que ainda faltam aparecem como “a gerar” no curso, cada uma com o seu pedido.`,
+    doneNoCourse: 'A importação terminou. Veja abaixo o que foi gravado.',
+
+    importStep: 'Importe o pacote',
+    importIntro:
+      'Um pacote traz cursos ou problemas. O app confere tudo antes de gravar e nunca substitui nada.',
   },
 }
 

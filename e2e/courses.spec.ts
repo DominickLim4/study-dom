@@ -131,9 +131,11 @@ test.describe('courses', () => {
     // ---- Novo curso: the form, the request, the reply -------------------------------------------
     await page.getByRole('button', { name: 'Novo curso' }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Novo curso' })
+    await dialog.getByRole('radio', { name: 'Gerar com uma IA' }).check()
+    await dialog.getByRole('button', { name: 'Continuar' }).click()
     await dialog.getByLabel('Assunto').fill('Grafos')
     await dialog.getByLabel('Número de aulas').fill('2')
-    await dialog.getByLabel('O que eu já sei').fill('listas e filas')
+    await dialog.getByRole('textbox', { name: /O que eu já sei/ }).fill('listas e filas')
     await dialog.getByRole('button', { name: 'Montar o pedido' }).click()
     const request = dialog.getByLabel('Pedido para a IA')
     await expect(request).toHaveValue(/Escreva um curso curto sobre: Grafos\./)

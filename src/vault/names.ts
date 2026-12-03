@@ -125,7 +125,30 @@ export function numberedName(stem: string, number: number, ext: string): string 
 }
 
 /**
- * Creates something under the first free name in `dir`: `stem+label+ext`, then `stem+label 2+ext`,
+ * The path createWithUniqueName would try first in `dir` right now: `stem+ext`, else the first
+ * free numbered name. For showing before creating; another writer may still take it meanwhile,
+ * and then the creation moves on to the next number.
+ */
+export async function firstFreeName(
+  fs: VaultFS,
+  dir: VaultPath,
+  name: { stem: string; label?: string; ext: string },
+): Promise<VaultPath> {
+  const taken = new Set<string>()
+  try {
+    for (const entry of await fs.list(dir)) taken.add(pathKey(entry.path))
+  } catch (error) {
+    if (!isVaultFsError(error, 'not-found')) throw error
+  }
+  for (let number = 1; ; number++) {
+    const suffix = (name.label ?? '') + (number === 1 ? '' : ` ${String(number)}`)
+    const candidate = joinPath(dir, fitName(name.stem, suffix, name.ext))
+    if (!taken.has(pathKey(candidate))) return candidate
+  }
+}
+
+/**
+ * Creates something under the first free name in `dir`:`stem+label+ext`, then `stem+label 2+ext`,
  * `stem+label 3+ext`… A name too long is shortened in `stem`, never in `label`. `attempt` must
  * refuse an existing destination with VaultFsError('exists') for that same path (a write with
  * `ifUnchanged: null`, or a rename); another writer taking a name between the listing and the

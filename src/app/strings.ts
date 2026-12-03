@@ -173,6 +173,8 @@ export const strings = {
     noId: 'Esta nota não tem id no cabeçalho: não dá para marcá-la como estudada.',
     notNote: 'O painel em foco não mostra uma nota.',
     recordFailed: 'Não foi possível registrar. Tente de novo.',
+    created: (title: string) => `Trilha “${title}” criada.`,
+    itemsSaved: 'Itens da trilha salvos.',
   },
 
   review: {

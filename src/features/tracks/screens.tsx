@@ -1,9 +1,16 @@
-import { ArrowLeft, CircleAlert, CircleCheck, Circle, FilePen, Plus } from 'lucide-react'
-import { useId, useState, type MouseEvent, type Ref } from 'react'
+import {
+  ArrowLeft,
+  CircleAlert,
+  CircleCheck,
+  Circle,
+  FilePen,
+  ListOrdered,
+  Plus,
+} from 'lucide-react'
+import { useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { useOpenVault } from '@/session'
-import { Button, Dialog, DialogContent, EmptyState, Meter, Notice, Spinner } from '@/ui'
-import { createTrack, type IndexedTrack } from '@/vault'
+import { Button, EmptyState, Meter, Notice, Spinner } from '@/ui'
+import type { IndexedTrack } from '@/vault'
 import {
   itemTarget,
   progressOf,
@@ -23,6 +30,8 @@ export interface TracksServices {
   openTrack: (path: VaultPath, beside: boolean) => void
   /** Opens the track's note in the editor. */
   editTrack: (path: VaultPath, beside: boolean) => void
+  /** Opens the guide that picks and orders the track's items. */
+  editItems: (path: VaultPath) => void
   openItem: (target: ItemTarget, beside: boolean) => void
   /** Records a `studied` event for the note with this id (the app says how it went). */
   markStudied: (noteId: string, title: string) => Promise<void>
@@ -207,6 +216,15 @@ function TrackBody({
         </h1>
         <div className="trk-track-meta">
           <Progress track={track} />
+          <Button
+            size="sm"
+            icon={<ListOrdered />}
+            onClick={() => {
+              services.editItems(track.path)
+            }}
+          >
+            {text.editItems}
+          </Button>
           <a
             className="trk-quiet-link"
             href={services.trackHref(track.path)}
@@ -360,71 +378,5 @@ export function TrackBar({
         {text.open}
       </a>
     </nav>
-  )
-}
-
-/** "Nova trilha": a name, and the track is created in tracks/ and opened. */
-export function NewTrackDialog({
-  open,
-  onOpenChange,
-  onCreated,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onCreated: (path: VaultPath) => void
-}) {
-  const id = useId()
-  const vault = useOpenVault()
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={text.newDialog.title} className="trk-dialog">
-        <form
-          className="trk-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (busy) return
-            if (name.trim() === '') {
-              setFailure(text.newDialog.nameMissing)
-              return
-            }
-            setBusy(true)
-            setFailure(null)
-            createTrack(vault.fs, name).then(
-              (created) => {
-                setBusy(false)
-                setName('')
-                onOpenChange(false)
-                onCreated(created.path)
-              },
-              () => {
-                setBusy(false)
-                setFailure(text.newDialog.failed)
-              },
-            )
-          }}
-        >
-          <label htmlFor={`${id}-name`}>{text.newDialog.name}</label>
-          <input
-            id={`${id}-name`}
-            className="trk-input"
-            value={name}
-            autoComplete="off"
-            placeholder={text.newDialog.placeholder}
-            onChange={(event) => {
-              setName(event.target.value)
-            }}
-          />
-          {failure === null ? null : <p className="trk-error">{failure}</p>}
-          <footer className="trk-form-footer">
-            <Button type="submit" variant="primary" busy={busy}>
-              {text.newDialog.create}
-            </Button>
-          </footer>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }

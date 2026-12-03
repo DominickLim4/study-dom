@@ -23,6 +23,7 @@ import {
   Spinner,
 } from '@/ui'
 import type { VaultPath } from '@/platform/types'
+import { dismissFresh, isFresh } from '@/features/problems/create/fresh'
 import { RUN_LIMITS, run, type CaseStatus, type RunResult } from '@/runner'
 import {
   SOLUTION_LANGS,
@@ -343,6 +344,8 @@ function OpenWorkspace({
   const root = useRef<HTMLDivElement>(null)
   const mode = useAreaMode(root)
   const narrow = mode === 'tabs'
+  // A problem the guide just made opens with a short note on where to start.
+  const [firstRun, setFirstRun] = useState(() => isFresh(dir))
   const [tab, setTab] = useState<Tab>('code')
 
   // ---- the solution file --------------------------------------------------------------------
@@ -736,6 +739,24 @@ function OpenWorkspace({
       ) : null}
       {testsBuffer !== null && testsView !== null ? (
         <FileBanner buffer={testsBuffer} view={testsView} kind="tests" announce={announce} />
+      ) : null}
+      {firstRun ? (
+        <div className="prob-banner">
+          <Notice tone="neutral" role="none" title={text.firstRun.title}>
+            <div className="prob-first-run">
+              <p>{text.firstRun.text(runShortcut.label)}</p>
+              <Button
+                size="sm"
+                onClick={() => {
+                  dismissFresh(dir)
+                  setFirstRun(false)
+                }}
+              >
+                {text.firstRun.dismiss}
+              </Button>
+            </div>
+          </Notice>
+        </div>
       ) : null}
     </>
   )

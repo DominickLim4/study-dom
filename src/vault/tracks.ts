@@ -1,7 +1,7 @@
 import { ulid } from 'ulid'
 import { VaultFsError, type Stat, type VaultFS, type VaultPath } from '@/platform/types'
 import { isLinkTarget } from './links'
-import { createWithUniqueName, noteFileName, splitExtension } from './names'
+import { createWithUniqueName, firstFreeName, noteFileName, splitExtension } from './names'
 import { pathKey } from './paths'
 import { scanBody, type WikiLink } from './scan'
 
@@ -82,6 +82,71 @@ export class TrackInputError extends Error {
   }
 }
 
+/** A track ready to be written: its file name (numbered when taken) and its whole text. */
+export interface TrackPlan {
+  name: { stem: string; ext: string }
+  text: string
+  id: string
+}
+
+/** One line of a track's list: `- [[target]]`. */
+export function trackItemLine(target: string): string {
+  if (!isLinkTarget(target)) throw new TrackInputError(`"${target}" cannot be written as a link`)
+  return `- [[${target}]]`
+}
+
+/**
+ * A description as one paragraph that cannot turn into items: no list marker at its start, no
+ * link between notes (each would be read as a step of the track).
+ */
+function descriptionText(description: string): string {
+  const text = description.replace(/\s+/gu, ' ').trim()
+  if (text === '') return ''
+  return text.replace(/\[\[/gu, '\\[\\[').replace(/^(#|[-*+]\s|\d{1,9}[.)]\s|>)/u, '\\$1')
+}
+
+/**
+ * The file of a new track, without writing anything: frontmatter `type: track`, a new id and the
+ * title; the description as a paragraph; then an item `- [[target]]` for each target. Throws
+ * VaultFsError('invalid-path') for a title with no usable character and TrackInputError for a
+ * target a wikilink cannot hold.
+ */
+export function planTrack(
+  input: { title: string; description?: string; targets?: readonly string[] },
+  now: Date = new Date(),
+): TrackPlan {
+  const name = noteFileName(input.title)
+  if (name === null) {
+    throw new VaultFsError('invalid-path', TRACKS_DIR, {
+      detail: 'the title has no character a file name can hold',
+    })
+  }
+  const items = (input.targets ?? []).map(trackItemLine)
+  const id = ulid(now.getTime())
+  const heading = input.title.replace(/\s+/gu, ' ').trim() || splitExtension(name).stem
+  const description = descriptionText(input.description ?? '')
+  const text = `---\ntype: ${TRACK_TYPE}\nid: ${id}\ntitle: ${JSON.stringify(heading)}\n---\n${
+    description === '' ? '' : `${description}\n${items.length === 0 ? '' : '\n'}`
+  }${items.map((line) => `${line}\n`).join('')}`
+  return { name: splitExtension(name), text, id }
+}
+
+/** Where a track planned now would be written (see firstFreeName): what a preview shows. */
+export function plannedTrackPath(fs: VaultFS, plan: TrackPlan): Promise<VaultPath> {
+  return firstFreeName(fs, TRACKS_DIR, plan.name)
+}
+
+/** Writes a planned track, exactly as planned, under the first free name in tracks/. */
+export function createPlannedTrack(
+  fs: VaultFS,
+  plan: TrackPlan,
+): Promise<{ path: VaultPath; id: string; stat: Stat }> {
+  return createWithUniqueName(fs, TRACKS_DIR, plan.name, async (path) => {
+    const stat = await fs.write(path, plan.text, { ifUnchanged: null })
+    return { path, id: plan.id, stat }
+  })
+}
+
 /**
  * Creates a track named after `title` in tracks/ (numbered when the name is taken), with a new id
  * and an item `- [[target]]` for each target. Throws VaultFsError('invalid-path') for a title with
@@ -93,22 +158,44 @@ export async function createTrack(
   targets: readonly string[] = [],
   now: Date = new Date(),
 ): Promise<{ path: VaultPath; id: string; stat: Stat }> {
-  const name = noteFileName(title)
-  if (name === null) {
-    throw new VaultFsError('invalid-path', TRACKS_DIR, {
-      detail: 'the title has no character a file name can hold',
-    })
-  }
-  for (const target of targets) {
-    if (!isLinkTarget(target)) throw new TrackInputError(`"${target}" cannot be written as a link`)
-  }
-  const id = ulid(now.getTime())
-  const heading = title.replace(/\s+/gu, ' ').trim() || splitExtension(name).stem
-  const text = `---\ntype: ${TRACK_TYPE}\nid: ${id}\ntitle: ${JSON.stringify(heading)}\n---\n${targets
-    .map((target) => `- [[${target}]]\n`)
-    .join('')}`
-  return createWithUniqueName(fs, TRACKS_DIR, splitExtension(name), async (path) => {
-    const stat = await fs.write(path, text, { ifUnchanged: null })
-    return { path, id, stat }
+  return createPlannedTrack(fs, planTrack({ title, targets }, now))
+}
+
+/** An item of a new list of items: one kept from the track (its 0-based body line), or a new one. */
+export type TrackItemChoice = { line: number } | { target: string }
+
+/**
+ * The body of a track with its items replaced by `choices`, in that order. Lines that are not
+ * items stay where they are. A kept item keeps its line as written (its alias and note), without
+ * the indentation; a new one is `- [[target]]`. The list goes where the first item was, or at the
+ * end when there was none. Throws TrackInputError for a kept line that is not an item, or a target
+ * a wikilink cannot hold.
+ */
+export function rewriteTrackItems(body: string, choices: readonly TrackItemChoice[]): string {
+  const lines = body.split('\n')
+  const itemLines = new Set(readTrackItems(body).map((item) => item.line))
+  const list = choices.map((choice) => {
+    if ('target' in choice) return trackItemLine(choice.target)
+    if (!itemLines.has(choice.line)) {
+      throw new TrackInputError(`line ${String(choice.line + 1)} is not an item of the track`)
+    }
+    return (lines[choice.line] ?? '').replace(/\r$/u, '').replace(/^[ \t]+/u, '')
   })
+  const kept: string[] = []
+  let at = -1
+  lines.forEach((line, index) => {
+    if (itemLines.has(index)) {
+      if (at === -1) at = kept.length
+      return
+    }
+    kept.push(line)
+  })
+  if (at !== -1) {
+    kept.splice(at, 0, ...list)
+    return kept.join('\n')
+  }
+  if (list.length === 0) return body
+  // No list yet: after the text, apart from it by a blank line.
+  while (kept.length > 0 && (kept[kept.length - 1] ?? '').trim() === '') kept.pop()
+  return `${kept.length === 0 ? '' : `${kept.join('\n')}\n\n`}${list.join('\n')}\n`
 }

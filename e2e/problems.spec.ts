@@ -41,14 +41,25 @@ function workspace(page: Page, title: string): Locator {
   return page.locator('.prob-ws').filter({ has: page.getByRole('heading', { name: title }) })
 }
 
-async function createProblem(page: Page, title: string, entry: string): Promise<Locator> {
+/** Through the guide: no statement, no cases, a first solution in `lang`. */
+async function createProblem(
+  page: Page,
+  title: string,
+  entry: string,
+  lang: 'JavaScript' | 'Python' = 'JavaScript',
+): Promise<Locator> {
   await page.getByRole('button', { name: 'Novo problema' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Novo problema' })
-  await dialog.getByLabel('Título').fill(title)
-  await dialog.getByLabel('Dificuldade').selectOption('easy')
-  await dialog.getByLabel('Tópicos').fill('arrays, hash')
-  await dialog.getByLabel('Fonte').fill('https://example.com/problems/two-sum')
-  await dialog.getByLabel('Função dos casos').fill(entry)
+  await dialog.getByRole('textbox', { name: 'Título' }).fill(title)
+  await dialog.getByRole('radio', { name: 'Fácil' }).check()
+  await dialog.getByRole('textbox', { name: /Tópicos/ }).fill('arrays, hash')
+  await dialog.getByRole('textbox', { name: /Fonte/ }).fill('https://example.com/problems/two-sum')
+  await dialog.getByRole('button', { name: 'Continuar' }).click()
+  await dialog.getByRole('button', { name: 'Continuar' }).click()
+  await dialog.getByRole('radio', { name: lang }).check()
+  await dialog.getByRole('textbox', { name: 'Nome da função' }).fill(entry)
+  await dialog.getByRole('button', { name: 'Continuar' }).click()
+  await dialog.getByRole('button', { name: 'Continuar' }).click()
   await dialog.getByRole('button', { name: 'Criar problema' }).click()
   await expect(dialog).toBeHidden()
   const pane = workspace(page, title)
@@ -103,7 +114,7 @@ test.describe('problems', () => {
     const { page } = app
     await createVault(app)
     await goToProblems(page)
-    await expect(page.getByText(/Nenhum problema ainda. Cada um guarda o enunciado/)).toBeVisible()
+    await expect(page.getByText(/Nenhum problema ainda/)).toBeVisible()
 
     const pane = await createProblem(page, 'Soma de dois', 'twoSum')
     // The statement opens as a note in the pane beside the workspace.
@@ -114,7 +125,6 @@ test.describe('problems', () => {
     await addCase(pane, '[[3, 3], 6]', '[0, 1]')
     await expect(pane.locator('.prob-case')).toHaveCount(2)
 
-    await pane.getByRole('button', { name: 'JavaScript' }).click()
     await writeCode(page, pane, BUGGY_JS)
     await runButton(pane).click()
     await expect(summary(pane)).toContainText('1 de 2 casos passaram')
@@ -161,10 +171,9 @@ test.describe('problems', () => {
     const { page } = app
     await createVault(app)
     await goToProblems(page)
-    const pane = await createProblem(page, 'Soma em Python', 'two_sum')
+    const pane = await createProblem(page, 'Soma em Python', 'two_sum', 'Python')
     await addCase(pane, '[[2, 7, 11, 15], 9]', '[0, 1]')
     await addCase(pane, '[[3, 2, 4], 6]', '[1, 2]')
-    await pane.getByRole('button', { name: 'Python' }).click()
     await writeCode(
       page,
       pane,
@@ -191,7 +200,6 @@ test.describe('problems', () => {
     await goToProblems(page)
     const pane = await createProblem(page, 'Laço', 'spin')
     await addCase(pane, '[1]', '1')
-    await pane.getByRole('button', { name: 'JavaScript' }).click()
     await writeCode(page, pane, 'function spin(n) {\n  while (true) {}\n}')
     await runButton(pane).click()
     await expect(pane.getByRole('button', { name: 'Parar' })).toBeVisible()

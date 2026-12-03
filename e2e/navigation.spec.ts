@@ -185,6 +185,8 @@ test.describe('the Novo menu', () => {
     await choose(page, 'Trilha')
     const track = page.getByRole('dialog', { name: 'Nova trilha' })
     await track.getByLabel('Nome da trilha').fill('Plano')
+    await track.getByRole('button', { name: 'Continuar' }).click()
+    await track.getByRole('button', { name: 'Continuar' }).click()
     await track.getByRole('button', { name: 'Criar trilha' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Plano' })).toBeVisible()
 

@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { ItemTarget, TracksServices } from '@/features/tracks'
+import type { ItemTarget, TrackGuideMode, TracksServices } from '@/features/tracks'
 import type { NoteAccessoryProps } from '@/features/notes'
 import { useOpenVault, useSession } from '@/session'
 import { registerCommands } from './commands/registry'
@@ -74,7 +74,10 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
   const vault = useOpenVault()
   const bridgeRef = useRef<{ openBeside: (route: Route) => Promise<void> } | null>(null)
   const [loaded, setLoaded] = useState<TracksModule | null>(null)
-  const [newOpen, setNewOpen] = useState(false)
+  const [guide, setGuide] = useState<{ open: boolean; mode: TrackGuideMode }>({
+    open: false,
+    mode: { kind: 'new' },
+  })
 
   const ensure = useCallback(() => {
     const promise = loadTracksModule()
@@ -100,6 +103,20 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const openGuide = useCallback(
+    (mode: TrackGuideMode) => {
+      ensure().then(
+        () => {
+          setGuide({ open: true, mode })
+        },
+        () => {
+          announce(strings.tracks.loadFailed, 'negative')
+        },
+      )
+    },
+    [announce, ensure],
+  )
+
   const services = useMemo<TracksServices>(() => {
     const go = (route: Route, beside: boolean) => {
       if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
@@ -113,12 +130,15 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
       editTrack: (path, beside) => {
         go({ name: 'note', path }, beside)
       },
+      editItems: (path) => {
+        openGuide({ kind: 'edit', path })
+      },
       openItem: (target, beside) => {
         go(routeOf(target), beside)
       },
       markStudied,
     }
-  }, [markStudied])
+  }, [markStudied, openGuide])
 
   const accessory = useMemo(() => {
     function TrackSlot(props: NoteAccessoryProps) {
@@ -128,15 +148,8 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
   }, [services])
 
   const openNew = useCallback(() => {
-    ensure().then(
-      () => {
-        setNewOpen(true)
-      },
-      () => {
-        announce(strings.tracks.loadFailed, 'negative')
-      },
-    )
-  }, [announce, ensure])
+    openGuide({ kind: 'new' })
+  }, [openGuide])
 
   const host = useMemo<TracksHost>(
     () => ({ ensure, loaded, services, accessory, openNew, markStudied, bridgeRef }),
@@ -146,12 +159,19 @@ export function TracksHostProvider({ children }: { children: ReactNode }) {
     <TracksHostContext value={host}>
       {children}
       {loaded === null ? null : (
-        <loaded.NewTrackDialog
+        <loaded.TrackGuide
           key={vault.info.vaultId}
-          open={newOpen}
-          onOpenChange={setNewOpen}
-          onCreated={(path) => {
+          open={guide.open}
+          mode={guide.mode}
+          onClose={() => {
+            setGuide((previous) => ({ ...previous, open: false }))
+          }}
+          onCreated={(path, title) => {
             navigate({ name: 'track', path })
+            announce(strings.tracks.created(title), 'positive')
+          }}
+          onSaved={() => {
+            announce(strings.tracks.itemsSaved, 'positive')
           }}
         />
       )}

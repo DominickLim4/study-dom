@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { ArrowLeft, Download } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Button, Dialog, DialogContent, SegmentedControl } from '@/ui'
@@ -46,14 +46,21 @@ export function ImportPackageDialog({
   )
 }
 
-function ImportFlowView({
+/** The import itself, for the dialog and for the "Novo curso" guide (with `onBack`). */
+export function ImportFlowView({
   services,
   onOpenCourse,
   onClose,
+  onBack,
+  onImported,
 }: {
   services: CoursesServices
   onOpenCourse: (dir: VaultPath) => void
   onClose: () => void
+  /** In a guide: "Voltar" to the step before, until something is imported. */
+  onBack?: () => void
+  /** Told once the package is in the vault. */
+  onImported?: () => void
 }) {
   const id = useId()
   const [source, setSource] = useState<'text' | 'zip'>('text')
@@ -79,6 +86,12 @@ function ImportFlowView({
 
   const done = state.phase === 'imported'
   const course = done ? courseOf(state.groups) : null
+  const told = useRef(false)
+  useEffect(() => {
+    if (!done || told.current) return
+    told.current = true
+    onImported?.()
+  }, [done, onImported])
 
   return (
     <div className="crs-flow">
@@ -139,6 +152,11 @@ function ImportFlowView({
       )}
       <PackageStatus state={state} />
       <footer className="crs-flow-footer">
+        {onBack === undefined || done ? null : (
+          <Button variant="ghost" icon={<ArrowLeft />} onClick={onBack} className="crs-flow-back">
+            {text.back}
+          </Button>
+        )}
         <Button variant="ghost" onClick={onClose}>
           {text.close}
         </Button>

@@ -210,7 +210,8 @@ export function CoursesHostProvider({
       {children}
       {loaded === null ? null : (
         <>
-          <loaded.NewCourseDialog
+          <loaded.CourseGuide
+            key={vaultId}
             open={newOpen}
             onOpenChange={setNewOpen}
             services={services}

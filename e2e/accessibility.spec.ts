@@ -157,7 +157,22 @@ async function violations(page: Page): Promise<string[]> {
   )
 }
 
-const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
+/** Closes a guide with something filled in: it asks, and the draft is thrown away. */
+async function discardGuide(page: Page): Promise<void> {
+  await page.keyboard.press('Escape')
+  await page
+    .getByRole('alertdialog', { name: 'Fechar o guia?' })
+    .getByRole('button', { name: 'Descartar' })
+    .click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+const screens: {
+  name: string
+  open: (page: Page) => Promise<void>
+  /** How to leave it; Escape when absent. */
+  close?: (page: Page) => Promise<void>
+}[] = [
   {
     name: 'Início com a linha de retenção',
     open: async (page) => {
@@ -232,6 +247,52 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: 'o guia de novo curso, nos módulos e aulas',
+    open: async (page) => {
+      await go(page, '#/courses')
+      await page.getByRole('button', { name: 'Novo curso' }).first().click()
+      const dialog = page.getByRole('dialog', { name: 'Novo curso' })
+      await dialog.getByRole('radio', { name: /Escrever eu mesmo/ }).check()
+      await dialog.getByRole('button', { name: 'Continuar' }).click()
+      await dialog.getByRole('textbox', { name: 'Nome do curso' }).fill('Grafos')
+      await dialog.getByRole('button', { name: 'Continuar' }).click()
+      await dialog.getByRole('button', { name: 'Adicionar aula' }).click()
+      // Going on with a lesson without a name: the error beside it and announced.
+      await dialog.getByRole('button', { name: 'Continuar' }).click()
+      await expect(dialog.getByRole('alert')).not.toBeEmpty()
+    },
+    close: discardGuide,
+  },
+  {
+    name: 'o guia de novo problema, nos casos de teste',
+    open: async (page) => {
+      await go(page, '#/problems')
+      await page.getByRole('button', { name: 'Novo problema' }).first().click()
+      const dialog = page.getByRole('dialog', { name: 'Novo problema' })
+      await dialog.getByRole('textbox', { name: 'Título' }).fill('Dobro')
+      for (let step = 0; step < 3; step++) {
+        await dialog.getByRole('button', { name: 'Continuar' }).click()
+      }
+      await dialog.getByRole('textbox', { name: 'Argumentos do caso 1' }).fill('21')
+      await dialog.getByRole('textbox', { name: 'Resultado esperado do caso 1' }).fill("'x'")
+      await expect(dialog.getByText(/aspas duplas/).first()).toBeVisible()
+    },
+    close: discardGuide,
+  },
+  {
+    name: 'o guia de nova trilha, escolhendo itens',
+    open: async (page) => {
+      await go(page, '#/tracks')
+      await page.getByRole('button', { name: 'Nova trilha' }).first().click()
+      const dialog = page.getByRole('dialog', { name: 'Nova trilha' })
+      await dialog.getByRole('textbox', { name: 'Nome da trilha' }).fill('Plano')
+      await dialog.getByRole('button', { name: 'Continuar' }).click()
+      await dialog.getByRole('button', { name: 'Adicionar Ilhas' }).click()
+      await expect(dialog.getByRole('list', { name: 'Itens da trilha, na ordem' })).toBeVisible()
+    },
+    close: discardGuide,
+  },
+  {
     // A problem's statement opens in the pane beside its workspace.
     name: 'painéis lado a lado',
     open: async (page) => {
@@ -258,7 +319,8 @@ async function checkScreens(page: Page): Promise<string[]> {
   for (const screen of screens) {
     await screen.open(page)
     found.push(...(await violations(page)).map((line) => `${screen.name} — ${line}`))
-    await page.keyboard.press('Escape')
+    if (screen.close === undefined) await page.keyboard.press('Escape')
+    else await screen.close(page)
   }
   return found
 }

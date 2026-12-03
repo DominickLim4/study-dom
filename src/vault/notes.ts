@@ -76,6 +76,13 @@ function composeText(note: NoteFile, body: string): string {
   return joinFrontmatter(note.frontmatterRaw, bom + content)
 }
 
+/** The file text saveNoteBody writes for `body` over `note` (without an edit): for previews. */
+export function composedNoteText(note: NoteFile, body: string): string {
+  return body === note.body
+    ? joinFrontmatter(note.frontmatterRaw, note.body)
+    : composeText(note, body)
+}
+
 function newNoteText(now: Date): string {
   return `${DELIMITER}\nid: ${ulid(now.getTime())}\ncreated: ${now.toISOString()}\n${DELIMITER}\n`
 }

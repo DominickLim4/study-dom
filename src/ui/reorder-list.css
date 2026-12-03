@@ -1,0 +1,95 @@
+/*
+ * A list put in order by hand. Each row: the grip (drag it, or focus it and use the arrow keys),
+ * the content, then move up / down / remove. The drop place is a line in the accent colour.
+ */
+.ui-reorder-hint {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.ui-reorder {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+}
+
+.ui-reorder-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 4px 4px 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--sheet);
+  transition: opacity var(--duration-press) var(--ease-out);
+}
+
+.ui-reorder-row[data-dragging] {
+  opacity: 0.5;
+}
+
+.ui-reorder-row[data-drop]::before {
+  position: absolute;
+  right: 8px;
+  left: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  content: '';
+}
+
+.ui-reorder-row[data-drop='before']::before {
+  top: -5px;
+}
+
+.ui-reorder-row[data-drop='after']::before {
+  bottom: -5px;
+}
+
+.ui-reorder-handle {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ui-reorder-handle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ui-reorder-handle:hover {
+  background: var(--hover-sheet);
+  color: var(--text);
+}
+
+.ui-reorder-handle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.ui-reorder-content {
+  min-width: 0;
+}
+
+.ui-reorder-actions {
+  display: flex;
+  gap: 2px;
+}
+
+@media (max-width: 640px) {
+  .ui-reorder-handle {
+    width: 32px;
+    height: 44px;
+  }
+}

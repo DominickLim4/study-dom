@@ -60,6 +60,9 @@ test.describe('tracks', () => {
     await page.getByRole('button', { name: 'Nova trilha' }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Nova trilha' })
     await dialog.getByLabel('Nome da trilha').fill('Grafos do zero')
+    await dialog.getByRole('button', { name: 'Continuar' }).click()
+    // No items yet: they are written in the editor below.
+    await dialog.getByRole('button', { name: 'Continuar' }).click()
     await dialog.getByRole('button', { name: 'Criar trilha' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Grafos do zero' })).toBeVisible()
 

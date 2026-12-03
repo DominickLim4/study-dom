@@ -15,7 +15,7 @@ export const problemsStrings = {
       : `${String(shown)} de ${plural(total, 'problema', 'problemas')}`,
 
   empty:
-    'Nenhum problema ainda. Cada um guarda o enunciado, o link da fonte, os casos de teste e as suas soluções, que rodam aqui no navegador.',
+    'Nenhum problema ainda: “Novo problema” guia passo a passo pelo enunciado, a função e os casos de teste, que rodam aqui no navegador.',
   filteredEmpty: 'Nenhum problema com esses filtros.',
   clearFilters: 'Limpar filtros',
   loading: 'Lendo os problemas…',
@@ -100,6 +100,77 @@ export const problemsStrings = {
     cancel: 'Cancelar',
     failed: 'Não foi possível criar o problema.',
     created: (title: string) => `Problema “${title}” criado.`,
+  },
+
+  guide: {
+    steps: ['O problema', 'Enunciado', 'Função', 'Casos', 'Conferir'] as const,
+    continue: 'Continuar',
+    aboutStep: 'Sobre o problema',
+    aboutIntro:
+      'Um problema é um exercício de algoritmo com casos de teste que rodam aqui no navegador. Comece pelo nome.',
+    nameHint: 'Por exemplo: Two Sum, Soma dos pares, Inverter lista.',
+    difficultyNone: 'Sem',
+    topicsHint: 'Separados por vírgula. Por exemplo: arrays, hash.',
+    patternsHint: 'Separados por vírgula. Por exemplo: dois ponteiros.',
+    sourceHint:
+      'Onde o problema está, se veio de algum lugar. Por exemplo: https://leetcode.com/problems/two-sum/',
+    statementStep: 'O enunciado',
+    statementIntro:
+      'Escreva com as suas palavras o que a função recebe e o que devolve. De plataformas como o LeetCode, guarde o seu resumo, não uma cópia.',
+    statement: 'Enunciado',
+    statementHint:
+      'Aceita Markdown: **negrito**, `código`, listas começando com - . Por exemplo: “Dada uma lista de números e um alvo, devolva os índices dos dois que somam o alvo.”',
+    preview: 'Como vai ficar',
+    previewEmpty: 'O enunciado aparece aqui enquanto você escreve.',
+    functionStep: 'A função',
+    functionIntro:
+      'Cada caso de teste chama uma função com alguns argumentos. Escolha a linguagem da sua primeira solução e o nome da função.',
+    language: 'Linguagem',
+    entry: 'Nome da função',
+    entryHint: (entry: string) =>
+      `Os casos vão chamar ${entry}(…). Letras sem acento, números e _.`,
+    starter: 'A solução começa assim',
+    casesStep: 'Casos de teste',
+    casesIntro:
+      'Cada linha chama a função e diz o que ela deve devolver. Os valores são escritos como em JSON: números 42, textos entre aspas duplas "abc", listas [1, 2], true, false e null.',
+    casesTable: 'Casos de teste',
+    caseName: 'Nome',
+    caseArgs: 'Argumentos',
+    caseExpected: 'Resultado esperado',
+    caseNameOf: (n: number) => `Nome do caso ${String(n)}`,
+    caseArgsOf: (n: number) => `Argumentos do caso ${String(n)}`,
+    caseExpectedOf: (n: number) => `Resultado esperado do caso ${String(n)}`,
+    caseRemove: (n: number) => `Remover o caso ${String(n)}`,
+    removeColumn: 'Remover',
+    caseNumber: (n: number) => `Caso ${String(n)}`,
+    argsPlaceholder: '[2, 7, 11, 15], 9',
+    expectedPlaceholder: '[0, 1]',
+    namePlaceholder: 'opcional',
+    argsShape:
+      'Argumentos separados por vírgula, como numa chamada: [2, 7, 11, 15], 9. Sem argumentos: deixe vazio.',
+    addCase: 'Adicionar caso',
+    noCases:
+      'Sem casos, “Executar” não tem o que conferir. Dá para adicionar depois, na aba Casos do problema.',
+    fixCases: (n: number) =>
+      n === 1 ? 'Um caso tem um valor a corrigir.' : `${String(n)} casos têm valores a corrigir.`,
+    reviewStep: 'Confira antes de criar',
+    reviewIntro:
+      'É isto que vai ser gravado no vault, numa pasta nova. Nada existente é substituído.',
+    folder: 'Pasta',
+    folderTaken: 'Já existe uma pasta com esse nome: esta vai ficar ao lado, com um número.',
+    files: 'Arquivos',
+    calls: 'Casos',
+    noCalls: 'Nenhum caso ainda.',
+    fileText: (name: string) => `Ver ${name}`,
+    create: 'Criar problema',
+    failed: 'Não foi possível criar o problema. Nada foi substituído; tente de novo.',
+  },
+
+  firstRun: {
+    title: 'Primeiros passos',
+    text: (run: string) =>
+      `Escreva a solução no editor de código e use “Executar” (${run}) para rodar os casos de teste. Os casos ficam em “Casos”; o enunciado abre em “Enunciado”, no alto.`,
+    dismiss: 'Entendi',
   },
 
   lang: {

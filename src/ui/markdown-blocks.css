@@ -1,0 +1,36 @@
+/* A preview of short Markdown: the note's reading type, smaller, with code in the mono face. */
+.ui-markdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.ui-markdown p {
+  text-wrap: pretty;
+}
+
+.ui-markdown-heading {
+  font: var(--type-label);
+  font-weight: 600;
+}
+
+.ui-markdown ul,
+.ui-markdown ol {
+  padding-left: 1.4em;
+}
+
+.ui-markdown pre {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  font: 13px / 1.5 var(--font-code);
+  overflow-x: auto;
+}
+
+.ui-markdown code {
+  font-family: var(--font-code);
+}

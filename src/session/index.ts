@@ -26,3 +26,4 @@ export {
   type SessionProviderProps,
   type StorageEstimate,
 } from './react'
+export { clearSessionDraft, sessionDraft, setSessionDraft, useSessionDraft } from './drafts'

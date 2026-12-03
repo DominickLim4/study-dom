@@ -11,6 +11,7 @@ import {
 import { frontmatterFields, ownField, readFrontmatter } from './indexer/frontmatter'
 import { createWithUniqueName, folderName, splitExtension } from './names'
 import { splitFrontmatter } from './notes'
+import { createPlannedFolder, type FolderPlan, type PlannedFile } from './planned'
 import { basename, joinPath, normalizePath, pathKey } from './paths'
 import { strings } from './strings'
 
@@ -314,6 +315,19 @@ export interface NewProblem {
   source?: string
   /** The function the cases call; from the title when absent (see entryFromTitle). */
   entry?: string
+  /** The statement, as Markdown, written under the statement heading. */
+  statement?: string
+  /** The first cases; their ids are given in order ('c1', 'c2'…). */
+  cases?: readonly { name?: string; args: JsonValue[]; expected: JsonValue }[]
+  /** A first solution file in this language, defining the entry. */
+  lang?: SolutionLang
+}
+
+/** A problem ready to be written: exactly the folder and files createPlannedFolder will make. */
+export interface ProblemPlan {
+  plan: FolderPlan
+  id: string
+  entry: string
 }
 
 export interface CreatedProblem extends ProblemFiles {
@@ -363,23 +377,46 @@ function problemText(input: NewProblem, id: string, now: Date): string {
     fields['source'] = source
   }
   const yaml = stringify(fields, { lineWidth: 0 })
-  return `---\n${yaml}---\n## ${strings.statementHeading}\n\n## ${strings.problemNotesHeading}\n`
+  const statement = (input.statement ?? '').replace(/\r\n?/gu, '\n').trim()
+  const section = statement === '' ? '' : `${statement}\n\n`
+  return `---\n${yaml}---\n## ${strings.statementHeading}\n\n${section}## ${strings.problemNotesHeading}\n`
+}
+
+function testsOf(input: NewProblem, entry: string): string {
+  const tests = {
+    v: TESTS_VERSION,
+    entry,
+    cases: (input.cases ?? []).map((item, index) => {
+      const name = item.name?.trim() ?? ''
+      return {
+        id: `c${String(index + 1)}`,
+        ...(name === '' ? {} : { name }),
+        args: item.args,
+        expected: item.expected,
+      }
+    }),
+  }
+  const checked = parseTests(tests)
+  if (!checked.ok) {
+    const [problem] = checked.problems
+    throw new ProblemInputError(`tests: ${problem?.where ?? ''} ${problem?.message ?? ''}`.trim())
+  }
+  const text = testsText(checked.tests)
+  if (new TextEncoder().encode(text).length > TESTS_LIMITS.maxBytes) {
+    throw new ProblemInputError(`tests: larger than ${String(TESTS_LIMITS.maxBytes)} bytes`)
+  }
+  return text
 }
 
 /**
- * Creates 'problems/<slug>/problem.md' (frontmatter `type: problem`, a new `id`, the given fields,
- * a body with a section for the statement and one for notes) and 'tests.json' with the entry and
- * no cases. No solution file yet. The slug is the title as a folder name (folderName), numbered
- * when the folder is taken; writing problem.md with `ifUnchanged: null` is what claims it, so two
- * tabs creating the same title get two folders. Throws VaultFsError('invalid-path') for a title
- * with no usable character, ProblemInputError for an unusable field. If tests.json cannot be
- * written the problem exists without it (readTests says 'missing').
+ * The folder and files of a new problem, without writing anything: 'problem.md' (frontmatter
+ * `type: problem`, a new `id`, the given fields; a body with the statement section, holding the
+ * statement when there is one, and a notes section), 'tests.json' with the entry and the cases,
+ * and, with `lang`, a first solution that defines the entry. The folder is the title as a folder
+ * name (folderName). Throws VaultFsError('invalid-path') for a title with no usable character,
+ * ProblemInputError for an unusable field.
  */
-export async function createProblem(
-  fs: VaultFS,
-  input: NewProblem,
-  now: Date = new Date(),
-): Promise<CreatedProblem> {
+export function planProblem(input: NewProblem, now: Date = new Date()): ProblemPlan {
   const slug = folderName(input.title)
   if (slug === null) {
     throw new VaultFsError('invalid-path', PROBLEMS_DIR, {
@@ -392,33 +429,61 @@ export async function createProblem(
       `"${entry}" cannot name a function in JavaScript, TypeScript and Python`,
     )
   }
-  const id = ulid(now.getTime())
-  const text = problemText(input, id, now)
-  const files = await createWithUniqueName(
-    fs,
-    PROBLEMS_DIR,
-    { stem: slug, ext: '' },
-    async (dir) => {
-      const files = problemFiles(dir)
-      try {
-        await fs.write(files.path, text, { ifUnchanged: null })
-      } catch (error) {
-        // Taken meanwhile by another writer: the folder, its problem.md, or a file in its place.
-        const taken =
-          isVaultFsError(error, 'exists') && (error.path === dir || error.path === files.path)
-        throw taken ? new VaultFsError('exists', dir) : error
-      }
-      return files
-    },
-  )
-  try {
-    await fs.write(files.tests, testsText({ v: TESTS_VERSION, entry, cases: [] }), {
-      ifUnchanged: null,
-    })
-  } catch (error) {
-    if (!isVaultFsError(error, 'exists')) throw error
+  if (input.lang !== undefined && !SOLUTION_LANGS.includes(input.lang)) {
+    throw new ProblemInputError(`unknown language "${input.lang}"`)
   }
-  return { ...files, id, entry }
+  const id = ulid(now.getTime())
+  const files: PlannedFile[] = [
+    { name: PROBLEM_FILE, text: problemText(input, id, now) },
+    { name: TESTS_FILE, text: testsOf(input, entry) },
+  ]
+  if (input.lang !== undefined) {
+    files.push({
+      name: `${SOLUTIONS_DIR}/${strings.solution}.${input.lang}`,
+      text: solutionStub(input.lang, entry),
+    })
+  }
+  return { plan: { parent: PROBLEMS_DIR, stem: slug, files }, id, entry }
+}
+
+/**
+ * Creates a problem planned by planProblem, exactly as planned, in the first free folder: the
+ * folder is numbered when its name is taken; writing problem.md with `ifUnchanged: null` is what
+ * claims it, so two tabs creating the same title get two folders. If tests.json cannot be written
+ * the problem exists without it (readTests says 'missing') and the error is thrown.
+ */
+export async function createPlannedProblem(
+  fs: VaultFS,
+  planned: ProblemPlan,
+): Promise<CreatedProblem & { written: VaultPath[] }> {
+  const created = await createPlannedFolder(fs, planned.plan)
+  return {
+    ...problemFiles(created.dir),
+    id: planned.id,
+    entry: planned.entry,
+    written: created.written,
+  }
+}
+
+/**
+ * Creates 'problems/<slug>/problem.md' and 'tests.json' (and a solution with `lang`): planProblem
+ * then createPlannedProblem. Without statement, cases and lang: an empty statement section,
+ * tests.json without cases and no solution yet.
+ */
+export async function createProblem(
+  fs: VaultFS,
+  input: NewProblem,
+  now: Date = new Date(),
+): Promise<CreatedProblem> {
+  const created = await createPlannedProblem(fs, planProblem(input, now))
+  return {
+    dir: created.dir,
+    path: created.path,
+    tests: created.tests,
+    solutions: created.solutions,
+    id: created.id,
+    entry: created.entry,
+  }
 }
 
 // ---- tests.json ------------------------------------------------------------------------------
