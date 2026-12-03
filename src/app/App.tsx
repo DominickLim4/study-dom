@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import type { Platform } from '@/platform/types'
 import { SessionProvider, type Session } from '@/session'
 import { TooltipProvider } from '@/ui'
@@ -37,6 +37,12 @@ import { AttentionHostProvider } from './attention-host'
 import type { AttentionState } from './attention-state'
 import { ReadingProvider } from './ReadingContext'
 import type { ReadingState } from './reading-state'
+
+// Development only: the palette command that loads example content. In the build this is null
+// and the module (with the content behind it) is never bundled.
+const SampleCommands = import.meta.env.DEV
+  ? lazy(() => import('./samples/SampleCommands').then((m) => ({ default: m.SampleCommands })))
+  : null
 
 export interface AppProps {
   platform: Platform
@@ -135,6 +141,11 @@ export function App({
                                                     </AttentionHostProvider>
                                                     {/* After the shell, so its commands come first in the palette. */}
                                                     <ThemeCommands />
+                                                    {SampleCommands === null ? null : (
+                                                      <Suspense fallback={null}>
+                                                        <SampleCommands />
+                                                      </Suspense>
+                                                    )}
                                                   </ProfileHostProvider>
                                                 </OfflineProvider>
                                               </MusicHostProvider>

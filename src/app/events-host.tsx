@@ -37,6 +37,8 @@ interface EventsHost {
   device: () => Promise<string>
   /** The log's writing module, once loaded. */
   log: () => Promise<EventLog>
+  /** Tells the screens that read the log's totals that it changed by other means. */
+  changed: () => void
 }
 
 const EventsHostContext = createContext<EventsHost | null>(null)
@@ -71,19 +73,20 @@ export function EventsHostProvider({
   }, [local, vaultId])
 
   const [version, setVersion] = useState(0)
+  const changed = useCallback(() => {
+    setVersion((value) => value + 1)
+    setTimeout(() => {
+      setVersion((value) => value + 1)
+    }, SETTLE_MS)
+  }, [])
   const record = useCallback(
     async (make: (log: EventLog, device: string) => LogEvent): Promise<RecordResult> => {
       const { log, outbox, device } = await ready
       const result = await log.recordEvent(vault.fs, outbox, device, make(log, device))
-      if (result.status !== 'failed') {
-        setVersion((value) => value + 1)
-        setTimeout(() => {
-          setVersion((value) => value + 1)
-        }, SETTLE_MS)
-      }
+      if (result.status !== 'failed') changed()
       return result
     },
-    [ready, vault],
+    [changed, ready, vault],
   )
 
   useEffect(() => {
@@ -108,8 +111,9 @@ export function EventsHostProvider({
       record,
       device: () => ready.then(({ device }) => device),
       log: () => ready.then(({ log }) => log),
+      changed,
     }),
-    [ready, record],
+    [changed, ready, record],
   )
   return (
     <EventsHostContext value={host}>
