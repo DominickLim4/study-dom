@@ -502,6 +502,9 @@ for (const scheme of ['light', 'dark'] as const) {
       const bar = page.getByRole('menubar', { name: 'Áreas' })
       await bar.getByRole('menuitem', { name: 'Cursos' }).focus()
       await page.keyboard.press('ArrowDown')
+      // While the courses are still being read the menu says so, and Right there goes on to the
+      // next menu; a person presses Right on the course they see.
+      await expect(page.getByRole('menu').getByRole('menuitem', { name: /^Grafos/ })).toBeFocused()
       await page.keyboard.press('ArrowRight')
       await expect(page.getByRole('menu')).toHaveCount(2)
       await expect(page.getByRole('menuitem', { name: 'Introdução' }).first()).toBeVisible()

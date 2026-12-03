@@ -305,6 +305,20 @@ export function MenuBar({
     [],
   )
 
+  /**
+   * A menu opened from the keyboard while its entries are still being read shows only a quiet
+   * line, so its focus lands on the menu itself; Right there would switch to the next menu. When
+   * the entries arrive, the keyboard moves to the first one, as if they had been there on opening.
+   */
+  useEffect(() => {
+    if (openedBy.current !== 'keyboard' || value === '') return
+    const id = root.current?.querySelector('[data-state="open"]')?.getAttribute('aria-controls')
+    const menu = document.activeElement
+    if (id == null || !(menu instanceof HTMLElement) || menu.id !== id) return
+    const first = menu.querySelector<HTMLElement>('[role^="menuitem"]:not([data-disabled])')
+    first?.focus()
+  })
+
   const controller = useMemo<Controller>(
     () => ({
       enterContent: clearClose,

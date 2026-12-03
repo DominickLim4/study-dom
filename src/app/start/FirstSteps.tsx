@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { LocalStore } from '@/platform/types'
 import { Button } from '@/ui'
 import { runCommand } from '@/app/commands/registry'
@@ -37,6 +37,14 @@ export function FirstSteps({ local }: { local: LocalStore }) {
   const text = strings.firstSteps
   const [shown, setShown] = useState(false)
   const titleId = useId()
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -65,8 +73,14 @@ export function FirstSteps({ local }: { local: LocalStore }) {
           size="sm"
           variant="ghost"
           onClick={() => {
-            setShown(false)
-            local.set(FIRST_STEPS_KEY, 'dismissed').catch(() => undefined)
+            // Saved, then hidden: what the screen shows is what a reload brings back. A failed
+            // save still hides it, for this session.
+            void local
+              .set(FIRST_STEPS_KEY, 'dismissed')
+              .catch(() => undefined)
+              .then(() => {
+                if (mounted.current) setShown(false)
+              })
           }}
         >
           {text.dismiss}

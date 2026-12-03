@@ -234,4 +234,43 @@ test.describe('the first steps', () => {
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Primeiros passos' })).toHaveCount(0)
   })
+
+  test('stay dismissed after a reload right away, even when the device is slow to save', async ({
+    app,
+  }) => {
+    const { page } = app
+    await app.open()
+    await createVault(page)
+    const steps = page.getByRole('region', { name: 'Primeiros passos' })
+    await expect(steps).toBeVisible()
+
+    // A busy disk: another write holds the device store for a moment, so the dismissal queues
+    // behind it. The panel goes away only once the dismissal is saved.
+    await page.evaluate(async () => {
+      const databases = await indexedDB.databases()
+      const name = databases.map((d) => d.name ?? '').find((n) => n.endsWith('-local'))
+      if (name === undefined) throw new Error('no device store')
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name)
+        request.onsuccess = () => {
+          resolve(request.result)
+        }
+        request.onerror = () => {
+          reject(request.error ?? new Error('open failed'))
+        }
+      })
+      const store = db.transaction('values', 'readwrite').objectStore('values')
+      const until = performance.now() + 1000
+      const keepBusy = () => {
+        if (performance.now() < until) store.get('busy').onsuccess = keepBusy
+      }
+      keepBusy()
+    })
+    await steps.getByRole('button', { name: 'Dispensar' }).click()
+    await expect(steps).toHaveCount(0)
+
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Primeiros passos' })).toHaveCount(0)
+  })
 })
