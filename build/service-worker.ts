@@ -102,7 +102,8 @@ function groupFiles(chunks: Map<string, ChunkFacts>, assets: Map<string, AssetFa
 
   for (const [fileName, chunk] of chunks) if (chunk.entry) claim(fileName, 'shell', false)
   for (const module of STARTUP_MODULES) {
-    const found = byFacade((facade) => facade === join(root, module))
+    const path = join(root, module).split(sep).join('/')
+    const found = byFacade((facade) => facade.split(sep).join('/') === path)
     if (found.length === 0) throw new Error(`service worker: no chunk for ${module}`)
     for (const [fileName] of found) claim(fileName, 'shell', false)
   }

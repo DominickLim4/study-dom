@@ -264,9 +264,18 @@ test.describe('updates', () => {
       workerInfo.project.outputDir,
       `dist-next-${browserName}-${String(workerInfo.workerIndex)}`,
     )
+    // Node runs Vite's script directly: `npx` is `npx.cmd` on Windows, which execFileSync cannot start.
     execFileSync(
-      'npx',
-      ['vite', 'build', '--outDir', nextBuild, '--emptyOutDir', '--logLevel', 'error'],
+      process.execPath,
+      [
+        join('node_modules', 'vite', 'bin', 'vite.js'),
+        'build',
+        '--outDir',
+        nextBuild,
+        '--emptyOutDir',
+        '--logLevel',
+        'error',
+      ],
       { env: { ...process.env, STUDY_DOM_VERSION: '9.9.9-next' }, stdio: 'pipe' },
     )
   })

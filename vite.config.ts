@@ -147,7 +147,11 @@ export default defineConfig({
         // The vault is pure domain code: importing a module of it does nothing by itself. Saying
         // so lets the build leave out of the first load what '@/vault' re-exports but the first
         // screens never use (the YAML library, the event schemas).
-        moduleSideEffects: (id: string) => !id.startsWith(`${src}/vault/`),
+        moduleSideEffects: (id: string) =>
+          !id
+            .split(sep)
+            .join('/')
+            .startsWith(`${src.split(sep).join('/')}/vault/`),
       },
     },
   },
