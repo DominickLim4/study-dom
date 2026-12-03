@@ -741,6 +741,26 @@ textarea.prob-input {
   margin-left: auto;
 }
 
+/* Larger or looser text: an area's controls go onto a second line rather than past its edge. */
+:root:is([data-text-size], [data-spacing]) .prob-area-head {
+  flex-wrap: wrap;
+}
+
+:root:is([data-text-size], [data-spacing]) .prob-area-end {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+:root:is([data-text-size], [data-spacing]) .prob-solution-pick {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:root:is([data-text-size], [data-spacing]) .prob-solution-pick .prob-select {
+  max-width: min(260px, 100%);
+}
+
 .prob-area-body {
   flex: 1;
   min-height: 0;
