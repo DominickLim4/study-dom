@@ -8,8 +8,29 @@
   box-shadow: var(--shadow-float);
   max-width: min(360px, calc(100vw - 16px));
   user-select: none;
-  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
-  animation: ui-menu-in var(--duration-press) var(--ease-out);
+  transform-origin: var(
+    --radix-dropdown-menu-content-transform-origin,
+    var(
+      --radix-context-menu-content-transform-origin,
+      var(--radix-menubar-content-transform-origin)
+    )
+  );
+  /* It grows out of what opened it, nudged from that side (Radix writes data-side). */
+  animation: ui-menu-in 160ms var(--ease-out);
+}
+
+/* Shared with popovers: they open from their trigger the same way (popover.css). */
+:is(.ui-menu, .ui-popover)[data-side='bottom'] {
+  --menu-from: translateY(-4px);
+}
+:is(.ui-menu, .ui-popover)[data-side='top'] {
+  --menu-from: translateY(4px);
+}
+:is(.ui-menu, .ui-popover)[data-side='right'] {
+  --menu-from: translateX(-4px);
+}
+:is(.ui-menu, .ui-popover)[data-side='left'] {
+  --menu-from: translateX(4px);
 }
 
 .ui-menu-item {
@@ -132,8 +153,14 @@
 @keyframes ui-menu-in {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: var(--menu-from, translate(0)) scale(0.95);
   }
+}
+
+/* Reduced motion: it appears where it opens (reset.css ends the fade at once). */
+:root[data-motion='reduce'] .ui-menu {
+  --menu-from: translate(0);
+  animation-name: ui-fade-in;
 }
 
 /* No keyboard hints on a phone: the menu stays narrow enough for the screen. */

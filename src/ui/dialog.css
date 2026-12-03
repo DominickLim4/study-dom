@@ -39,7 +39,7 @@
   padding: 24px;
   border-radius: var(--radius-card);
   transform: translate(-50%, -50%);
-  animation: ui-dialog-in var(--duration-panel) var(--ease-out);
+  animation: ui-dialog-in 240ms var(--ease-out);
 }
 
 .ui-dialog[data-variant='palette'] {
@@ -112,14 +112,14 @@
 @keyframes ui-dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 6px)) scale(0.98);
+    transform: translate(-50%, calc(-50% + 10px)) scale(0.96);
   }
 }
 
 @keyframes ui-palette-in {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(-6px) scale(0.98);
+    transform: translateX(-50%) translateY(-8px) scale(0.97);
   }
 }
 

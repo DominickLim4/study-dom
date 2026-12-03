@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useIndexData } from '@/session'
 import type { VaultIndex } from '@/vault'
@@ -9,6 +9,9 @@ import { useLogVersion } from '@/app/events-host'
 import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
 import './first-steps.css'
+
+/** After the greeting, the date and the backup line (HomeScreen's entrance), before the retention line. */
+const RISE = { '--i': 5 } as CSSProperties
 
 /**
  * Set on this device when a vault is created here; Início shows the first steps while it says
@@ -71,7 +74,7 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
 
   if (!shown) return null
   return (
-    <section className="first-steps" aria-labelledby={titleId}>
+    <section className="first-steps" aria-labelledby={titleId} data-rise="" style={RISE}>
       <h2 id={titleId} className="first-steps-title">
         {text.title}
       </h2>
@@ -130,7 +133,8 @@ function Steps({ isMine }: { isMine: (path: VaultPath) => boolean }) {
         return (
           <li key={step} className="first-steps-item" data-done={finished ? '' : undefined}>
             <span className="first-steps-mark" aria-hidden="true">
-              {finished ? <Check /> : null}
+              {/* A step done pops its tick in (motion.css), once, when it shows. */}
+              {finished ? <Check data-pop="" /> : null}
             </span>
             {finished ? (
               <span className="first-steps-name">

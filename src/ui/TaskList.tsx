@@ -163,6 +163,8 @@ export function TaskRow({
   const metaId = useId()
   const box = useRef<HTMLInputElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Ticked here, by the person (not a row that was already done when it showed): the box pops.
+  const [ticked, setTicked] = useState(false)
   const items = menu.flatMap((group) => group.items)
 
   const focusBox = () => {
@@ -192,7 +194,9 @@ export function TaskRow({
   return (
     <li
       className="ui-task"
+      data-rise=""
       data-checked={checked || undefined}
+      data-ticked={(ticked && checked) || undefined}
       data-busy={busy || undefined}
       style={{ '--task-depth': depth } as CSSProperties}
       onContextMenu={(event) => {
@@ -213,6 +217,7 @@ export function TaskRow({
           aria-describedby={hasMeta ? metaId : undefined}
           aria-keyshortcuts="Enter Shift+F10"
           onChange={(event) => {
+            setTicked(event.currentTarget.checked)
             onToggle(event.currentTarget.checked)
           }}
           onKeyDown={onKeyDown}

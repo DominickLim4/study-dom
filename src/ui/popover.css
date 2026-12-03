@@ -8,7 +8,7 @@
   box-shadow: var(--shadow-float);
   user-select: none;
   transform-origin: var(--radix-popover-content-transform-origin);
-  animation: ui-menu-in var(--duration-press) var(--ease-out);
+  animation: ui-menu-in 160ms var(--ease-out);
 }
 
 .ui-popover:focus {

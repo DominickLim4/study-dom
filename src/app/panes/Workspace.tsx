@@ -14,6 +14,7 @@ import {
 import { createPortal } from 'react-dom'
 import type { TypedNotes } from '@/features/notes'
 import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
+import { playEntrance } from '@/ui/motion'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useNotesHost } from '@/app/notes-host'
 import { routeHref, type Route } from '@/app/router'
@@ -252,13 +253,15 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
   const split = count > 1
   const title = paneTitle(pane.route, useTypedTitles())
 
-  // A new screen in this pane starts at its last scroll position; in the focused pane, the
-  // keyboard goes to its title.
+  // A new screen in this pane starts at its last scroll position and rises in (nothing waits
+  // for the old one to leave, and the new one shows from the first frame); in the
+  // focused pane, the keyboard goes to its title.
   useLayoutEffect(() => {
     if (previous.current === href) return
     previous.current = href
     const element = scroller.current
     if (element !== null) element.scrollTop = positions.current.get(href) ?? 0
+    playEntrance(element, 'screen')
     if (isFocused.current) heading.current?.focus({ preventScroll: true })
   }, [href])
 

@@ -529,6 +529,17 @@
   --focus-offset: 2px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A spring that overshoots a little: pops, ticks, a card settling. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-press: 120ms;
   --duration-panel: 200ms;
+  /* A new screen in a pane (motion.ts plays it with the same numbers). */
+  --duration-screen: 220ms;
+  /* Things arriving on a screen: rows, panels, the greeting. */
+  --duration-enter: 360ms;
+  --duration-pop: 300ms;
+  /* A bar filling to its value. */
+  --duration-fill: 640ms;
+  /* The gap between two rows of a staggered entrance (capped at 12 rows, see motion.css). */
+  --stagger-step: 36ms;
 }

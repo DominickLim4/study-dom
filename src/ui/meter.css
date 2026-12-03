@@ -12,4 +12,9 @@
   border-radius: inherit;
   background: var(--accent);
   transform-origin: left center;
+  transition: transform 420ms var(--ease-out);
+}
+
+:root[data-motion='reduce'] .ui-meter-fill {
+  transition: none;
 }

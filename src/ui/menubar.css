@@ -47,6 +47,23 @@
   color: var(--text);
 }
 
+/* As in the sidebar: the icon of the place now shown springs once as its pill lights. */
+.ui-menubar-trigger[aria-current='page'] > svg {
+  animation: ui-menubar-pick 360ms var(--ease-spring);
+}
+
+@keyframes ui-menubar-pick {
+  from {
+    transform: scale(0.7) rotate(-8deg);
+  }
+}
+
+:root:is([data-motion='reduce'], [data-celebrations='off'])
+  .ui-menubar-trigger[aria-current='page']
+  > svg {
+  animation: none;
+}
+
 .ui-menubar-trigger:focus-visible {
   outline-offset: -2px;
 }

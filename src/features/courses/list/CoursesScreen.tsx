@@ -2,6 +2,7 @@ import { ChevronRight, CircleAlert, FileUp, Folder, Plus } from 'lucide-react'
 import { useId, useMemo, type MouseEvent, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Button, EmptyState, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
+import { useEntrance } from '@/ui/motion'
 import {
   categoryTree,
   findCategory,
@@ -204,8 +205,9 @@ function Rows({
   label,
   ...props
 }: CoursesScreenProps & { courses: IndexedCourse[]; depth: number; label: string }) {
+  const entering = useEntrance()
   return (
-    <ul className="crs-rows" aria-label={label}>
+    <ul className="crs-rows" aria-label={label} data-stagger={entering ? '' : undefined}>
       {courses.map((course) => (
         <CourseRow
           key={course.path}
@@ -352,7 +354,7 @@ function CourseRow({
   ].filter((fact): fact is string => fact !== null)
 
   return (
-    <li className="crs-row">
+    <li className="crs-row ui-lift">
       <a
         className="crs-row-main"
         href={courseHref(course.dir)}

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useSession, useSessionSnapshot } from '@/session'
 import { EmptyState, Panel } from '@/ui'
+import { useEntrance } from '@/ui/motion'
 import type { NoteMeta, StudyActivity, TreeEntry, VaultIndex } from '@/vault'
 import { ProgressTable, WeekLine } from './Progress'
 import { RetentionLine } from './RetentionLine'
@@ -124,6 +125,8 @@ export function HomeScreen({
     [notes, notePlace],
   )
 
+  const recentEntering = useEntrance(notes.status === 'ready')
+
   const fact =
     files === null
       ? null
@@ -139,11 +142,11 @@ export function HomeScreen({
   return (
     <div className="home">
       <header className="home-greeting">
-        <h1 ref={headingRef} tabIndex={-1}>
+        <h1 ref={headingRef} tabIndex={-1} data-rise="soft">
           {salutation(now)}
           {fact === null ? null : <> {fact}</>}
         </h1>
-        <p className="home-date">
+        <p className="home-date" data-rise="" style={{ '--i': 3 } as CSSProperties}>
           {capitalize(fullDate.format(now))}
           {reviews !== null && reviews > 0 ? (
             <>
@@ -160,13 +163,17 @@ export function HomeScreen({
       {start}
 
       {activity.status === 'ready' ? (
-        <div className="home-study">
+        <div className="home-study" data-rise="" style={{ '--i': 6 } as CSSProperties}>
           <RetentionLine activity={activity.value} />
           <WeekLine activity={activity.value} />
         </div>
       ) : null}
 
-      <div className="home-grid">
+      <div
+        className="home-grid"
+        data-stagger=""
+        style={{ '--stagger-from': '200ms' } as CSSProperties}
+      >
         <Panel
           title={text.todayTitle}
           className="home-today"
@@ -190,11 +197,11 @@ export function HomeScreen({
           ) : recent.length === 0 ? (
             <EmptyState>{text.noNotes}</EmptyState>
           ) : (
-            <ul className="home-recent-list">
+            <ul className="home-recent-list" data-stagger={recentEntering ? '' : undefined}>
               {recent.map(({ note, place }) => (
                 <li key={note.path}>
                   <a
-                    className="home-recent-item"
+                    className="home-recent-item ui-lift"
                     href={noteHref(note.path)}
                     onClick={(event) => {
                       if (event.button !== 0 || event.metaKey || event.ctrlKey) return
@@ -231,6 +238,9 @@ export function HomeScreen({
   )
 }
 
+/** Right after the date, in the greeting's entrance. */
+const BACKUP_RISE = { '--i': 4 } as CSSProperties
+
 /**
  * Shown only when the person never made a backup or the last one is more than a week old: one
  * quiet line under the date, with the action in it, so it never competes with the greeting.
@@ -261,7 +271,12 @@ function BackupReminder({ now }: { now: Date }) {
 
   const busy = task === 'exporting'
   return (
-    <p className="home-backup" data-failed={outcome?.ok === false ? '' : undefined}>
+    <p
+      className="home-backup"
+      data-failed={outcome?.ok === false ? '' : undefined}
+      data-rise=""
+      style={BACKUP_RISE}
+    >
       <span role={outcome?.ok === false ? 'alert' : undefined}>
         {outcome?.ok === false
           ? outcome.message

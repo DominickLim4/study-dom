@@ -125,6 +125,71 @@
 .ui-task-check:checked + .ui-task-tick {
   opacity: 1;
   transform: none;
+  /* The tick springs in, a little past its size. */
+  transition:
+    opacity var(--duration-press) var(--ease-out),
+    transform 280ms var(--ease-spring);
+}
+
+/*
+ * Ticked by the person: the box bumps and a ring spreads from it, and the words settle into their
+ * done colour. Only for a row ticked here (data-ticked), never one already done when it showed.
+ */
+.ui-task-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ui-task[data-ticked] .ui-task-check {
+  animation: ui-task-bump 320ms var(--ease-spring);
+}
+
+.ui-task[data-ticked] .ui-task-box::after {
+  animation: ui-task-ring 480ms var(--ease-out);
+}
+
+.ui-task[data-ticked] .ui-task-text {
+  animation: ui-task-settle 360ms var(--ease-out);
+}
+
+@keyframes ui-task-bump {
+  40% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes ui-task-ring {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes ui-task-settle {
+  from {
+    opacity: 0.35;
+  }
+}
+
+/* Decoration: none under reduced motion or with Comemorações off (the state still changes). */
+:root[data-motion='reduce'] .ui-task[data-ticked] :is(.ui-task-check, .ui-task-text),
+:root[data-motion='reduce'] .ui-task[data-ticked] .ui-task-box::after,
+:root[data-celebrations='off'] .ui-task[data-ticked] :is(.ui-task-check, .ui-task-text),
+:root[data-celebrations='off'] .ui-task[data-ticked] .ui-task-box::after {
+  animation: none;
+}
+
+:root[data-motion='reduce'] .ui-task-check:checked + .ui-task-tick {
+  transition: none;
 }
 
 .ui-task-body {

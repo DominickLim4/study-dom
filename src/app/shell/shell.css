@@ -188,6 +188,42 @@
   color: var(--text);
 }
 
+/*
+ * Choosing a place: the item gives a little under the press, and the icon of the place now shown
+ * springs once as its pill lights (decoration: off with Comemorações off). Not the profile chip,
+ * which has its own celebration.
+ */
+.app-nav-item:not(.pf-chip) {
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out),
+    scale var(--duration-press) var(--ease-out);
+}
+
+.app-nav-item:not(.pf-chip):active {
+  scale: 0.97;
+}
+
+.app-nav-item:not(.pf-chip)[aria-current='page'] > svg {
+  animation: app-nav-pick 360ms var(--ease-spring);
+}
+
+@keyframes app-nav-pick {
+  from {
+    transform: scale(0.7) rotate(-8deg);
+  }
+}
+
+:root[data-motion='reduce'] .app-nav-item:not(.pf-chip):active {
+  scale: none;
+}
+
+:root:is([data-motion='reduce'], [data-celebrations='off'])
+  .app-nav-item:not(.pf-chip)[aria-current='page']
+  > svg {
+  animation: none;
+}
+
 .app-nav-item:focus-visible {
   outline-offset: -2px;
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { decorativeMotion, reducedMotion } from './motion'
+import { decorativeMotion, playEntrance, reducedMotion } from './motion'
 
 function page(dataset: Record<string, string>, systemReduced: boolean): void {
   vi.stubGlobal('document', { documentElement: { dataset } })
@@ -34,5 +34,24 @@ describe('motion', () => {
     expect(decorativeMotion()).toBe(false)
     page({ motion: 'reduce' }, false)
     expect(decorativeMotion()).toBe(false)
+  })
+
+  it('plays an entrance that ends on the element itself, and none under reduced motion', () => {
+    const animate = vi.fn()
+    const element = { animate } as unknown as HTMLElement
+    page({ motion: 'full' }, false)
+    playEntrance(element, 'screen')
+    expect(animate).toHaveBeenCalledTimes(1)
+    const [frames, options] = animate.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions]
+    expect(frames.at(-1)).toEqual({ opacity: 1, transform: 'none' })
+    expect(options.fill).toBeUndefined()
+    // It starts faint, not invisible: navigating never shows an empty sheet.
+    expect(Number(frames[0]?.['opacity'])).toBeGreaterThan(0)
+
+    animate.mockClear()
+    page({ motion: 'reduce' }, false)
+    playEntrance(element, 'card')
+    playEntrance(null, 'screen')
+    expect(animate).not.toHaveBeenCalled()
   })
 })

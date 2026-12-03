@@ -1,0 +1,215 @@
+/*
+ * Motion shared by every screen (the flashcards' dealing, generalised). Only transform and
+ * opacity move. Every entrance plays once, when its element is inserted, and ends where the
+ * element was anyway: the fill is `backwards`, so nothing is held at opacity 0 once it ends, and
+ * an element that never animates (reduced motion, Comemorações off, a script that failed) is
+ * simply there.
+ *
+ *   [data-stagger]        its children rise in one after another (the first 12; the rest with the
+ *                         12th). Put it on a list only while it first shows (useEntrance).
+ *                         `--stagger-from` (a time) starts the whole run later.
+ *   [data-rise]           this element rises in; `--i` delays it like the n-th of a stagger.
+ *                         data-rise='soft' is the greeting's: further and slower.
+ *   [data-grow='x'|'y']   a bar grows to its value from its start (scaleX from the left, scaleY
+ *                         from the bottom); its own transform is the value it ends on.
+ *   [data-pop]            a check or a mark pops in with a little overshoot.
+ *   [data-panel-in]       a panel or a part of a card slides in (continuity, not decoration).
+ *   .ui-lift              a card or row that lifts a little under the pointer.
+ *   .ui-press             a control that gives a little when pressed.
+ *
+ * Gating (see motion.ts): under reduced motion (`data-motion='reduce'`) nothing travels; the
+ * stagger, rise, grow and pop are decoration and also stop with Comemorações off
+ * (`data-celebrations='off'`), as do the lift's travel.
+ */
+
+/* ---- entrances ------------------------------------------------------------------------------ */
+
+[data-stagger] > *,
+[data-rise] {
+  animation: ui-rise var(--duration-enter) var(--ease-out) backwards;
+  animation-delay: calc(var(--stagger-from, 0ms) + var(--i, 0) * var(--stagger-step));
+}
+
+[data-rise='soft'] {
+  animation-name: ui-rise-soft;
+  animation-duration: 560ms;
+}
+
+/* Set on every child, so a stagger inside a staggered row starts again from 0. */
+[data-stagger] > :nth-child(1) {
+  --i: 0;
+}
+[data-stagger] > :nth-child(2) {
+  --i: 1;
+}
+[data-stagger] > :nth-child(3) {
+  --i: 2;
+}
+[data-stagger] > :nth-child(4) {
+  --i: 3;
+}
+[data-stagger] > :nth-child(5) {
+  --i: 4;
+}
+[data-stagger] > :nth-child(6) {
+  --i: 5;
+}
+[data-stagger] > :nth-child(7) {
+  --i: 6;
+}
+[data-stagger] > :nth-child(8) {
+  --i: 7;
+}
+[data-stagger] > :nth-child(9) {
+  --i: 8;
+}
+[data-stagger] > :nth-child(10) {
+  --i: 9;
+}
+[data-stagger] > :nth-child(11) {
+  --i: 10;
+}
+[data-stagger] > :nth-child(12) {
+  --i: 11;
+}
+[data-stagger] > :nth-child(n + 13) {
+  --i: 12;
+}
+
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes ui-rise-soft {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+/* ---- bars ----------------------------------------------------------------------------------- */
+
+[data-grow] {
+  animation: ui-grow-x var(--duration-fill) var(--ease-out) backwards;
+  animation-delay: calc(120ms + var(--i, 0) * var(--stagger-step));
+}
+
+[data-grow='y'] {
+  animation-name: ui-grow-y;
+}
+
+@keyframes ui-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes ui-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* ---- pops ----------------------------------------------------------------------------------- */
+
+[data-pop] {
+  animation: ui-pop var(--duration-pop) var(--ease-spring) backwards;
+}
+
+@keyframes ui-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+/* ---- panels --------------------------------------------------------------------------------- */
+
+[data-panel-in] {
+  animation: ui-panel-in var(--duration-screen) var(--ease-out) backwards;
+}
+
+[data-panel-in='side'] {
+  animation-name: ui-panel-in-side;
+}
+
+@keyframes ui-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes ui-panel-in-side {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+/* ---- pointer -------------------------------------------------------------------------------- */
+
+/*
+ * The lift and the press move by `translate` and `scale`, not `transform`, so they add to an
+ * entrance or to a transform the element has of its own. The class is doubled to win over a
+ * component's own `transition` (both are one class, and component sheets load later).
+ */
+.ui-lift.ui-lift {
+  transition:
+    translate 200ms var(--ease-out),
+    scale 120ms var(--ease-out),
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .ui-lift:hover {
+    translate: 0 -2px;
+  }
+}
+
+.ui-lift:active {
+  translate: 0 0;
+  scale: 0.99;
+}
+
+.ui-press.ui-press {
+  transition:
+    scale var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out);
+}
+
+.ui-press:active:not(:disabled) {
+  scale: 0.97;
+}
+
+/* ---- reduced motion: the change of state stays, the travel goes ------------------------------ */
+
+:root[data-motion='reduce'] :is([data-stagger] > *, [data-rise], [data-grow], [data-pop]),
+:root[data-motion='reduce'] [data-panel-in] {
+  animation: none;
+}
+
+:root[data-motion='reduce'] :is(.ui-lift, .ui-press) {
+  translate: none !important;
+  scale: none !important;
+}
+
+/* ---- Comemorações off: no decoration ------------------------------------------------------- */
+
+:root[data-celebrations='off'] :is([data-stagger] > *, [data-rise], [data-grow], [data-pop]) {
+  animation: none;
+}
+
+:root[data-celebrations='off'] .ui-lift {
+  translate: none !important;
+}

@@ -442,8 +442,8 @@
 
 /* Entrance, once a page: the packs are dealt onto the table. */
 .dk-tile[data-enter] {
-  animation: dk-deal 320ms var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
+  animation: dk-deal var(--duration-enter) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger-step));
 }
 
 @keyframes dk-deal {

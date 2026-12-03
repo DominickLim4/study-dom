@@ -117,7 +117,12 @@ export function RetentionLine({ activity }: { activity: StudyActivity }) {
             <span
               className="retention-mark"
               data-zero={day.weight === 0 || undefined}
-              style={{ transform: `scaleY(${String(day.weight === 0 ? 1 : day.weight)})` }}
+              data-grow="y"
+              style={{
+                transform: `scaleY(${String(day.weight === 0 ? 1 : day.weight)})`,
+                // The marks grow in as one sweep from the oldest day to the furthest forecast.
+                animationDelay: `${String(200 + Math.round((index / layout.days.length) * 360))}ms`,
+              }}
             />
           </span>
         ))}

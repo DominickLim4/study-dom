@@ -10,6 +10,7 @@ import {
 import { useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Button, EmptyState, Meter, Notice, Spinner } from '@/ui'
+import { useEntrance } from '@/ui/motion'
 import type { IndexedTrack } from '@/vault'
 import {
   itemTarget,
@@ -85,6 +86,7 @@ export interface TracksScreenProps {
 export function TracksScreen({ headingRef, services, onNew }: TracksScreenProps) {
   const { data, refresh } = useTracksData()
   const tracks = data.status === 'ready' ? data.tracks : null
+  const entering = useEntrance(tracks !== null)
   return (
     <div className="trk">
       <header className="trk-head">
@@ -113,9 +115,9 @@ export function TracksScreen({ headingRef, services, onNew }: TracksScreenProps)
           {text.empty}
         </EmptyState>
       ) : (
-        <ul className="trk-rows" aria-label={text.title}>
+        <ul className="trk-rows" aria-label={text.title} data-stagger={entering ? '' : undefined}>
           {tracks.map((track) => (
-            <li key={track.path} className="trk-row">
+            <li key={track.path} className="trk-row ui-lift">
               <a
                 className="trk-row-main"
                 href={services.trackHref(track.path)}

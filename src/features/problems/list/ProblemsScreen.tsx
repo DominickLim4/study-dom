@@ -1,6 +1,7 @@
 import { CircleAlert, FileUp, Plus } from 'lucide-react'
 import { useMemo, useState, type MouseEvent, type Ref } from 'react'
 import { Button, EmptyState, MenuItem, MoreMenu, Spinner } from '@/ui'
+import { useEntrance } from '@/ui/motion'
 import type { VaultPath } from '@/platform/types'
 import { DIFFICULTIES, type Difficulty, type IndexedProblem, type ProblemStatus } from '@/vault'
 import {
@@ -52,6 +53,7 @@ export function ProblemsScreen({
     () => (problems === null ? [] : filterProblems(problems, filters)),
     [problems, filters],
   )
+  const entering = useEntrance(problems !== null)
 
   return (
     <div className="prob-list">
@@ -117,7 +119,11 @@ export function ProblemsScreen({
             {text.filteredEmpty}
           </EmptyState>
         ) : (
-          <ul className="prob-rows" aria-label={text.title}>
+          <ul
+            className="prob-rows"
+            aria-label={text.title}
+            data-stagger={entering ? '' : undefined}
+          >
             {shown.map((problem) => (
               <ProblemRow
                 key={problem.path}
@@ -284,7 +290,7 @@ function ProblemRow({
   }
   return (
     <li className="prob-row" data-status={problem.status}>
-      <a className="prob-row-link" href={href} onClick={onClick}>
+      <a className="prob-row-link ui-lift" href={href} onClick={onClick}>
         <StatusMark status={problem.status} />
         <span className="prob-row-main">
           <span className="prob-row-title">{problem.title}</span>

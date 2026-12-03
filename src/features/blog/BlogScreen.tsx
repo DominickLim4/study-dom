@@ -1,5 +1,5 @@
 import { Download, PenLine, Plus, Settings2 } from 'lucide-react'
-import { useMemo, type MouseEvent, type ReactNode, type Ref } from 'react'
+import { useMemo, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Button, EmptyState, MenuItem, MoreMenu, Spinner } from '@/ui'
 import { createLinkResolver, deckMediaType, pathKey } from '@/vault'
@@ -164,6 +164,8 @@ function Days({ shown, posts }: { shown: Shown; posts: readonly BlogPost[] }) {
   ))
 }
 
+const SIDEBAR_RISE = { '--i': 2 } as CSSProperties
+
 function Sidebar({ shown, openMonth }: { shown: Shown; openMonth: string | null }) {
   const { blog, published, services } = shown
   const drafts = draftPosts(blog.posts)
@@ -182,7 +184,7 @@ function Sidebar({ shown, openMonth }: { shown: Shown; openMonth: string | null 
     [services, settings.about],
   )
   return (
-    <aside className="bl-sidebar" aria-label={text.sidebar.label}>
+    <aside className="bl-sidebar" aria-label={text.sidebar.label} data-rise="" style={SIDEBAR_RISE}>
       <section className="bl-box bl-drafts-box">
         <h2 className="bl-box-title">
           {text.sidebar.drafts} <span className="bl-count">({drafts.length})</span>
@@ -537,7 +539,8 @@ function Layout({
       </header>
       <div className="bl-columns">
         {/* The app's sheet is the page's <main> already: the column is a region of it. */}
-        <section className="bl-main" aria-label={text.postsRegion}>
+        {/* The days rise in one after another, as do the pages turned to (motion.css). */}
+        <section className="bl-main" aria-label={text.postsRegion} data-stagger="">
           {children}
         </section>
         <Sidebar shown={shown} openMonth={openMonth} />

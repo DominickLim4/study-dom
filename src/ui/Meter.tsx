@@ -22,7 +22,12 @@ export function Meter({ label, value, max, valueText }: MeterProps) {
       aria-valuenow={value}
       aria-valuetext={valueText}
     >
-      <div className="ui-meter-fill" style={{ transform: `scaleX(${String(ratio)})` }} />
+      {/* It fills to its value when it first shows (motion.css), and glides when the value moves. */}
+      <div
+        className="ui-meter-fill"
+        data-grow="x"
+        style={{ transform: `scaleX(${String(ratio)})` }}
+      />
     </div>
   )
 }

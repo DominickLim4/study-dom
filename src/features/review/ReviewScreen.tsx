@@ -1,8 +1,17 @@
 import { ExternalLink, ImageOff } from 'lucide-react'
-import { useCallback, useEffect, useRef, type KeyboardEvent, type Ref } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type Ref,
+} from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useDeckImage } from '@/session/decks'
 import { Button, InlineMarkdown, Kbd, Notice, Spinner } from '@/ui'
+import { playEntrance } from '@/ui/motion'
 import {
   REVIEW_RATINGS,
   dirname,
@@ -206,7 +215,7 @@ function Before({
         )
       ) : (
         <>
-          <dl className="rev-counts">
+          <dl className="rev-counts" data-stagger="">
             <div>
               <dt>{text.due}</dt>
               <dd>{counts?.due ?? 0}</dd>
@@ -322,6 +331,13 @@ function Session({
     if (element !== null && !element.contains(document.activeElement)) element.focus()
   }, [item?.key])
 
+  // Each card comes in from the side, as the flashcards' do; the article itself stays (its live
+  // region keeps announcing), only its look moves.
+  const card = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    playEntrance(card.current, 'card')
+  }, [item?.key])
+
   const rateWith = (rating: ReviewRating) => {
     const current = state.current
     if (state.phase !== 'back' || current === null) return
@@ -417,7 +433,7 @@ function Session({
           {text.session.waiting}
         </p>
       ) : item.kind === 'problem' && item.problem !== undefined ? (
-        <article className="rev-card" data-kind="problem">
+        <article ref={card} className="rev-card" data-kind="problem">
           <p className="rev-kind">{text.session.problem}</p>
           <p className="rev-front">{item.problem.title}</p>
           <p className="rev-quiet">{text.session.problemHint}</p>
@@ -444,7 +460,7 @@ function Session({
           </div>
         </article>
       ) : (
-        <article className="rev-card" data-kind="card" aria-live="polite">
+        <article ref={card} className="rev-card" data-kind="card" aria-live="polite">
           <p className="rev-kind">
             {text.session.card}
             {source === null ? null : (
@@ -477,7 +493,7 @@ function Session({
             </p>
           )}
           {state.phase === 'back' ? (
-            <div className="rev-back">
+            <div className="rev-back" data-panel-in="">
               <p className="rev-kind">{text.session.answer}</p>
               {source !== null && item.card?.backImage !== undefined ? (
                 <CardImage
@@ -509,7 +525,12 @@ function Session({
                 {text.session.show} <Kbd>{text.session.showKey}</Kbd>
               </Button>
             ) : (
-              <div className="rev-ratings" role="group" aria-label={text.summary.byRating}>
+              <div
+                className="rev-ratings"
+                role="group"
+                aria-label={text.summary.byRating}
+                data-stagger=""
+              >
                 {REVIEW_RATINGS.map((rating) => {
                   const preview = item.preview.find((entry) => entry.rating === rating)
                   const interval = preview === undefined ? '' : intervalText(preview.interval)
@@ -518,7 +539,7 @@ function Session({
                     <button
                       key={rating}
                       type="button"
-                      className="rev-rating"
+                      className="rev-rating ui-press"
                       data-rating={rating}
                       aria-keyshortcuts={String(rating)}
                       onClick={() => {
@@ -561,10 +582,14 @@ function Summary({
   ).join(' · ')
   return (
     <div className="rev rev-summary">
-      <h1 ref={headingRef} tabIndex={-1} className="rev-title">
+      <h1 ref={headingRef} tabIndex={-1} className="rev-title" data-rise="">
         {text.summary.title}
       </h1>
-      <dl className="rev-summary-list">
+      <dl
+        className="rev-summary-list"
+        data-stagger=""
+        style={{ '--stagger-from': '80ms' } as CSSProperties}
+      >
         <div>
           <dt>{text.summary.reviewed}</dt>
           <dd>{countText(done.reviewed, 'cartão', 'cartões')}</dd>

@@ -5,6 +5,7 @@ import './field.css'
 import './faces.css'
 import './reading.css'
 import './contrast.css'
+import './motion.css'
 
 export { Button, type ButtonProps, type ButtonVariant } from './Button'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
