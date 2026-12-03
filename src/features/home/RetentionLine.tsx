@@ -110,7 +110,10 @@ export function RetentionLine({ activity }: { activity: StudyActivity }) {
             data-studied={day.studied || undefined}
             data-selected={index === selected || undefined}
             title={describeDay(day)}
-            onMouseEnter={() => {
+            // Movement, not entry: Firefox sends mouseenter when a day renders or grows in under a
+            // resting pointer, which would swap the summary for a day nobody pointed at. A tap still
+            // sends its compatibility mousemove, so touch keeps picking a day.
+            onMouseMove={() => {
               setSelected(index)
             }}
           >
