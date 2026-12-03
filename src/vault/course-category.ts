@@ -73,7 +73,7 @@ export function withCourseCategory(
 export type CategoryWriteResult =
   | { ok: true; changed: boolean }
   /**
-   * not-found: no course.md; changed: it changed while being written (nothing was written);
+   * not-found: no such file; changed: it changed while being written (nothing was written);
    * refused: its frontmatter cannot be edited line by line (see FrontmatterRefusal).
    */
   | { ok: false; reason: 'not-found' | 'changed' | 'refused' }
@@ -90,7 +90,25 @@ export async function writeCourseCategory(
   if (names !== null && parseCourseCategory(formatCourseCategory(names)) === null) {
     throw new TypeError(`not a category: ${formatCourseCategory(names)}`)
   }
-  const path = joinPath(normalizePath(dir), COURSE_FILE)
+  return writeCategoryLine(
+    fs,
+    joinPath(normalizePath(dir), COURSE_FILE),
+    names === null ? null : formatCourseCategory(names),
+  )
+}
+
+/**
+ * Sets the `category` line of the note at `path` to `value` (removed for null): reads it, changes
+ * only that line and writes it back if it is still what was read. `check` sees the text read and
+ * may refuse the write as 'changed' (the category is no longer what the caller saw). Other storage
+ * errors throw.
+ */
+export async function writeCategoryLine(
+  fs: VaultFS,
+  path: VaultPath,
+  value: string | null,
+  check?: (text: string) => boolean,
+): Promise<CategoryWriteResult> {
   let read: { text: string; stat: Stat }
   try {
     read = await fs.readText(path)
@@ -98,7 +116,8 @@ export async function writeCourseCategory(
     if (isVaultFsError(error, 'not-found')) return { ok: false, reason: 'not-found' }
     throw error
   }
-  const edited = withCourseCategory(read.text, names)
+  if (check !== undefined && !check(read.text)) return { ok: false, reason: 'changed' }
+  const edited = setFrontmatterText(read.text, CATEGORY_FIELD, value)
   if (!edited.ok) return { ok: false, reason: 'refused' }
   if (!edited.changed) return { ok: true, changed: false }
   try {

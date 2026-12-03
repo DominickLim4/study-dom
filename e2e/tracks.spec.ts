@@ -353,6 +353,167 @@ test.describe('roadmaps', () => {
     expect(text).toContain('id: t-antiga')
   })
 
+  test('roadmaps are grouped in categories the person makes, and a closed one stays closed', async ({
+    app,
+  }) => {
+    test.setTimeout(120_000)
+    const outside = outsideRequests(app)
+    const { page } = app
+    await openRoadmapScreen(app)
+    // A block done: the card shows 20% (1 of 5).
+    await block(page, 'BFS').click()
+    await page
+      .getByRole('complementary', { name: 'BFS' })
+      .getByRole('button', { name: 'Feito' })
+      .click()
+    await expect(page.getByText('1 de 5 blocos')).toBeVisible()
+    // Back to the list by the roadmap's own link.
+    await page.getByRole('navigation', { name: 'Roadmaps' }).getByRole('link').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+    const card = (title: string) => page.locator('.rml-card').filter({ hasText: title })
+    // Without categories, a plain grid.
+    await expect(page.locator('.rml').getByRole('heading', { level: 2 })).toHaveCount(0)
+    await expect(card('Caminhos')).toContainText('20%')
+    await expect(card('Caminhos').getByRole('link')).toHaveAccessibleName(
+      /Caminhos.*20% feito, 1 de 5 blocos/u,
+    )
+
+    // A new category, empty at first, before "Sem categoria".
+    await page.getByRole('button', { name: 'Mais ações de Roadmaps' }).click()
+    await page.getByRole('menuitem', { name: 'Nova categoria…' }).click()
+    let dialog = page.getByRole('dialog', { name: 'Nova categoria' })
+    await dialog.getByRole('textbox', { name: 'Nome da categoria' }).fill('Algo/ritmos')
+    await dialog.getByRole('button', { name: 'Criar categoria' }).click()
+    await expect(dialog.getByText(/sem barra/u).last()).toBeVisible()
+    await dialog.getByRole('textbox', { name: 'Nome da categoria' }).fill('Algoritmos')
+    await dialog.getByRole('button', { name: 'Criar categoria' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.locator('.rml').getByRole('heading', { level: 2 })).toHaveText([
+      /^Algoritmos/u,
+      /^Sem categoria/u,
+    ])
+    await expect(page.getByText('Nenhum roadmap aqui ainda.', { exact: false })).toBeVisible()
+
+    // A roadmap moved into it from its card.
+    await card('Caminhos').getByRole('button', { name: 'Mais ações de Caminhos' }).click()
+    await page.getByRole('menuitem', { name: 'Mover para categoria…' }).click()
+    dialog = page.getByRole('dialog', { name: 'Mover “Caminhos” para…' })
+    await dialog.getByRole('radio', { name: 'Algoritmos' }).check()
+    await dialog.getByRole('button', { name: 'Mover' }).click()
+    await expect(dialog).toBeHidden()
+    const section = page.getByRole('region', { name: 'Algoritmos' })
+    await expect(section.locator('.rml-card').filter({ hasText: 'Caminhos' })).toContainText('20%')
+    await expect(page.getByRole('region', { name: 'Sem categoria' })).toContainText('Antiga')
+    expect(await fileText(page, 'tracks/Caminhos.md')).toBe(
+      ROADMAP.replace('title: Caminhos\n', 'title: Caminhos\ncategory: "Algoritmos"\n'),
+    )
+    const settings = JSON.parse((await fileText(page, '.studydom/settings.json')) ?? '{}') as {
+      roadmaps?: { categories?: string[] }
+    }
+    expect(settings.roadmaps?.categories).toEqual(['Algoritmos'])
+
+    // Closed, it stays closed after a reload (on this device); opened again, the card is back.
+    const toggle = page.getByRole('button', { name: /^Algoritmos/u })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(card('Caminhos')).toBeHidden()
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Algoritmos/u })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await expect(card('Caminhos')).toBeHidden()
+    await expect(card('Antiga')).toBeVisible()
+    await page.getByRole('button', { name: /^Algoritmos/u }).click()
+    await expect(card('Caminhos')).toBeVisible()
+    expect(outside).toEqual([])
+  })
+
+  test('categories are reordered, renamed and removed; a roadmap moves from its own screen', async ({
+    app,
+  }) => {
+    test.setTimeout(120_000)
+    const { page } = app
+    await createVault(app)
+    await writeVaultFile(
+      page,
+      'tracks/Caminhos.md',
+      ROADMAP.replace('title: Caminhos\n', 'title: Caminhos\ncategory: Grafos\n'),
+    )
+    await writeVaultFile(
+      page,
+      'tracks/Antiga.md',
+      OLD_TRACK.replace('---\nUma', 'category: Velhas\n---\nUma'),
+    )
+    await writeVaultFile(
+      page,
+      '.studydom/settings.json',
+      JSON.stringify({ review: { newPerDay: 7 }, roadmaps: { categories: ['Velhas', 'Grafos'] } }),
+    )
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.evaluate(() => {
+      location.hash = '#/tracks'
+    })
+    const headings = page.locator('.rml').getByRole('heading', { level: 2 })
+    await expect(headings).toHaveText([/^Velhas/u, /^Grafos/u])
+    const settings = async () =>
+      JSON.parse((await fileText(page, '.studydom/settings.json')) ?? '{}') as unknown
+
+    // Up one place: the order is kept in the shared settings, with what else is there.
+    await page.getByRole('button', { name: 'Mais ações da categoria Grafos' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Mover para baixo' })).toBeDisabled()
+    await page.getByRole('menuitem', { name: 'Mover para cima' }).click()
+    await expect(headings).toHaveText([/^Grafos/u, /^Velhas/u])
+    expect(await settings()).toEqual({
+      review: { newPerDay: 7 },
+      roadmaps: { categories: ['Grafos', 'Velhas'] },
+    })
+
+    // A rename rewrites the roadmaps' category line.
+    await page.getByRole('button', { name: 'Mais ações da categoria Grafos' }).click()
+    await page.getByRole('menuitem', { name: 'Renomear…' }).click()
+    let dialog = page.getByRole('dialog', { name: 'Renomear “Grafos”' })
+    await dialog.getByRole('textbox', { name: 'Nome da categoria' }).fill('Velhas')
+    await dialog.getByRole('button', { name: 'Salvar' }).click()
+    await expect(dialog.getByText('Já existe uma categoria com esse nome.')).toBeVisible()
+    await dialog.getByRole('textbox', { name: 'Nome da categoria' }).fill('Caminhos e grafos')
+    await dialog.getByRole('button', { name: 'Salvar' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(headings).toHaveText([/^Caminhos e grafos/u, /^Velhas/u])
+    expect(await fileText(page, 'tracks/Caminhos.md')).toContain(
+      '\ncategory: "Caminhos e grafos"\n',
+    )
+
+    // Removing a category says where its roadmaps go; the file loses only that line.
+    await page.getByRole('button', { name: 'Mais ações da categoria Velhas' }).click()
+    await page.getByRole('menuitem', { name: 'Apagar categoria…' }).click()
+    const confirm = page.getByRole('alertdialog', { name: 'Apagar a categoria “Velhas”?' })
+    await expect(confirm).toContainText('O roadmap dela vai para “Sem categoria”.')
+    await confirm.getByRole('button', { name: 'Apagar categoria' }).click()
+    await expect(headings).toHaveText([/^Caminhos e grafos/u, /^Sem categoria/u])
+    expect(await fileText(page, 'tracks/Antiga.md')).toBe(OLD_TRACK)
+
+    // From the roadmap's own "⋯", into a category typed there.
+    await page.locator('.rml-card').filter({ hasText: 'Antiga' }).getByRole('link').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Antiga' })).toBeVisible()
+    await page.getByRole('button', { name: 'Mais ações de Antiga' }).click()
+    await page.getByRole('menuitem', { name: 'Mover para categoria…' }).click()
+    dialog = page.getByRole('dialog', { name: 'Mover “Antiga” para…' })
+    await dialog.getByRole('radio', { name: 'Nova categoria' }).check()
+    await dialog.getByRole('textbox', { name: 'Nome da nova categoria' }).fill('Históricas')
+    await dialog.getByRole('button', { name: 'Mover' }).click()
+    await expect(page.getByText('“Antiga” foi para “Históricas”.')).toBeVisible()
+    await page.getByRole('navigation', { name: 'Roadmaps' }).getByRole('link').click()
+    await expect(headings).toHaveText([/^Caminhos e grafos/u, /^Históricas/u])
+    expect(await settings()).toEqual({
+      review: { newPerDay: 7 },
+      roadmaps: { categories: ['Caminhos e grafos', 'Históricas'] },
+    })
+  })
+
   test('code blocks of a note run, and the note is not written', async ({ app }) => {
     test.setTimeout(150_000)
     const outside = outsideRequests(app)

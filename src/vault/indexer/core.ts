@@ -859,6 +859,7 @@ class Index implements VaultIndexHandle, TaskIndex {
         },
       }
       if (id !== undefined) track.id = id
+      if (facts?.category !== undefined) track.category = facts.category
       tracks.push(track)
     }
     return tracks

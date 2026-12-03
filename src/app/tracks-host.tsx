@@ -64,6 +64,12 @@ interface TracksHost {
   openImport: () => void
   /** Records the note at the focused pane, or the one given, as studied. */
   markStudied: (noteId: string, title: string) => Promise<void>
+  /** Where the list remembers its closed categories, on this device. */
+  local: LocalStore
+  /** "Nova categoria…" asked for from the palette, until the list shows it. */
+  newCategoryPending: boolean
+  requestNewCategory: () => void
+  newCategoryShown: () => void
   bridgeRef: { current: { openBeside: (route: Route) => Promise<void> } | null }
 }
 
@@ -104,6 +110,14 @@ export function TracksHostProvider({
     open: false,
     mode: 'new',
   })
+  const [newCategoryPending, setNewCategoryPending] = useState(false)
+  const requestNewCategory = useCallback(() => {
+    setNewCategoryPending(true)
+    navigate({ name: 'tracks' })
+  }, [])
+  const newCategoryShown = useCallback(() => {
+    setNewCategoryPending(false)
+  }, [])
 
   const ensure = useCallback(() => {
     const promise = loadTracksModule()
@@ -191,8 +205,33 @@ export function TracksHostProvider({
   }, [openCreator])
 
   const host = useMemo<TracksHost>(
-    () => ({ ensure, loaded, services, accessory, openNew, openImport, markStudied, bridgeRef }),
-    [accessory, ensure, loaded, markStudied, openImport, openNew, services],
+    () => ({
+      ensure,
+      loaded,
+      services,
+      accessory,
+      openNew,
+      openImport,
+      markStudied,
+      local,
+      newCategoryPending,
+      requestNewCategory,
+      newCategoryShown,
+      bridgeRef,
+    }),
+    [
+      accessory,
+      ensure,
+      loaded,
+      local,
+      markStudied,
+      newCategoryPending,
+      newCategoryShown,
+      openImport,
+      openNew,
+      requestNewCategory,
+      services,
+    ],
   )
   return (
     <TracksHostContext value={host}>
@@ -227,7 +266,7 @@ export function useTracksHost(): TracksHost {
 
 /** The tracks commands of the palette, and the pane actions the tracks use; in the shell. */
 export function useTracksCommands(): void {
-  const { openNew, openImport, markStudied, bridgeRef } = useTracksHost()
+  const { openNew, openImport, markStudied, requestNewCategory, bridgeRef } = useTracksHost()
   const session = useSession()
   const panes = usePanes()
   const actions = usePaneActions()
@@ -280,6 +319,13 @@ export function useTracksCommands(): void {
         run: openImport,
       },
       {
+        id: 'tracks.newCategory',
+        title: strings.commands.newTrackCategory,
+        group: strings.commands.groups.tracks,
+        keywords: ['roadmap', 'categoria', 'nova', 'grupo', 'seção', 'organizar', 'category'],
+        run: requestNewCategory,
+      },
+      {
         id: 'tracks.studied',
         title: strings.commands.markStudied,
         group: strings.commands.groups.tracks,
@@ -303,5 +349,5 @@ export function useTracksCommands(): void {
         when: () => focusedNote() !== null,
       },
     ])
-  }, [announce, markStudied, openImport, openNew, panes.store, session])
+  }, [announce, markStudied, openImport, openNew, panes.store, requestNewCategory, session])
 }

@@ -1,11 +1,31 @@
-import { CircleAlert, ClipboardPaste, Plus } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState, type MouseEvent, type Ref } from 'react'
-import type { VaultPath } from '@/platform/types'
+import { ClipboardPaste, FolderPlus, Plus } from 'lucide-react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
+import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
 import { Button, EmptyState, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
-import { useEntrance } from '@/ui/motion'
-import { readNote, readRoadmap, type IndexedTrack, type RoadmapMark } from '@/vault'
+import {
+  groupByRoadmapCategory,
+  isRoadmapCategoryError,
+  readNote,
+  readRoadmap,
+  type IndexedTrack,
+  type RoadmapCategorySection,
+  type RoadmapMark,
+} from '@/vault'
+import { NONE_KEY, useCategoryList, useCollapsedCategories } from './categories'
+import { CategoryNameDialog, MoveToCategoryDialog, RemoveCategoryDialog } from './category-dialogs'
+import { categoryStrings as categoryText } from './category-strings'
 import { trackAt, useTracksData, type ItemTarget, type TracksData } from './data'
+import { RoadmapCards, RoadmapSection, type SectionActions } from './roadmap-list'
 import { roadmapStrings as text } from './roadmap-strings'
 import './roadmap-list.css'
 
@@ -115,14 +135,136 @@ export interface TracksScreenProps {
   onNew: () => void
   /** "Importar roadmap…": a roadmap the person already has, pasted. */
   onImport: () => void
+  /** Where the closed sections are remembered, on this device. */
+  local: LocalStore
+  /** "Nova categoria…" was asked for from elsewhere (the palette): open it once shown. */
+  newCategoryPending?: boolean
+  onNewCategoryShown?: () => void
 }
 
-/** Roadmaps: a card for each, with its progress and the next block. */
-export function TracksScreen({ headingRef, services, onNew, onImport }: TracksScreenProps) {
+type ListDialog =
+  | { kind: 'new' }
+  | { kind: 'rename'; section: RoadmapCategorySection<IndexedTrack> }
+  | { kind: 'remove'; section: RoadmapCategorySection<IndexedTrack> }
+  | { kind: 'move'; track: IndexedTrack }
+
+/**
+ * Roadmaps: a compact card for each, filled as far as it is done; grouped by category (in the
+ * order the person chose, empty ones included, then "Sem categoria") when there are categories.
+ */
+export function TracksScreen({
+  headingRef,
+  services,
+  onNew,
+  onImport,
+  local,
+  newCategoryPending = false,
+  onNewCategoryShown,
+}: TracksScreenProps) {
+  const vault = useOpenVault()
   const { data, refresh } = useTracksData()
   const tracks = data.status === 'ready' ? data.tracks : null
   const descriptions = useDescriptions(tracks)
-  const entering = useEntrance(tracks !== null)
+  const categories = useCategoryList()
+  const { collapsed, toggle } = useCollapsedCategories(local, vault.info.vaultId)
+  const [dialog, setDialog] = useState<ListDialog | null>(null)
+  const listed = categories.state.status === 'ready' ? categories.state.names : null
+
+  // "Nova categoria…" from the palette opens here once, then the request is let go.
+  const [requested, setRequested] = useState(false)
+  if (newCategoryPending !== requested) {
+    setRequested(newCategoryPending)
+    if (newCategoryPending) setDialog({ kind: 'new' })
+  }
+  useEffect(() => {
+    if (newCategoryPending) onNewCategoryShown?.()
+  }, [newCategoryPending, onNewCategoryShown])
+
+  const grouped = useMemo(
+    () =>
+      tracks === null || listed === null
+        ? null
+        : groupByRoadmapCategory(tracks, (track) => track.category, listed),
+    [listed, tracks],
+  )
+  const names = grouped?.sections.map((section) => section.name) ?? []
+  const announce = (message: string, tone: 'positive' | 'negative') => {
+    services.announce(message, tone)
+  }
+  const onMove = (track: IndexedTrack) => {
+    setDialog({ kind: 'move', track })
+  }
+  const actions: SectionActions = {
+    rename: (section) => {
+      setDialog({ kind: 'rename', section })
+    },
+    remove: (section) => {
+      setDialog({ kind: 'remove', section })
+    },
+    move: (section, by) => {
+      const order = [...names]
+      const at = order.indexOf(section.name)
+      const to = at + by
+      if (at === -1 || to < 0 || to >= order.length) return
+      order.splice(at, 1)
+      order.splice(to, 0, section.name)
+      categories.change({ op: 'order', names: order }).catch((reason: unknown) => {
+        announce(
+          isRoadmapCategoryError(reason, 'unreadable')
+            ? categoryText.unreadable
+            : categoryText.failed,
+          'negative',
+        )
+      })
+    },
+  }
+
+  const ready = grouped !== null && collapsed !== null && tracks !== null
+  let body: ReactNode
+  if (tracks === null) body = <DataState data={data} refresh={refresh} />
+  else if (!ready) body = null
+  else if (grouped.sections.length === 0) {
+    body =
+      tracks.length === 0 ? (
+        <EmptyState>{text.empty}</EmptyState>
+      ) : (
+        <RoadmapCards
+          tracks={tracks}
+          label={text.title}
+          descriptions={descriptions}
+          services={services}
+          onMove={onMove}
+        />
+      )
+  } else {
+    const shared = { actions, descriptions, services, onMove, onToggle: toggle }
+    body = (
+      <div className="rml-sections">
+        {grouped.sections.map((section, index) => (
+          <RoadmapSection
+            key={section.key}
+            section={section}
+            tracks={section.items}
+            open={!collapsed.has(section.key)}
+            first={index === 0}
+            last={index === grouped.sections.length - 1}
+            {...shared}
+          />
+        ))}
+        {grouped.uncategorized.length === 0 ? null : (
+          <RoadmapSection
+            section={null}
+            tracks={grouped.uncategorized}
+            open={!collapsed.has(NONE_KEY)}
+            first
+            last
+            {...shared}
+          />
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="rml">
       <header className="rml-head">
@@ -139,45 +281,57 @@ export function TracksScreen({ headingRef, services, onNew, onImport }: TracksSc
             {text.newRoadmap}
           </Button>
           <MoreMenu label={text.listMore}>
+            <MenuItem
+              icon={<FolderPlus aria-hidden="true" />}
+              onSelect={() => {
+                setDialog({ kind: 'new' })
+              }}
+            >
+              {categoryText.newCategory}
+            </MenuItem>
             <MenuItem icon={<ClipboardPaste aria-hidden="true" />} onSelect={onImport}>
               {text.importRoadmap}
             </MenuItem>
           </MoreMenu>
         </div>
       </header>
-      {tracks === null ? (
-        <DataState data={data} refresh={refresh} />
-      ) : tracks.length === 0 ? (
-        <EmptyState>{text.empty}</EmptyState>
-      ) : (
-        <ul className="rml-cards" aria-label={text.title} data-stagger={entering ? '' : undefined}>
-          {tracks.map((track) => (
-            <li key={track.path} className="rml-card ui-lift">
-              <a
-                className="rml-card-main"
-                href={services.trackHref(track.path)}
-                onClick={(event) => {
-                  event.preventDefault()
-                  services.openTrack(track.path, withModifier(event))
-                }}
-              >
-                <span className="rml-card-title">
-                  {track.title}
-                  {track.issues.length > 0 ? (
-                    <CircleAlert className="rml-alert" aria-label={text.issues} />
-                  ) : null}
-                </span>
-                <span className="rml-card-description">{descriptions.get(track.path) ?? ''}</span>
-                <span className="rml-quiet rml-card-next">{nextLine(track)}</span>
-              </a>
-              <div className="rml-card-foot">
-                <Progress track={track} />
-                <span className="rml-quiet">{text.blocks(track.nodes.length)}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {body}
+      {dialog?.kind === 'new' ? (
+        <CategoryNameDialog
+          names={names}
+          announce={announce}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      ) : dialog?.kind === 'rename' ? (
+        <CategoryNameDialog
+          names={names}
+          renaming={{ name: dialog.section.name, tracks: dialog.section.items }}
+          announce={announce}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      ) : dialog?.kind === 'remove' ? (
+        <RemoveCategoryDialog
+          name={dialog.section.name}
+          tracks={dialog.section.items}
+          announce={announce}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      ) : dialog?.kind === 'move' ? (
+        <MoveToCategoryDialog
+          track={dialog.track}
+          names={names}
+          announce={announce}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

@@ -909,7 +909,14 @@ function TracksLoadingView({
 
 /** Roadmaps: the list, with "Novo roadmap" and "Importar roadmap…" from the app's guide. */
 function TracksRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
-  const { services, openNew, openImport } = useTracksHost()
+  const {
+    services,
+    openNew,
+    openImport,
+    local: device,
+    newCategoryPending,
+    newCategoryShown,
+  } = useTracksHost()
   const { module, failed, retry } = useTracksLoaded()
   const local = useLocalTrackServices(services)
   if (module === null) {
@@ -924,7 +931,15 @@ function TracksRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   }
   const { TracksScreen } = module
   return (
-    <TracksScreen headingRef={headingRef} services={local} onNew={openNew} onImport={openImport} />
+    <TracksScreen
+      headingRef={headingRef}
+      services={local}
+      onNew={openNew}
+      onImport={openImport}
+      local={device}
+      newCategoryPending={newCategoryPending}
+      onNewCategoryShown={newCategoryShown}
+    />
   )
 }
 

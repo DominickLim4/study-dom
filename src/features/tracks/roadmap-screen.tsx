@@ -1,4 +1,14 @@
-import { ArrowLeft, FilePen, LayoutGrid, Pencil, Play, Redo2, Save, Undo2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  FilePen,
+  FolderInput,
+  LayoutGrid,
+  Pencil,
+  Play,
+  Redo2,
+  Save,
+  Undo2,
+} from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault, useSession, useSessionDraft, useVaultIndex } from '@/session'
@@ -32,6 +42,8 @@ import {
   type RoadmapMark,
   type RoadmapNodeStatus,
 } from '@/vault'
+import { MoveToCategoryDialog } from './category-dialogs'
+import { categoryStrings } from './category-strings'
 import { blockItems, trackAt, useTracksData } from './data'
 import type { Candidate } from './picker'
 import {
@@ -213,6 +225,8 @@ export function RoadmapScreen({
   const [renaming, setRenaming] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ keys: string[]; below: number } | null>(null)
   const [leaving, setLeaving] = useState(false)
+  /** "Mover para categoria…" is open. */
+  const [moving, setMoving] = useState(false)
   const [overrides, setOverrides] = useState<ReadonlyMap<string, RoadmapMark | null>>(new Map())
   const [marking, setMarking] = useState<{ key: string; mark: RoadmapMark | null } | null>(null)
 
@@ -964,6 +978,16 @@ export function RoadmapScreen({
               >
                 {text.editFile}
               </MenuItem>
+              {editing || track === null ? null : (
+                <MenuItem
+                  icon={<FolderInput />}
+                  onSelect={() => {
+                    setMoving(true)
+                  }}
+                >
+                  {categoryStrings.moveTo}
+                </MenuItem>
+              )}
             </MoreMenu>
           </div>
         </div>
@@ -1176,6 +1200,15 @@ export function RoadmapScreen({
           stopEditing()
         }}
       />
+      {moving && track !== null ? (
+        <MoveToCategoryDialog
+          track={track}
+          announce={services.announce}
+          onClose={() => {
+            setMoving(false)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

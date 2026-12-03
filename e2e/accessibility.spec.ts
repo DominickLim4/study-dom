@@ -57,7 +57,7 @@ const files: Record<string, string> = {
     '',
   ].join('\n'),
   'tracks/Grafos do zero.md':
-    '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
+    '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\ncategory: Estruturas\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
   '.studydom/log/web-aaaaaaaaaaaa/2026-12-01T10-00.jsonl': `${JSON.stringify({
     v: 1,
     id: '01JC00000000000000000000F1',

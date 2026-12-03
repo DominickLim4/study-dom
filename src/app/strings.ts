@@ -183,6 +183,7 @@ export const strings = {
     goTracks: 'Ir para Roadmaps',
     newTrack: 'Novo roadmap',
     importTrack: 'Importar roadmap',
+    newTrackCategory: 'Nova categoria de roadmaps',
     markStudied: 'Marcar nota como estudada',
     goDecks: 'Ir para Flashcards',
     newDeck: 'Novo pacote de flashcards',

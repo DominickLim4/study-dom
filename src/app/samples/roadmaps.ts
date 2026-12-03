@@ -1,6 +1,8 @@
 import {
   TRACKS_DIR,
+  changeRoadmapCategories,
   planRoadmap,
+  withRoadmapCategory,
   slugKey,
   type Roadmap,
   type RoadmapEdge,
@@ -31,6 +33,8 @@ interface SampleRoadmap {
   key: string
   title: string
   description: string
+  /** Its category in the list of roadmaps. */
+  category: string
   blocks: Block[]
   /** Extra edges by block title (first block with that title). */
   edges?: [from: string, to: string, style: RoadmapEdge['style']][]
@@ -83,6 +87,9 @@ function roadmapOf(sample: SampleRoadmap): { roadmap: Roadmap; keys: Map<string,
   return { roadmap: { description: sample.description, nodes, edges, extraLines: [] }, keys }
 }
 
+/** The categories of the example roadmaps in the list's order; the last one is empty. */
+const CATEGORY_ORDER = ['Linguagens', 'Fundamentos', 'Carreira', 'Ferramentas']
+
 function samples(courses: WrittenCourse[]): SampleRoadmap[] {
   const lesson = (key: string, index: number) =>
     (courses.find((course) => course.key === key)?.lessons[index]?.file ?? '').replace(/\.md$/u, '')
@@ -90,6 +97,7 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
     {
       key: 'python',
       title: 'Primeiros passos em Python',
+      category: 'Linguagens',
       description: 'Notas, aulas e um problema para sair do zero em Python.',
       blocks: [
         {
@@ -118,6 +126,7 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
     {
       key: 'entrevistas',
       title: 'Preparação para entrevistas',
+      category: 'Carreira',
       description: 'O roteiro e os problemas que mais aparecem em entrevistas técnicas.',
       blocks: [
         {
@@ -152,6 +161,7 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
     {
       key: 'algoritmos',
       title: 'Algoritmos essenciais',
+      category: 'Fundamentos',
       description: 'Das estruturas básicas aos grafos.',
       blocks: [
         {
@@ -181,6 +191,7 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
     {
       key: 'python-roadmap',
       title: 'Python',
+      category: 'Linguagens',
       description:
         'Um mapa de Python do primeiro script a programas testados. Cada bloco mostra onde ' +
         'estudar o assunto no app; quem marca o que já foi feito é você.',
@@ -305,12 +316,14 @@ export async function writeRoadmaps(
     const { roadmap, keys } = roadmapOf(sample)
     const plan = planRoadmap({ title: sample.title, roadmap }, writer.clock.ago(90, 20))
     const id = stableId(`trilha-${sample.key}`)
+    const text = plan.text.replaceAll(plan.id, id)
+    const filed = withRoadmapCategory(text, sample.category)
     await writer.item(
       'trilhas',
       [
         {
           path: `${TRACKS_DIR}/${plan.name.stem}${plan.name.ext}`,
-          data: plan.text.replaceAll(plan.id, id),
+          data: filed.ok ? filed.text : text,
         },
       ],
       id,
@@ -318,6 +331,11 @@ export async function writeRoadmaps(
     for (const [title, status, ago] of sample.marks ?? []) {
       marks.push({ track: id, node: keys.get(title) ?? '', status, ago })
     }
+  }
+  // The order of the list, with a category that has no roadmap yet; a name already listed (or a
+  // settings file that cannot be read) is left as it is.
+  for (const name of CATEGORY_ORDER) {
+    await changeRoadmapCategories(writer.fs, { op: 'add', name }).catch(() => undefined)
   }
   return marks
 }

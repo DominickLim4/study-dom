@@ -9,6 +9,7 @@ import {
   localDate,
   readEvents,
   readNote,
+  readRoadmapCategories,
   whenIdle,
   type VaultIndexHandle,
 } from '@/vault'
@@ -110,6 +111,19 @@ describe('the example content', () => {
     expect(tracks).toHaveLength(4)
     expect(tracks.flatMap((track) => track.issues)).toEqual([])
     expect(tracks.every((track) => track.format === 'roadmap')).toBe(true)
+    // Grouped in the list: every roadmap has a category, and the list has their order.
+    expect(tracks.map((track) => track.category).sort()).toEqual([
+      'Carreira',
+      'Fundamentos',
+      'Linguagens',
+      'Linguagens',
+    ])
+    expect((await readRoadmapCategories(fs)).names).toEqual([
+      'Linguagens',
+      'Fundamentos',
+      'Carreira',
+      'Ferramentas',
+    ])
     // Every roadmap has a spine and topics; the big one has subtopics, both sides and hand marks.
     for (const track of tracks) {
       expect(track.nodes.filter((node) => node.kind === 'main').length).toBeGreaterThan(2)

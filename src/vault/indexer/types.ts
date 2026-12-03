@@ -333,6 +333,8 @@ export interface IndexedTrack {
   issues: { field: string; message: string }[]
   /** 'roadmap': written as a roadmap; 'track': an old track, read as a spine of its items. */
   format: 'roadmap' | 'track'
+  /** Its category (`category: Linguagens`); absent for none or one that cannot be read. */
+  category?: string
   /** The roadmap's blocks in reading order, each with its state (see roadmapProgress). */
   nodes: IndexedRoadmapNode[]
   /** The blocks' totals: `total` is every block but the skipped ones; `next` a block's key. */

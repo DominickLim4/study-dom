@@ -21,13 +21,14 @@ import {
   type RoadmapNodeKind,
 } from '@/vault/roadmap-format'
 import { MAX_TRACK_ITEMS, TRACK_TYPE } from '@/vault/tracks'
+import { parseRoadmapCategory } from '@/vault/roadmap-categories'
 import { BLOG_LIMITS, postFields } from '@/vault/blog'
 import { CATEGORY_LIMITS } from '@/vault/course-category'
 import { isCalendarDate, localDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
 import { TASK_PRIORITIES, parseTasks, type ParsedTask } from '@/vault/tasks'
-import { readFrontmatter } from './frontmatter'
+import { frontmatterFields, ownField, readFrontmatter } from './frontmatter'
 import {
   CONTEXT_MAX_LENGTH,
   MAX_HEADINGS,
@@ -56,7 +57,8 @@ import type { NoteHeading, NoteIssue } from './types'
  * 10: tracks are read as roadmaps: their blocks (key, title, kind, parent), each item with its
  *     block, the format and the roadmap's problems; events roadmap-node.
  * 11: a roadmap's blocks go by their marks only (their items are references); a heading link is an
- *     item of its own (a course's section, with its state), and each block lists its items.
+ *     item of its own (a course's section, with its state), and each block lists its items; a
+ *     roadmap's category (`category: Linguagens`).
  */
 export const INDEX_VERSION = 11
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
@@ -140,7 +142,9 @@ export interface TrackRecord {
   format: 'roadmap' | 'track'
   nodes: TrackNodeRecord[]
   items: RoadmapEntry[]
-  issues: { field: 'frontmatter' | 'type' | 'roadmap'; message: string }[]
+  /** Its category's name (`category: Linguagens`), when it has a valid one. */
+  category?: string
+  issues: { field: 'frontmatter' | 'type' | 'category' | 'roadmap'; message: string }[]
 }
 
 /** A block of a track's roadmap, as the index keeps it (titles cut to MAX_NODE_TITLE). */
@@ -222,6 +226,16 @@ export function analyzeNote(
       problems.splice(MAX_ROADMAP_ISSUES - 1)
       problems.push({ field: 'roadmap', message: `${String(more)} more problems` })
     }
+    let category: string | undefined
+    if (front.problem === undefined) {
+      const fields = frontmatterFields(frontmatterRaw)
+      const value = 'data' in fields ? ownField(fields.data, 'category') : undefined
+      if (value !== undefined && value !== null) {
+        const name = parseRoadmapCategory(value)
+        if (name === null) issues.push({ field: 'category', message: 'not a category name' })
+        else category = name
+      }
+    }
     issues.push(...problems)
     record.track = {
       format: reading.format,
@@ -238,6 +252,7 @@ export function analyzeNote(
       issues,
     }
     if (front.title !== undefined) record.track.title = front.title
+    if (category !== undefined) record.track.category = category
   }
   if (options.deck === true) record.deck = readDeckFrontmatter(frontmatterRaw)
   if (options.post === true) {
@@ -498,7 +513,8 @@ const recordSchema = z.object({
           }),
         )
         .max(MAX_TRACK_ITEMS),
-      issues: issueList(['frontmatter', 'type', 'roadmap']),
+      category: shortText(CATEGORY_LIMITS.maxNameLength).optional(),
+      issues: issueList(['frontmatter', 'type', 'category', 'roadmap']),
     })
     .optional(),
   deck: z

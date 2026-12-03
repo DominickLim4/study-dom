@@ -74,6 +74,8 @@ export const PAIRS: readonly (readonly [fg: string, bg: string, min: number])[] 
   ['pill-warning-ink', 'pill-warning-bg', 4.5],
   ['warning', 'pill-warning-bg', 3],
   ['text', 'selection', 4.5],
+  // A roadmap's card fills with --selection as far as it is done: its issue mark reads on it.
+  ['warning', 'selection', 3],
   ['text', 'code-selection', 4.5],
   ['text', 'code-active-line', 4.5],
   ...hues.flatMap((fg) => ['sheet', 'surface'].map((bg) => [fg, bg, 4.5] as const)),
