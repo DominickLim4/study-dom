@@ -1,0 +1,211 @@
+# Gerado pelo projeto Bot-Discord-Study-Dom.
+name: Dommx Studio · Discord
+
+on:
+  push:
+    branches: ['**']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  discord:
+    name: Avisar o Discord
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Processar evento do GitHub
+        env:
+          DISCORD_COMMITS_WEBHOOK: ${{ secrets.DISCORD_COMMITS_WEBHOOK }}
+          DISCORD_UPDATES_WEBHOOK: ${{ secrets.DISCORD_UPDATES_WEBHOOK }}
+        shell: bash
+        run: |
+          node --input-type=module <<'DISCORD_NOTIFIER'
+          import { readFile } from 'node:fs/promises';
+
+          async function validateWorkflow(repository) {
+            const event = { repository: { full_name: repository } };
+            const push = renderEvent('push', {
+              ...event, ref: 'refs/heads/main', commits: [{ id: 'a'.repeat(40), message: 'Verificação de commit' }],
+            }, repository);
+            const release = renderEvent('release', {
+              ...event, action: 'published', release: { tag_name: 'v1', draft: false, body: 'Verificação de release' },
+            }, repository);
+            if (push?.destination !== 'COMMITS' || release?.destination !== 'UPDATES') throw new Error('O roteamento de eventos está incorreto.');
+
+            console.log('2 modelos verificados (commit e release).');
+            const commits = process.env.DISCORD_COMMITS_WEBHOOK;
+            const updates = process.env.DISCORD_UPDATES_WEBHOOK;
+            if (!commits || !updates) {
+              console.log('A integração está aguardando os webhooks do Discord.');
+              return;
+            }
+            const commitsChannel = await verifyWebhook(commits);
+            const updatesChannel = await verifyWebhook(updates);
+            if (commitsChannel === updatesChannel) throw new Error('Commits e updates devem usar canais diferentes.');
+            console.log('2 webhooks do Discord verificados, em canais distintos.');
+          }
+
+          async function main(repository) {
+            if (process.env.GITHUB_REPOSITORY?.toLowerCase() !== repository.toLowerCase()) {
+              throw new Error('O workflow está instalado no repositório incorreto.');
+            }
+            const eventName = process.env.GITHUB_EVENT_NAME;
+            console.log(JSON.stringify({ event: 'discord.workflow', trigger: eventName, runId: process.env.GITHUB_RUN_ID }));
+            if (eventName === 'workflow_dispatch') return validateWorkflow(repository);
+
+            const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
+            const notification = renderEvent(eventName, event, repository);
+            if (!notification) return;
+
+            const secretName = `DISCORD_${notification.destination}_WEBHOOK`;
+            const hook = process.env[secretName];
+            if (!hook) {
+              console.log(`::notice::O Discord está aguardando o secret ${secretName}.`);
+              return;
+            }
+            const delivered = await sendNotifications(hook, notification.payloads);
+            console.log(`${delivered} mensagem(ns) confirmada(s) pelo Discord.`);
+          }
+
+          export { main };
+
+          const commitSha = /^[a-f0-9]{40}$/i;
+          const repoName = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+          const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+          function truncate(value, limit) {
+            if (value.length <= limit) return value;
+            return value.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, '') + '…';
+          }
+
+          function discordText(value, limit) {
+            const escaped = value.trim().replace(/[\\`*_~|\[\]<>#]/g, '\\$&');
+            return truncate(escaped, limit).replace(/\\…$/, '…');
+          }
+
+          function packageEmbeds(embeds) {
+            const payloads = [];
+            let batch = [];
+            let length = 0;
+
+            for (const embed of embeds) {
+              const size = embed.title.length + embed.description.length + embed.footer.text.length;
+              if (batch.length === 10 || length + size > 6000) {
+                payloads.push({ embeds: batch, allowed_mentions: { parse: [] } });
+                batch = [];
+                length = 0;
+              }
+              batch.push(embed);
+              length += size;
+            }
+            if (batch.length) payloads.push({ embeds: batch, allowed_mentions: { parse: [] } });
+            return payloads;
+          }
+
+          export function renderEvent(eventName, event, repository) {
+            if (typeof repository !== 'string' || !repoName.test(repository) || event?.repository?.full_name?.toLowerCase() !== repository.toLowerCase()) {
+              throw new Error('O evento veio de outro repositório.');
+            }
+            const source = `https://github.com/${repository}`;
+
+            if (eventName === 'push') {
+              if (event.deleted || !event.ref?.startsWith('refs/heads/')) return null;
+              if (!Array.isArray(event.commits)) throw new Error('O push recebido não contém uma lista de commits.');
+              const branch = event.ref.slice('refs/heads/'.length);
+              const commits = event.commits.map(({ id, message }) => {
+                if (!commitSha.test(id) || typeof message !== 'string') throw new Error('O push contém um commit inválido.');
+                return {
+                  title: `Commit ${id.slice(0, 7)}`,
+                  url: `${source}/commit/${id}`,
+                  description: discordText(message, 4096) || 'Sem mensagem de commit.',
+                  footer: { text: truncate(`${repository} · ${branch}`, 512) },
+                  color: 0x238636,
+                };
+              });
+              return commits.length ? { destination: 'COMMITS', payloads: packageEmbeds(commits) } : null;
+            }
+
+            if (eventName === 'release' && event.action === 'published' && event.release?.draft === false) {
+              const release = event.release;
+              if (typeof release.tag_name !== 'string' || !release.tag_name.trim()) throw new Error('A release não tem uma tag válida.');
+              const type = release.prerelease ? 'Pré-release' : 'Release';
+              const lines = typeof release.body === 'string' ? release.body.split(/\r?\n/).filter((line) => line.trim()) : [];
+              const intro = lines.slice(0, 12).join('\n');
+              let description = discordText(intro, lines.length > 12 ? 1199 : 1200);
+              if (lines.length > 12 && !description.endsWith('…')) description += '…';
+              const embed = {
+                title: `${type} · ${discordText((typeof release.name === 'string' && release.name.trim()) || release.tag_name, 240)}`,
+                url: `${source}/releases/tag/${encodeURIComponent(release.tag_name)}`,
+                description: description || 'O link abre a publicação no GitHub.',
+                footer: { text: truncate(`${repository} · ${release.tag_name}`, 512) },
+                color: 0x5865f2,
+              };
+              return { destination: 'UPDATES', payloads: packageEmbeds([embed]) };
+            }
+
+            return null;
+          }
+
+          function webhookEndpoint(value) {
+            const match = /^https:\/\/discord\.com\/api(?:\/v10)?\/webhooks\/(\d{17,20})\/([\w-]{20,})$/.exec(value ?? '');
+            if (!match) throw new Error('Informe uma URL de webhook do Discord válida.');
+            return new URL(`https://discord.com/api/v10/webhooks/${match[1]}/${match[2]}`);
+          }
+
+          export async function verifyWebhook(value, expectedChannel, fetcher = fetch) {
+            const url = webhookEndpoint(value);
+            let response;
+            try {
+              response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+            } catch {
+              throw new Error('Falha de conexão ao verificar o webhook do Discord.');
+            }
+            if (!response.ok) throw new Error(`O Discord rejeitou o webhook (HTTP ${response.status}).`);
+            const hook = await response.json().catch(() => null);
+            if (hook?.type !== 1 || (expectedChannel && hook.channel_id !== expectedChannel)) {
+              throw new Error('O webhook não pertence ao canal esperado.');
+            }
+            return hook.channel_id;
+          }
+
+          export async function sendNotifications(value, payloads, fetcher = fetch) {
+            const url = webhookEndpoint(value);
+            url.searchParams.set('wait', 'true');
+            let delivered = 0;
+
+            for (const body of payloads) {
+              for (let attempt = 0; attempt < 4; attempt++) {
+                let response;
+                try {
+                  response = await fetcher(url, {
+                    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+                    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+                  });
+                } catch {
+                  throw new Error(`Conexão interrompida após ${delivered} lote(s) confirmado(s). A entrega do último lote é incerta.`);
+                }
+                if (response.ok) {
+                  const message = await response.json().catch(() => null);
+                  if (!message?.id) throw new Error(`Resposta de entrega inválida após ${delivered} lote(s) confirmado(s).`);
+                  delivered++;
+                  break;
+                }
+                if (response.status !== 429 || attempt === 3) {
+                  throw new Error(`O Discord respondeu HTTP ${response.status} após ${delivered} lote(s) confirmado(s).`);
+                }
+                const { retry_after: after } = await response.json().catch(() => ({}));
+                const delay = Number.isFinite(after) ? Math.max(0, after * 1000) : 1000;
+                await pause(delay + 150);
+              }
+            }
+            return delivered;
+          }
+
+          main("DominickLim4/study-dom").catch((error) => {
+            console.error(error.message);
+            process.exitCode = 1;
+          });
+          DISCORD_NOTIFIER
