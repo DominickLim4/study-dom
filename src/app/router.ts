@@ -39,6 +39,10 @@ export type Route =
   | { name: 'decks'; category: VaultPath }
   /** A flashcard pack; `dir` is 'flashcards/<categories>/<pack>'. */
   | { name: 'deck'; dir: VaultPath }
+  /** The blog: its posts, or a label's or a month's ('AAAA-MM'), a page of them (from 1). */
+  | { name: 'blog'; label: string | null; month: string | null; page: number }
+  /** A post of the blog, in the blog's layout; `path` is its note under blog/. */
+  | { name: 'post'; path: VaultPath }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
@@ -59,6 +63,28 @@ const DECKS_DIR = 'flashcards'
 const CATEGORY_SEGMENT = '/c/'
 const PACK_SEGMENT = '/p/'
 const START_QUERY = '?comecar'
+const BLOG_PATH = '/blog'
+const BLOG_DIR = 'blog'
+const POST_SEGMENT = '/post/'
+const LABEL_PARAM = 'marcador'
+const MONTH_PARAM = 'mes'
+const PAGE_PARAM = 'pagina'
+const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u
+const MAX_LABEL_LENGTH = 60
+
+/** The blog's home from the query after '/blog' ('?marcador=…&mes=…&pagina=…'). */
+function blogRoute(query: string): Route {
+  const params = new URLSearchParams(query)
+  const label = params.get(LABEL_PARAM)?.trim() ?? ''
+  const month = params.get(MONTH_PARAM) ?? ''
+  const page = Number(params.get(PAGE_PARAM) ?? '1')
+  return {
+    name: 'blog',
+    label: label === '' || label.length > MAX_LABEL_LENGTH ? null : label,
+    month: MONTH.test(month) ? month : null,
+    page: Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1,
+  }
+}
 
 function isSection(value: string): value is SettingsSection {
   return (SETTINGS_SECTIONS as readonly string[]).includes(value)
@@ -158,6 +184,14 @@ export function parseHash(hash: string): Route {
     const dir = decksPath(raw.slice(DECKS_PATH.length + PACK_SEGMENT.length), 1)
     return dir === null ? { name: 'decks', category: DECKS_DIR } : { name: 'deck', dir }
   }
+  if (raw.startsWith(BLOG_PATH + POST_SEGMENT)) {
+    const path = notePath(`${BLOG_DIR}/${raw.slice(BLOG_PATH.length + POST_SEGMENT.length)}`)
+    return path?.split('/')[0] === BLOG_DIR ? { name: 'post', path } : blogRoute('')
+  }
+  if (raw === BLOG_PATH || raw === `${BLOG_PATH}/` || raw.startsWith(`${BLOG_PATH}?`)) {
+    const query = raw.indexOf('?')
+    return blogRoute(query === -1 ? '' : raw.slice(query + 1))
+  }
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
@@ -220,6 +254,16 @@ export function routeHref(route: Route): string {
     }
     case 'deck':
       return `#${DECKS_PATH}${PACK_SEGMENT}${encodePath(route.dir.split('/').slice(1).join('/'))}`
+    case 'blog': {
+      const params = new URLSearchParams()
+      if (route.label !== null) params.set(LABEL_PARAM, route.label)
+      if (route.month !== null) params.set(MONTH_PARAM, route.month)
+      if (route.page > 1) params.set(PAGE_PARAM, String(route.page))
+      const query = params.toString()
+      return query === '' ? `#${BLOG_PATH}` : `#${BLOG_PATH}?${query}`
+    }
+    case 'post':
+      return `#${BLOG_PATH}${POST_SEGMENT}${encodePath(route.path.slice(route.path.indexOf('/') + 1))}`
     case 'courses':
       return `#${COURSES_PATH}`
     case 'course':

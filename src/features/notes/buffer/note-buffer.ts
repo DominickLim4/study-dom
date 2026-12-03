@@ -11,8 +11,11 @@ import {
   keepBoth as writeCopy,
   readNote,
   saveNoteBody,
+  frontmatterYamlOf,
   setFrontmatterKey,
+  setFrontmatterYaml,
   type FrontmatterEditResult,
+  type FrontmatterValue,
   type FrontmatterEdits,
   type NoteFile,
   type TextEdit,
@@ -220,8 +223,31 @@ export class NoteBuffer {
    * frontmatter cannot be edited line by line (see setFrontmatterKey in the vault).
    */
   setFrontmatterKey(key: string, value: string | null): FrontmatterEditResult {
-    const current = this.frontmatterText()
-    const result = setFrontmatterKey(current, key, value)
+    return this.setFrontmatterWritten(
+      key,
+      value,
+      setFrontmatterKey(this.frontmatterText(), key, value),
+    )
+  }
+
+  /**
+   * Like setFrontmatterKey, for any text, yes or no, or list of texts (written as one-line YAML by
+   * frontmatterYamlOf in the vault).
+   */
+  setFrontmatterValue(key: string, value: FrontmatterValue | null): FrontmatterEditResult {
+    const written = value === null ? null : frontmatterYamlOf(value)
+    return this.setFrontmatterWritten(
+      key,
+      written,
+      setFrontmatterYaml(this.frontmatterText(), key, written),
+    )
+  }
+
+  private setFrontmatterWritten(
+    key: string,
+    value: string | null,
+    result: FrontmatterEditResult,
+  ): FrontmatterEditResult {
     if (!result.ok || !result.changed || this.isDisposed()) return result
     // The latest change of a key is applied last.
     this.edits.delete(key)

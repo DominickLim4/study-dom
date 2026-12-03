@@ -163,4 +163,31 @@ describe('hash routes', () => {
       '#/flashcards/p/Idiomas/Verbos%20irregulares',
     )
   })
+
+  it('reads blog routes: filters, pages and posts, falling back to the home', () => {
+    const home = { name: 'blog', label: null, month: null, page: 1 }
+    expect(parseHash('#/blog')).toEqual(home)
+    expect(parseHash('#/blog/')).toEqual(home)
+    expect(parseHash('#/blog?marcador=Rust%20%26%20C&pagina=2')).toEqual({
+      ...home,
+      label: 'Rust & C',
+      page: 2,
+    })
+    expect(parseHash('#/blog?mes=2026-12')).toEqual({ ...home, month: '2026-12' })
+    expect(parseHash('#/blog?mes=2026-13&pagina=0')).toEqual(home)
+    expect(parseHash('#/blog?pagina=abc')).toEqual(home)
+    expect(parseHash('#/blog/post/2026-12-02%202.md')).toEqual({
+      name: 'post',
+      path: 'blog/2026-12-02 2.md',
+    })
+    expect(parseHash('#/blog/post/../notes/x.md')).toEqual(home)
+    expect(parseHash('#/blog/post/x.png')).toEqual(home)
+    for (const route of [
+      { name: 'blog', label: 'Rust & C', month: '2026-12', page: 3 },
+      { name: 'post', path: 'blog/Antigos/2025-01-01.md' },
+    ] as const) {
+      expect(parseHash(routeHref(route))).toEqual(route)
+    }
+    expect(routeHref(home as Route)).toBe('#/blog')
+  })
 })

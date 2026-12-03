@@ -5,6 +5,7 @@ import {
   House,
   ListChecks,
   NotebookPen,
+  Newspaper,
   Repeat,
   Route as RouteIcon,
   Settings,
@@ -32,6 +33,7 @@ const icons: Readonly<Record<Destination | 'settings', LucideIcon>> = {
   tracks: RouteIcon,
   decks: GalleryVerticalEnd,
   problems: Braces,
+  blog: Newspaper,
   settings: Settings,
 }
 

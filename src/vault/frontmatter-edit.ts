@@ -194,11 +194,21 @@ function valuePart(content: string, colon: number): ValuePart {
   }
 }
 
+/** A double-quoted scalar with escapes, read when its escapes are JSON's (as the app writes them). */
+function jsonText(value: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return typeof parsed === 'string' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 /** The value of `part` as a string, when it is a plain or quoted one-line scalar. */
 function scalarOf(part: ValuePart): string | null {
   const { value } = part
   if (part.open || value === '') return null
-  if (value.startsWith('"')) return value.includes('\\') ? null : value.slice(1, -1)
+  if (value.startsWith('"')) return value.includes('\\') ? jsonText(value) : value.slice(1, -1)
   if (value.startsWith("'")) return value.slice(1, -1).replaceAll("''", "'")
   return value
 }
@@ -267,7 +277,7 @@ export function setFrontmatterKey(
   if (value !== null && !SAFE_WORD.test(value)) {
     throw new TypeError(`not a value this can write: ${value}`)
   }
-  return setKey(text, key, value, value)
+  return setKey(text, key, value, (part) => scalarOf(part) === value)
 }
 
 /**
@@ -281,24 +291,90 @@ export function setFrontmatterText(
   value: string | null,
 ): FrontmatterEditResult {
   if (!SAFE_WORD.test(key)) throw new TypeError(`not a key this can write: ${key}`)
-  if (value === null) return setKey(text, key, null, null)
-  return setKey(text, key, JSON.stringify(value), value)
+  if (value === null) return setKey(text, key, null, () => false)
+  return setKey(text, key, JSON.stringify(value), (part) => scalarOf(part) === value)
 }
 
-/** Sets `key` to the YAML scalar `written` (which reads back as `value`), or removes it. */
+/** A value the app writes into a frontmatter: a text, a yes or no, or a list of texts. */
+export type FrontmatterValue = string | boolean | readonly string[]
+
+/** YAML reads these plain words as something other than text. */
+const NOT_TEXT = /^(?:true|false|null|yes|no|on|off|y|n|~)$/iu
+/** A word written plain: it reads back as this very text. */
+const PLAIN_TEXT = /^[A-Za-z][A-Za-z0-9_-]*$/u
+/** A calendar date, written plain as people write it (YAML 1.2 reads it as text). */
+const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/u
+
+/**
+ * The one-line YAML the app writes for `value`: a plain word or date as it is, any other text as
+ * a JSON string, a yes or no as `true` or `false`, a list as a JSON array (JSON is YAML). Line
+ * breaks and control characters are escaped, never written, so the value stays on its line.
+ */
+export function frontmatterYamlOf(value: FrontmatterValue): string {
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'string') {
+    const plain = (PLAIN_TEXT.test(value) && !NOT_TEXT.test(value)) || PLAIN_DATE.test(value)
+    return plain ? value : JSON.stringify(value)
+  }
+  return JSON.stringify(value)
+}
+
+function parsedJson(written: string): unknown {
+  try {
+    return JSON.parse(written) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Whether `written` is a value frontmatterYamlOf can give: a word setFrontmatterKey writes, or a
+ * one-line JSON text, yes or no, or list of texts.
+ */
+export function isFrontmatterYaml(written: string): boolean {
+  if (/[\r\n]/u.test(written)) return false
+  if (SAFE_WORD.test(written)) return true
+  const parsed = parsedJson(written)
+  if (typeof parsed === 'string' || typeof parsed === 'boolean') return true
+  return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')
+}
+
+/**
+ * Like setFrontmatterKey, for a value already written as one-line YAML by frontmatterYamlOf (or a
+ * word setFrontmatterKey accepts). A value that reads the same as what the file has is not
+ * rewritten (`"x"` over `x`).
+ */
+export function setFrontmatterYaml(
+  text: string,
+  key: string,
+  written: string | null,
+): FrontmatterEditResult {
+  if (!SAFE_WORD.test(key)) throw new TypeError(`not a key this can write: ${key}`)
+  if (written === null) return setKey(text, key, null, () => false)
+  if (!isFrontmatterYaml(written)) throw new TypeError(`not a value this can write: ${written}`)
+  const parsed = SAFE_WORD.test(written) ? written : parsedJson(written)
+  return setKey(text, key, written, (part) =>
+    typeof parsed === 'string' ? scalarOf(part) === parsed : part.value === written,
+  )
+}
+
+/**
+ * Sets `key` to the one-line YAML `written`, or removes it (null); `same` tells whether the value
+ * the file has already reads as the one wanted, so nothing is rewritten.
+ */
 function setKey(
   text: string,
   key: string,
   written: string | null,
-  value: string | null,
+  same: (part: ValuePart) => boolean,
 ): FrontmatterEditResult {
   const located = locate(text, key)
 
   if (located === null) {
-    if (value === null) return unchanged(text)
+    if (written === null) return unchanged(text)
     const bom = text.startsWith(BOM) ? BOM : ''
     const eol = lineBreakOf(text)
-    const block = `${DELIMITER}${eol}${key}: ${String(written)}${eol}${DELIMITER}${eol}`
+    const block = `${DELIMITER}${eol}${key}: ${written}${eol}${DELIMITER}${eol}`
     return changed(bom + block + text.slice(bom.length))
   }
   if (located.kind === 'refused') return { ok: false, reason: located.reason }
@@ -307,9 +383,9 @@ function setKey(
   if (block === null) throw new Error('the frontmatter was found a moment ago')
 
   if (located.kind === 'absent') {
-    if (value === null) return unchanged(text)
+    if (written === null) return unchanged(text)
     const eol = text.slice(block.yamlStart - 2, block.yamlStart) === '\r\n' ? '\r\n' : '\n'
-    const line = `${key}: ${String(written)}${eol}`
+    const line = `${key}: ${written}${eol}`
     return changed(text.slice(0, block.yamlEnd) + line + text.slice(block.yamlEnd))
   }
 
@@ -329,7 +405,7 @@ function setKey(
     if (findFrontmatter(rest) !== null) return changed(without)
     return changed(bom + rest)
   }
-  if (scalarOf(part) === value) return unchanged(text)
+  if (same(part)) return unchanged(text)
   const head = line.content.slice(0, at.colon)
   const gap = part.gap === '' ? ' ' : part.gap
   const replaced = `${head}${gap}${written}${part.comment}`
@@ -349,7 +425,10 @@ export function frontmatterKeyValue(text: string, key: string): string | null {
   return scalarOf(located.part)
 }
 
-/** Edits to apply to a frontmatter: a value to set, or null to remove the key. */
+/**
+ * Edits to apply to a frontmatter: a value to set, written as one-line YAML (a word, or what
+ * frontmatterYamlOf gives), or null to remove the key.
+ */
 export type FrontmatterEdits = ReadonlyMap<string, string | null>
 
 /** Applies `edits` in order; an edit the frontmatter refuses is skipped and listed. */
@@ -360,7 +439,7 @@ export function applyFrontmatterEdits(
   let current = text
   const refused: string[] = []
   for (const [key, value] of edits) {
-    const result = setFrontmatterKey(current, key, value)
+    const result = setFrontmatterYaml(current, key, value)
     if (result.ok) current = result.text
     else refused.push(key)
   }

@@ -13,6 +13,8 @@ import type { NotesRuntime } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { CourseFileBar, ProblemFileBar } from './area-bars'
+import { PostAccessory, useBlogHost } from './blog-host'
+import { combineTypedNotes } from './typed-notes'
 import { registerCommands } from './commands/registry'
 import { useCoursesHost } from './courses-host'
 import { useTracksHost } from './tracks-host'
@@ -67,6 +69,8 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const { previews: drawingPreviews, create: createDrawing } = useDrawingsHost()
   const { slots, catalog } = useCoursesHost()
   const { accessory: trackAccessory } = useTracksHost()
+  const { postTitles } = useBlogHost()
+  const types = useMemo(() => combineTypedNotes(catalog, postTitles), [catalog, postTitles])
   const defaultFaces = useNoteFacesState()
   const [loaded, setLoaded] = useState<LoadedNotes | null>(null)
   const pending = useRef<{ vault: typeof vault; promise: Promise<LoadedNotes> } | null>(null)
@@ -91,8 +95,9 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
           track: trackAccessory,
           course: CourseFileBar,
           problem: ProblemFileBar,
+          post: PostAccessory,
         },
-        types: catalog,
+        types,
         defaultFaces,
       })
       runtime.workspace.onNotice((notice) => {
@@ -119,7 +124,6 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
     return promise
   }, [
     announce,
-    catalog,
     createDrawing,
     defaultFaces,
     drawingPreviews,
@@ -127,6 +131,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
     session,
     slots,
     trackAccessory,
+    types,
     vault,
   ])
 

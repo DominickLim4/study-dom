@@ -2,16 +2,17 @@ import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
 
 // The sidebar's destinations, grouped in the order a study day goes: what is due now (Hoje), what
-// one studies from (Biblioteca), what one practises (Prática); Configurações apart, at the bottom.
+// one studies from (Biblioteca), what one practises (Prática), then what one writes about it
+// (Escrita); Configurações apart, at the bottom.
 
 export type Destination =
-  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems'
+  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems' | 'blog'
 
 /** The destinations that can carry a count: a queue that asks for action today. */
 export type Counted = 'tasks' | 'review'
 
 export interface NavGroup {
-  id: 'today' | 'library' | 'practice'
+  id: 'today' | 'library' | 'practice' | 'writing'
   label: string
   items: readonly Destination[]
 }
@@ -24,6 +25,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: ['notes', 'courses', 'tracks', 'decks'],
   },
   { id: 'practice', label: strings.nav.groups.practice, items: ['problems'] },
+  { id: 'writing', label: strings.nav.groups.writing, items: ['blog'] },
 ]
 
 /** Where each destination goes when chosen in the sidebar. */
@@ -45,6 +47,8 @@ export function destinationRoute(name: Destination | 'settings'): Route {
       return { name: 'decks', category: 'flashcards' }
     case 'problems':
       return { name: 'problems' }
+    case 'blog':
+      return { name: 'blog', label: null, month: null, page: 1 }
     case 'settings':
       return { name: 'settings', section: 'aparencia' }
   }
@@ -68,6 +72,8 @@ export function areaOf(route: Route): Destination | 'settings' {
       return 'tracks'
     case 'deck':
       return 'decks'
+    case 'post':
+      return 'blog'
     case 'note':
     case 'file':
     case 'drawing': {
@@ -76,6 +82,7 @@ export function areaOf(route: Route): Destination | 'settings' {
       if (top === 'problems') return 'problems'
       if (top === 'tracks') return 'tracks'
       if (top === 'flashcards') return 'decks'
+      if (top === 'blog') return 'blog'
       return 'notes'
     }
     case 'trash':

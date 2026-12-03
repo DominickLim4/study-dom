@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import { z } from 'zod'
 import type { RecoveryStore, Stat, VaultPath } from '@/platform/types'
+import { isFrontmatterYaml } from '@/vault'
 
 /**
  * Unsaved text of one note, kept on the device while a save is pending: the document being edited
@@ -17,7 +18,7 @@ export interface Draft {
   doc: JSONContent
   /** When the draft was written (ISO). */
   at: string
-  /** Frontmatter keys changed and not saved, in order: a value, or null to remove the key. */
+  /** Frontmatter keys changed and not saved, in order: a one-line YAML value, or null to remove. */
   frontmatter?: [string, string | null][]
 }
 
@@ -30,9 +31,10 @@ const draftSchema = z.object({
   frontmatterRaw: z.string().nullable(),
   doc: z.looseObject({ type: z.literal('doc') }),
   at: z.string(),
-  // Written by the app only with words it can write unquoted; anything else is not its draft.
+  // Written by the app only with keys it can write unquoted and values as one-line YAML it
+  // writes itself (frontmatterYamlOf); anything else is not its draft.
   frontmatter: z
-    .array(z.tuple([z.string().regex(WORD), z.string().regex(WORD).nullable()]))
+    .array(z.tuple([z.string().regex(WORD), z.string().refine(isFrontmatterYaml).nullable()]))
     .optional(),
 })
 

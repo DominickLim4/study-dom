@@ -962,6 +962,31 @@ describe('changing a frontmatter key goes through the same pipeline as typing (N
     expect(raw()).toEqual([])
   })
 
+  it('writes a text, a list and a yes or no as one-line YAML, also through the device copy', async () => {
+    const io = instrumented()
+    await writtenNote(io.base)
+    const left = memoryDrafts()
+    const closed = await open(io.fs, left.drafts)
+    closed.setFrontmatterValue('title', 'Título: "um"')
+    closed.setFrontmatterValue('labels', ['a', 'b c'])
+    closed.setFrontmatterValue('draft', false)
+    closed.dispose()
+    const [draft] = left.drafts.list()
+    if (!draft) throw new Error('no draft written')
+
+    const { drafts } = memoryDrafts()
+    const buffer = await recoverNoteBuffer(io.fs, draft.value, { drafts, now: () => now })
+    buffers.push(buffer)
+    await buffer.flush()
+
+    expect((await io.base.readText(NOTE)).text).toBe(
+      FRONTMATTER.replace(
+        'tags: [grafos]\r\n',
+        'tags: [grafos]\r\ntitle: "Título: \\"um\\""\r\nlabels: ["a","b c"]\r\ndraft: false\r\n',
+      ) + BODY,
+    )
+  })
+
   it('recovers a change of the key alone, and meets a changed file at the conflict', async () => {
     const io = instrumented()
     await writtenNote(io.base)

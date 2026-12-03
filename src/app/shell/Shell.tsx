@@ -13,6 +13,7 @@ import { useCoursesCommands } from '@/app/courses-host'
 import { useReviewCommands } from '@/app/review-host'
 import { FocusSlot } from '@/app/focus-host'
 import { useDecksCommands } from '@/app/decks-host'
+import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
 import { usePaneCommands, usePaneNotes } from '@/app/panes/commands'
 import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
@@ -180,6 +181,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useReviewCommands()
   useTracksCommands()
   useDecksCommands()
+  useBlogCommands()
   const paletteNotes = usePaletteNotes()
   const { actions } = useFilesHost()
   const { today } = useTasksHost()
