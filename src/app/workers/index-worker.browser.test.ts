@@ -95,6 +95,37 @@ describe('vault index in a dedicated worker', { timeout: 60_000 }, () => {
     expect(await index.resolveLink('Filas', 'notes/Grafos.md')).toBe('notes/Filas.md')
   })
 
+  it('computes the profile in the worker and pages its history', async () => {
+    const reviews = Array.from({ length: 30 }, (_, index) => {
+      const at = new Date(Date.UTC(2026, 10, 1, 12) + index * 86_400_000).toISOString()
+      return JSON.stringify({
+        v: 1,
+        id: ulid(Date.parse(at)),
+        at,
+        device: 'mac-a1',
+        type: 'review',
+        item: 'c-1',
+        kind: 'card',
+        rating: 3,
+      })
+    })
+    const { namespace, vaultId } = await setup({
+      ...NOTES,
+      '.studydom/log/mac-a1/2026-11.jsonl': `${reviews.join('\n')}\n`,
+    })
+    const index = client({ vaultId, namespace })
+    await ready(index)
+    const profile = await index.profile('2026-11-30T20:00:00.000Z', 'America/Sao_Paulo')
+    expect(profile.totals).toMatchObject({ reviews: 30, points: 60, studyDays: 30 })
+    expect(profile.streak).toEqual({ current: 30, longest: 30 })
+    expect(profile.badges.find((badge) => badge.id === 'sequencia')?.tier).toBe('prata')
+    expect(profile.grid.cells.at(-1)?.date).toBe('2026-11-30')
+    const page = await index.profileHistory(null, 25, 'America/Sao_Paulo')
+    const rest = await index.profileHistory(page.next, 25, 'America/Sao_Paulo')
+    expect(rest.days.flatMap((day) => day.entries)).toHaveLength(5)
+    expect(rest.next).toBeNull()
+  })
+
   it('keeps its cache in IndexedDB and answers the same from it after a restart', async () => {
     const { namespace, vaultId } = await setup(NOTES)
     const first = client({ vaultId, namespace })

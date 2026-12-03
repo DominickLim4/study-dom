@@ -47,6 +47,8 @@ function fakeIndexes() {
       activity: () => Promise.reject(new Error('not used')),
       decks: () => Promise.reject(new Error('not used')),
       deck: () => Promise.resolve(null),
+      profile: () => Promise.reject(new Error('not used')),
+      profileHistory: () => Promise.reject(new Error('not used')),
       subscribe(listener) {
         listeners.add(listener)
         return () => {

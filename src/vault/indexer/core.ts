@@ -8,6 +8,7 @@ import {
 } from '@/platform/types'
 import { summarizeStudy } from '@/vault/activity-summary'
 import { readReviewSettings } from '@/vault/settings'
+import { isInBlogDir } from '@/vault/blog'
 import { courseDirOf, isCoursePath, resolveOutline } from '@/vault/course-format'
 import {
   DECKS_DIR,
@@ -51,6 +52,14 @@ import {
   type ProblemFacts,
   type SolutionFile,
 } from '@/vault/problems'
+import { buildProfileModel, type ProfileModel } from '@/vault/profile/model'
+import {
+  historyPage,
+  profileSummary,
+  type HistoryPage,
+  type ProfileSummary,
+} from '@/vault/profile/summary'
+import { factsKey, profileFacts, titleLookup } from './profile'
 import { Picture, byPath, isNotePath, titleOf, type LogFile, type NoteEntry } from './picture'
 import { INDEX_VERSION, analyzeNote, parseRecord, type NoteRecord } from './record'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, NoteSearch, type Searchable } from './search'
@@ -511,6 +520,13 @@ class Index implements VaultIndexHandle, TaskIndex {
     events: LogEvent[]
     byCard: Map<string, { rating: ReviewRating; at: string }>
   } | null = null
+  /** The profile model of the last log, facts and time zone asked about. */
+  private profileMemo: {
+    events: LogEvent[]
+    key: string
+    timeZone: string | undefined
+    model: ProfileModel
+  } | null = null
   private firstEventAt = 0
   private lastEventAt = 0
   private rebuildRequested = false
@@ -856,6 +872,44 @@ class Index implements VaultIndexHandle, TaskIndex {
       ...summarizeStudy(picture.events, new Date(now), timeZone === undefined ? {} : { timeZone }),
       forecast: queue.forecast,
     }
+  }
+
+  async profile(now: string, timeZone?: string): Promise<ProfileSummary> {
+    const time = new Date(now)
+    if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
+    const { model } = await this.profileModel(timeZone)
+    return profileSummary(model, time)
+  }
+
+  async profileHistory(
+    cursor: string | null,
+    limit: number,
+    timeZone?: string,
+  ): Promise<HistoryPage> {
+    const { model, picture, courses } = await this.profileModel(timeZone)
+    return historyPage(model, titleLookup(picture, courses), { cursor, limit })
+  }
+
+  /**
+   * The fold of the whole log and the index's facts for the profile; done again only when the
+   * log, those facts or the time zone changed since the last time.
+   */
+  private async profileModel(timeZone: string | undefined) {
+    const courses = await this.courses()
+    const picture = await this.ready()
+    const facts = profileFacts(picture, courses)
+    const key = factsKey(facts)
+    let memo = this.profileMemo
+    if (memo?.events !== picture.events || memo.key !== key || memo.timeZone !== timeZone) {
+      memo = {
+        events: picture.events,
+        key,
+        timeZone,
+        model: buildProfileModel(picture.events, facts, timeZone),
+      }
+      this.profileMemo = memo
+    }
+    return { model: memo.model, picture, courses }
   }
 
   async reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue> {
@@ -1565,6 +1619,7 @@ class Index implements VaultIndexHandle, TaskIndex {
           course: isCoursePath(path),
           track: isTrackPath(path),
           deck: isDeckPath(path),
+          post: isInBlogDir(path),
         }),
       }
     } catch (error) {

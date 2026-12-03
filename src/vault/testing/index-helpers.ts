@@ -3,6 +3,7 @@ import type {
   CourseIndex,
   DeckIndex,
   ProblemIndex,
+  ProfileIndex,
   ActivityIndex,
   ReviewIndex,
   TaskIndex,
@@ -105,7 +106,8 @@ export async function fullSnapshot(
     ReviewIndex &
     TrackIndex &
     ActivityIndex &
-    DeckIndex,
+    DeckIndex &
+    ProfileIndex,
   queries: string[] = QUERIES,
 ) {
   const decks = await index.decks(SNAPSHOT_NOW, 'UTC')
@@ -121,5 +123,7 @@ export async function fullSnapshot(
     deckDetails: await Promise.all(
       decks.decks.map((deck) => index.deck(deck.dir, SNAPSHOT_NOW, 'UTC')),
     ),
+    profile: await index.profile(SNAPSHOT_NOW, 'UTC'),
+    history: await index.profileHistory(null, 200, 'UTC'),
   }
 }

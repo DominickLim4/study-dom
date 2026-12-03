@@ -26,6 +26,25 @@ describe('note records', () => {
     })
   }
 
+  it('reads the facts of a post, and reads them back', () => {
+    const posts: [string, object | undefined][] = [
+      [
+        '---\ntype: post\ntitle: Oi\ndate: 2026-11-25\ndraft: false\ncreated: 2026-11-25T21:00:00.000Z\n---\n',
+        { title: 'Oi', date: '2026-11-25', draft: false, created: '2026-11-25T21:00:00.000Z' },
+      ],
+      ['---\ntype: post\ndate: 2026-02-30\n---\n', { date: '2025-11-24', draft: true }],
+      ['---\ntype: post\ncreated: "+275760-09-13T00:00:00.000Z"\n---\n', { draft: true }],
+      ['---\ntype: blog\ntitle: Meu blog\n---\n', undefined],
+    ]
+    for (const [text, post] of posts) {
+      const record = analyzeNote(text, stat, { post: true })
+      if (post === undefined) expect(record.post).toBeUndefined()
+      else expect(record.post).toMatchObject(post)
+      expect(parseRecord(structuredClone(record))).toEqual(record)
+    }
+    expect(analyzeNote(posts[0]?.[0] ?? '', stat).post).toBeUndefined()
+  })
+
   it('refuses values that are not records', () => {
     for (const value of [null, 'x', [], { size: -1 }, { ...analyzeNote('a', stat), tags: [7] }]) {
       expect(parseRecord(value)).toBeNull()

@@ -1,3 +1,4 @@
+import type { HistoryPage, ProfileSummary } from '@/vault/profile/summary'
 import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
 import type { ActivityKind } from '@/vault/activity-format'
 import type { DeckColor, DeckIssue, DeckMedia } from '@/vault/deck-format'
@@ -113,7 +114,15 @@ export interface IndexEvent {
 }
 
 export interface VaultIndex
-  extends TaskIndex, ProblemIndex, CourseIndex, ReviewIndex, TrackIndex, ActivityIndex, DeckIndex {
+  extends
+    TaskIndex,
+    ProblemIndex,
+    CourseIndex,
+    ReviewIndex,
+    TrackIndex,
+    ActivityIndex,
+    DeckIndex,
+    ProfileIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -316,6 +325,20 @@ export interface StudyActivity extends StudySummary {
 export interface ActivityIndex {
   /** What the log says about studying at `now` (ISO), in the calendar of `timeZone` (IANA). */
   activity(now: string, timeZone?: string): Promise<StudyActivity>
+}
+
+/**
+ * The profile's numbers, computed in the index from the whole log and the index's facts (never on
+ * the page), and kept until the log, those facts or the time zone change.
+ */
+export interface ProfileIndex {
+  /** Totals, points and level, badges, the activity grid and the per-day series at `now` (ISO). */
+  profile(now: string, timeZone?: string): Promise<ProfileSummary>
+  /**
+   * The history, newest first, `limit` items per page (see historyPage); `cursor` is the previous
+   * page's `next`, null for the newest page.
+   */
+  profileHistory(cursor: string | null, limit: number, timeZone?: string): Promise<HistoryPage>
 }
 
 /**

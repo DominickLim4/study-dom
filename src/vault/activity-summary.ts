@@ -16,6 +16,38 @@ export const STUDY_EVENT_TYPES = [
 
 export const SUMMARY_DAYS = 120
 
+/** True for an event that makes its day a day of study (see STUDY_EVENT_TYPES). */
+export function isStudyEvent(event: LogEvent): boolean {
+  return (STUDY_EVENT_TYPES as readonly string[]).includes(event.type)
+}
+
+/**
+ * The study streak, the one rule for it: `current` is the run of consecutive days with study
+ * ending today, or ending yesterday while today has none yet (a day only breaks the streak once it
+ * is over); `longest` is the longest run ever. Days are 'AAAA-MM-DD' in one calendar.
+ */
+export function studyStreak(
+  studied: ReadonlySet<string>,
+  today: string,
+): { current: number; longest: number } {
+  let current = 0
+  for (
+    let day = studied.has(today) ? today : addDays(today, -1);
+    studied.has(day);
+    day = addDays(day, -1)
+  ) {
+    current++
+  }
+  let longest = 0
+  for (const day of studied) {
+    if (studied.has(addDays(day, -1))) continue
+    let run = 0
+    for (let next = day; studied.has(next); next = addDays(next, 1)) run++
+    longest = Math.max(longest, run)
+  }
+  return { current, longest }
+}
+
 export interface DaySummary {
   /** 'AAAA-MM-DD' */
   date: string
@@ -96,7 +128,7 @@ export function summarizeStudy(
 
   for (const event of events) {
     const day = dayOf(new Date(event.at), zone)
-    if ((STUDY_EVENT_TYPES as readonly string[]).includes(event.type)) studied.add(day)
+    if (isStudyEvent(event)) studied.add(day)
     const inPeriods = [
       'all' as const,
       ...(day >= weekStart && day <= weekEnd ? (['week'] as const) : []),
@@ -135,28 +167,12 @@ export function summarizeStudy(
     })
   }
 
-  let current = 0
-  for (
-    let day = studied.has(today) ? today : addDays(today, -1);
-    studied.has(day);
-    day = addDays(day, -1)
-  ) {
-    current++
-  }
-  let longest = 0
-  for (const day of studied) {
-    if (studied.has(addDays(day, -1))) continue
-    let run = 0
-    for (let next = day; studied.has(next); next = addDays(next, 1)) run++
-    longest = Math.max(longest, run)
-  }
-
   return {
     now: now.toISOString(),
     today,
     weekStart,
     days,
     totals: periods,
-    streak: { current, longest },
+    streak: studyStreak(studied, today),
   }
 }

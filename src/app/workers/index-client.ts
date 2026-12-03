@@ -3,6 +3,8 @@ import type {
   Backlink,
   DeckDetail,
   DeckLibrary,
+  HistoryPage,
+  ProfileSummary,
   IndexEvent,
   IndexStatus,
   IndexedCourse,
@@ -173,6 +175,16 @@ class IndexClient implements VaultIndexHandle {
     return timeZone === undefined
       ? this.call('deck', dir, now)
       : this.call('deck', dir, now, timeZone)
+  }
+
+  profile(now: string, timeZone?: string): Promise<ProfileSummary> {
+    return timeZone === undefined ? this.call('profile', now) : this.call('profile', now, timeZone)
+  }
+
+  profileHistory(cursor: string | null, limit: number, timeZone?: string): Promise<HistoryPage> {
+    return timeZone === undefined
+      ? this.call('profileHistory', cursor, limit)
+      : this.call('profileHistory', cursor, limit, timeZone)
   }
 
   reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue> {

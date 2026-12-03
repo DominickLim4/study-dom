@@ -22,6 +22,8 @@ export const INDEX_METHODS = [
   'activity',
   'decks',
   'deck',
+  'profile',
+  'profileHistory',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -57,6 +59,12 @@ export const argsSchemas = {
   activity: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
   decks: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
   deck: z.tuple([path, z.iso.datetime(), z.string().min(1).max(100).optional()]),
+  profile: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
+  profileHistory: z.tuple([
+    z.string().max(8192).nullable(),
+    z.number().int().min(1).max(1000),
+    z.string().min(1).max(100).optional(),
+  ]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -210,6 +218,18 @@ export const resultSchemas = {
       brokenCards: z.array(z.looseObject({ line: z.number(), message: z.string() })),
     })
     .nullable(),
+  // The profile's shape only; its numbers come from this app's own worker.
+  profile: z.looseObject({
+    today: z.string(),
+    totals: z.looseObject({}),
+    badges: z.array(z.looseObject({ id: z.string() })),
+    grid: z.looseObject({ cells: z.array(z.looseObject({ date: z.string() })) }),
+    series: z.array(z.looseObject({ date: z.string() })),
+  }),
+  profileHistory: z.looseObject({
+    days: z.array(z.looseObject({ date: z.string(), entries: z.array(z.looseObject({})) })),
+    next: z.string().nullable(),
+  }),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u

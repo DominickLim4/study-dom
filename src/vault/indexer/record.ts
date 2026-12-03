@@ -14,7 +14,8 @@ import { readCourseFrontmatter, readLessonFrontmatter } from '@/vault/courses'
 import { DECK_COLORS, DECK_LIMITS, type DeckFacts } from '@/vault/deck-format'
 import { readDeckFrontmatter } from '@/vault/decks'
 import { MAX_TRACK_ITEMS, TRACK_TYPE, readTrackItems, type TrackEntry } from '@/vault/tracks'
-import { isCalendarDate } from '@/vault/dates'
+import { BLOG_LIMITS, postFields } from '@/vault/blog'
+import { isCalendarDate, localDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
 import { TASK_PRIORITIES, parseTasks, type ParsedTask } from '@/vault/tasks'
@@ -42,8 +43,9 @@ import type { NoteHeading, NoteIssue } from './types'
  * 6: tracks (Markdown files under tracks/): title, type issue and items; events studied and focus.
  * 7: cards may be images on a side (front_image, back_image; text may then be ''); the frontmatter
  *    facts of a flashcard pack's deck.md (flashcards/…/<pack>/deck.md).
+ * 8: the post facts of a note under blog/ with `type: post` (title, date, draft, created).
  */
-export const INDEX_VERSION = 7
+export const INDEX_VERSION = 8
 /** Beyond this count a note's extra cards are left out of the index. */
 export const MAX_CARDS = ACTIVITY_LIMITS.maxBlocks
 /** Beyond this count a note's extra tasks are left out of the index. */
@@ -96,6 +98,19 @@ export interface NoteRecord {
   track?: TrackRecord
   /** For a pack's deck.md (see isDeckPath). */
   deck?: DeckFacts
+  /** For a note under blog/ whose frontmatter says `type: post`. */
+  post?: PostRecord
+}
+
+/** What a post says, as the blog reads it (see parsePost). */
+export interface PostRecord {
+  title?: string
+  /** 'AAAA-MM-DD': the frontmatter `date`, else the local day it was created, else of its file. */
+  date: string
+  /** Only `draft: false` publishes. */
+  draft: boolean
+  /** The note's `created`, as an ISO time, when it has one. */
+  created?: string
 }
 
 /** What a track says: its title, its items as written, and what is wrong with its frontmatter. */
@@ -126,7 +141,13 @@ export interface CardRecord {
 export function analyzeNote(
   text: string,
   stat: Stat,
-  options: { problem?: boolean; course?: boolean; track?: boolean; deck?: boolean } = {},
+  options: {
+    problem?: boolean
+    course?: boolean
+    track?: boolean
+    deck?: boolean
+    post?: boolean
+  } = {},
 ): NoteRecord {
   const { frontmatterRaw, body } = splitFrontmatter(text)
   const front = readFrontmatter(frontmatterRaw)
@@ -164,6 +185,21 @@ export function analyzeNote(
     if (front.title !== undefined) record.track.title = front.title
   }
   if (options.deck === true) record.deck = readDeckFrontmatter(frontmatterRaw)
+  if (options.post === true) {
+    const fields = postFields(frontmatterRaw)
+    if (fields !== null) {
+      const date = fields.date ?? localDate(fields.created ?? new Date(stat.mtime))
+      const post: PostRecord = {
+        date: isCalendarDate(date) ? date : localDate(new Date(stat.mtime)),
+        draft: fields.draft,
+      }
+      if (fields.title !== null) post.title = fields.title
+      const created = fields.created?.toISOString()
+      // A year beyond four digits is not a time the cache can hold (nor a real one).
+      if (created !== undefined && /^\d{4}-/u.test(created)) post.created = created
+      record.post = post
+    }
+  }
   const isLesson = front.type === LESSON_TYPE
   // Only a body that names a card or is a lesson can hold blocks worth reading.
   const blocks = isLesson || body.includes('card') ? extractActivities(body) : []
@@ -412,6 +448,14 @@ const recordSchema = z.object({
       ]),
     })
     .optional(),
+  post: z
+    .object({
+      title: shortText(BLOG_LIMITS.title).optional(),
+      date: calendarDate,
+      draft: z.boolean(),
+      created: z.iso.datetime().optional(),
+    })
+    .optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
@@ -431,6 +475,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
     cardIssues,
     track,
     deck,
+    post,
     ...rest
   } = parsed.data
   const record: NoteRecord = {
@@ -454,6 +499,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (lesson !== undefined) record.lesson = defined(lesson) as LessonRecord
   if (cards !== undefined) record.cards = cards.map((card) => defined(card) as CardRecord)
   if (deck !== undefined) record.deck = defined(deck) as DeckFacts
+  if (post !== undefined) record.post = defined(post) as PostRecord
   if (cardIssues !== undefined) record.cardIssues = cardIssues
   if (track !== undefined) {
     // The schema checked every field; only undefined values are dropped here.

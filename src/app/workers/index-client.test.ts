@@ -147,6 +147,14 @@ describe('index client and worker host', () => {
     expect(snapshot).toEqual(await fullSnapshot(direct))
     expect(snapshot.deckDetails.map((deck) => deck?.cardList.length)).toEqual([3, 3, 4])
     expect(await remote.deck('flashcards/Nada', '2026-12-02T12:00:00.000Z')).toBeNull()
+    expect(snapshot.profile.totals).toMatchObject({ problemsSolved: 1, packs: 3 })
+    const newest = await remote.profileHistory(null, 1)
+    expect(newest.total).toBe(snapshot.history.total)
+    const older = await remote.profileHistory(newest.next, 200)
+    expect(older.days.flatMap((day) => day.entries)).toHaveLength(newest.total - 1)
+    expect((await remote.profile('2026-12-02T12:00:00.000Z')).totals).toEqual(
+      snapshot.profile.totals,
+    )
     expect(await remote.problems()).toMatchObject([
       {
         path: 'problems/Dois/problem.md',
@@ -187,6 +195,8 @@ describe('index client and worker host', () => {
       activity: (now, timeZone) => base.activity(now, timeZone),
       decks: (now, timeZone) => base.decks(now, timeZone),
       deck: (dir, now, timeZone) => base.deck(dir, now, timeZone),
+      profile: (now, timeZone) => base.profile(now, timeZone),
+      profileHistory: (cursor, limit, timeZone) => base.profileHistory(cursor, limit, timeZone),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

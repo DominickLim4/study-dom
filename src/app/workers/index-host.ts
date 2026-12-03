@@ -69,6 +69,16 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
       const [dir, now, timeZone] = argsSchemas.deck.parse(args)
       return timeZone === undefined ? index.deck(dir, now) : index.deck(dir, now, timeZone)
     }
+    case 'profile': {
+      const [now, timeZone] = argsSchemas.profile.parse(args)
+      return timeZone === undefined ? index.profile(now) : index.profile(now, timeZone)
+    }
+    case 'profileHistory': {
+      const [cursor, limit, timeZone] = argsSchemas.profileHistory.parse(args)
+      return timeZone === undefined
+        ? index.profileHistory(cursor, limit)
+        : index.profileHistory(cursor, limit, timeZone)
+    }
     case 'reviewQueue': {
       const [now, timeZone] = argsSchemas.reviewQueue.parse(args)
       return timeZone === undefined ? index.reviewQueue(now) : index.reviewQueue(now, timeZone)
