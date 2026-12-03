@@ -86,6 +86,8 @@ export default mergeConfig(
           test: {
             name: 'unit',
             environment: 'node',
+            // The blog's exported stylesheet reads these two files as text (`?raw`).
+            css: { include: [/src\/ui\/tokens\.css/, /src\/features\/blog\/blog\.css/] },
             include: ['src/**/*.test.{ts,tsx}'],
             exclude: [browserTests],
           },

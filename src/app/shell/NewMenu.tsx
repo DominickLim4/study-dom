@@ -8,6 +8,7 @@ import {
   GalleryVerticalEnd,
   GraduationCap,
   ListPlus,
+  Newspaper,
   PenTool,
   Plus,
   Route as RouteIcon,
@@ -47,6 +48,7 @@ const GROUPS: readonly (readonly Item[])[] = [
     },
     { command: 'courses.import', label: text.importPackage, icon: <FileUp aria-hidden="true" /> },
   ],
+  [{ command: 'blog.newPost', label: text.post, icon: <Newspaper aria-hidden="true" /> }],
 ]
 
 export interface NewMenuProps {

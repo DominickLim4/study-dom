@@ -10,6 +10,7 @@ import {
   type Ref,
 } from 'react'
 import type { VaultPath } from '@/platform/types'
+import type { FrontmatterValue } from '@/vault'
 import {
   Button,
   IconButton,
@@ -348,6 +349,10 @@ function OpenNote({
     typed !== null && Object.hasOwn(runtime.accessories, typed.type)
       ? runtime.accessories[typed.type]
       : undefined
+  const setFrontmatter = useCallback(
+    (key: string, value: FrontmatterValue | null) => buffer.setFrontmatterValue(key, value).ok,
+    [buffer],
+  )
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   // A note just created takes the keyboard focus, once; a task opened from a list, its line.
@@ -531,9 +536,25 @@ function OpenNote({
       >
         <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />
       </NoteHeader>
-      {Accessory === undefined ? null : <Accessory path={view.path} placement="top" open={open} />}
+      {Accessory === undefined ? null : (
+        <Accessory
+          path={view.path}
+          placement="top"
+          open={open}
+          frontmatter={view.frontmatter}
+          setFrontmatter={setFrontmatter}
+        />
+      )}
       <div className="note-body">{body}</div>
-      {Accessory === undefined ? null : <Accessory path={view.path} placement="end" open={open} />}
+      {Accessory === undefined ? null : (
+        <Accessory
+          path={view.path}
+          placement="end"
+          open={open}
+          frontmatter={view.frontmatter}
+          setFrontmatter={setFrontmatter}
+        />
+      )}
     </article>
   )
 }

@@ -11,8 +11,9 @@ export const strings = {
     review: 'Revisão',
     tracks: 'Trilhas',
     decks: 'Flashcards',
+    blog: 'Blog',
     settings: 'Configurações',
-    groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática' },
+    groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática', writing: 'Escrita' },
     counts: {
       tasks: (n: number) =>
         `, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'tarefa para hoje' : 'tarefas para hoje'}`,
@@ -40,6 +41,7 @@ export const strings = {
     course: 'Curso',
     track: 'Trilha',
     deck: 'Pacote de flashcards',
+    post: 'Post do blog',
     importPackage: 'Importar pacote…',
     folder: 'Pasta',
   },
@@ -82,6 +84,7 @@ export const strings = {
       focus: 'Foco',
       tracks: 'Trilhas',
       decks: 'Flashcards',
+      blog: 'Blog',
     },
     panes: {
       new: 'Novo painel',
@@ -181,6 +184,19 @@ export const strings = {
     recordFailed: 'Não foi possível registrar. Tente de novo.',
     created: (title: string) => `Trilha “${title}” criada.`,
     itemsSaved: 'Itens da trilha salvos.',
+  },
+
+  blog: {
+    loading: 'Carregando o blog…',
+    loadFailed: 'Não foi possível carregar o blog.',
+    newPostTitle: 'Novo post',
+    created: 'Post criado como rascunho.',
+    createFailed: 'Não foi possível criar o post.',
+    goBlog: 'Ir para Blog',
+    newPost: 'Novo post do blog',
+    // Not 'Configurar…': typing 'configura' in the palette keeps leading to Configurações.
+    configure: 'Blog: nome, descrição, autor e sobre',
+    exportSite: 'Exportar blog como site',
   },
 
   decks: {

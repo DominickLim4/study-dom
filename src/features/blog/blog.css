@@ -1,0 +1,400 @@
+/*
+ * The blog's layout, shared by the app and the exported site (which inlines this file into its
+ * style.css): a personal blog of the 2000s, built from the theme's colours. A big header with the
+ * blog's name and description; a main column of posts, newest first, each day under its date; a
+ * sidebar of boxes (Sobre, Arquivo do blog, Marcadores). Its character is the layout and the
+ * dotted rules of the period, never a borrowed identity.
+ *
+ * Reads only the theme's colour tokens and three faces it is given (--bl-title-family,
+ * --bl-text-family, --bl-mono): the app maps them to the faces of notes, the site to system faces.
+ * Narrow places (a pane, a phone) put the sidebar under the posts, by a container query.
+ */
+
+.bl {
+  container-type: inline-size;
+  container-name: blog;
+  color: var(--text);
+  font-family: var(--bl-text-family);
+}
+
+.bl a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.bl a:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+.bl a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---- header ---------------------------------------------------------------------------------- */
+
+.bl-header {
+  padding: 36px 32px 30px;
+  border: 1px solid var(--border);
+  border-bottom: 4px double var(--border);
+  border-radius: 14px 14px 0 0;
+  background: var(--surface);
+}
+
+.bl-name {
+  margin: 0;
+  font: 500 2.75rem / 1.08 var(--bl-title-family);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.bl .bl-name a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.bl .bl-name a:hover {
+  color: var(--accent);
+}
+
+.bl-description {
+  margin: 10px 0 0;
+  max-width: 44em;
+  color: var(--muted);
+  font-size: 1.0625rem;
+  font-style: italic;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ---- the two columns ------------------------------------------------------------------------- */
+
+.bl-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 36px;
+  padding: 28px 32px 40px;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: var(--sheet);
+}
+
+.bl-main {
+  min-width: 0;
+}
+
+.bl-empty {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.bl-filter {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border: 1px dotted var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  font: 400 0.9375rem / 1.4 var(--bl-text-family);
+  color: var(--muted);
+}
+
+/* ---- days and posts -------------------------------------------------------------------------- */
+
+.bl-day + .bl-day {
+  margin-top: 36px;
+}
+
+.bl-day-heading {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font: 600 0.8125rem / 1.4 var(--bl-text-family);
+}
+
+.bl-day-heading::first-letter {
+  text-transform: uppercase;
+}
+
+.bl-post + .bl-post {
+  margin-top: 32px;
+}
+
+.bl-post-title {
+  margin: 0 0 14px;
+  font: 500 1.625rem / 1.2 var(--bl-title-family);
+  color: var(--accent);
+  text-wrap: balance;
+}
+
+h1.bl-post-title {
+  font-size: 2rem;
+}
+
+.bl .bl-post-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.bl .bl-post-title a:hover {
+  text-decoration: underline;
+}
+
+.bl-post-body {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.bl-post-body > :first-child {
+  margin-top: 0;
+}
+
+.bl-post-body p,
+.bl-post-body ul,
+.bl-post-body ol,
+.bl-post-body blockquote,
+.bl-post-body pre,
+.bl-post-body table {
+  margin: 0 0 1em;
+}
+
+.bl-post-body p {
+  text-wrap: pretty;
+}
+
+.bl-post-body h4,
+.bl-post-body h5,
+.bl-post-body h6 {
+  margin: 1.5em 0 0.5em;
+  font: 600 1.1875rem / 1.3 var(--bl-title-family);
+}
+
+.bl-post-body h5,
+.bl-post-body h6 {
+  font-size: 1.0625rem;
+}
+
+.bl-post-body ul,
+.bl-post-body ol {
+  padding-left: 1.5em;
+}
+
+.bl-post-body li > p {
+  margin: 0;
+}
+
+.bl-post-body ul.tasks {
+  list-style: none;
+  padding-left: 0.25em;
+}
+
+.bl-post-body .task-box {
+  margin-right: 0.4em;
+}
+
+.bl-post-body .task > p {
+  display: inline;
+}
+
+.bl-post-body .task.done {
+  color: var(--muted);
+}
+
+.bl-post-body blockquote {
+  margin-left: 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.bl-post-body code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--surface);
+  font: 0.9em / 1.4 var(--bl-mono);
+}
+
+.bl-post-body pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.bl-post-body pre code {
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+
+.bl-post-body hr {
+  border: 0;
+  border-top: 1px dotted var(--control);
+  margin: 1.5em 0;
+}
+
+.bl-post-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1em auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.bl-post-body table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+
+.bl-post-body th,
+.bl-post-body td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.bl-post-footer {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px dotted var(--control);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.bl-post-footer p {
+  margin: 0;
+}
+
+/* ---- pager ----------------------------------------------------------------------------------- */
+
+.bl-pager {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-top: 36px;
+  padding: 10px 0;
+  border-top: 1px dotted var(--control);
+  border-bottom: 1px dotted var(--control);
+  font-size: 0.875rem;
+}
+
+.bl-newer {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.bl-home {
+  grid-column: 2;
+}
+
+.bl-older {
+  grid-column: 3;
+  justify-self: end;
+  text-align: right;
+}
+
+/* ---- sidebar --------------------------------------------------------------------------------- */
+
+.bl-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.bl-box-title {
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px dotted var(--control);
+  font: 600 0.9375rem / 1.3 var(--bl-text-family);
+  color: var(--text);
+}
+
+.bl-box p {
+  margin: 0 0 0.6em;
+}
+
+.bl-about-author {
+  font-weight: 600;
+}
+
+.bl-about {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.bl-about p {
+  margin: 0 0 0.6em;
+}
+
+.bl-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bl-archive,
+.bl-archive-months,
+.bl-archive-posts,
+.bl-labels,
+.bl-drafts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bl-archive-months,
+.bl-archive-posts {
+  padding-left: 16px;
+}
+
+.bl-archive summary {
+  cursor: default;
+  padding: 2px 0;
+}
+
+.bl-archive summary::marker {
+  color: var(--muted);
+}
+
+.bl-archive-posts li {
+  padding: 2px 0;
+}
+
+.bl-labels li {
+  padding: 2px 0;
+}
+
+/* ---- narrow: the sidebar goes under the posts ------------------------------------------------ */
+
+@container blog (max-width: 760px) {
+  .bl-header {
+    padding: 24px 18px 20px;
+  }
+
+  .bl-name {
+    font-size: 2rem;
+  }
+
+  .bl-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 20px 18px 28px;
+  }
+
+  .bl-sidebar {
+    padding-top: 20px;
+    border-top: 4px double var(--border);
+  }
+}

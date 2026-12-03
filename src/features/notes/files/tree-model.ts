@@ -51,9 +51,14 @@ const DAILY_DIR = 'daily'
  */
 const DECKS_DIR = 'flashcards'
 
+/** The blog's folder (BLOG_DIR), written out for the same reason. */
+const BLOG_DIR = 'blog'
+
 /** Top-level folders the notes view leaves out: each has screens of its own (or its note). */
 const OWN_AREAS = new Set(
-  [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, DECKS_DIR, ATTACHMENTS_DIR].map((dir) => pathKey(dir)),
+  [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, DECKS_DIR, BLOG_DIR, ATTACHMENTS_DIR].map((dir) =>
+    pathKey(dir),
+  ),
 )
 
 const FIXED: Readonly<Record<string, FixedFolder>> = {

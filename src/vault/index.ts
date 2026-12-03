@@ -43,8 +43,12 @@ export {
 export {
   applyFrontmatterEdits,
   frontmatterKeyValue,
+  frontmatterYamlOf,
+  isFrontmatterYaml,
   setFrontmatterKey,
+  setFrontmatterYaml,
   type FrontmatterEditResult,
+  type FrontmatterValue,
   type FrontmatterEdits,
   type FrontmatterRefusal,
 } from './frontmatter-edit'

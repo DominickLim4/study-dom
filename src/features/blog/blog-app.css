@@ -1,0 +1,393 @@
+/*
+ * The blog in the app: the screen's own header (the app's rule: title left, then the secondary
+ * buttons and the one primary action), the drafts box that only the owner sees, the post bar in
+ * the notes editor and the two dialogs. The blog's own layout is in blog.css.
+ */
+
+.bl-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 32px 56px;
+}
+
+/* The app's faces for the blog: the note faces chosen on this device. */
+.bl-screen .bl,
+.bl-bar {
+  --bl-title-family: var(--title-family);
+  --bl-text-family: var(--text-family, var(--font-sans));
+  --bl-mono: var(--font-code);
+}
+
+.bl-app-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  user-select: none;
+}
+
+.bl-app-title {
+  margin: 0;
+  font: var(--type-title);
+}
+
+.bl-app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bl-state {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.bl-state [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bl-state-title {
+  font: var(--type-title);
+  color: var(--text);
+}
+
+.bl-state-title:focus,
+.bl-name:focus,
+.bl-post-title:focus {
+  outline: none;
+}
+
+.bl-quiet {
+  color: var(--muted);
+  margin: 0;
+}
+
+.bl-empty-text strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+}
+
+.bl-page-of {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font: var(--type-small);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bl-edit {
+  font-size: inherit;
+}
+
+.bl-image-wait {
+  display: block;
+  height: 120px;
+  margin: 1em 0;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+/* ---- drafts: the owner's alone, never in the posts' column ------------------------------------ */
+
+.bl-drafts-box {
+  padding: 12px 14px;
+  border: 1px dashed var(--pill-warning-edge);
+  border-radius: 10px;
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+}
+
+.bl-drafts-box .bl-box-title {
+  border-bottom-color: var(--pill-warning-edge);
+  color: var(--pill-warning-ink);
+}
+
+.bl-drafts-box .bl-count,
+.bl-drafts-box .bl-quiet {
+  color: var(--pill-warning-ink);
+}
+
+.bl-drafts-hint {
+  margin: 0 0 8px;
+  font: var(--type-small);
+}
+
+.bl-drafts li {
+  padding: 3px 0;
+}
+
+.bl .bl-drafts-box a {
+  color: var(--pill-warning-ink);
+}
+
+.bl-draft-pill {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 2px 10px;
+  border: 1px solid var(--pill-warning-edge);
+  border-radius: 999px;
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+  font: 500 0.8125rem / 1.4 var(--font-sans);
+}
+
+.bl-draft-notice {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border: 1px dashed var(--pill-warning-edge);
+  border-radius: 8px;
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+}
+
+/* ---- the post bar, above a post's text in the notes editor ------------------------------------ */
+
+.bl-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: calc(var(--measure-prose) + 48px);
+  margin: 0 auto 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  user-select: none;
+}
+
+.bl-bar input {
+  user-select: text;
+}
+
+.bl-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.bl-bar-title {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.bl-bar-date {
+  flex: 0 0 auto;
+}
+
+.bl-bar-date .ui-input {
+  width: 11rem;
+}
+
+.bl-bar-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0 4px;
+  color: var(--accent);
+  font: var(--type-label);
+  text-decoration: none;
+}
+
+.bl-bar-view:hover {
+  text-decoration: underline;
+}
+
+.bl-bar-view:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.bl-bar-view svg {
+  width: 16px;
+  height: 16px;
+}
+
+.bl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bl-chip-list {
+  display: contents;
+  list-style: none;
+}
+
+.bl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--control);
+  border-radius: 999px;
+  background: var(--sheet);
+  font: var(--type-small);
+}
+
+.bl-chip-remove {
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.bl-chip-remove:hover {
+  background: var(--hover-sheet);
+  color: var(--text);
+}
+
+.bl-chip-remove:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.bl-chip-remove svg {
+  width: 14px;
+  height: 14px;
+}
+
+.bl-chip-input.ui-input {
+  flex: 1 1 160px;
+  min-width: 140px;
+  height: var(--control-height-sm);
+}
+
+/* ---- dialogs ---------------------------------------------------------------------------------- */
+
+.bl-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.bl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bl-textarea.ui-input {
+  height: auto;
+  min-height: 7.5rem;
+  padding-block: 10px;
+  border-radius: 14px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.bl-form-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bl-themes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bl-theme-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.bl-theme {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--text);
+}
+
+.bl-theme:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.bl-theme:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.bl-theme input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+}
+
+.bl-theme-swatch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--frame);
+}
+
+.bl-theme-swatch span {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.bl-theme-name {
+  font: var(--type-label);
+}
+
+.bl-export-contents ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* ---- narrow panes and phones ------------------------------------------------------------------ */
+
+@media (max-width: 640px) {
+  .bl-screen {
+    padding: 16px 12px 40px;
+  }
+
+  .bl-theme-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bl-chip {
+    height: var(--touch-target);
+  }
+
+  .bl-chip-remove {
+    width: 36px;
+    height: 36px;
+  }
+}

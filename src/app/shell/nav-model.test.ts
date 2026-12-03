@@ -15,6 +15,7 @@ describe('the sidebar groups', () => {
       ['Hoje', ['Início', 'Tarefas', 'Revisão']],
       ['Biblioteca', ['Notas', 'Cursos', 'Trilhas', 'Flashcards']],
       ['Prática', ['Problemas']],
+      ['Escrita', ['Blog']],
     ])
     const all = NAV_GROUPS.flatMap((group) => group.items)
     expect(new Set(all).size).toBe(all.length)
@@ -34,6 +35,7 @@ describe('the sidebar groups', () => {
       '#/tracks',
       '#/flashcards',
       '#/problems',
+      '#/blog',
     ])
     expect(routeHref(destinationRoute('settings'))).toBe('#/configuracoes/aparencia')
   })
@@ -53,6 +55,9 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'decks', category: 'flashcards/Idiomas' })).toBe('decks')
     expect(areaOf({ name: 'deck', dir: 'flashcards/Idiomas/Verbos' })).toBe('decks')
     expect(areaOf({ name: 'note', path: 'flashcards/Idiomas/Verbos/deck.md' })).toBe('decks')
+    expect(areaOf({ name: 'blog', label: 'Rust', month: null, page: 2 })).toBe('blog')
+    expect(areaOf({ name: 'post', path: 'blog/2026-12-02.md' })).toBe('blog')
+    expect(areaOf({ name: 'note', path: 'blog/2026-12-02.md' })).toBe('blog')
     expect(areaOf({ name: 'review', start: true })).toBe('review')
     expect(areaOf({ name: 'tasks', view: 'hoje' })).toBe('tasks')
     expect(areaOf({ name: 'settings', section: 'dados' })).toBe('settings')
