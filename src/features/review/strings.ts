@@ -100,6 +100,10 @@ export const reviewStrings = {
     queued: 'Avaliação guardada no dispositivo; vai para o vault depois.',
     keys: 'Espaço mostra a resposta · 1 a 4 avaliam · F abre a fonte ao lado · Esc encerra',
     problemKeys: 'Enter abre o problema ao lado · P deixa para depois · Esc encerra',
+    frontImage: 'Imagem da frente do cartão',
+    backImage: 'Imagem do verso do cartão',
+    imageLoading: 'Carregando imagem…',
+    imageProblem: 'A imagem deste cartão não pôde ser mostrada.',
   },
 
   summary: {

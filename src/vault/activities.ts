@@ -7,9 +7,11 @@ import {
   isActivityId,
   isActivityText,
   isExerciseLang,
+  isImageRefText,
   type Activity,
   type ActivityKind,
   type ActivityProblem,
+  type CardActivity,
   type ExerciseCase,
 } from './activity-format'
 import { isValidEntry, type JsonValue } from './problems'
@@ -143,17 +145,50 @@ function readQuiz(
   return quiz
 }
 
+function imageField(
+  data: Record<string, unknown>,
+  key: string,
+  problems: ActivityProblem[],
+): string | undefined {
+  const value = own(data, key)
+  if (value === undefined || value === null) return undefined
+  if (!isImageRefText(value)) {
+    problems.push(
+      problem(
+        'shape',
+        key,
+        `${key} must be the path of an image on one line, at most ${String(ACTIVITY_LIMITS.maxImageRefLength)} characters`,
+      ),
+    )
+    return undefined
+  }
+  return value
+}
+
+/** A card: each side is its text, its image, or both (an image alone leaves the text ''). */
 function readCard(
   data: Record<string, unknown>,
   id: string,
   problems: ActivityProblem[],
 ): Activity {
-  return {
+  const frontImage = imageField(data, 'front_image', problems)
+  const backImage = imageField(data, 'back_image', problems)
+  const sideText = (key: 'front' | 'back', image: string | undefined) => {
+    const optional = image !== undefined || own(data, `${key}_image`) !== undefined
+    const value = own(data, key)
+    // A side that has an image may leave its text out, or empty.
+    if (optional && (value === undefined || value === null || value === '')) return ''
+    return textField(data, key, problems) ?? ''
+  }
+  const card: CardActivity = {
     kind: 'card',
     id,
-    front: textField(data, 'front', problems) ?? '',
-    back: textField(data, 'back', problems) ?? '',
+    front: sideText('front', frontImage),
+    back: sideText('back', backImage),
   }
+  if (frontImage !== undefined) card.frontImage = frontImage
+  if (backImage !== undefined) card.backImage = backImage
+  return card
 }
 
 function readExercise(

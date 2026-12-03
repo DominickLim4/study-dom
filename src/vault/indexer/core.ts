@@ -9,11 +9,27 @@ import {
 import { summarizeStudy } from '@/vault/activity-summary'
 import { readReviewSettings } from '@/vault/settings'
 import { courseDirOf, isCoursePath, resolveOutline } from '@/vault/course-format'
+import {
+  DECKS_DIR,
+  DECK_LIMITS,
+  DECK_MEDIA_DIR,
+  deckCategories,
+  isDeckPath,
+  isMisplacedDeckPath,
+  resolveDeckMedia,
+  type DeckMedia,
+} from '@/vault/deck-format'
 import { DRAWING_EXTENSION } from '@/vault/drawings'
 import { isTrackPath } from '@/vault/tracks'
 import { courseProgress, type CourseProgress } from '@/vault/log/course-progress'
-import { logEventSchema, type LogEvent } from '@/vault/log/events'
-import { reviewKey, type CardSource, type ReviewKey, type ReviewQueue } from '@/vault/review-format'
+import { logEventSchema, type LogEvent, type ReviewRating } from '@/vault/log/events'
+import {
+  dayOf,
+  reviewKey,
+  type CardSource,
+  type ReviewKey,
+  type ReviewQueue,
+} from '@/vault/review-format'
 import {
   buildReviewQueue,
   createReviewScheduler,
@@ -39,8 +55,13 @@ import { Picture, byPath, isNotePath, titleOf, type LogFile, type NoteEntry } fr
 import { INDEX_VERSION, analyzeNote, parseRecord, type NoteRecord } from './record'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, NoteSearch, type Searchable } from './search'
 import type {
+  DeckCategory,
+  DeckDetail,
+  DeckLibrary,
   IndexCache,
   IndexErrorCode,
+  IndexedDeck,
+  IndexedDeckCard,
   IndexEvent,
   IndexStatus,
   IndexedCourse,
@@ -241,6 +262,47 @@ function reviewScheduler(desiredRetention: number): Promise<ReviewScheduler> {
   return load
 }
 
+/** The files of a picture by pathKey, to find the file a media path names. */
+function filesByKey(picture: Picture): Map<string, TreeEntry> {
+  const files = new Map<string, TreeEntry>()
+  for (const entry of picture.entries.values()) {
+    if (entry.kind === 'file') files.set(pathKey(entry.path), entry)
+  }
+  return files
+}
+
+/** A media path of a card or cover, relative to `dir`, checked against the vault's files. */
+function mediaOf(dir: VaultPath, ref: string, files: ReadonlyMap<string, TreeEntry>): DeckMedia {
+  const resolved = resolveDeckMedia(dir, ref)
+  if ('problem' in resolved) return { ref, path: null, problem: resolved.problem }
+  const file = files.get(pathKey(resolved.path))
+  const media: DeckMedia = { ref, path: file?.path ?? resolved.path }
+  if (file === undefined) {
+    media.problem = { code: 'missing', message: 'no image at this path' }
+  } else if (file.size > DECK_LIMITS.maxMediaBytes) {
+    media.problem = {
+      code: 'too-large',
+      message: `larger than ${String(DECK_LIMITS.maxMediaBytes / (1024 * 1024))} MB`,
+    }
+  }
+  return media
+}
+
+/** A card's text and images as a source of the review queue shows them. */
+function cardSides(
+  card: { front: string; back: string; frontImage?: string; backImage?: string },
+  dir: VaultPath,
+  files: () => ReadonlyMap<string, TreeEntry>,
+): { front: string; back: string; frontImage?: DeckMedia; backImage?: DeckMedia } {
+  const sides: { front: string; back: string; frontImage?: DeckMedia; backImage?: DeckMedia } = {
+    front: card.front,
+    back: card.back,
+  }
+  if (card.frontImage !== undefined) sides.frontImage = mediaOf(dir, card.frontImage, files())
+  if (card.backImage !== undefined) sides.backImage = mediaOf(dir, card.backImage, files())
+  return sides
+}
+
 /** The cards (by id, every note that has them), broken card blocks and problems of a picture. */
 function reviewSources(picture: Picture): ReviewSources {
   const cards = new Map<string, CardSource[]>()
@@ -249,13 +311,15 @@ function reviewSources(picture: Picture): ReviewSources {
     { path: VaultPath; dir: VaultPath; title: string; paths: VaultPath[] }
   >()
   const broken: ReviewSources['broken'] = []
+  let files: Map<string, TreeEntry> | null = null
+  const lookup = () => (files ??= filesByKey(picture))
   for (const path of [...picture.notes.keys()].sort(byPath)) {
     const record = picture.notes.get(path)?.record
     if (record === undefined) continue
     const title = titleOf(path)
     for (const card of record.cards ?? []) {
       const list = cards.get(card.id) ?? []
-      list.push({ path, title, line: card.line, front: card.front, back: card.back })
+      list.push({ path, title, line: card.line, ...cardSides(card, dirname(path), lookup) })
       cards.set(card.id, list)
     }
     for (const issue of record.cardIssues ?? []) broken.push({ path, title, ...issue })
@@ -342,6 +406,76 @@ function fingerprint(records: ReadonlyMap<VaultPath, NoteRecord>, titleOnly: Vau
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
 }
 
+/**
+ * flashcards/ and its folders that are not packs nor inside one, each with the packs right in it
+ * and the totals of its whole subtree. A pack inside another pack is listed under the nearest
+ * folder above both that is a category.
+ */
+function categoryTree(picture: Picture, decks: readonly IndexedDeck[]): DeckCategory {
+  const packs = new Set(decks.map((deck) => pathKey(deck.dir)))
+  const insidePack = (path: VaultPath) => {
+    const parts = path.split('/')
+    for (let depth = 2; depth <= parts.length; depth++) {
+      if (packs.has(pathKey(parts.slice(0, depth).join('/')))) return true
+    }
+    return false
+  }
+  const root: DeckCategory = {
+    name: '',
+    path: DECKS_DIR,
+    decks: [],
+    children: [],
+    totals: { decks: 0, cards: 0, due: 0, fresh: 0 },
+  }
+  const byKey = new Map<string, DeckCategory>([[DECKS_DIR, root]])
+  const folders: VaultPath[] = []
+  for (const entry of picture.entries.values()) {
+    const key = pathKey(entry.path)
+    if (entry.kind === 'dir' && key === DECKS_DIR) root.path = entry.path
+    if (entry.kind !== 'dir' || !key.startsWith(`${DECKS_DIR}/`) || insidePack(entry.path)) continue
+    folders.push(entry.path)
+  }
+  // Parents before children.
+  folders.sort((a, b) => a.split('/').length - b.split('/').length || byPath(a, b))
+  for (const path of folders) {
+    const parent = byKey.get(pathKey(dirname(path)))
+    if (parent === undefined) continue
+    const category: DeckCategory = {
+      name: basename(path),
+      path,
+      decks: [],
+      children: [],
+      totals: { decks: 0, cards: 0, due: 0, fresh: 0 },
+    }
+    parent.children.push(category)
+    byKey.set(pathKey(path), category)
+  }
+  for (const deck of decks) {
+    let at = dirname(deck.dir)
+    while (!byKey.has(pathKey(at)) && at.includes('/')) at = dirname(at)
+    const home = byKey.get(pathKey(at)) ?? root
+    home.decks.push(deck.dir)
+    // Every category from the pack's up to the root counts it.
+    for (let up: VaultPath | null = at; up !== null;) {
+      const category = byKey.get(pathKey(up))
+      if (category !== undefined) {
+        category.totals.decks += 1
+        category.totals.cards += deck.cards
+        category.totals.due += deck.due
+        category.totals.fresh += deck.fresh
+      }
+      up = up.includes('/') ? dirname(up) : null
+    }
+  }
+  const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
+  const sortTree = (category: DeckCategory) => {
+    category.children.sort((a, b) => collator.compare(a.name, b.name))
+    category.children.forEach(sortTree)
+  }
+  sortTree(root)
+  return root
+}
+
 interface OpenAttempt {
   listed: Deferred<undefined>
   done: Deferred<undefined>
@@ -371,6 +505,11 @@ class Index implements VaultIndexHandle, TaskIndex {
     signature: string
     retention: number
     ledger: ReviewLedger
+  } | null = null
+  /** The last review event of each card id, for the packs; redone when the log changes. */
+  private lastReviews: {
+    events: LogEvent[]
+    byCard: Map<string, { rating: ReviewRating; at: string }>
   } | null = null
   private firstEventAt = 0
   private lastEventAt = 0
@@ -722,7 +861,16 @@ class Index implements VaultIndexHandle, TaskIndex {
   async reviewQueue(now: string, timeZone?: string): Promise<ReviewQueue> {
     const time = new Date(now)
     if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
-    // The vault's review settings (shared by every device), read for each queue: a small file.
+    const { settings, scheduler, sources, ledger } = await this.reviewState()
+    return buildReviewQueue(ledger, sources, time, scheduler, {
+      newPerDay: settings.newPerDay,
+      ...(timeZone === undefined ? {} : { timeZone }),
+    })
+  }
+
+  /** The review state of every card and problem: the fold of the whole log over what exists now. */
+  private async reviewState() {
+    // The vault's review settings (shared by every device), read each time: a small file.
     const settings = await readReviewSettings(this.fs)
     const scheduler = await reviewScheduler(settings.desiredRetention)
     const picture = await this.ready()
@@ -747,10 +895,149 @@ class Index implements VaultIndexHandle, TaskIndex {
       }
       this.reviews = memo
     }
-    return buildReviewQueue(memo.ledger, sources, time, scheduler, {
-      newPerDay: settings.newPerDay,
-      ...(timeZone === undefined ? {} : { timeZone }),
+    return { settings, scheduler, picture, sources, ledger: memo.ledger }
+  }
+
+  async decks(now: string, timeZone?: string): Promise<DeckLibrary> {
+    const time = new Date(now)
+    if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
+    const { picture, sources, ledger } = await this.reviewState()
+    const today = dayOf(time, timeZone)
+    const files = filesByKey(picture)
+    const last = this.lastReviewsOf(picture.events)
+    const decks = this.deckPaths(picture).map(
+      (path) => this.deckOf(picture, path, { today, timeZone, files, last, sources, ledger }).deck,
+    )
+    const misplaced = [...picture.notes.keys()]
+      .filter(isMisplacedDeckPath)
+      .sort(byPath)
+      .map((path) => ({
+        path,
+        message: 'a deck.md right in flashcards/ is not a pack: move it into a folder of its own',
+      }))
+    return { now: time.toISOString(), today, root: categoryTree(picture, decks), decks, misplaced }
+  }
+
+  async deck(dir: VaultPath, now: string, timeZone?: string): Promise<DeckDetail | null> {
+    const time = new Date(now)
+    if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
+    const { picture, sources, ledger } = await this.reviewState()
+    const key = pathKey(dir.normalize('NFC'))
+    const path = this.deckPaths(picture).find((candidate) => pathKey(dirname(candidate)) === key)
+    if (path === undefined) return null
+    const { deck, cardList, brokenCards } = this.deckOf(picture, path, {
+      today: dayOf(time, timeZone),
+      timeZone,
+      files: filesByKey(picture),
+      last: this.lastReviewsOf(picture.events),
+      sources,
+      ledger,
     })
+    return { ...deck, cardList, brokenCards }
+  }
+
+  /** Every pack's deck.md, by path. */
+  private deckPaths(picture: Picture): VaultPath[] {
+    return [...picture.notes.keys()].filter(isDeckPath).sort(byPath)
+  }
+
+  private lastReviewsOf(events: LogEvent[]): Map<string, { rating: ReviewRating; at: string }> {
+    if (this.lastReviews?.events === events) return this.lastReviews.byCard
+    const byCard = new Map<string, { rating: ReviewRating; at: string }>()
+    // The merged log is in (at, id) order: the last event of a card wins.
+    for (const event of events) {
+      if (event.type === 'review' && event.kind === 'card') {
+        byCard.set(event.item, { rating: event.rating, at: event.at })
+      }
+    }
+    this.lastReviews = { events, byCard }
+    return byCard
+  }
+
+  /** One pack from its deck.md, the files beside it and the review state. */
+  private deckOf(
+    picture: Picture,
+    path: VaultPath,
+    context: {
+      today: string
+      timeZone: string | undefined
+      files: ReadonlyMap<string, TreeEntry>
+      last: ReadonlyMap<string, { rating: ReviewRating; at: string }>
+      sources: ReviewSources
+      ledger: ReviewLedger
+    },
+  ): { deck: IndexedDeck; cardList: IndexedDeckCard[]; brokenCards: DeckDetail['brokenCards'] } {
+    const { today, timeZone, files, last, sources, ledger } = context
+    const note = picture.notes.get(path)
+    const record = note?.record
+    const facts = record?.deck
+    const dir = dirname(path)
+    const issues = (facts?.issues ?? []).map((issue) => ({ ...issue }))
+    if (note?.issue !== undefined) issues.unshift({ field: 'file', message: note.issue.message })
+    const parts = dir.split('/')
+    for (let depth = 2; depth < parts.length; depth++) {
+      const outer = parts.slice(0, depth).join('/')
+      if (files.has(pathKey(`${outer}/deck.md`))) {
+        issues.push({ field: 'place', message: `inside the pack "${outer}"` })
+        break
+      }
+    }
+    const mediaKey = pathKey(`${dir}/${DECK_MEDIA_DIR}`)
+    let mediaBytes = 0
+    for (const [key, entry] of files) {
+      if (key.startsWith(`${mediaKey}/`)) mediaBytes += entry.size
+    }
+    if (mediaBytes > DECK_LIMITS.maxPackMediaBytes) {
+      issues.push({ field: 'media', message: 'the media folder holds more than 64 MB' })
+    }
+
+    const cardList: IndexedDeckCard[] = []
+    let lastStudiedAt: string | undefined
+    for (const card of record?.cards ?? []) {
+      const memory = ledger.memory.get(reviewKey('card', card.id)) ?? null
+      const due = memory !== null && dayOf(new Date(memory.due), timeZone) <= today
+      const previous = last.get(card.id)
+      const item: IndexedDeckCard = {
+        id: card.id,
+        line: card.line,
+        ...cardSides(card, dir, () => files),
+        memory: memory === null ? null : { ...memory },
+        due,
+        mastered: memory !== null && !due && previous !== undefined && previous.rating >= 3,
+        duplicate: (sources.cards.get(card.id)?.length ?? 0) > 1,
+      }
+      if (previous !== undefined) {
+        item.lastRating = previous.rating
+        item.lastReviewAt = previous.at
+        if (lastStudiedAt === undefined || previous.at > lastStudiedAt) lastStudiedAt = previous.at
+      }
+      cardList.push(item)
+    }
+    const mastered = cardList.filter((card) => card.mastered).length
+    const deck: IndexedDeck = {
+      path,
+      dir,
+      folder: basename(dir),
+      categories: deckCategories(dir),
+      title: facts?.title ?? basename(dir),
+      cards: cardList.length,
+      broken: record?.cardIssues?.length ?? 0,
+      due: cardList.filter((card) => card.due).length,
+      fresh: cardList.filter((card) => card.memory === null).length,
+      mastered,
+      mastery: cardList.length === 0 ? 0 : mastered / cardList.length,
+      mediaBytes,
+      size: note?.size ?? 0,
+      mtime: note?.mtime ?? 0,
+      issues,
+    }
+    if (facts?.id !== undefined) deck.id = facts.id
+    if (facts?.description !== undefined) deck.description = facts.description
+    if (facts?.cover !== undefined) deck.cover = mediaOf(dir, facts.cover, files)
+    if (facts?.color !== undefined) deck.color = facts.color
+    if (lastStudiedAt !== undefined) deck.lastStudiedAt = lastStudiedAt
+    const brokenCards = (record?.cardIssues ?? []).map((issue) => ({ ...issue }))
+    return { deck, cardList, brokenCards }
   }
 
   async search(query: string, limit = DEFAULT_SEARCH_LIMIT): Promise<SearchHit[]> {
@@ -1277,6 +1564,7 @@ class Index implements VaultIndexHandle, TaskIndex {
           problem: isProblemPath(path),
           course: isCoursePath(path),
           track: isTrackPath(path),
+          deck: isDeckPath(path),
         }),
       }
     } catch (error) {

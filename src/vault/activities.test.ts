@@ -392,3 +392,57 @@ describe('activityBlock', () => {
     for (const activity of bad) expect(() => activityBlock(activity)).toThrow(ActivityInputError)
   })
 })
+
+describe('cards with images', () => {
+  it('reads a side that is text, an image, or both', () => {
+    const read = (yaml: string) => parseActivity('card', yaml)
+    expect(read('id: c\nfront_image: media/a.gif\nback: b\n')).toEqual({
+      id: 'c',
+      problems: [],
+      activity: { kind: 'card', id: 'c', front: '', back: 'b', frontImage: 'media/a.gif' },
+    })
+    expect(
+      read('id: c\nfront: ""\nfront_image: media/a.png\nback: b\nback_image: media/b.svg\n')
+        .activity,
+    ).toEqual({
+      kind: 'card',
+      id: 'c',
+      front: '',
+      back: 'b',
+      frontImage: 'media/a.png',
+      backImage: 'media/b.svg',
+    })
+    expect(problemsOf('card', 'id: c\nfront_image: 3\nback: b\n')).toEqual(['shape front_image'])
+    expect(problemsOf('card', 'id: c\nfront_image: "a\\nb"\nback: b\n')).toEqual([
+      'shape front_image',
+    ])
+    expect(problemsOf('card', 'id: c\nback_image: media/a.png\n')).toEqual(['shape front'])
+  })
+
+  it('writes images that read back exactly, and refuses a side with nothing', () => {
+    const block = activityBlock({
+      kind: 'card',
+      id: 'c-1',
+      front: 'Pergunta',
+      frontImage: 'media/foto 1.png',
+      backImage: 'media/b.gif',
+    })
+    expect(block).toBe(
+      '```card\nid: c-1\nfront: Pergunta\nfront_image: media/foto 1.png\nback_image: media/b.gif\n```\n',
+    )
+    expect(extractActivities(block)[0]?.activity).toEqual({
+      kind: 'card',
+      id: 'c-1',
+      front: 'Pergunta',
+      back: '',
+      frontImage: 'media/foto 1.png',
+      backImage: 'media/b.gif',
+    })
+    expect(() => activityBlock({ kind: 'card', front: 'a', back: '  ' })).toThrow(
+      ActivityInputError,
+    )
+    expect(() => activityBlock({ kind: 'card', front: 'a', backImage: 'media/a\nb.png' })).toThrow(
+      ActivityInputError,
+    )
+  })
+})

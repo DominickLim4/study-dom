@@ -1,9 +1,12 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, ImageOff } from 'lucide-react'
 import { useCallback, useEffect, useRef, type KeyboardEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
+import { useDeckImage } from '@/session/decks'
 import { Button, InlineMarkdown, Kbd, Notice, Spinner } from '@/ui'
 import {
   REVIEW_RATINGS,
+  dirname,
+  type DeckMedia,
   type RecordResult,
   type ReviewInput,
   type ReviewQueue,
@@ -45,6 +48,34 @@ export interface ReviewScreenProps {
   /** Opens a problem's workspace in the pane beside this one. */
   openProblem: (dir: VaultPath) => void
   announce: (message: string, tone?: 'positive' | 'negative') => void
+}
+
+/**
+ * A card side's image, read from the folder of the note (or pack) the card comes from and shown as
+ * an <img> from an object URL; never as markup. A problem takes its place, in words.
+ */
+function CardImage({ from, media, alt }: { from: VaultPath; media: DeckMedia; alt: string }) {
+  const image = useDeckImage(dirname(from), media.problem === undefined ? media.ref : null)
+  if (media.problem !== undefined || image.status === 'problem' || image.status === 'error') {
+    return (
+      <p className="rev-image" data-state="problem">
+        <ImageOff aria-hidden="true" />
+        {text.session.imageProblem}
+      </p>
+    )
+  }
+  if (image.status === 'loading') {
+    return (
+      <p className="rev-image" data-state="loading">
+        <Spinner size={14} label={text.session.imageLoading} />
+      </p>
+    )
+  }
+  return (
+    <p className="rev-image">
+      <img src={image.url} alt={alt} draggable={false} />
+    </p>
+  )
 }
 
 function isControl(target: EventTarget): boolean {
@@ -433,15 +464,33 @@ function Session({
               </>
             )}
           </p>
-          <p className="rev-front">
-            <InlineMarkdown text={item.card?.front ?? ''} {...linkProps} />
-          </p>
+          {source !== null && item.card?.frontImage !== undefined ? (
+            <CardImage
+              from={source.path}
+              media={item.card.frontImage}
+              alt={item.card.front.trim() === '' ? text.session.frontImage : item.card.front}
+            />
+          ) : null}
+          {item.card?.front.trim() === '' && item.card.frontImage !== undefined ? null : (
+            <p className="rev-front">
+              <InlineMarkdown text={item.card?.front ?? ''} {...linkProps} />
+            </p>
+          )}
           {state.phase === 'back' ? (
             <div className="rev-back">
               <p className="rev-kind">{text.session.answer}</p>
-              <p>
-                <InlineMarkdown text={item.card?.back ?? ''} {...linkProps} />
-              </p>
+              {source !== null && item.card?.backImage !== undefined ? (
+                <CardImage
+                  from={source.path}
+                  media={item.card.backImage}
+                  alt={item.card.back.trim() === '' ? text.session.backImage : item.card.back}
+                />
+              ) : null}
+              {item.card?.back.trim() === '' && item.card.backImage !== undefined ? null : (
+                <p>
+                  <InlineMarkdown text={item.card?.back ?? ''} {...linkProps} />
+                </p>
+              )}
             </div>
           ) : null}
           {(item.card?.sources.length ?? 0) > 1 ? (

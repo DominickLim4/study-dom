@@ -45,9 +45,15 @@ export type TreeView = 'notes' | 'all'
 export const NOTES_DIR = 'notes'
 const DAILY_DIR = 'daily'
 
+/**
+ * The flashcards folder (DECKS_DIR), written out: importing it would bring the pack format's
+ * module into the first load.
+ */
+const DECKS_DIR = 'flashcards'
+
 /** Top-level folders the notes view leaves out: each has screens of its own (or its note). */
 const OWN_AREAS = new Set(
-  [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, ATTACHMENTS_DIR].map((dir) => pathKey(dir)),
+  [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, DECKS_DIR, ATTACHMENTS_DIR].map((dir) => pathKey(dir)),
 )
 
 const FIXED: Readonly<Record<string, FixedFolder>> = {

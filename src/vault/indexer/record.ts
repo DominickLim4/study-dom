@@ -11,6 +11,8 @@ import {
   type OutlineEntry,
 } from '@/vault/course-format'
 import { readCourseFrontmatter, readLessonFrontmatter } from '@/vault/courses'
+import { DECK_COLORS, DECK_LIMITS, type DeckFacts } from '@/vault/deck-format'
+import { readDeckFrontmatter } from '@/vault/decks'
 import { MAX_TRACK_ITEMS, TRACK_TYPE, readTrackItems, type TrackEntry } from '@/vault/tracks'
 import { isCalendarDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
@@ -38,8 +40,10 @@ import type { NoteHeading, NoteIssue } from './types'
  *    with `type: lesson`; log events lesson-done and activity.
  * 5: the card blocks of every note (valid ones and the broken ones' problems); review events.
  * 6: tracks (Markdown files under tracks/): title, type issue and items; events studied and focus.
+ * 7: cards may be images on a side (front_image, back_image; text may then be ''); the frontmatter
+ *    facts of a flashcard pack's deck.md (flashcards/…/<pack>/deck.md).
  */
-export const INDEX_VERSION = 6
+export const INDEX_VERSION = 7
 /** Beyond this count a note's extra cards are left out of the index. */
 export const MAX_CARDS = ACTIVITY_LIMITS.maxBlocks
 /** Beyond this count a note's extra tasks are left out of the index. */
@@ -90,6 +94,8 @@ export interface NoteRecord {
   cardIssues?: { line: number; message: string }[]
   /** For a note under tracks/ (see isTrackPath). */
   track?: TrackRecord
+  /** For a pack's deck.md (see isDeckPath). */
+  deck?: DeckFacts
 }
 
 /** What a track says: its title, its items as written, and what is wrong with its frontmatter. */
@@ -99,11 +105,16 @@ export interface TrackRecord {
   issues: { field: 'frontmatter' | 'type'; message: string }[]
 }
 
-/** A card of a note: its id, text and the 0-based line of its block in the body. */
+/**
+ * A card of a note: its id, text ('' for a side that is only an image), its image fields as
+ * written, and the 0-based line of its block in the body.
+ */
 export interface CardRecord {
   id: string
   front: string
   back: string
+  frontImage?: string
+  backImage?: string
   line: number
 }
 
@@ -115,7 +126,7 @@ export interface CardRecord {
 export function analyzeNote(
   text: string,
   stat: Stat,
-  options: { problem?: boolean; course?: boolean; track?: boolean } = {},
+  options: { problem?: boolean; course?: boolean; track?: boolean; deck?: boolean } = {},
 ): NoteRecord {
   const { frontmatterRaw, body } = splitFrontmatter(text)
   const front = readFrontmatter(frontmatterRaw)
@@ -152,16 +163,20 @@ export function analyzeNote(
     record.track = { items: readTrackItems(body), issues }
     if (front.title !== undefined) record.track.title = front.title
   }
+  if (options.deck === true) record.deck = readDeckFrontmatter(frontmatterRaw)
   const isLesson = front.type === LESSON_TYPE
   // Only a body that names a card or is a lesson can hold blocks worth reading.
   const blocks = isLesson || body.includes('card') ? extractActivities(body) : []
   for (const block of blocks) {
     if (block.kind !== 'card') continue
     if (block.activity?.kind === 'card') {
-      const { id, front: cardFront, back } = block.activity
+      const { id, front: cardFront, back, frontImage, backImage } = block.activity
       record.cards ??= []
       if (record.cards.length < MAX_CARDS) {
-        record.cards.push({ id, front: cardFront, back, line: block.line })
+        const card: CardRecord = { id, front: cardFront, back, line: block.line }
+        if (frontImage !== undefined) card.frontImage = frontImage
+        if (backImage !== undefined) card.backImage = backImage
+        record.cards.push(card)
       }
     } else {
       record.cardIssues ??= []
@@ -340,12 +355,17 @@ const recordSchema = z.object({
   lesson: lessonSchema.optional(),
   cards: z
     .array(
-      z.object({
-        id: shortText(ACTIVITY_LIMITS.maxIdLength),
-        front: shortText(ACTIVITY_LIMITS.maxTextLength),
-        back: shortText(ACTIVITY_LIMITS.maxTextLength),
-        line: z.number().int().min(0),
-      }),
+      z
+        .object({
+          id: shortText(ACTIVITY_LIMITS.maxIdLength),
+          front: z.string().max(ACTIVITY_LIMITS.maxTextLength),
+          back: z.string().max(ACTIVITY_LIMITS.maxTextLength),
+          frontImage: shortText(ACTIVITY_LIMITS.maxImageRefLength).optional(),
+          backImage: shortText(ACTIVITY_LIMITS.maxImageRefLength).optional(),
+          line: z.number().int().min(0),
+        })
+        .refine((card) => card.front !== '' || card.frontImage !== undefined)
+        .refine((card) => card.back !== '' || card.backImage !== undefined),
     )
     .min(1)
     .max(MAX_CARDS)
@@ -371,6 +391,27 @@ const recordSchema = z.object({
       issues: issueList(['frontmatter', 'type']),
     })
     .optional(),
+  deck: z
+    .object({
+      id: shortText(DECK_LIMITS.maxIdLength).optional(),
+      title: shortText(DECK_LIMITS.maxTitleLength).optional(),
+      description: shortText(DECK_LIMITS.maxDescriptionLength).optional(),
+      cover: shortText(DECK_LIMITS.maxMediaRefLength).optional(),
+      color: z.enum(DECK_COLORS).optional(),
+      issues: issueList([
+        'file',
+        'frontmatter',
+        'type',
+        'id',
+        'title',
+        'description',
+        'cover',
+        'color',
+        'place',
+        'media',
+      ]),
+    })
+    .optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
@@ -389,6 +430,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
     cards,
     cardIssues,
     track,
+    deck,
     ...rest
   } = parsed.data
   const record: NoteRecord = {
@@ -410,7 +452,8 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (problem !== undefined) record.problem = toProblemFacts(problem)
   if (course !== undefined) record.course = toCourseRecord(course)
   if (lesson !== undefined) record.lesson = defined(lesson) as LessonRecord
-  if (cards !== undefined) record.cards = cards
+  if (cards !== undefined) record.cards = cards.map((card) => defined(card) as CardRecord)
+  if (deck !== undefined) record.deck = defined(deck) as DeckFacts
   if (cardIssues !== undefined) record.cardIssues = cardIssues
   if (track !== undefined) {
     // The schema checked every field; only undefined values are dropped here.

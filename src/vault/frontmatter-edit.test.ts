@@ -3,6 +3,7 @@ import {
   applyFrontmatterEdits,
   frontmatterKeyValue,
   setFrontmatterKey,
+  setFrontmatterText,
   type FrontmatterRefusal,
 } from './frontmatter-edit'
 import { splitFrontmatter } from './notes'
@@ -250,5 +251,30 @@ describe('applyFrontmatterEdits', () => {
       text: '---\n{id: 1}\n---\nx',
       refused: ['font-title', 'font-text'],
     })
+  })
+})
+
+describe('setFrontmatterText', () => {
+  it('writes any text as one JSON string line that reads back exactly', () => {
+    const text = '---\ntype: deck\ntitle: Velho # nota\n---\nCorpo.\n'
+    const value = 'Python: o "básico"\nsegunda linha'
+    const result = setFrontmatterText(text, 'title', value)
+    expect(result).toEqual({
+      ok: true,
+      changed: true,
+      text: `---\ntype: deck\ntitle: ${JSON.stringify(value)} # nota\n---\nCorpo.\n`,
+    })
+    expect(setFrontmatterText(text, 'color', 'blue')).toMatchObject({
+      text: '---\ntype: deck\ntitle: Velho # nota\ncolor: "blue"\n---\nCorpo.\n',
+    })
+    expect(setFrontmatterText(text, 'title', 'Velho')).toEqual({ ok: true, text, changed: false })
+    expect(setFrontmatterText(text, 'title', null)).toMatchObject({
+      text: '---\ntype: deck\n---\nCorpo.\n',
+    })
+    expect(setFrontmatterText('---\n{a: 1}\n---\n', 'title', 'x')).toEqual({
+      ok: false,
+      reason: 'flow-style',
+    })
+    expect(() => setFrontmatterText('', 'bad key', 'x')).toThrow(TypeError)
   })
 })

@@ -4,7 +4,8 @@ import { strings } from '@/app/strings'
 // The sidebar's destinations, grouped in the order a study day goes: what is due now (Hoje), what
 // one studies from (Biblioteca), what one practises (Prática); Configurações apart, at the bottom.
 
-export type Destination = 'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'problems'
+export type Destination =
+  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems'
 
 /** The destinations that can carry a count: a queue that asks for action today. */
 export type Counted = 'tasks' | 'review'
@@ -17,7 +18,11 @@ export interface NavGroup {
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   { id: 'today', label: strings.nav.groups.today, items: ['home', 'tasks', 'review'] },
-  { id: 'library', label: strings.nav.groups.library, items: ['notes', 'courses', 'tracks'] },
+  {
+    id: 'library',
+    label: strings.nav.groups.library,
+    items: ['notes', 'courses', 'tracks', 'decks'],
+  },
   { id: 'practice', label: strings.nav.groups.practice, items: ['problems'] },
 ]
 
@@ -36,6 +41,8 @@ export function destinationRoute(name: Destination | 'settings'): Route {
       return { name: 'courses' }
     case 'tracks':
       return { name: 'tracks' }
+    case 'decks':
+      return { name: 'decks', category: 'flashcards' }
     case 'problems':
       return { name: 'problems' }
     case 'settings':
@@ -59,6 +66,8 @@ export function areaOf(route: Route): Destination | 'settings' {
     case 'track':
     case 'tracks':
       return 'tracks'
+    case 'deck':
+      return 'decks'
     case 'note':
     case 'file':
     case 'drawing': {
@@ -66,6 +75,7 @@ export function areaOf(route: Route): Destination | 'settings' {
       if (top === 'courses') return 'courses'
       if (top === 'problems') return 'problems'
       if (top === 'tracks') return 'tracks'
+      if (top === 'flashcards') return 'decks'
       return 'notes'
     }
     case 'trash':

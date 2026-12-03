@@ -10,6 +10,7 @@ export const strings = {
     courses: 'Cursos',
     review: 'Revisão',
     tracks: 'Trilhas',
+    decks: 'Flashcards',
     settings: 'Configurações',
     groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática' },
     counts: {
@@ -38,6 +39,7 @@ export const strings = {
     problem: 'Problema',
     course: 'Curso',
     track: 'Trilha',
+    deck: 'Pacote de flashcards',
     importPackage: 'Importar pacote…',
     folder: 'Pasta',
   },
@@ -79,6 +81,7 @@ export const strings = {
       review: 'Revisão',
       focus: 'Foco',
       tracks: 'Trilhas',
+      decks: 'Flashcards',
     },
     panes: {
       new: 'Novo painel',
@@ -149,6 +152,9 @@ export const strings = {
     goTracks: 'Ir para Trilhas',
     newTrack: 'Nova trilha',
     markStudied: 'Marcar nota como estudada',
+    goDecks: 'Ir para Flashcards',
+    newDeck: 'Novo pacote de flashcards',
+    newDeckCategory: 'Nova categoria de flashcards',
   },
 
   problems: {
@@ -175,6 +181,13 @@ export const strings = {
     recordFailed: 'Não foi possível registrar. Tente de novo.',
     created: (title: string) => `Trilha “${title}” criada.`,
     itemsSaved: 'Itens da trilha salvos.',
+  },
+
+  decks: {
+    loading: 'Carregando os flashcards…',
+    loadFailed: 'Não foi possível carregar os flashcards.',
+    recordFailed: 'Não foi possível registrar a resposta. Tente de novo.',
+    queued: 'Resposta guardada no dispositivo; vai para o vault depois.',
   },
 
   review: {

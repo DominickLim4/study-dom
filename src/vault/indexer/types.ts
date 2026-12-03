@@ -1,8 +1,10 @@
 import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
 import type { ActivityKind } from '@/vault/activity-format'
+import type { DeckColor, DeckIssue, DeckMedia } from '@/vault/deck-format'
+import type { ReviewRating } from '@/vault/log/events'
 import type { CourseIssue, LessonIssue } from '@/vault/course-format'
 import type { StudySummary } from '@/vault/activity-summary'
-import type { ReviewQueue } from '@/vault/review-format'
+import type { ReviewMemory, ReviewQueue } from '@/vault/review-format'
 import type { ProblemProgress } from '@/vault/log/progress'
 import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
@@ -111,7 +113,7 @@ export interface IndexEvent {
 }
 
 export interface VaultIndex
-  extends TaskIndex, ProblemIndex, CourseIndex, ReviewIndex, TrackIndex, ActivityIndex {
+  extends TaskIndex, ProblemIndex, CourseIndex, ReviewIndex, TrackIndex, ActivityIndex, DeckIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -314,6 +316,108 @@ export interface StudyActivity extends StudySummary {
 export interface ActivityIndex {
   /** What the log says about studying at `now` (ISO), in the calendar of `timeZone` (IANA). */
   activity(now: string, timeZone?: string): Promise<StudyActivity>
+}
+
+/**
+ * A card of a pack with its review state. A card's identity is its id: the same id in two packs (a
+ * copied pack) or in a pack and a note is one card with several sources, reviewed once.
+ */
+export interface IndexedDeckCard {
+  id: string
+  /** 0-based line of the card's block in the body of deck.md. */
+  line: number
+  /** '' for a side that is only an image. */
+  front: string
+  back: string
+  frontImage?: DeckMedia
+  backImage?: DeckMedia
+  /** The FSRS memory after its reviews; null: never reviewed (a new card). */
+  memory: ReviewMemory | null
+  /** Due by the end of today (the review queue's rule). */
+  due: boolean
+  /** The rating of its last review in the log, and when. */
+  lastRating?: ReviewRating
+  lastReviewAt?: string
+  /** Learned: reviewed, last rated 3 (good) or 4 (easy), and not due. */
+  mastered: boolean
+  /** Its id is also written in another pack or note. */
+  duplicate: boolean
+}
+
+/** A flashcard pack: its deck.md, its folder's place under flashcards/ and its cards' state. */
+export interface IndexedDeck {
+  /** 'flashcards/<categories>/<pack>/deck.md' */
+  path: VaultPath
+  /** 'flashcards/<categories>/<pack>' */
+  dir: VaultPath
+  /** The pack's folder name. */
+  folder: string
+  /** The folders between flashcards/ and the pack, outermost first. */
+  categories: string[]
+  /** The frontmatter `title`, or the folder name. */
+  title: string
+  id?: string
+  description?: string
+  cover?: DeckMedia
+  color?: DeckColor
+  /** Valid cards (each id once in the pack). */
+  cards: number
+  /** Card blocks that cannot be reviewed. */
+  broken: number
+  /** Cards due by the end of today. */
+  due: number
+  /** Cards never reviewed. */
+  fresh: number
+  /** Cards learned (see IndexedDeckCard.mastered), and their share of `cards` (0 when none). */
+  mastered: number
+  mastery: number
+  /** The last review of any of its cards. */
+  lastStudiedAt?: string
+  /** Bytes of every file in its media/ folder. */
+  mediaBytes: number
+  size: number
+  mtime: number
+  issues: DeckIssue[]
+}
+
+/** A pack with every card, for its page and its study sessions. */
+export interface DeckDetail extends IndexedDeck {
+  /** The valid cards, in file order. */
+  cardList: IndexedDeckCard[]
+  /** Card blocks that cannot be reviewed, with the first reason. */
+  brokenCards: { line: number; message: string }[]
+}
+
+/** A folder of flashcards/ that is not a pack nor inside one. */
+export interface DeckCategory {
+  /** The folder name; '' for flashcards/ itself. */
+  name: string
+  path: VaultPath
+  /** The packs right in this folder, by `dir`. */
+  decks: VaultPath[]
+  children: DeckCategory[]
+  /** Over every pack in this folder and below. */
+  totals: { decks: number; cards: number; due: number; fresh: number }
+}
+
+export interface DeckLibrary {
+  now: string
+  /** The local calendar day of `now`. */
+  today: string
+  /** flashcards/ and its categories, sorted by name. */
+  root: DeckCategory
+  /** Every pack, by path. */
+  decks: IndexedDeck[]
+  /** deck.md files that are not packs ('flashcards/deck.md'). */
+  misplaced: { path: VaultPath; message: string }[]
+}
+
+/** Flashcard pack queries of the index. */
+export interface DeckIndex {
+  /** The packs and categories under flashcards/, with their cards' state at `now` (ISO). */
+  decks(now: string, timeZone?: string): Promise<DeckLibrary>
+  /** One pack, by its folder, with every card; null when there is no pack there. */
+  deck(dir: VaultPath, now: string, timeZone?: string): Promise<DeckDetail | null>
 }
 
 /** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */
