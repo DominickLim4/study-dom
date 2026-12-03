@@ -2,10 +2,12 @@ import { useCallback, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData } from '@/session'
 import {
+  headingKey,
   pathKey,
   type IndexStatus,
   type IndexedTrack,
   type IndexedTrackItem,
+  type RoadmapLink,
   type VaultIndex,
 } from '@/vault'
 
@@ -46,7 +48,8 @@ export function trackAt(tracks: readonly IndexedTrack[], path: VaultPath): Index
 export type ItemTarget =
   | { kind: 'note'; path: VaultPath }
   | { kind: 'problem'; dir: VaultPath }
-  | { kind: 'course'; dir: VaultPath }
+  /** A course; with `module`, at that section (a heading of its outline). */
+  | { kind: 'course'; dir: VaultPath; module?: string }
   | { kind: 'drawing'; path: VaultPath }
   | { kind: 'file'; path: VaultPath }
 
@@ -61,7 +64,9 @@ export function itemTarget(item: IndexedTrackItem): ItemTarget | null {
     case 'problem':
       return { kind: 'problem', dir: folderOf(item.path) }
     case 'course':
-      return { kind: 'course', dir: folderOf(item.path) }
+      return item.heading === undefined
+        ? { kind: 'course', dir: folderOf(item.path) }
+        : { kind: 'course', dir: folderOf(item.path), module: item.heading }
     case 'drawing':
       return { kind: 'drawing', path: item.path }
     case 'file':
@@ -72,4 +77,58 @@ export function itemTarget(item: IndexedTrackItem): ItemTarget | null {
     case 'unresolved':
       return null
   }
+}
+
+/**
+ * Where the person is with an item, as information next to it: done, begun, not begun, or null
+ * for an item without a state (a file, a link that leads nowhere, a note without an id).
+ */
+export type ItemSituation = 'done' | 'doing' | 'new'
+
+export function itemSituation(item: IndexedTrackItem): ItemSituation | null {
+  if (item.status === 'none') return null
+  if (item.status === 'done') return 'done'
+  return item.started === true ? 'doing' : 'new'
+}
+
+/** The block's items, in the order of the block (see IndexedRoadmapNode.items). */
+export function blockItems(track: IndexedTrack | null, key: string): IndexedTrackItem[] {
+  if (track === null) return []
+  const node = track.nodes.find((other) => other.key === key)
+  if (node === undefined) return []
+  return node.items.flatMap((at) => {
+    const item = track.items[at]
+    return item === undefined ? [] : [item]
+  })
+}
+
+/** True when two links point to the same thing (target and heading, case ignored). */
+export function sameLinks(a: RoadmapLink, b: RoadmapLink): boolean {
+  return (
+    a.target.toLowerCase() === b.target.toLowerCase() &&
+    headingKey(a.heading ?? '') === headingKey(b.heading ?? '')
+  )
+}
+
+/**
+ * The index's item for each of a block's links: from the block's items (`own`), else from the
+ * whole track's (`all`); a link written another way than the item (another path to the same file)
+ * takes the block's item at its place when the block has as many items as links and no other link
+ * took it. Undefined for a link the index does not know yet (just written).
+ */
+export function linkItems(
+  links: readonly RoadmapLink[],
+  own: readonly IndexedTrackItem[],
+  all: readonly IndexedTrackItem[],
+): (IndexedTrackItem | undefined)[] {
+  const found = links.map(
+    (link) =>
+      own.find((item) => sameLinks(item, link)) ?? all.find((item) => sameLinks(item, link)),
+  )
+  if (own.length !== links.length) return found
+  const taken = new Set(found)
+  return found.map((item, at) => {
+    const placed = own[at]
+    return item ?? (placed !== undefined && !taken.has(placed) ? placed : undefined)
+  })
 }

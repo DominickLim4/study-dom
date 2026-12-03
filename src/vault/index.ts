@@ -387,6 +387,7 @@ export {
   type RoadmapNodeProgress,
   type RoadmapNodeStatus,
   type RoadmapProgress,
+  type RoadmapRule,
 } from './roadmap-progress'
 export {
   OUTLINE_EXAMPLE,
@@ -497,6 +498,7 @@ export {
 export {
   createLinkResolver,
   extractWikiLinks,
+  headingKey,
   isLinkTarget,
   rewriteWikiLinks,
   type LinkResolver,

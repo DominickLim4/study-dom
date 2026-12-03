@@ -1,5 +1,12 @@
 import { ExternalLink, Trash2, X } from 'lucide-react'
-import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import {
+  useId,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { Button, IconButton } from '@/ui'
 import { MarkdownBlocks } from '@/ui/MarkdownBlocks'
 import {
@@ -16,7 +23,8 @@ import {
   type RoadmapSide,
   type VaultIndex,
 } from '@/vault'
-import { itemTarget, type ItemTarget } from './data'
+import { itemSituation, itemTarget, linkItems, sameLinks, type ItemTarget } from './data'
+import { linkKey, type Candidate } from './picker'
 import type { AddKind } from './roadmap-canvas'
 import { canMoveUnder, lineBetween } from './roadmap-edit'
 import { ItemPicker } from './roadmap-picker'
@@ -42,6 +50,51 @@ function withModifier(event: MouseEvent): boolean {
 /** Why the marks cannot be set: none, no id, or a block not saved yet. */
 export type MarkBlock = null | 'no-id' | 'unsaved'
 
+/** The name shown for a link the index does not know. */
+function linkName(link: RoadmapLink): string {
+  if (link.alias !== undefined) return link.alias
+  return link.heading === undefined ? link.target : `${link.target} › ${link.heading}`
+}
+
+/** The linkKeys of a block's links, as far as the index resolved them. */
+function linkedKeys(items: readonly (IndexedTrackItem | undefined)[]): Set<string> {
+  return new Set(
+    items.flatMap((item) =>
+      item === undefined || item.path === null ? [] : [linkKey(item.path, item.heading)],
+    ),
+  )
+}
+
+/** The kind, the situation and, for a course or its section, the lessons done. */
+function itemMeta(item: IndexedTrackItem): string {
+  const kind = item.kind === 'course' && item.heading !== undefined ? 'module' : item.kind
+  const situation = itemSituation(item)
+  return [
+    text.kind[kind],
+    situation === null ? null : text.situation(kind, situation),
+    item.lessons === undefined || item.lessons.total === 0
+      ? null
+      : text.lessons(item.lessons.done, item.lessons.total),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Linking things to a block while reading: what it needs, or why it cannot. */
+export type RefsControl =
+  | { can: 'no' }
+  /** An old track: its blocks are its items; linking more goes through the editor. */
+  | { can: 'old' }
+  | {
+      can: 'yes'
+      index: VaultIndex | null
+      path: string
+      /** A change being written. */
+      busy: boolean
+      onLinks: (links: RoadmapLink[], change: { added?: Candidate; removed?: string }) => void
+      searchRef: Ref<HTMLInputElement>
+    }
+
 interface Shared {
   node: RoadmapNode
   onClose: () => void
@@ -52,7 +105,13 @@ export interface ViewPanelProps extends Shared {
   /** The block's mark by hand, as far as this page knows it. */
   mark: RoadmapMark | null
   info: IndexedRoadmapNode | undefined
+  /** An old track's block, which its item makes done (the 'Feito' mark does not apply). */
+  byItems: boolean
+  /** The block's items, from the index (see blockItems). */
   items: IndexedTrackItem[]
+  /** Every item of the track, for links the block's items do not show yet. */
+  allItems: IndexedTrackItem[]
+  refs: RefsControl
   marks: MarkBlock
   /** The mark being recorded, if any (undefined: none). */
   busy: RoadmapMark | null | undefined
@@ -103,7 +162,10 @@ export function ViewPanel({
   status,
   mark,
   info,
+  byItems,
   items,
+  allItems,
+  refs,
   marks,
   busy,
   onMark,
@@ -111,7 +173,6 @@ export function ViewPanel({
   onStudied,
   onClose,
 }: ViewPanelProps) {
-  const byItems = info !== undefined && info.total > 0
   const word = status === null ? text.status.none : text.status[status]
   const markButton = (
     value: RoadmapMark | null,
@@ -133,6 +194,8 @@ export function ViewPanel({
     </Button>
   )
   const resources = node.resources
+  const found = linkItems(node.links, items, allItems)
+  const linked = linkedKeys(found)
   return (
     <PanelFrame
       title={node.title.trim() === '' ? '—' : node.title}
@@ -142,7 +205,7 @@ export function ViewPanel({
       <p className="rm-panel-status" data-status={status ?? undefined}>
         <span className="rm-dot" aria-hidden="true" />
         {word}
-        {byItems ? ` · ${String(info.done)} de ${String(info.total)}` : ''}
+        {byItems && info !== undefined ? ` · ${String(info.done)} de ${String(info.total)}` : ''}
       </p>
       <section className="rm-section" aria-label={text.marks}>
         <div className="rm-marks" role="group" aria-label={text.marks}>
@@ -156,67 +219,97 @@ export function ViewPanel({
         ) : marks === 'unsaved' ? (
           <p className="rm-quiet">{text.unsavedBlock}</p>
         ) : byItems ? (
-          <p className="rm-quiet">{text.doneByItems(info.done, info.total)}</p>
+          <p className="rm-quiet">{text.doneByItem}</p>
         ) : null}
       </section>
       <section className="rm-section">
         <h3 className="rm-section-title">{text.body}</h3>
         <MarkdownBlocks text={node.body} empty={<p className="rm-quiet">{text.noBody}</p>} />
       </section>
-      {items.length > 0 || node.links.length > 0 ? (
-        <section className="rm-section">
-          <h3 className="rm-section-title">{text.items}</h3>
-          <ul className="rm-items">
-            {(items.length > 0 ? items : []).map((item) => {
-              const target = itemTarget(item)
-              return (
-                <li
-                  key={`${item.target}:${String(item.line)}`}
-                  className="rm-item"
-                  data-status={item.status}
-                >
-                  {target === null ? (
-                    <span className="rm-item-title">{item.alias ?? item.target}</span>
-                  ) : (
-                    <a
-                      className="rm-item-title"
-                      href="#"
-                      onClick={(event) => {
-                        event.preventDefault()
-                        onOpenItem(target, withModifier(event))
-                      }}
-                    >
-                      {item.title}
-                    </a>
-                  )}
-                  <span className="rm-quiet">
-                    {[text.kind[item.kind], text.itemStatus[item.status]]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                  {item.kind === 'note' && item.status === 'open' && item.id !== undefined ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="rm-item-action"
-                      onClick={() => {
-                        onStudied(item)
-                      }}
-                    >
-                      {text.markStudied}
-                    </Button>
-                  ) : null}
-                </li>
-              )
-            })}
-            {items.length === 0
-              ? node.links.map((link) => (
-                  <li key={link.target} className="rm-item">
-                    <span className="rm-item-title">{link.alias ?? link.target}</span>
+      {node.links.length > 0 || refs.can === 'yes' ? (
+        <section className="rm-section rm-refs">
+          <h3 className="rm-section-title">{text.refs}</h3>
+          {node.links.length === 0 ? (
+            <p className="rm-quiet">
+              {text.noRefs} {text.refsHint}
+            </p>
+          ) : (
+            <ul className="rm-items">
+              {node.links.map((link, at) => {
+                const item = found[at]
+                const target = item === undefined ? null : itemTarget(item)
+                const name = item?.title ?? linkName(link)
+                return (
+                  <li
+                    key={`${link.target}#${link.heading ?? ''}:${String(at)}`}
+                    className="rm-item rm-ref"
+                    data-status={item?.status}
+                  >
+                    {target === null ? (
+                      <span className="rm-item-title">{name}</span>
+                    ) : (
+                      <a
+                        className="rm-item-title"
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          onOpenItem(target, withModifier(event))
+                        }}
+                      >
+                        {name}
+                      </a>
+                    )}
+                    {refs.can === 'yes' ? (
+                      <IconButton
+                        className="rm-ref-remove"
+                        label={text.refRemove(name)}
+                        icon={<X />}
+                        disabled={refs.busy}
+                        onClick={() => {
+                          refs.onLinks(
+                            node.links.filter((_, index) => index !== at),
+                            { removed: name },
+                          )
+                        }}
+                      />
+                    ) : null}
+                    {item === undefined ? null : <span className="rm-quiet">{itemMeta(item)}</span>}
+                    {item?.kind === 'note' && item.status === 'open' && item.id !== undefined ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="rm-item-action"
+                        onClick={() => {
+                          onStudied(item)
+                        }}
+                      >
+                        {text.markStudied}
+                      </Button>
+                    ) : null}
                   </li>
-                ))
-              : null}
-          </ul>
+                )
+              })}
+            </ul>
+          )}
+          {refs.can === 'yes' ? (
+            <ItemPicker
+              index={refs.index}
+              from={refs.path}
+              linked={linked}
+              quiet
+              busy={refs.busy}
+              label={text.refSearch}
+              placeholder={text.refSearchHint}
+              shortcut="/"
+              inputRef={refs.searchRef}
+              onPick={(link, candidate) => {
+                if (node.links.some((other) => sameLinks(other, link))) return
+                refs.onLinks([...node.links, link], { added: candidate })
+              }}
+            />
+          ) : refs.can === 'old' ? (
+            <p className="rm-quiet">{text.refsOld}</p>
+          ) : null}
         </section>
       ) : null}
       {resources.length > 0 ? (
@@ -257,6 +350,7 @@ export function ViewPanel({
 export interface EditPanelProps extends Shared {
   roadmap: Roadmap
   items: IndexedTrackItem[]
+  allItems: IndexedTrackItem[]
   index: VaultIndex | null
   path: string
   onRename: (title: string) => void
@@ -297,9 +391,8 @@ export function EditPanel(props: EditPanelProps) {
     (other) => other.key !== node.key && lineBetween(roadmap, node.key, other.key) === null,
   )
   const titleOf = (key: string) => byKey.get(key)?.title ?? key
-  const linkedPaths = new Set(
-    items.flatMap((item) => (item.path === null ? [] : [item.path.toLowerCase()])),
-  )
+  const found = linkItems(node.links, items, props.allItems)
+  const linked = linkedKeys(found)
   const urlOk = opensOutside(resource.url.trim())
 
   const commitTitle = () => {
@@ -450,8 +543,7 @@ export function EditPanel(props: EditPanelProps) {
         ) : (
           <ul className="rm-items">
             {node.links.map((link, at) => {
-              const known = items.find((item) => item.target === link.target)
-              const name = known?.title ?? link.alias ?? link.target
+              const name = found[at]?.title ?? linkName(link)
               return (
                 <li key={`${link.target}:${String(at)}`} className="rm-item rm-item-edit">
                   <span className="rm-item-title">{name}</span>
@@ -470,9 +562,9 @@ export function EditPanel(props: EditPanelProps) {
         <ItemPicker
           index={props.index}
           from={props.path}
-          linked={linkedPaths}
+          linked={linked}
           onPick={(link) => {
-            if (node.links.some((other) => other.target === link.target)) return
+            if (node.links.some((other) => sameLinks(other, link))) return
             props.onLinks([...node.links, link])
           }}
         />

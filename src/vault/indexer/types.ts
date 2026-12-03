@@ -274,6 +274,11 @@ export interface ReviewIndex {
 /** An item of a track, resolved and with its state from the log. */
 export interface IndexedTrackItem {
   target: string
+  /**
+   * `[[alvo#Seção]]`: the heading. For a course, a section (module) of its outline: the item is
+   * that section, with its own state; for a note, a place in it (the state is the note's).
+   */
+  heading?: string
   alias?: string
   /** The key of the roadmap block the item is in (its first block, for an item named twice). */
   node: string
@@ -287,11 +292,21 @@ export interface IndexedTrackItem {
    */
   kind: 'problem' | 'lesson' | 'course' | 'note' | 'drawing' | 'file' | 'unresolved'
   path: VaultPath | null
-  /** The frontmatter title, else the file or folder name, else the alias or target. */
+  /**
+   * The frontmatter title, else the file or folder name, else the alias or target; with a heading,
+   * followed by ' › ' and the heading ('Python do zero › Funções').
+   */
   title: string
   id?: string
   /** done or open from the log; none: this item has no state (a file, an unresolved link, a note without id). */
   status: 'done' | 'open' | 'none'
+  /**
+   * An open item already begun: a course or section with some lessons done, a problem tried but not
+   * solved. Absent otherwise.
+   */
+  started?: true
+  /** For a course or one of its sections: its lessons done, out of all of them. */
+  lessons?: { done: number; total: number }
   /** Why an item that could count does not. */
   issue?: string
 }
@@ -301,7 +316,10 @@ export interface IndexedTrack {
   /** The frontmatter title, or the file name. */
   title: string
   id?: string
-  /** Every item once, in order (unresolved ones included). */
+  /**
+   * Every item once, in order (unresolved ones included): a file and one of its headings are two
+   * items.
+   */
   items: IndexedTrackItem[]
   /** Items that name something an earlier item already names; not counted. */
   repeated: { target: string; line: number }[]
@@ -321,7 +339,10 @@ export interface IndexedTrack {
   roadmap: { done: number; doing: number; skipped: number; total: number; next: string | null }
 }
 
-/** A block of a track's roadmap with its state from its items or from the log. */
+/**
+ * A block of a track's roadmap with its state: in a roadmap, from the marks in the log only (its
+ * items are references); in an old track, from its item or from the log (see roadmapProgress).
+ */
 export interface IndexedRoadmapNode {
   key: string
   /** As written; for an old track, the title of the block's item. */
@@ -329,11 +350,13 @@ export interface IndexedRoadmapNode {
   kind: 'main' | 'topic'
   parent?: string
   status: RoadmapNodeStatus
-  /** 'items': from the block's items; 'mark': a mark by hand; 'none': neither. */
+  /** 'items': from the block's items (old tracks only); 'mark': a mark by hand; 'none': neither. */
   source: 'items' | 'mark' | 'none'
-  /** The block's items with a state, and how many of them are done. */
+  /** The block's items with a state, and how many of them are done (information in a roadmap). */
   done: number
   total: number
+  /** The block's items, as positions in the track's `items`, in order, each once. */
+  items: number[]
 }
 
 /** Track queries of the index. */

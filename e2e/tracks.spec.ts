@@ -2,9 +2,10 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
 
 // Roadmaps and code blocks in the built app: a roadmap opened, a block marked and the progress
-// counted, the keyboard walking the map; the editor adding, moving, linking, renaming and saving
-// blocks; a save that meets a file changed elsewhere never overwrites it; an old track turns into a
-// roadmap on its first save. JavaScript and Python blocks of a note run with their output under
+// counted, the keyboard walking the map; a block's references (where to study it) linked by typing
+// without the editor, and opened; the editor adding, moving, linking, renaming and saving blocks; a
+// save that meets a file changed elsewhere never overwrites it; an old track turns into a roadmap
+// on its first save. JavaScript and Python blocks of a note run with their output under
 // them, and the file's bytes do not change. No request leaves the app's address.
 
 const greeting = /^Bo(m dia|a tarde|a noite)\./
@@ -117,13 +118,14 @@ test.describe('roadmaps', () => {
     await expect(map(page).getByRole('treeitem')).toHaveCount(5)
     await expect(page.getByText('0 de 5 blocos')).toBeVisible()
 
-    // A block with a linked note gets done by its items; the others are marked by hand.
+    // A linked note is a reference, with its own situation; the block is marked by hand.
     await block(page, 'Fundamentos').click()
     let panel = page.getByRole('complementary', { name: 'Fundamentos' })
     await expect(panel).toBeVisible()
-    await expect(panel.getByRole('button', { name: 'Feito' })).toBeDisabled()
-    await expect(panel.getByText(/fica feito sozinho/u)).toBeVisible()
-    await expect(panel.getByRole('link', { name: /Grafos/u })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Feito' })).toBeEnabled()
+    await expect(panel.getByRole('heading', { name: 'Onde estudar' })).toBeVisible()
+    await expect(panel.getByRole('link', { name: 'Grafos' })).toBeVisible()
+    await expect(panel.getByText('Nota · não começada')).toBeVisible()
 
     await block(page, 'BFS').click()
     panel = page.getByRole('complementary', { name: 'BFS' })
@@ -154,6 +156,79 @@ test.describe('roadmaps', () => {
     await page.reload()
     await expect(block(page, 'BFS')).toHaveAccessibleName(/^Bloco: BFS, feito/u)
     await expect(page.getByText('1 de 5 blocos')).toBeVisible()
+    expect(outside).toEqual([])
+  })
+
+  test('a block links where to study it by typing, without the editor, and opens it', async ({
+    app,
+  }) => {
+    test.setTimeout(90_000)
+    const outside = outsideRequests(app)
+    const { page } = app
+    await createVault(app)
+    await writeVaultFile(
+      page,
+      'courses/Python/course.md',
+      '---\ntype: course\nid: c-py\ntitle: Python\n---\n## Básico\n- [[01-a]]\n## Funções\n- [[02-b]]\n',
+    )
+    for (const [file, id, title] of [
+      ['01-a', 'l-a', 'Variáveis'],
+      ['02-b', 'l-b', 'Definir funções'],
+    ] as const) {
+      await writeVaultFile(
+        page,
+        `courses/Python/${file}.md`,
+        `---\ntype: lesson\nid: ${id}\ncourse: c-py\ntitle: ${title}\n---\nTexto.\n`,
+      )
+    }
+    await writeVaultFile(page, 'notes/Grafos.md', '---\nid: n-grafos\n---\nVértices e arestas.\n')
+    await writeVaultFile(page, 'tracks/Caminhos.md', ROADMAP)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.getByRole('navigation').getByRole('link', { name: 'Roadmaps' }).click()
+    await page
+      .locator('.rml-card')
+      .filter({ hasText: 'Caminhos' })
+      .getByRole('link')
+      .first()
+      .click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Caminhos' })).toBeVisible()
+
+    // "/" goes to the search; typing finds the course's module, linked at once.
+    await block(page, 'Relaxamento').click()
+    const panel = page.getByRole('complementary', { name: 'Relaxamento' })
+    await expect(panel.getByText(/Nada ligado ainda/u)).toBeVisible()
+    await page.keyboard.press('/')
+    const search = panel.getByRole('searchbox', { name: 'Ligar uma nota, aula, curso ou problema' })
+    await expect(search).toBeFocused()
+    await search.fill('funções')
+    await panel.getByRole('button', { name: 'Ligar Python › Funções' }).click()
+    const reference = panel.getByRole('link', { name: 'Python › Funções' })
+    await expect(reference).toBeVisible()
+    await expect(panel.getByText('Módulo do curso · não começado · 0 de 1 aula')).toBeVisible()
+    await expect(search).toHaveValue('')
+    await expect(page.getByRole('button', { name: 'Salvar' })).toHaveCount(0)
+    expect(await fileText(page, 'tracks/Caminhos.md')).toContain('[[Python#Funções]]')
+
+    // A note too, with Enter on the first result; then taken away with the small button.
+    await search.fill('grafos')
+    await expect(panel.getByRole('button', { name: 'Ligar Grafos' })).toBeVisible()
+    await search.press('Enter')
+    await expect(panel.getByRole('link', { name: 'Grafos' })).toBeVisible()
+    await panel.getByRole('button', { name: 'Tirar “Grafos” deste bloco' }).click()
+    await expect(panel.getByRole('link', { name: 'Grafos' })).toHaveCount(0)
+    // Only the block "Fundamentos" still names the note.
+    await expect
+      .poll(async () => (await fileText(page, 'tracks/Caminhos.md'))?.split('[[Grafos]]').length)
+      .toBe(2)
+    // The block is still marked by hand only.
+    await expect(panel.getByRole('button', { name: 'Feito' })).toBeEnabled()
+
+    // The reference opens the course at its module.
+    await reference.click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Python' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/courses\/Python\?modulo=Fun%C3%A7%C3%B5es$/u)
+    await expect(page.locator('.crs-module[data-target]')).toContainText('Definir funções')
     expect(outside).toEqual([])
   })
 

@@ -152,6 +152,23 @@ describe('hash routes', () => {
     expect(routeHref({ name: 'course', dir: 'courses/Heaps 2' })).toBe('#/courses/Heaps%202')
   })
 
+  it('reads a course opened at a module, and drops an empty or huge one', () => {
+    const route = { name: 'course', dir: 'courses/Py 3', module: 'Funções & mais' } as const
+    expect(routeHref(route)).toBe('#/courses/Py%203?modulo=Fun%C3%A7%C3%B5es+%26+mais')
+    expect(parseHash(routeHref(route))).toEqual(route)
+    expect(parseHash('#/courses/py/?modulo=%20Base%20')).toEqual({
+      name: 'course',
+      dir: 'courses/py',
+      module: 'Base',
+    })
+    expect(parseHash('#/courses/py?modulo=')).toEqual({ name: 'course', dir: 'courses/py' })
+    expect(parseHash('#/courses/py?outro=1')).toEqual({ name: 'course', dir: 'courses/py' })
+    expect(parseHash(`#/courses/py?modulo=${'a'.repeat(301)}`)).toEqual({
+      name: 'course',
+      dir: 'courses/py',
+    })
+  })
+
   it('reads a course category, and the courses without one', () => {
     expect(routeHref({ name: 'courses', category: 'Backend/Python' })).toBe(
       '#/courses?categoria=Backend%2FPython',

@@ -41,6 +41,14 @@ export function rewriteWikiLinks(
   return out + body.slice(copied)
 }
 
+/**
+ * A link's heading (`[[Nota#Seção]]`) as compared with a note's or a course's headings: spaces
+ * squeezed, case ignored.
+ */
+export function headingKey(heading: string): string {
+  return heading.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('pt-BR')
+}
+
 /** Whether `text` can be written as the target of a wikilink and read back as the same target. */
 export function isLinkTarget(text: string): boolean {
   return text.trim() === text && text !== '' && !unsafeInTarget.test(text)

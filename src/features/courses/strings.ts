@@ -69,6 +69,7 @@ export const coursesStrings = {
     outline: 'Sumário',
     module: (n: number) => `Módulo ${String(n)}`,
     noModule: 'Aulas',
+    moduleEmpty: 'Este módulo ainda não tem aulas.',
     lessonNumber: (n: number) => String(n).padStart(2, '0'),
     done: 'Concluída',
     pending: 'a gerar',

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { VaultPath } from '@/platform/types'
 import { createLinkResolver, type IndexedCourse, type IndexedProblem, type NoteMeta } from '@/vault'
-import { linkTargetFor, searchCandidates, trackCandidates } from './picker'
+import {
+  candidateKey,
+  isLinkHeading,
+  linkFor,
+  linkKey,
+  linkTargetFor,
+  searchCandidates,
+  trackCandidates,
+} from './picker'
 
 function note(path: VaultPath): NoteMeta {
   const title = path.slice(path.lastIndexOf('/') + 1, -'.md'.length)
@@ -15,6 +23,7 @@ const course = {
   path: 'courses/Grafos/course.md',
   dir: 'courses/Grafos',
   title: 'Grafos do zero',
+  modules: ['Busca', ' ', 'Caminhos mínimos', 'busca'],
   lessons: [
     { path: 'courses/Grafos/01-intro.md', title: 'O que é um grafo' },
     { path: null, title: 'Pendente' },
@@ -39,9 +48,12 @@ const candidates = trackCandidates(
 )
 
 describe('track candidates', () => {
-  it('lists courses, lessons, problems and notes once each, never tracks', () => {
+  it('lists courses, their modules, lessons, problems and notes once each, never tracks', () => {
     expect(candidates.map((item) => [item.kind, item.title])).toEqual([
       ['course', 'Grafos do zero'],
+      // In the outline's order, a blank or repeated heading left out.
+      ['module', 'Grafos do zero › Busca'],
+      ['module', 'Grafos do zero › Caminhos mínimos'],
       ['lesson', 'O que é um grafo'],
       ['problem', 'Two Sum'],
       ['note', 'Busca binária'],
@@ -54,14 +66,33 @@ describe('track candidates', () => {
   it('finds by title, accents and case ignored, then by text hits', () => {
     expect(searchCandidates(candidates, 'busca').map((item) => item.title)).toEqual([
       'Busca binária',
+      'Grafos do zero › Busca',
     ])
     const hits = [{ path: 'notes/Heap.md' }] as unknown as Parameters<typeof searchCandidates>[2]
-    expect(searchCandidates(candidates, 'grafo', hits).map((item) => item.path)).toEqual([
-      'notes/Grafos.md',
-      'courses/Grafos/course.md',
-      'courses/Grafos/01-intro.md',
-      'notes/Heap.md',
+    expect(searchCandidates(candidates, 'grafo', hits).map(candidateKey)).toEqual([
+      'notes/grafos.md',
+      'courses/grafos/course.md',
+      'courses/grafos/course.md#busca',
+      'courses/grafos/course.md#caminhos mínimos',
+      'courses/grafos/01-intro.md',
+      'notes/heap.md',
     ])
+  })
+
+  it('finds a module by its name, and a text hit in course.md is the course', () => {
+    expect(searchCandidates(candidates, 'caminhos').map((item) => item.title)).toEqual([
+      'Grafos do zero › Caminhos mínimos',
+    ])
+    const hits = [{ path: 'courses/Grafos/course.md' }] as unknown as Parameters<
+      typeof searchCandidates
+    >[2]
+    expect(searchCandidates(candidates, 'xyz', hits).map((item) => item.kind)).toEqual(['course'])
+  })
+
+  it('keys a link by its file and heading, case and spaces ignored', () => {
+    expect(linkKey('Notes/A.md')).toBe(linkKey('notes/a.md'))
+    expect(linkKey('notes/a.md', ' Duas  Palavras ')).toBe('notes/a.md#duas palavras')
+    expect(linkKey('notes/a.md', 'x')).not.toBe(linkKey('notes/a.md'))
   })
 })
 
@@ -95,5 +126,22 @@ describe('the link a track writes', () => {
     expect(await linkTargetFor(find('courses/Grafos/course.md'), candidates, resolve)).toBe(
       'courses/Grafos',
     )
+  })
+
+  it("writes a module as the course's link with its heading", async () => {
+    const module = candidates.find((item) => item.kind === 'module')
+    if (module === undefined) throw new Error('no module')
+    expect(await linkFor(module, candidates, resolve)).toEqual({
+      target: 'courses/Grafos',
+      heading: 'Busca',
+    })
+    expect(await linkFor(find('notes/Heap.md'), candidates, resolve)).toEqual({ target: 'Heap' })
+  })
+
+  it('accepts a heading a link can hold', () => {
+    expect(isLinkHeading('Funções')).toBe(true)
+    for (const bad of ['', ' a', 'a ', 'a]]', 'a|b', 'a#b', 'a^b', 'a\nb', '[a']) {
+      expect(isLinkHeading(bad)).toBe(false)
+    }
   })
 })

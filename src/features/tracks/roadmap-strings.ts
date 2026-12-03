@@ -69,14 +69,36 @@ export const roadmapStrings = {
   markClear: 'Limpar',
   markFailed: 'Não foi possível guardar a marca. Tente de novo.',
   markQueued: 'Marca guardada neste aparelho; vai para seus dados em seguida.',
-  doneByItems: (done: number, total: number) =>
-    `Este bloco tem itens ligados, então ele fica feito sozinho quando todos estiverem concluídos (${num.format(done)} de ${num.format(total)} agora). Dá para marcar Estudando ou Pular.`,
+  doneByItem:
+    'Este roadmap está no formato antigo, em que cada bloco é um item: o bloco fica feito sozinho quando o item for concluído. Dá para marcar Estudando ou Pular.',
   noId: 'Este roadmap não tem um id no cabeçalho, por isso as marcas feitas à mão não têm onde ser guardadas. Um roadmap criado pelo app já nasce com id.',
   unsavedBlock: 'Salve o roadmap para poder marcar este bloco.',
   markStudied: 'Marcar como estudada',
   body: 'Sobre este bloco',
   noBody: 'Sem texto.',
-  items: 'Para estudar',
+  refs: 'Onde estudar',
+  refsHint:
+    'Lugares do app onde este assunto aparece. São só referências: quem marca o bloco como feito é você.',
+  noRefs: 'Nada ligado ainda.',
+  refSearch: 'Ligar uma nota, aula, curso ou problema',
+  refSearchHint: 'Digite para buscar (atalho: /)',
+  refRemove: (title: string) => `Tirar “${title}” deste bloco`,
+  refAdded: (title: string) => `“${title}” ligado a este bloco.`,
+  refRemoved: (title: string) => `“${title}” saiu deste bloco.`,
+  refsOld: 'Este roadmap está no formato antigo. Para ligar mais coisas a um bloco, use Editar.',
+  refChanged:
+    'Este roadmap mudou em outro lugar. Nada foi sobrescrito: o app leu a versão nova; tente de novo.',
+  refMissing: 'O arquivo deste roadmap foi apagado ou movido. Nada foi gravado.',
+  /** Where the person is with a linked item, agreeing with its kind. */
+  situation: (kind: string, situation: 'done' | 'doing' | 'new') => {
+    const male = kind === 'course' || kind === 'module' || kind === 'problem'
+    if (situation === 'doing') return 'em andamento'
+    if (situation === 'done')
+      return kind === 'problem' ? 'resolvido' : male ? 'concluído' : 'concluída'
+    return male ? 'não começado' : 'não começada'
+  },
+  lessons: (done: number, total: number) =>
+    `${num.format(done)} de ${count(total, 'aula', 'aulas')}`,
   resources: 'Links externos',
   resourceHint: 'Abre numa aba nova.',
   notOpened: 'endereço que o app não abre',
@@ -84,12 +106,12 @@ export const roadmapStrings = {
     note: 'Nota',
     lesson: 'Aula',
     course: 'Curso',
+    module: 'Módulo do curso',
     problem: 'Problema',
     drawing: 'Desenho',
     file: 'Arquivo',
     unresolved: 'Não encontrado',
   } as Record<string, string>,
-  itemStatus: { done: 'Concluído', open: 'A fazer', none: '' } as Record<string, string>,
 
   // ---- editing ----
   editing: 'Editando',
@@ -150,10 +172,10 @@ export const roadmapStrings = {
   treeLine:
     'Esta ligação vem da posição do bloco na árvore; para tirá-la, mude o bloco de lugar ou apague-o.',
   lineStyle: 'Tipo de linha',
-  itemsEdit: 'Para estudar',
+  itemsEdit: 'Onde estudar',
   noItems: 'Nenhuma nota, aula, problema ou curso ligado.',
   removeItem: (title: string) => `Tirar ${title}`,
-  search: 'Buscar notas, aulas, problemas e cursos',
+  search: 'Buscar notas, aulas, problemas, cursos e módulos',
   searchHint: 'Por exemplo: busca binária, grafos, two sum.',
   searching: 'Lendo o que você já guardou…',
   searchFailed: 'Não foi possível ler o que você já guardou.',

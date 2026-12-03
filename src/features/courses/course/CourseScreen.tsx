@@ -8,7 +8,7 @@ import {
   Folder,
   Sparkles,
 } from 'lucide-react'
-import { useEffect, useState, type MouseEvent, type Ref } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
 import {
@@ -24,6 +24,7 @@ import {
 } from '@/ui'
 import {
   formatCourseCategory,
+  headingKey,
   splitFrontmatter,
   type IndexedCourse,
   type IndexedLesson,
@@ -36,6 +37,8 @@ const text = coursesStrings
 
 export interface CourseScreenProps {
   dir: VaultPath
+  /** A module of the outline to show (scrolled to and marked), by its heading. */
+  module?: string
   headingRef?: Ref<HTMLHeadingElement>
   coursesHref: string
   noteHref: (path: VaultPath) => string
@@ -140,6 +143,7 @@ export function CourseScreen(props: CourseScreenProps) {
 
 function CourseBody({
   course,
+  module,
   intro,
   headingRef,
   noteHref,
@@ -166,6 +170,19 @@ function CourseBody({
     if (last?.title === title) last.lessons.push({ lesson, number: index + 1 })
     else groups.push({ title, lessons: [{ lesson, number: index + 1 }] })
   })
+  // A module asked for (from a roadmap's link): its heading, also when it has no lessons yet.
+  const wanted =
+    module === undefined
+      ? -1
+      : course.modules.findIndex((name) => headingKey(name) === headingKey(module))
+  const wantedTitle = wanted === -1 ? null : (course.modules[wanted] ?? null)
+  const target = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (wantedTitle !== null) target.current?.scrollIntoView({ block: 'start' })
+  }, [wantedTitle])
+  const wantedGroup = groups.findIndex(
+    (group) => wantedTitle !== null && group.title === wantedTitle,
+  )
 
   return (
     <>
@@ -292,8 +309,19 @@ function CourseBody({
           {text.course.outline}
         </h2>
         {course.lessons.length === 0 ? <p className="crs-quiet">{text.noLessons}</p> : null}
+        {wantedTitle !== null && wantedGroup === -1 ? (
+          <div ref={target} className="crs-module" data-target="">
+            <h3 className="crs-module-title">{wantedTitle}</h3>
+            <p className="crs-quiet">{text.course.moduleEmpty}</p>
+          </div>
+        ) : null}
         {groups.map((group, index) => (
-          <div key={index} className="crs-module">
+          <div
+            key={index}
+            ref={index === wantedGroup ? target : undefined}
+            className="crs-module"
+            data-target={index === wantedGroup ? '' : undefined}
+          >
             <h3 className="crs-module-title">{group.title}</h3>
             <ol className="crs-lessons">
               {group.lessons.map(({ lesson, number }) => (

@@ -3,6 +3,7 @@ import { createMemoryVaultFS } from '@/platform/memory/memory'
 import type { VaultFS } from '@/platform/types'
 import {
   newAttemptEvent,
+  newLessonDoneEvent,
   newRoadmapNodeEvent,
   newStudiedEvent,
   type LogEvent,
@@ -89,7 +90,7 @@ async function sample(): Promise<VaultFS> {
 }
 
 describe('index: tracks read as roadmaps', () => {
-  it('gives each block its state from its items, or from the marks in the log', async () => {
+  it("gives each block of a roadmap its mark only, and an old track's its items", async () => {
     const fs = await sample()
     const index = await start(fs)
     let [python] = await index.tracks()
@@ -116,12 +117,13 @@ describe('index: tracks read as roadmaps', () => {
       ['controle-de-fluxo', 'Controle de fluxo', 'topic', 'fundamentos'],
       ['funcoes', 'Funções', 'main', null],
     ])
-    expect(python?.nodes.map((node) => [node.status, node.source])).toEqual([
-      [null, 'items'],
-      [null, 'none'],
-      [null, 'none'],
-      [null, 'none'],
-      [null, 'items'],
+    expect(python?.nodes.map((node) => [node.status, node.source, node.items])).toEqual([
+      [null, 'none', [0, 1]],
+      [null, 'none', [2]],
+      [null, 'none', []],
+      [null, 'none', []],
+      // An item named again in another block is listed there too.
+      [null, 'none', [0]],
     ])
     expect(python?.roadmap).toEqual({
       done: 0,
@@ -146,16 +148,17 @@ describe('index: tracks read as roadmaps', () => {
     )
     await whenIdle(index)
     ;[python] = await index.tracks()
+    // The items done are counted, but only the marks decide.
     expect(python?.nodes.map((node) => [node.key, node.status, node.done, node.total])).toEqual([
-      ['fundamentos', 'doing', 1, 2],
+      ['fundamentos', null, 1, 2],
       ['tipos', 'done', 0, 0],
       ['num', 'doing', 0, 0],
       ['controle-de-fluxo', 'skip', 0, 0],
-      ['funcoes', 'done', 1, 1],
+      ['funcoes', null, 1, 1],
     ])
     expect(python?.roadmap).toEqual({
-      done: 2,
-      doing: 2,
+      done: 1,
+      doing: 1,
       skipped: 1,
       total: 4,
       next: 'fundamentos',
@@ -174,7 +177,14 @@ describe('index: tracks read as roadmaps', () => {
     await whenIdle(index)
     const [last, old] = await index.tracks()
     python = last
-    expect(python?.roadmap).toEqual({ done: 3, doing: 0, skipped: 1, total: 4, next: 'num' })
+    expect(python?.roadmap).toEqual({
+      done: 1,
+      doing: 0,
+      skipped: 1,
+      total: 4,
+      next: 'fundamentos',
+    })
+    expect(python?.items[1]).toMatchObject({ kind: 'problem', status: 'done' })
 
     // An old track: a spine of its items, titled by what they point to.
     expect(old?.format).toBe('track')
@@ -184,6 +194,103 @@ describe('index: tracks read as roadmaps', () => {
     ])
     expect(old?.items.map((item) => item.node)).toEqual(['dois', 'var'])
     expect(await fullSnapshot(index)).toEqual(await fullSnapshot(await start(fs)))
+  })
+
+  it('reads a heading link as an item of its own: a course section with its state', async () => {
+    const fs = createMemoryVaultFS()
+    const lesson = (id: string) => `---\ntype: lesson\nid: ${id}\ncourse: C1\n---\nTexto.\n`
+    await fs.write(
+      'courses/Py/course.md',
+      [
+        '---',
+        'type: course',
+        'id: C1',
+        'title: Python do zero',
+        '---',
+        '## Base',
+        '- [[01-a]]',
+        '- [[02-b]]',
+        '## Funções',
+        '- [[03-c]]',
+        '- [[04-d]]',
+        '## Vazio',
+        '',
+      ].join('\n'),
+    )
+    for (const [file, id] of [
+      ['01-a', 'L1'],
+      ['02-b', 'L2'],
+      ['03-c', 'L3'],
+      ['04-d', 'L4'],
+    ] as const) {
+      await fs.write(`courses/Py/${file}.md`, lesson(id))
+    }
+    await fs.write('notes/Laços.md', '---\nid: N1\n---\n## for\n')
+    await fs.write('problems/Dois/problem.md', '---\ntype: problem\nid: P1\n---\n')
+    await fs.write(
+      'tracks/Mapa.md',
+      [
+        '---',
+        'type: track',
+        'id: R1',
+        '---',
+        '## Começo',
+        '- [[Py]]',
+        '- [[Py#Base]]',
+        '- [[Py#funções]]',
+        '- [[Py#Nenhuma]]',
+        '- [[Py#Vazio]]',
+        '- [[Laços#for]]',
+        '- [[Laços]]',
+        '- [[Dois]]',
+        '## Depois',
+        '- [[Py#Base]]',
+        '- [[Py#Base]]',
+        '```roadmap',
+        'version 1',
+        '```',
+        '',
+      ].join('\n'),
+    )
+    const index = await start(fs)
+    await record(fs, (now) => newLessonDoneEvent({ lesson: 'L1', course: 'C1' }, DEVICE, now))
+    await record(fs, (now) => newLessonDoneEvent({ lesson: 'L2', course: 'C1' }, DEVICE, now))
+    await record(fs, (now) => newLessonDoneEvent({ lesson: 'L3', course: 'C1' }, DEVICE, now))
+    await record(fs, (now) =>
+      newAttemptEvent(
+        { problem: 'P1', solution: 's.py', lang: 'py', passed: 0, total: 1, durationMs: 1 },
+        DEVICE,
+        now,
+      ),
+    )
+    await whenIdle(index)
+    const [map] = await index.tracks()
+    expect(
+      map?.items.map((item) => [
+        item.title,
+        item.kind,
+        item.heading ?? null,
+        item.status,
+        item.started ?? false,
+        item.lessons ?? null,
+      ]),
+    ).toEqual([
+      ['Python do zero', 'course', null, 'open', true, { done: 3, total: 4 }],
+      ['Python do zero › Base', 'course', 'Base', 'done', false, { done: 2, total: 2 }],
+      ['Python do zero › funções', 'course', 'funções', 'open', true, { done: 1, total: 2 }],
+      ['Python do zero › Nenhuma', 'course', 'Nenhuma', 'none', false, null],
+      ['Python do zero › Vazio', 'course', 'Vazio', 'open', false, { done: 0, total: 0 }],
+      ['Laços › for', 'note', 'for', 'open', false, null],
+      ['Laços', 'note', null, 'open', false, null],
+      ['Dois', 'problem', null, 'open', true, null],
+    ])
+    expect(map?.items[3]?.issue).toBe('the course has no section "Nenhuma"')
+    // A section named twice in a block is listed once; another block lists it too.
+    expect(map?.nodes.map((node) => [node.key, node.items, node.status])).toEqual([
+      ['comeco', [0, 1, 2, 3, 4, 5, 6, 7], null],
+      ['depois', [1], null],
+    ])
+    expect(map?.repeated.map((item) => item.line)).toEqual([10, 11])
   })
 
   it('keeps what a track says through the cache, and caps its problems', () => {

@@ -13,13 +13,14 @@ import { stableId, type SampleWriter } from './writer'
 
 // The example roadmaps: three short ones over the example notes, lessons, problems and courses
 // (a spine of main blocks with their topics), and a bigger "Python" with topics on both sides,
-// subtopics, outside resources and blocks without items, some marked by hand in the history.
+// subtopics, outside resources, modules of a course and blocks without items. The items are
+// references (where to study the topic); the blocks go by the marks the history records.
 // Development only, like the rest of samples/.
 
 interface Block {
   title: string
   body?: string
-  /** Link targets; '' (a lesson that is not there) is left out. */
+  /** Link targets ('Curso#Módulo' for a module); '' (a lesson that is not there) is left out. */
   links?: string[]
   resources?: [title: string, url: string][]
   side?: RoadmapSide
@@ -60,7 +61,12 @@ function roadmapOf(sample: SampleRoadmap): { roadmap: Roadmap; keys: Map<string,
       title: block.title,
       kind: parent === null ? 'main' : 'topic',
       body: block.body ?? '',
-      links: (block.links ?? []).filter((target) => target !== '').map((target) => ({ target })),
+      links: (block.links ?? [])
+        .filter((target) => target !== '')
+        .map((written) => {
+          const [target = '', heading] = written.split('#')
+          return heading === undefined ? { target } : { target, heading }
+        }),
       resources: (block.resources ?? []).map(([title, url]) => ({ title, url })),
     }
     if (parent !== null) node.parent = parent
@@ -103,6 +109,11 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
         },
         { title: 'O curso inteiro', links: ['Python do zero'] },
       ],
+      marks: [
+        ['Começo', 'done', 30],
+        ['Condicionais', 'done', 25],
+        ['Coleções', 'doing', 4],
+      ],
     },
     {
       key: 'entrevistas',
@@ -132,6 +143,11 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
         },
         { title: 'Grafos', topics: [{ title: 'Contar ilhas', links: ['Contar ilhas'] }] },
       ],
+      marks: [
+        ['O roteiro', 'done', 20],
+        ['Soma de dois', 'done', 12],
+        ['Busca e pilhas', 'doing', 2],
+      ],
     },
     {
       key: 'algoritmos',
@@ -157,13 +173,17 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
         },
         { title: 'O curso', links: ['Estruturas de dados'] },
       ],
+      marks: [
+        ['Estruturas básicas', 'done', 14],
+        ['Grafos', 'doing', 6],
+      ],
     },
     {
       key: 'python-roadmap',
       title: 'Python',
       description:
-        'Um mapa de Python do primeiro script a programas testados. Os blocos com notas e aulas ' +
-        'avançam sozinhos; os outros você marca à mão.',
+        'Um mapa de Python do primeiro script a programas testados. Cada bloco mostra onde ' +
+        'estudar o assunto no app; quem marca o que já foi feito é você.',
       blocks: [
         {
           title: 'Introdução',
@@ -180,7 +200,7 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
         },
         {
           title: 'Sintaxe básica',
-          links: ['Variáveis e tipos'],
+          links: ['Variáveis e tipos', 'Python do zero#Fundamentos'],
           topics: [
             { title: 'Variáveis e tipos', links: [lesson('python', 0)] },
             { title: 'Operadores' },
@@ -194,7 +214,7 @@ function samples(courses: WrittenCourse[]): SampleRoadmap[] {
         },
         {
           title: 'Estruturas de dados',
-          links: ['Listas e dicionários'],
+          links: ['Listas e dicionários', 'Python do zero#Estruturas'],
           topics: [
             { title: 'Listas e tuplas', links: [lesson('python', 3)] },
             { title: 'Dicionários', links: [lesson('python', 4)] },

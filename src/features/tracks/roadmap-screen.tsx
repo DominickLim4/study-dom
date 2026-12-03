@@ -28,10 +28,12 @@ import {
   type ReadRoadmapOptions,
   type Roadmap,
   type RoadmapEdgeStyle,
+  type RoadmapLink,
   type RoadmapMark,
   type RoadmapNodeStatus,
 } from '@/vault'
-import { trackAt, useTracksData } from './data'
+import { blockItems, trackAt, useTracksData } from './data'
+import type { Candidate } from './picker'
 import {
   RoadmapCanvas,
   type AddKind,
@@ -65,7 +67,7 @@ import {
   type History,
 } from './roadmap-history'
 import { readingOrder } from './roadmap-nav'
-import { EditPanel, ViewPanel, type MarkBlock } from './roadmap-panel'
+import { EditPanel, ViewPanel, type MarkBlock, type RefsControl } from './roadmap-panel'
 import { roadmapStrings as text } from './roadmap-strings'
 import type { TracksServices } from './screens'
 import './roadmap.css'
@@ -118,10 +120,14 @@ function readOptions(track: IndexedTrack | null): ReadRoadmapOptions {
   return { titleOf: (link) => titles.get(link.target.toLowerCase()) }
 }
 
-/** A block's state with `mark` set by hand (see roadmapProgress), from what the index knows. */
+/**
+ * A block's state with `mark` set by hand (see roadmapProgress), from what the index knows: by the
+ * mark only in a roadmap, from its items too in an old track.
+ */
 function statusWith(
   mark: RoadmapMark | null,
   info: IndexedRoadmapNode | undefined,
+  format: IndexedTrack['format'],
 ): RoadmapNodeStatus {
   const done = info?.done ?? 0
   const total = info?.total ?? 0
@@ -130,7 +136,10 @@ function statusWith(
     ...Array.from({ length: total - done }, () => 'open' as const),
   ]
   const marks = new Map<string, RoadmapMark>(mark === null ? [] : [['k', mark]])
-  return roadmapProgress([{ key: 'k', items }], marks).nodes[0]?.status ?? null
+  return (
+    roadmapProgress([{ key: 'k', items }], marks, format === 'track' ? 'items' : 'marks').nodes[0]
+      ?.status ?? null
+  )
 }
 
 /** The hand mark the index's state shows (as far as it can tell). */
@@ -227,12 +236,12 @@ export function RoadmapScreen({
       map.set(
         node.key,
         overrides.has(node.key)
-          ? statusWith(overrides.get(node.key) ?? null, info)
+          ? statusWith(overrides.get(node.key) ?? null, info, track?.format ?? 'roadmap')
           : (info?.status ?? null),
       )
     }
     return map
-  }, [roadmap, infos, overrides])
+  }, [roadmap, infos, overrides, track?.format])
 
   const progress = useMemo(() => {
     let done = 0
@@ -270,6 +279,78 @@ export function RoadmapScreen({
       services.announce(text.markFailed, 'negative')
     } finally {
       setMarking(null)
+    }
+  }
+
+  // ---- links while reading --------------------------------------------------------------------
+
+  // Linking something to a block (or taking it away) writes the file at once, against what was
+  // read; a file changed elsewhere is read again, never overwritten.
+  const [linking, setLinking] = useState(false)
+  const linkingRef = useRef(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const loadedRef = useRef(loaded)
+  useLayoutEffect(() => {
+    loadedRef.current = loaded
+  })
+
+  const reopen = async () => {
+    try {
+      const fresh = await openRoadmap(vault.fs, path, readOptions(trackRef.current))
+      loadedRef.current = { status: 'ready', opened: fresh }
+      setLoaded({ status: 'ready', opened: fresh })
+    } catch {
+      services.announce(text.openFailed, 'negative')
+    }
+  }
+
+  const saveLinks = async (
+    key: string,
+    links: RoadmapLink[],
+    change: { added?: Candidate; removed?: string },
+  ) => {
+    const current = loadedRef.current
+    if (current.status !== 'ready' || linkingRef.current) return
+    linkingRef.current = true
+    setLinking(true)
+    try {
+      await session.flushPending(path)
+      const base = current.opened
+      const result = await saveRoadmap(
+        vault.fs,
+        base,
+        updateNode(base.reading.roadmap, key, { links }),
+      )
+      if (result.status === 'saved') {
+        const opened: OpenedRoadmap = {
+          note: result.note,
+          reading: readRoadmap(result.note.body, base.options),
+          options: base.options,
+        }
+        loadedRef.current = { status: 'ready', opened }
+        setLoaded({ status: 'ready', opened })
+        if (change.added !== undefined) {
+          services.announce(text.refAdded(change.added.title), 'positive')
+        } else if (change.removed !== undefined) {
+          services.announce(text.refRemoved(change.removed), 'positive')
+        }
+      } else if (result.status === 'missing') {
+        services.announce(text.refMissing, 'negative')
+      } else {
+        services.announce(
+          result.status === 'conflict' ? text.refChanged : text.readOnlyWhy,
+          'negative',
+        )
+        await reopen()
+      }
+    } catch (error) {
+      services.announce(
+        error instanceof RoadmapInputError ? text.saveInvalid(error.message) : text.saveFailed,
+        'negative',
+      )
+    } finally {
+      linkingRef.current = false
+      setLinking(false)
     }
   }
 
@@ -627,6 +708,17 @@ export function RoadmapScreen({
         event.preventDefault()
         setPanelKey(null)
       }
+      // "/" goes to the search for linking something to the open block.
+      if (
+        event.key === '/' &&
+        !mod &&
+        !event.defaultPrevented &&
+        !inField(event.target) &&
+        searchRef.current !== null
+      ) {
+        event.preventDefault()
+        searchRef.current.focus()
+      }
       return
     }
     const key = event.key.toLowerCase()
@@ -717,7 +809,22 @@ export function RoadmapScreen({
   const reading = opened.reading
   const panelNode =
     panelKey === null ? undefined : roadmap.nodes.find((node) => node.key === panelKey)
-  const itemsOf = (key: string) => (track?.items ?? []).filter((item) => item.node === key)
+  const itemsOf = (key: string) => blockItems(track, key)
+  const refs: RefsControl =
+    !reading.editable || track === null
+      ? { can: 'no' }
+      : reading.format === 'track'
+        ? { can: 'old' }
+        : {
+            can: 'yes',
+            index,
+            path,
+            busy: linking,
+            searchRef,
+            onLinks: (links, change) => {
+              if (panelKey !== null) void saveLinks(panelKey, links, change)
+            },
+          }
   const marksBlocked: MarkBlock = track?.id === undefined ? 'no-id' : null
   const saveState = edit?.save ?? { kind: 'idle' }
   const statusLine =
@@ -977,6 +1084,7 @@ export function RoadmapScreen({
             node={panelNode}
             roadmap={roadmap}
             items={itemsOf(panelNode.key)}
+            allItems={track?.items ?? []}
             index={index}
             path={path}
             onClose={closePanel}
@@ -1022,7 +1130,10 @@ export function RoadmapScreen({
                 : markOf(infos.get(panelNode.key))
             }
             info={infos.get(panelNode.key)}
+            byItems={track?.format === 'track' && (infos.get(panelNode.key)?.total ?? 0) > 0}
             items={itemsOf(panelNode.key)}
+            allItems={track?.items ?? []}
+            refs={refs}
             marks={marksBlocked ?? (infos.has(panelNode.key) ? null : 'unsaved')}
             busy={marking?.key === panelNode.key ? marking.mark : undefined}
             onMark={(value) => void mark(panelNode.key, value)}

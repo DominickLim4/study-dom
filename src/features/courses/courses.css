@@ -1288,3 +1288,11 @@ textarea.crs-input {
   height: 16px;
   color: var(--muted);
 }
+
+/* The module a roadmap's link led to: marked by a rule at its side. */
+.crs-module[data-target] {
+  margin-left: -14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  scroll-margin-top: 16px;
+}

@@ -55,8 +55,10 @@ import type { NoteHeading, NoteIssue } from './types'
  * 9: a course's category (`category: Backend/Python`).
  * 10: tracks are read as roadmaps: their blocks (key, title, kind, parent), each item with its
  *     block, the format and the roadmap's problems; events roadmap-node.
+ * 11: a roadmap's blocks go by their marks only (their items are references); a heading link is an
+ *     item of its own (a course's section, with its state), and each block lists its items.
  */
-export const INDEX_VERSION = 10
+export const INDEX_VERSION = 11
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
 export const MAX_ROADMAP_ISSUES = 50
 /** A block's title is cut to this length in the index. */

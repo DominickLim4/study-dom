@@ -1,12 +1,20 @@
 import { Search } from 'lucide-react'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState, type Ref } from 'react'
 import { Button, Spinner } from '@/ui'
 import { isLinkTarget, type RoadmapLink, type SearchHit, type VaultIndex } from '@/vault'
-import { linkTargetFor, searchCandidates, trackCandidates, type Candidate } from './picker'
+import {
+  candidateKey,
+  isLinkHeading,
+  linkFor,
+  searchCandidates,
+  trackCandidates,
+  type Candidate,
+} from './picker'
 import { roadmapStrings as text } from './roadmap-strings'
 
-// Finding a note, lesson, problem or course to link to a block: by title (and by text, through the
-// index's search), each written as the link the roadmap's reader resolves back to it.
+// Finding a note, lesson, problem, course or section of a course to link to a block: by title (and
+// by text, through the index's search), each written as the link the roadmap's reader resolves
+// back to it.
 
 type Candidates =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; items: Candidate[] }
@@ -35,12 +43,33 @@ export interface ItemPickerProps {
   index: VaultIndex | null
   /** The track's path, for resolving links as its reader does. */
   from: string
-  /** Paths already linked, shown as such. */
+  /** What is already linked, by linkKey, shown as such. */
   linked: ReadonlySet<string>
   onPick: (link: RoadmapLink, candidate: Candidate) => void
+  /** The field's label and placeholder; the editor's by default. */
+  label?: string
+  placeholder?: string
+  /** Shows results only while something is typed (and clears the field after a pick). */
+  quiet?: boolean
+  /** A pick is being written: nothing else can be picked. */
+  busy?: boolean
+  /** The key that brings the focus to the field, announced on it ('/'). */
+  shortcut?: string
+  inputRef?: Ref<HTMLInputElement>
 }
 
-export function ItemPicker({ index, from, linked, onPick }: ItemPickerProps) {
+export function ItemPicker({
+  index,
+  from,
+  linked,
+  onPick,
+  label = text.search,
+  placeholder = text.searchHint,
+  quiet = false,
+  busy = false,
+  shortcut,
+  inputRef,
+}: ItemPickerProps) {
   const candidates = useCandidates(index)
   const field = useId()
   const [query, setQuery] = useState('')
@@ -69,35 +98,54 @@ export function ItemPicker({ index, from, linked, onPick }: ItemPickerProps) {
     () => searchCandidates(all, query, hits.query === query ? hits.found : [], 8),
     [all, query, hits],
   )
+  const typed = query.trim() !== ''
 
   const add = async (candidate: Candidate) => {
+    if (busy) return
     setProblem(null)
-    const target = await linkTargetFor(candidate, all, async (name) =>
+    const link = await linkFor(candidate, all, async (name) =>
       index === null ? null : index.resolveLink(name, from),
     )
-    if (!isLinkTarget(target)) {
+    if (
+      !isLinkTarget(link.target) ||
+      (link.heading !== undefined && !isLinkHeading(link.heading))
+    ) {
       setProblem(text.unlinkable(candidate.title))
       return
     }
-    onPick({ target }, candidate)
+    onPick(link, candidate)
+    if (quiet) setQuery('')
   }
 
   return (
     <div className="rm-picker">
       <label className="rm-label" htmlFor={field}>
-        {text.search}
+        {label}
       </label>
       <div className="rm-search">
         <Search className="rm-search-icon" aria-hidden="true" />
         <input
+          ref={inputRef}
           id={field}
           className="ui-input rm-search-input"
           type="search"
           value={query}
           autoComplete="off"
-          placeholder={text.searchHint}
+          placeholder={placeholder}
+          aria-keyshortcuts={shortcut}
           onChange={(event) => {
             setQuery(event.target.value)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && query !== '') {
+              // Esc empties the field first; with nothing typed it closes the panel.
+              event.preventDefault()
+              setQuery('')
+            } else if (event.key === 'Enter' && typed) {
+              event.preventDefault()
+              const first = results.find((candidate) => !linked.has(candidateKey(candidate)))
+              if (first !== undefined) void add(first)
+            }
           }}
         />
       </div>
@@ -114,16 +162,17 @@ export function ItemPicker({ index, from, linked, onPick }: ItemPickerProps) {
         <p className="rm-error">{text.searchFailed}</p>
       ) : all.length === 0 ? (
         <p className="rm-quiet">{text.noCandidates}</p>
-      ) : results.length === 0 ? (
+      ) : quiet && !typed ? null : results.length === 0 ? (
         <p className="rm-quiet" role="status">
           {text.noResults(query.trim())}
         </p>
       ) : (
         <ul className="rm-results">
           {results.map((candidate) => {
-            const taken = linked.has(candidate.path.toLowerCase())
+            const key = candidateKey(candidate)
+            const taken = linked.has(key)
             return (
-              <li key={candidate.path} className="rm-result">
+              <li key={key} className="rm-result">
                 <span className="rm-result-main">
                   <span className="rm-result-title">{candidate.title}</span>
                   <span className="rm-quiet">
@@ -137,6 +186,7 @@ export function ItemPicker({ index, from, linked, onPick }: ItemPickerProps) {
                     size="sm"
                     variant="ghost"
                     aria-label={text.add(candidate.title)}
+                    disabled={busy}
                     onClick={() => {
                       void add(candidate)
                     }}

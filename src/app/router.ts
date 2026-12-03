@@ -36,8 +36,11 @@ export type Route =
    * and below it; '' for the courses without one.
    */
   | { name: 'courses'; category?: string }
-  /** A course: its presentation and outline; `dir` is 'courses/<folder>'. */
-  | { name: 'course'; dir: VaultPath }
+  /**
+   * A course: its presentation and outline; `dir` is 'courses/<folder>'. With `module`, shown at
+   * that module of its outline (a '## ' heading of course.md).
+   */
+  | { name: 'course'; dir: VaultPath; module?: string }
   /** Trilhas: the list of tracks. */
   | { name: 'tracks' }
   /** A track: its items; `path` is its note under tracks/. */
@@ -83,6 +86,8 @@ const MONTH_PARAM = 'mes'
 const PAGE_PARAM = 'pagina'
 const CATEGORY_PARAM = 'categoria'
 const NO_CATEGORY_PARAM = 'sem-categoria'
+const MODULE_PARAM = 'modulo'
+const MAX_MODULE_LENGTH = 300
 const TOPIC_PARAM = 'topico'
 const DIFFICULTY_PARAM = 'dificuldade'
 const MAX_TOPIC_LENGTH = 100
@@ -236,8 +241,16 @@ export function parseHash(hash: string): Route {
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
   if (raw.startsWith(`${COURSES_PATH}?`)) return coursesRoute(raw.slice(COURSES_PATH.length + 1))
   if (raw.startsWith(`${COURSES_PATH}/`)) {
-    const dir = folderIn(COURSES_DIR, raw.slice(COURSES_PATH.length + 1).replace(/\/+$/, ''))
-    return dir === null ? { name: 'courses' } : { name: 'course', dir }
+    const rest = raw.slice(COURSES_PATH.length + 1)
+    const query = rest.indexOf('?')
+    const folder = (query === -1 ? rest : rest.slice(0, query)).replace(/\/+$/, '')
+    const dir = folderIn(COURSES_DIR, folder)
+    if (dir === null) return { name: 'courses' }
+    const route: Route = { name: 'course', dir }
+    const module =
+      query === -1 ? '' : (new URLSearchParams(rest.slice(query + 1)).get(MODULE_PARAM) ?? '')
+    if (module.trim() !== '' && module.length <= MAX_MODULE_LENGTH) route.module = module.trim()
+    return route
   }
   if (raw === NOTES_PATH || raw === `${NOTES_PATH}/`) return { name: 'notes', resume: true }
   if (raw.startsWith(`${NOTES_PATH}/`)) {
@@ -316,8 +329,12 @@ export function routeHref(route: Route): string {
       if (route.category === undefined) return `#${COURSES_PATH}`
       if (route.category === '') return `#${COURSES_PATH}?${NO_CATEGORY_PARAM}`
       return `#${COURSES_PATH}?${new URLSearchParams({ [CATEGORY_PARAM]: route.category }).toString()}`
-    case 'course':
-      return `#${COURSES_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+    case 'course': {
+      const base = `#${COURSES_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+      return route.module === undefined
+        ? base
+        : `${base}?${new URLSearchParams({ [MODULE_PARAM]: route.module }).toString()}`
+    }
   }
 }
 

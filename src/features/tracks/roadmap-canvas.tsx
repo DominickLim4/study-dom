@@ -288,9 +288,15 @@ export function RoadmapCanvas(props: CanvasProps) {
     controls,
     () => ({
       focus: (key: string) => {
+        const asked = document.activeElement
         // After the change that asked for it (a panel opening beside the canvas) is laid out.
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
+            // The person moved to another block meanwhile (with the keyboard): that one keeps it.
+            const moved = document.activeElement
+            if (moved !== asked && moved instanceof HTMLElement && moved.closest('[data-key]')) {
+              return
+            }
             const now = reach.current
             const box = now.boxes.get(key)
             const element = viewport.current

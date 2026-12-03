@@ -12,7 +12,42 @@ const DEVICE = 'mac-a1'
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 3, 10, minute))
 
 describe('roadmapProgress', () => {
-  it('derives blocks with items from them and takes marks for the others', () => {
+  it('takes every block of a roadmap from its mark: its items are only references', () => {
+    const progress = roadmapProgress(
+      [
+        { key: 'all', items: ['done', 'done'] },
+        { key: 'marked-done', items: ['open'] },
+        { key: 'doing', items: ['done', 'open'] },
+        { key: 'skipped', items: ['done'] },
+        { key: 'hand-done', items: [] },
+        { key: 'untouched', items: ['none'] },
+      ],
+      new Map([
+        ['marked-done', 'done'],
+        ['doing', 'doing'],
+        ['skipped', 'skip'],
+        ['hand-done', 'done'],
+      ] as const),
+    )
+    expect(progress.nodes.map((node) => [node.key, node.status, node.source])).toEqual([
+      // Every item done does not make the block done, and none done does not stop a 'done' mark.
+      ['all', null, 'none'],
+      ['marked-done', 'done', 'mark'],
+      ['doing', 'doing', 'mark'],
+      ['skipped', 'skip', 'mark'],
+      ['hand-done', 'done', 'mark'],
+      ['untouched', null, 'none'],
+    ])
+    // The items are still counted, as information.
+    expect(progress.nodes[0]).toMatchObject({ done: 2, total: 2 })
+    expect(progress.nodes[2]).toMatchObject({ done: 1, total: 2 })
+    expect(progress).toMatchObject({ done: 2, doing: 1, skipped: 1, total: 5, next: 'all' })
+    expect(roadmapProgress([{ key: 'a', items: ['done'] }], new Map(), 'marks').nodes[0]).toEqual(
+      roadmapProgress([{ key: 'a', items: ['done'] }], new Map()).nodes[0],
+    )
+  })
+
+  it("derives an old track's blocks with items from them and takes marks for the others", () => {
     const progress = roadmapProgress(
       [
         { key: 'all', items: ['done', 'done', 'none'] },
@@ -32,6 +67,7 @@ describe('roadmapProgress', () => {
         ['hand-done', 'done'],
         ['hand-doing', 'doing'],
       ] as const),
+      'items',
     )
     expect(progress.nodes.map((node) => [node.key, node.status, node.source])).toEqual([
       ['all', 'done', 'items'],
@@ -58,6 +94,7 @@ describe('roadmapProgress', () => {
         { key: 'b', items: [] },
       ],
       new Map([['b', 'skip']] as const),
+      'items',
     )
     expect(finished).toMatchObject({ done: 1, skipped: 1, total: 1, ratio: 1, next: null })
   })

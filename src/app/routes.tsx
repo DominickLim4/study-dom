@@ -105,7 +105,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
         />
       )
     case 'course':
-      return <CourseRoute dir={route.dir} headingRef={headingRef} />
+      return <CourseRoute dir={route.dir} module={route.module} headingRef={headingRef} />
     case 'review':
       return <ReviewRoute start={route.start} headingRef={headingRef} />
     case 'tracks':
@@ -796,7 +796,15 @@ function CoursesRoute({
 }
 
 /** A course: its presentation and outline; lessons open as notes in this pane or beside it. */
-function CourseRoute({ dir, headingRef }: { dir: VaultPath; headingRef: Ref<HTMLHeadingElement> }) {
+function CourseRoute({
+  dir,
+  module,
+  headingRef,
+}: {
+  dir: VaultPath
+  module: string | undefined
+  headingRef: Ref<HTMLHeadingElement>
+}) {
   const { generate } = useCoursesHost()
   const announce = useAnnounce()
   const { state, retry } = useCoursesLoaded()
@@ -816,6 +824,7 @@ function CourseRoute({ dir, headingRef }: { dir: VaultPath; headingRef: Ref<HTML
   return (
     <CourseScreen
       dir={dir}
+      {...(module === undefined ? {} : { module })}
       headingRef={headingRef}
       coursesHref={routeHref({ name: 'courses' })}
       noteHref={noteHref}
@@ -979,7 +988,9 @@ function useLocalTrackServices(
           target.kind === 'problem'
             ? { name: 'problem', dir: target.dir }
             : target.kind === 'course'
-              ? { name: 'course', dir: target.dir }
+              ? target.module === undefined
+                ? { name: 'course', dir: target.dir }
+                : { name: 'course', dir: target.dir, module: target.module }
               : routeForFile(target.path),
           beside,
         )

@@ -76,7 +76,9 @@ function routeOf(target: ItemTarget): Route {
     case 'problem':
       return { name: 'problem', dir: target.dir }
     case 'course':
-      return { name: 'course', dir: target.dir }
+      return target.module === undefined
+        ? { name: 'course', dir: target.dir }
+        : { name: 'course', dir: target.dir, module: target.module }
     case 'drawing':
       return { name: 'drawing', path: target.path }
     case 'file':

@@ -21,6 +21,7 @@ import {
   type DeckMedia,
 } from '@/vault/deck-format'
 import { DRAWING_EXTENSION } from '@/vault/drawings'
+import { headingKey } from '@/vault/links'
 import { isTrackPath } from '@/vault/tracks'
 import { roadmapMarks, roadmapProgress, type RoadmapItemState } from '@/vault/roadmap-progress'
 import { courseProgress, type CourseProgress } from '@/vault/log/course-progress'
@@ -783,7 +784,9 @@ class Index implements VaultIndexHandle, TaskIndex {
       if (note.issue !== undefined) issues.unshift({ field: 'file', message: note.issue.message })
       const items: IndexedTrackItem[] = []
       const repeated: IndexedTrack['repeated'] = []
-      const byKey = new Map<string, IndexedTrackItem>()
+      // Positions in `items`, by what an item points to (a file, or a heading of it).
+      const byKey = new Map<string, number>()
+      const blockItems = new Map<string, number[]>()
       const states = new Map<string, RoadmapItemState[]>()
       const itemTitles = new Map<string, string>()
       for (const entry of facts?.items ?? []) {
@@ -791,23 +794,34 @@ class Index implements VaultIndexHandle, TaskIndex {
           picture.links.resolve(entry.target, path)?.path ??
           folders.get(pathKey(entry.target)) ??
           null
-        const key = resolved === null ? `?${pathKey(entry.target)}` : pathKey(resolved)
-        let item = byKey.get(key)
-        if (item === undefined) {
-          item = this.trackItem(picture, entry, resolved, courses, studied)
-          byKey.set(key, item)
-          items.push(item)
+        const file = resolved === null ? `?${pathKey(entry.target)}` : pathKey(resolved)
+        const key = entry.heading === undefined ? file : `${file}#${headingKey(entry.heading)}`
+        let at = byKey.get(key)
+        if (at === undefined) {
+          at = items.length
+          byKey.set(key, at)
+          items.push(this.trackItem(picture, entry, resolved, courses, studied))
         } else repeated.push({ target: entry.target, line: entry.line })
-        states.set(entry.node, [...(states.get(entry.node) ?? []), item.status])
-        if (!itemTitles.has(entry.node)) itemTitles.set(entry.node, item.title)
+        const item = items[at]
+        const own = blockItems.get(entry.node) ?? []
+        if (item !== undefined && !own.includes(at)) {
+          own.push(at)
+          blockItems.set(entry.node, own)
+          states.set(entry.node, [...(states.get(entry.node) ?? []), item.status])
+          if (!itemTitles.has(entry.node)) itemTitles.set(entry.node, item.title)
+        }
       }
       const counted = items.filter((item) => item.status !== 'none')
       const next = counted.find((item) => item.status === 'open')
       const id = note.record?.id
       const blocks = facts?.nodes ?? []
+      const format = facts?.format ?? 'track'
+      // In a roadmap the items are references and the marks decide; in an old track, each block
+      // is an item and goes by it.
       const progress = roadmapProgress(
         blocks.map((node) => ({ key: node.key, items: states.get(node.key) ?? [] })),
         (id === undefined ? undefined : marks.get(id)) ?? new Map(),
+        format === 'track' ? 'items' : 'marks',
       )
       const track: IndexedTrack = {
         path,
@@ -820,18 +834,18 @@ class Index implements VaultIndexHandle, TaskIndex {
         size: note.size,
         mtime: note.mtime,
         issues,
-        format: facts?.format ?? 'track',
+        format,
         nodes: blocks.map((node, index) => {
           const state = progress.nodes[index]
           const block: IndexedRoadmapNode = {
             key: node.key,
-            title:
-              facts?.format === 'track' ? (itemTitles.get(node.key) ?? node.title) : node.title,
+            title: format === 'track' ? (itemTitles.get(node.key) ?? node.title) : node.title,
             kind: node.kind,
             status: state?.status ?? null,
             source: state?.source ?? 'none',
             done: state?.done ?? 0,
             total: state?.total ?? 0,
+            items: blockItems.get(node.key) ?? [],
           }
           if (node.parent !== undefined) block.parent = node.parent
           return block
@@ -853,7 +867,35 @@ class Index implements VaultIndexHandle, TaskIndex {
   /** One item of a track: what it points to and its state from the log. */
   private trackItem(
     picture: Picture,
-    entry: { target: string; alias?: string; text: string; line: number; node: string },
+    entry: {
+      target: string
+      heading?: string
+      alias?: string
+      text: string
+      line: number
+      node: string
+    },
+    path: VaultPath | null,
+    courses: ReadonlyMap<VaultPath, IndexedCourse>,
+    studied: ReadonlySet<string>,
+  ): IndexedTrackItem {
+    const item = this.trackItemOf(picture, entry, path, courses, studied)
+    if (entry.heading !== undefined && path !== null) {
+      item.title = `${item.title} › ${entry.heading}`
+    }
+    return item
+  }
+
+  private trackItemOf(
+    picture: Picture,
+    entry: {
+      target: string
+      heading?: string
+      alias?: string
+      text: string
+      line: number
+      node: string
+    },
     path: VaultPath | null,
     courses: ReadonlyMap<VaultPath, IndexedCourse>,
     studied: ReadonlySet<string>,
@@ -867,6 +909,7 @@ class Index implements VaultIndexHandle, TaskIndex {
     }
     const item: IndexedTrackItem = {
       ...base,
+      ...(entry.heading === undefined ? {} : { heading: entry.heading }),
       ...(entry.alias === undefined ? {} : { alias: entry.alias }),
       kind: 'unresolved',
       title: entry.alias ?? entry.target,
@@ -886,14 +929,31 @@ class Index implements VaultIndexHandle, TaskIndex {
       item.kind = 'problem'
       item.title = record?.problem?.title ?? basename(dirname(path))
       if (id === undefined) item.issue = 'the problem has no id'
-      else item.status = picture.progress.get(id)?.status === 'solved' ? 'done' : 'open'
+      else {
+        const status = picture.progress.get(id)?.status
+        item.status = status === 'solved' ? 'done' : 'open'
+        if (status === 'attempted') item.started = true
+      }
     } else if (isCoursePath(path)) {
       const course = courses.get(path)
       item.kind = 'course'
       item.title = course?.title ?? basename(dirname(path))
-      // A course is done when every lesson of its outline is; one without lessons never is.
-      item.status =
-        course !== undefined && course.total > 0 && course.done === course.total ? 'done' : 'open'
+      // A course (or a section of it) is done when every lesson of it is; one without lessons
+      // never is.
+      let lessons = course?.lessons ?? []
+      if (entry.heading !== undefined && course !== undefined) {
+        const wanted = headingKey(entry.heading)
+        const module = course.modules.findIndex((name) => headingKey(name) === wanted)
+        if (module === -1) {
+          item.issue = `the course has no section "${entry.heading}"`
+          return item
+        }
+        lessons = lessons.filter((lesson) => lesson.module === module)
+      }
+      const done = lessons.filter((lesson) => lesson.done).length
+      item.lessons = { done, total: lessons.length }
+      item.status = lessons.length > 0 && done === lessons.length ? 'done' : 'open'
+      if (done > 0 && item.status === 'open') item.started = true
     } else if (record?.lesson !== undefined) {
       item.kind = 'lesson'
       item.title = record.lesson.title ?? titleOf(path)
