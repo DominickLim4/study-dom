@@ -299,9 +299,9 @@ export function RoadmapCanvas(props: CanvasProps) {
   }, [layout.bounds, size])
 
   // What the listeners and the screen's controls read at the moment they run.
-  const reach = useRef({ boxes, size, shownView })
+  const reach = useRef({ boxes, bounds: layout.bounds, shownView })
   useLayoutEffect(() => {
-    reach.current = { boxes, size, shownView }
+    reach.current = { boxes, bounds: layout.bounds, shownView }
   })
 
   // A mouse wheel zooms at the pointer, a step of the buttons a notch; a trackpad's scroll pans;
@@ -343,7 +343,8 @@ export function RoadmapCanvas(props: CanvasProps) {
             const element = viewport.current
             const size = { width: element?.clientWidth ?? 0, height: element?.clientHeight ?? 0 }
             if (box !== undefined && size.width > 0) {
-              setView((previous) => revealView(previous ?? now.shownView, box, size))
+              // Opening a side panel can shrink the canvas before ResizeObserver reports it.
+              setView((previous) => revealView(previous ?? startView(now.bounds, size), box, size))
             }
             // A field that took the focus meanwhile (the block's name, on a double click) keeps it.
             const active = document.activeElement

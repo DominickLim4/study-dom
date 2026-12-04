@@ -160,6 +160,41 @@ test.describe('roadmaps', () => {
     expect(outside).toEqual([])
   })
 
+  test('a neighboring block stays clickable when the panel narrows the canvas before resize is reported', async ({
+    app,
+  }) => {
+    const { page } = app
+    await page.addInitScript(() => {
+      // Keep the canvas's last reported width while the panel shrinks it. Its actual width
+      // still changes immediately, so focusing a block can read it straight from the DOM.
+      const NativeResizeObserver = window.ResizeObserver
+      window.ResizeObserver = class extends NativeResizeObserver {
+        constructor(callback: ResizeObserverCallback) {
+          let canvasWidth = 0
+          super((entries, observer) => {
+            const canvas = entries.find(({ target }) => target.classList.contains('rm-canvas'))
+            const width = canvas?.target.clientWidth
+            if (width !== undefined) {
+              if (width < canvasWidth) return
+              canvasWidth = width
+            }
+            callback(entries, observer)
+          })
+        }
+      }
+    })
+    await openRoadmapScreen(app)
+
+    await block(page, 'Fundamentos').click()
+    await expect(page.getByRole('complementary', { name: 'Fundamentos' })).toBeVisible()
+    await expect(block(page, 'Fundamentos')).toBeFocused()
+
+    const neighbor = block(page, 'BFS')
+    await expect(neighbor).toBeInViewport({ ratio: 0.9 })
+    await neighbor.click()
+    await expect(page.getByRole('complementary', { name: 'BFS' })).toBeVisible()
+  })
+
   test('a block links where to study it by typing, without the editor, and opens it', async ({
     app,
   }) => {
