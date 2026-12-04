@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
+import { axeSource } from './app/axe'
 import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
 
 // The rules a tool can decide (names, roles, contrast, labels, landmarks), checked by axe on the
@@ -70,27 +69,6 @@ const files: Record<string, string> = {
   'flashcards/Programação/Python/Básico/deck.md':
     '---\ntype: deck\nid: d-basico\ntitle: "Python básico"\ncolor: blue\n---\n```card\nid: c-py-1\nfront: Como criar uma **lista** vazia?\nback: "`[]`"\n```\n',
 }
-
-/**
- * axe-core, told to read ARIA references (aria-labelledby, aria-controls, ...) from the attributes
- * only. By default it also reads the matching element-reflection properties (ariaLabelledByElements
- * and the like), and on the Firefox build Playwright 1.65 ships, reading one of those after a
- * garbage collection crashes the page's content process (measured: the sidebar's files section,
- * whose aria-labelledby React set when it was created). The app only ever sets the attributes, so
- * the attributes say everything the properties would.
- */
-const axeSource = `${readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')}
-axe.configure({ standards: { ariaAttrs: Object.fromEntries(${JSON.stringify([
-  'aria-actions',
-  'aria-activedescendant',
-  'aria-controls',
-  'aria-describedby',
-  'aria-details',
-  'aria-errormessage',
-  'aria-flowto',
-  'aria-labelledby',
-  'aria-owns',
-])}.map((name) => [name, { prop: '' }])) } });`
 
 /**
  * Makes the profile's next reading a silent baseline. The files below are written behind the app's

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { axeSource } from './app/axe'
 import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
 
 // Configurações › Acessibilidade › Leitura e visão in the built app: every choice survives a
@@ -576,7 +577,8 @@ test.describe('Leitura e visão', () => {
         .click()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       await openReading(page)
-      const results = await new AxeBuilder({ page })
+      // The axe that reads ARIA references from attributes only: the stock one crashes Firefox.
+      const results = await new AxeBuilder({ page, axeSource })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze()
       found.push(
