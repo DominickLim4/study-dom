@@ -44,8 +44,18 @@ export const roadmapStrings = {
   zoomLevel: (percent: number) => `Zoom: ${String(percent)}%`,
   canvas: (title: string) => `Mapa do roadmap ${title}`,
   canvasHint:
-    'Use as setas para andar pelos blocos: para cima e para baixo na ordem, para os lados entre um bloco e seus tópicos. Enter abre o bloco.',
+    'Use as setas para andar pelos blocos: para cima e para baixo na ordem, para os lados entre um bloco e seus tópicos. Enter abre o bloco. Shift+F10 mostra o que dá para fazer com ele.',
+  canvasMenu: 'Ações do mapa',
+  createHere: 'Novo bloco aqui',
+  openBlock: 'Abrir',
+  renameBlock: 'Renomear',
+  menuMarkDone: 'Marcar como feito',
+  menuMarkDoing: 'Marcar como estudando',
+  menuMarkSkip: 'Pular este bloco',
+  menuMarkClear: 'Tirar a marca',
   emptyCanvas: 'Este roadmap ainda não tem blocos.',
+  emptyCanvasCreate:
+    'Este roadmap ainda não tem blocos. Clique com o botão direito em qualquer lugar para criar o primeiro.',
   emptyCanvasEdit: 'Clique duas vezes em qualquer lugar para criar o primeiro bloco.',
   readOnly: 'Este roadmap só pode ser lido',
   readOnlyWhy:
@@ -125,7 +135,7 @@ export const roadmapStrings = {
   arrange: 'Organizar automaticamente',
   arranged: 'Blocos organizados: as posições escolhidas à mão foram desfeitas.',
   editHint:
-    'Arraste os blocos para mover. Puxe a bolinha de um bloco até outro para ligar os dois. Clique duas vezes no vazio para criar um bloco.',
+    'Arraste os blocos para mover. Puxe a bolinha de um bloco até outro para ligar os dois. Clique duas vezes no vazio (ou use o botão direito) para criar um bloco.',
   converts:
     'Esta trilha está no formato antigo. Ao salvar, ela passa para o formato de roadmap: os itens continuam os mesmos, agora como blocos.',
   dismiss: 'Entendi',

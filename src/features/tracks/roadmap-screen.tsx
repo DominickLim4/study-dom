@@ -1,15 +1,30 @@
 import {
   ArrowLeft,
+  BookOpen,
+  Check,
+  Eraser,
   FilePen,
   FolderInput,
   LayoutGrid,
+  PanelRightOpen,
   Pencil,
   Play,
   Redo2,
   Save,
+  SkipForward,
+  Trash2,
   Undo2,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault, useSession, useSessionDraft, useVaultIndex } from '@/session'
 import {
@@ -49,6 +64,7 @@ import type { Candidate } from './picker'
 import {
   RoadmapCanvas,
   type AddKind,
+  type BlockAction,
   type CanvasControls,
   type SelectedLine,
 } from './roadmap-canvas'
@@ -394,26 +410,30 @@ export function RoadmapScreen({
     [setEdit],
   )
 
-  const startEditing = async () => {
-    if (opened?.reading.editable !== true) return
+  /** Turns the editor on over the file as it is now; the edit's state, or null when it cannot. */
+  const startEditing = async (): Promise<EditState | null> => {
+    if (opened?.reading.editable !== true) return null
     try {
       await session.flushPending(path)
       const fresh = await openRoadmap(vault.fs, path, readOptions(trackRef.current))
       if (!fresh.reading.editable) {
         setLoaded({ status: 'ready', opened: fresh })
-        return
+        return null
       }
-      setEdit({
+      const state: EditState = {
         opened: fresh,
         history: startHistory(fresh.reading.roadmap),
         fresh: [],
         noticeSeen: false,
         save: { kind: 'idle' },
-      })
+      }
+      setEdit(state)
       setPanelKey(null)
       setSelection(new Set())
+      return state
     } catch {
       services.announce(text.openFailed, 'negative')
+      return null
     }
   }
 
@@ -602,15 +622,18 @@ export function RoadmapScreen({
     made(result.key)
   }
 
-  const createAt = (place: NewPlace) => {
-    const doc = latestEdit.current?.history.present
+  /** Makes a block at a place of the canvas, turning the editor on first when it is off. */
+  const createAt = async (place: NewPlace) => {
+    const doc = latestEdit.current?.history.present ?? (await startEditing())?.history.present
     if (doc === undefined) return
+    // The place was worked out on the map as read; a block it names that is gone from the file
+    // read again (changed elsewhere) leaves the new block on the spine, where it was asked.
     const result =
-      place.kind === 'main'
+      place.kind === 'main' || !doc.nodes.some((node) => node.key === place.parent)
         ? addMain(doc, {
             title: text.newBlock,
-            after: place.after,
-            first: place.first,
+            after: place.kind === 'main' ? place.after : null,
+            first: place.kind === 'main' && place.first,
             position: place.position,
           })
         : addTopic(doc, {
@@ -856,6 +879,94 @@ export function RoadmapScreen({
     focusBlock(key)
   }
 
+  // A block's right-click menu: what its panel and the keyboard already do, one row each.
+  const blockMenu = (key: string): BlockAction[] => {
+    const open: BlockAction = {
+      label: text.openBlock,
+      icon: <PanelRightOpen aria-hidden="true" />,
+      shortcut: 'Enter',
+      run: () => {
+        setCurrent(key)
+        if (editing) select([key], 'replace')
+        setPanelKey(key)
+        canvas.current?.focus(key)
+      },
+    }
+    if (editing) {
+      return [
+        open,
+        {
+          label: text.renameBlock,
+          icon: <Pencil aria-hidden="true" />,
+          shortcut: 'F2',
+          run: () => {
+            setSelection(new Set([key]))
+            setRenaming(key)
+          },
+        },
+        {
+          label: text.delete,
+          icon: <Trash2 aria-hidden="true" />,
+          shortcut: 'Delete',
+          tone: 'danger',
+          apart: true,
+          run: () => {
+            askDelete([key])
+          },
+        },
+      ]
+    }
+    const actions = [open]
+    const info = infos.get(key)
+    if (marksBlocked === null && info !== undefined) {
+      const now = overrides.has(key) ? (overrides.get(key) ?? null) : markOf(info)
+      const byItems = track?.format === 'track' && info.total > 0
+      const marks: { value: RoadmapMark | null; label: string; icon: ReactNode }[] = [
+        ...(byItems
+          ? []
+          : [
+              {
+                value: 'done' as const,
+                label: text.menuMarkDone,
+                icon: <Check aria-hidden="true" />,
+              },
+            ]),
+        { value: 'doing', label: text.menuMarkDoing, icon: <BookOpen aria-hidden="true" /> },
+        { value: 'skip', label: text.menuMarkSkip, icon: <SkipForward aria-hidden="true" /> },
+        { value: null, label: text.menuMarkClear, icon: <Eraser aria-hidden="true" /> },
+      ]
+      marks
+        .filter((choice) => choice.value !== now)
+        .forEach((choice, at) => {
+          actions.push({
+            label: choice.label,
+            icon: choice.icon,
+            apart: at === 0,
+            run: () => {
+              void mark(key, choice.value)
+            },
+          })
+        })
+    }
+    if (reading.editable) {
+      actions.push({
+        label: text.renameBlock,
+        icon: <Pencil aria-hidden="true" />,
+        apart: true,
+        run: () => {
+          void startEditing().then((state) => {
+            if (state === null) return
+            if (!state.history.present.nodes.some((node) => node.key === key)) return
+            setSelection(new Set([key]))
+            setCurrent(key)
+            setRenaming(key)
+          })
+        },
+      })
+    }
+    return actions
+  }
+
   return (
     <div className="rm-screen" onKeyDown={onKeyDown} data-editing={editing || undefined}>
       <header className="rm-head">
@@ -1055,6 +1166,8 @@ export function RoadmapScreen({
           statuses={statuses}
           next={editing ? null : progress.next}
           editing={editing}
+          canCreate={editing || reading.editable}
+          blockMenu={blockMenu}
           selection={selection}
           line={line}
           current={current}
@@ -1080,7 +1193,7 @@ export function RoadmapScreen({
             apply((doc) => moveNodes(doc, positions))
           }}
           onConnect={connect}
-          onCreateAt={createAt}
+          onCreateAt={(place) => void createAt(place)}
           onAdd={add}
           onRenameStart={(key) => {
             setSelection(new Set([key]))

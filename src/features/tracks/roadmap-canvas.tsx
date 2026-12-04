@@ -1,4 +1,4 @@
-import { CornerDownRight, Maximize, Minus, Plus, Trash2 } from 'lucide-react'
+import { CornerDownRight, Maximize, Minus, Plus, SquarePlus, Trash2 } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -12,9 +12,17 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type Ref,
 } from 'react'
-import { IconButton } from '@/ui'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+  IconButton,
+} from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import {
   LAYOUT,
@@ -45,13 +53,16 @@ import {
 } from './roadmap-geometry'
 import { isNavKey, moveFrom, nodeLabel, readingOrder, treePlaces } from './roadmap-nav'
 import { roadmapStrings as text } from './roadmap-strings'
+import { classifyWheel, rememberWheel, wheelView, type WheelMemory } from './roadmap-wheel'
 
 // The roadmap drawn on an endless canvas: blocks laid out by layoutRoadmap (with their measured
-// sizes), the tree's lines and the extra ones, pan by dragging the empty canvas or scrolling,
-// zoom with Ctrl and the wheel, a pinch, or the buttons. The blocks are a tree for the keyboard
-// and the screen reader (arrows move, Enter opens). In edit mode blocks drag (snapped to the
-// grid), a block's dot drags a new line to another block, a double click on the empty canvas
-// makes a block, Shift and a drag on the canvas selects a box of blocks.
+// sizes), the tree's lines and the extra ones, pan by dragging the empty canvas or scrolling a
+// trackpad, zoom with the mouse wheel, Ctrl and the wheel, a pinch, or the buttons (see
+// roadmap-wheel). The blocks are a tree for the keyboard and the screen reader (arrows move, Enter
+// opens). A right click (or Shift+F10 on a block) shows a menu: a block's actions on a block, "Novo
+// bloco aqui" on the empty canvas when the roadmap can be edited. In edit mode blocks drag
+// (snapped to the grid), a block's dot drags a new line to another block, a double click on the
+// empty canvas makes a block, Shift and a drag on the canvas selects a box of blocks.
 
 export interface CanvasControls {
   /** Gives the keyboard to the block `key` and brings it into sight. */
@@ -65,12 +76,31 @@ export interface SelectedLine {
   to: string
 }
 
+/** One row of a block's right-click menu. */
+export interface BlockAction {
+  label: string
+  icon?: ReactNode
+  shortcut?: string
+  tone?: 'default' | 'danger'
+  /** A line between this row and the one before. */
+  apart?: boolean
+  /** Runs once the menu has closed (so it may move the focus). */
+  run: () => void
+}
+
+/** What a right click was on: a block, or a point of the empty canvas (in canvas units). */
+type MenuTarget = { kind: 'block'; key: string } | { kind: 'canvas'; at: { x: number; y: number } }
+
 export interface CanvasProps {
   title: string
   roadmap: Roadmap
   statuses: ReadonlyMap<string, RoadmapNodeStatus>
   next: string | null
   editing: boolean
+  /** Blocks can be made (in edit mode, or by entering it): the menu offers "Novo bloco aqui". */
+  canCreate: boolean
+  /** The rows of a block's right-click menu. */
+  blockMenu: (key: string) => BlockAction[]
   selection: ReadonlySet<string>
   line: SelectedLine | null
   /** The block that holds the keyboard's place in the tree. */
@@ -87,6 +117,7 @@ export interface CanvasProps {
   onBackground: () => void
   onMove: (positions: Map<string, { x: number; y: number }>) => void
   onConnect: (from: string, to: string) => void
+  /** A double click on the empty canvas in edit mode, or "Novo bloco aqui" (in any mode). */
   onCreateAt: (place: NewPlace) => void
   onAdd: (kind: AddKind, key: string) => void
   onRenameStart: (key: string) => void
@@ -140,8 +171,19 @@ function inField(target: EventTarget | null): boolean {
 }
 
 export function RoadmapCanvas(props: CanvasProps) {
-  const { title, roadmap, statuses, next, editing, selection, line, current, controls, renaming } =
-    props
+  const {
+    title,
+    roadmap,
+    statuses,
+    next,
+    editing,
+    canCreate,
+    selection,
+    line,
+    current,
+    controls,
+    renaming,
+  } = props
   const viewport = useRef<HTMLDivElement>(null)
   const nodes = useRef(new Map<string, HTMLDivElement>())
   const hint = useId()
@@ -154,7 +196,13 @@ export function RoadmapCanvas(props: CanvasProps) {
   /** The block under each of the last two presses: a double click names the first one's block,
    * even when the view moved under the pointer between the two clicks. */
   const presses = useRef<{ key: string | null; time: number }[]>([])
-  const entering = useEntrance(view !== null)
+  /** The guess for the wheel's burst going on (see roadmap-wheel). */
+  const wheelMemory = useRef<WheelMemory | null>(null)
+  /** What the open menu is for, and the action chosen in it (run once it has closed). */
+  const [menuFor, setMenuFor] = useState<MenuTarget | null>(null)
+  const afterMenu = useRef<(() => void) | null>(null)
+  // The blocks come in once, when the canvas first has a size (not when the view first moves).
+  const entering = useEntrance(size.width > 0)
   const latest = useRef(props)
   useLayoutEffect(() => {
     latest.current = props
@@ -250,7 +298,14 @@ export function RoadmapCanvas(props: CanvasProps) {
     setView(fitView(layout.bounds, size))
   }, [layout.bounds, size])
 
-  // Scrolling pans; Ctrl (or a trackpad's pinch, which comes as Ctrl) zooms at the pointer.
+  // What the listeners and the screen's controls read at the moment they run.
+  const reach = useRef({ boxes, size, shownView })
+  useLayoutEffect(() => {
+    reach.current = { boxes, size, shownView }
+  })
+
+  // A mouse wheel zooms at the pointer, a step of the buttons a notch; a trackpad's scroll pans;
+  // Ctrl (or a trackpad's pinch, which comes as Ctrl) zooms smoothly. The page never scrolls.
   useEffect(() => {
     const element = viewport.current
     if (element === null) return
@@ -259,18 +314,10 @@ export function RoadmapCanvas(props: CanvasProps) {
       event.preventDefault()
       const rect = element.getBoundingClientRect()
       const at = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1
-      if (event.ctrlKey || event.metaKey) {
-        const factor = Math.exp(-event.deltaY * scale * 0.0025)
-        setView((previous) => (previous === null ? previous : zoomAt(previous, factor, at)))
-        return
-      }
-      const dx = event.shiftKey && event.deltaX === 0 ? event.deltaY : event.deltaX
-      const dy = event.shiftKey && event.deltaX === 0 ? 0 : event.deltaY
+      const kind = classifyWheel(event, event.timeStamp, wheelMemory.current)
+      wheelMemory.current = rememberWheel(kind, event.timeStamp)
       setView((previous) =>
-        previous === null
-          ? previous
-          : { ...previous, x: previous.x - dx * scale, y: previous.y - dy * scale },
+        wheelView(previous ?? reach.current.shownView, event, kind, at, rect.height),
       )
     }
     element.addEventListener('wheel', onWheel, { passive: false })
@@ -278,12 +325,6 @@ export function RoadmapCanvas(props: CanvasProps) {
       element.removeEventListener('wheel', onWheel)
     }
   }, [])
-
-  // The screen moves the keyboard to a block (and the view to it) through these controls.
-  const reach = useRef({ boxes, size, shownView })
-  useLayoutEffect(() => {
-    reach.current = { boxes, size, shownView }
-  })
   useImperativeHandle(
     controls,
     () => ({
@@ -484,7 +525,11 @@ export function RoadmapCanvas(props: CanvasProps) {
       return
     }
     if (target.closest('[data-line]') !== null) return
-    const at = toCanvas(shownView, local(event))
+    createAt(toCanvas(shownView, local(event)))
+  }
+
+  /** Makes a block centered on the canvas point `at` (where in the tree: see placeNew). */
+  const createAt = (at: { x: number; y: number }) => {
     const height = LAYOUT.padding * 2 + LAYOUT.lineHeight
     props.onCreateAt(
       placeNew(roadmap, boxes, at, {
@@ -493,6 +538,86 @@ export function RoadmapCanvas(props: CanvasProps) {
       }),
     )
   }
+
+  // ---- the right-click menu ------------------------------------------------------------------
+
+  // Runs before the menu's own handler, which opens it at the pointer. Controls drawn over the
+  // canvas (the zoom, a block's name being typed) stop the event first and keep the browser's menu.
+  const onContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    // A long press of a finger opens the menu too: the press is no longer a click or a pan.
+    pointers.current.clear()
+    setGestureBoth(null)
+    const key = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset['key']
+    afterMenu.current = null
+    if (key !== undefined && props.blockMenu(key).length > 0) {
+      setMenuFor({ kind: 'block', key })
+      if (latest.current.current !== key) latest.current.onCurrent(key)
+      return
+    }
+    if (key !== undefined || !canCreate) {
+      // Nothing to offer (the empty canvas of a roadmap that can only be read): no menu at all,
+      // neither ours (an empty one) nor the browser's (which has nothing for a drawing).
+      event.preventDefault()
+      setMenuFor(null)
+      return
+    }
+    setMenuFor({ kind: 'canvas', at: toCanvas(shownView, local(event)) })
+  }
+
+  // Shift+F10 or the menu key on a block opens its menu under it, as a right click would.
+  const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+    const element = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')
+    if (element === null) return
+    event.preventDefault()
+    const box = element.getBoundingClientRect()
+    element.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: box.left + Math.min(32, box.width / 2),
+        clientY: box.bottom - 4,
+      }),
+    )
+  }
+
+  /** The action chosen in the menu runs once it has closed (see onCloseAutoFocus below). */
+  const choose = (run: () => void) => {
+    afterMenu.current = run
+  }
+
+  const menuRows: ReactNode = (() => {
+    if (menuFor === null) return null
+    if (menuFor.kind === 'canvas') {
+      const at = menuFor.at
+      return (
+        <ContextMenuItem
+          icon={<SquarePlus aria-hidden="true" />}
+          onSelect={() => {
+            choose(() => {
+              createAt(at)
+            })
+          }}
+        >
+          {text.createHere}
+        </ContextMenuItem>
+      )
+    }
+    return props.blockMenu(menuFor.key).map((action, at) => (
+      <BlockRow
+        key={action.label}
+        action={action}
+        first={at === 0}
+        onSelect={() => {
+          choose(action.run)
+        }}
+      />
+    ))
+  })()
+  const menuLabel =
+    menuFor?.kind === 'block'
+      ? text.panel(byKey.get(menuFor.key)?.title ?? menuFor.key)
+      : text.canvasMenu
 
   // ---- keyboard ------------------------------------------------------------------------------
 
@@ -582,281 +707,347 @@ export function RoadmapCanvas(props: CanvasProps) {
   const renameNode = renaming === null ? undefined : byKey.get(renaming)
 
   return (
-    <div
-      ref={viewport}
-      className="rm-canvas"
-      data-editing={editing || undefined}
-      data-gesture={gesture?.kind}
-      style={{
-        backgroundSize: `${String(16 * shownView.k)}px ${String(16 * shownView.k)}px`,
-        backgroundPosition: `${String(shownView.x)}px ${String(shownView.y)}px`,
-      }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={(event) => {
-        finish(event, false)
-      }}
-      onPointerCancel={(event) => {
-        finish(event, true)
-      }}
-      onDoubleClick={onDoubleClick}
-    >
-      <div className="rm-world" style={{ transform: world }} data-entering={entering || undefined}>
-        <svg
-          className="rm-lines"
-          aria-hidden="true"
-          style={{
-            left: lineBounds.x,
-            top: lineBounds.y,
-            width: lineBounds.width,
-            height: lineBounds.height,
-          }}
-          viewBox={`${String(lineBounds.x)} ${String(lineBounds.y)} ${String(lineBounds.width)} ${String(lineBounds.height)}`}
-        >
-          {edges.map((edge) => {
-            const a = boxes.get(edge.from)
-            const b = boxes.get(edge.to)
-            if (a === undefined || b === undefined) return null
-            const curve = curveBetween(a, b)
-            const chosen =
-              line !== null &&
-              ((line.from === edge.from && line.to === edge.to) ||
-                (line.from === edge.to && line.to === edge.from))
-            const depth = Math.max(a.depth, b.depth)
-            return (
-              <g
-                key={`${edge.from}\n${edge.to}`}
-                className="rm-line"
-                data-style={edge.style}
-                data-implied={edge.implied || undefined}
-                data-chosen={chosen || undefined}
-                style={{ '--depth': depth } as CSSProperties}
-              >
-                <path d={curve.d} className="rm-line-path" />
-                {editing ? (
-                  <path
-                    d={curve.d}
-                    className="rm-line-hit"
-                    data-line={`${edge.from}\n${edge.to}`}
-                  />
-                ) : null}
-              </g>
-            )
-          })}
-          {gesture?.kind === 'connect'
-            ? (() => {
-                const a = boxes.get(gesture.from)
-                if (a === undefined) return null
-                const target = boxAt(gesture.point, boxes)
-                const b =
-                  target !== null && target !== gesture.from
-                    ? boxes.get(target)
-                    : { x: gesture.point.x, y: gesture.point.y, width: 0, height: 0 }
-                if (b === undefined) return null
-                return <path d={curveBetween(a, b).d} className="rm-line-draft" />
-              })()
-            : null}
-        </svg>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
         <div
-          className="rm-tree"
-          role="tree"
-          aria-label={text.canvas(title)}
-          aria-describedby={hint}
-          aria-multiselectable={editing || undefined}
-          onKeyDown={onKeyDown}
+          ref={viewport}
+          className="rm-canvas"
+          data-editing={editing || undefined}
+          data-gesture={gesture?.kind}
+          style={{
+            backgroundSize: `${String(16 * shownView.k)}px ${String(16 * shownView.k)}px`,
+            backgroundPosition: `${String(shownView.x)}px ${String(shownView.y)}px`,
+          }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(event) => {
+            finish(event, false)
+          }}
+          onPointerCancel={(event) => {
+            finish(event, true)
+          }}
+          onDoubleClick={onDoubleClick}
+          onContextMenu={onContextMenu}
+          onKeyDown={onMenuKey}
         >
-          {order.map((key, index) => {
-            const node = byKey.get(key)
-            const box = boxes.get(key)
-            const place = places.get(key)
-            if (node === undefined || box === undefined || place === undefined) return null
-            const status = statuses.get(key) ?? null
-            return (
-              <div
-                key={key}
-                ref={(element) => {
-                  if (element === null) return
-                  nodes.current.set(key, element)
-                  observer?.observe(element)
-                  return () => {
-                    observer?.unobserve(element)
-                    if (nodes.current.get(key) === element) nodes.current.delete(key)
-                  }
-                }}
-                data-size={sizeKey(node)}
-                role="treeitem"
-                aria-label={nodeLabel(node.title, status, key === next)}
-                aria-level={place.level}
-                aria-posinset={place.position}
-                aria-setsize={place.siblings}
-                {...(place.children.length > 0 ? { 'aria-expanded': true } : {})}
-                {...(editing ? { 'aria-selected': selection.has(key) } : {})}
-                tabIndex={key === tabbable ? 0 : -1}
-                className="rm-node"
-                data-key={key}
-                data-kind={node.kind}
-                data-status={status ?? undefined}
-                data-next={key === next || undefined}
-                data-selected={(editing && selection.has(key)) || undefined}
-                data-side={box.side}
-                style={
-                  {
-                    transform: `translate(${String(box.x)}px, ${String(box.y)}px)`,
-                    width: node.kind === 'main' ? LAYOUT.mainWidth : LAYOUT.topicWidth,
-                    '--depth': box.depth,
-                    '--i': Math.min(index, 24),
-                  } as CSSProperties
-                }
-                onFocus={() => {
-                  if (latest.current.current !== key) latest.current.onCurrent(key)
-                }}
-              >
-                <span className="rm-node-title">{node.title.trim() === '' ? '—' : node.title}</span>
-                {key === next ? (
-                  // The word is drawn by CSS: the block's name already says "próximo", and the
-                  // visible text stays the block's own name.
-                  <span className="rm-next-badge" data-label={text.nextBadge} aria-hidden="true" />
-                ) : null}
-                <span className="rm-node-mark" key={status ?? 'none'} data-pop="">
-                  <StatusMark status={status} />
-                </span>
-                {editing ? (
-                  <>
-                    <span
-                      className="rm-handle"
-                      data-handle={key}
-                      data-at="left"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="rm-handle"
-                      data-handle={key}
-                      data-at="right"
-                      aria-hidden="true"
-                    />
-                  </>
-                ) : null}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Controls drawn over the canvas at screen size, whatever the zoom. */}
-      <div className="rm-overlay">
-        {gesture?.kind === 'box'
-          ? (() => {
-              const rect = screenOf(rectBetween(gesture.start, gesture.point))
-              return (
-                <div
-                  className="rm-box"
-                  style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
-                />
-              )
-            })()
-          : null}
-        {editing &&
-        singleBox !== undefined &&
-        singleNode !== undefined &&
-        gesture === null &&
-        renaming === null ? (
-          <AddButtons
-            node={singleNode}
-            box={screenOf(singleBox)}
-            side={singleBox.side}
-            onAdd={props.onAdd}
-          />
-        ) : null}
-        {editing && lineCurve !== null && line !== null && selectedEdge !== undefined ? (
           <div
-            className="rm-line-bar"
-            data-control=""
-            role="toolbar"
-            aria-label={text.lineStyle}
-            style={{
-              left: lineCurve.middle.x * shownView.k + shownView.x,
-              top: lineCurve.middle.y * shownView.k + shownView.y,
-            }}
-            data-panel-in=""
+            className="rm-world"
+            style={{ transform: world }}
+            data-entering={entering || undefined}
           >
-            <button
-              type="button"
-              className="rm-chip"
-              aria-pressed={selectedEdge.style === 'solid'}
-              onClick={() => {
-                props.onLineStyle(line, 'solid')
+            <svg
+              className="rm-lines"
+              aria-hidden="true"
+              style={{
+                left: lineBounds.x,
+                top: lineBounds.y,
+                width: lineBounds.width,
+                height: lineBounds.height,
               }}
+              viewBox={`${String(lineBounds.x)} ${String(lineBounds.y)} ${String(lineBounds.width)} ${String(lineBounds.height)}`}
             >
-              {text.solid}
-            </button>
-            <button
-              type="button"
-              className="rm-chip"
-              aria-pressed={selectedEdge.style === 'dotted'}
-              onClick={() => {
-                props.onLineStyle(line, 'dotted')
-              }}
+              {edges.map((edge) => {
+                const a = boxes.get(edge.from)
+                const b = boxes.get(edge.to)
+                if (a === undefined || b === undefined) return null
+                const curve = curveBetween(a, b)
+                const chosen =
+                  line !== null &&
+                  ((line.from === edge.from && line.to === edge.to) ||
+                    (line.from === edge.to && line.to === edge.from))
+                const depth = Math.max(a.depth, b.depth)
+                return (
+                  <g
+                    key={`${edge.from}\n${edge.to}`}
+                    className="rm-line"
+                    data-style={edge.style}
+                    data-implied={edge.implied || undefined}
+                    data-chosen={chosen || undefined}
+                    style={{ '--depth': depth } as CSSProperties}
+                  >
+                    <path d={curve.d} className="rm-line-path" />
+                    {editing ? (
+                      <path
+                        d={curve.d}
+                        className="rm-line-hit"
+                        data-line={`${edge.from}\n${edge.to}`}
+                      />
+                    ) : null}
+                  </g>
+                )
+              })}
+              {gesture?.kind === 'connect'
+                ? (() => {
+                    const a = boxes.get(gesture.from)
+                    if (a === undefined) return null
+                    const target = boxAt(gesture.point, boxes)
+                    const b =
+                      target !== null && target !== gesture.from
+                        ? boxes.get(target)
+                        : { x: gesture.point.x, y: gesture.point.y, width: 0, height: 0 }
+                    if (b === undefined) return null
+                    return <path d={curveBetween(a, b).d} className="rm-line-draft" />
+                  })()
+                : null}
+            </svg>
+            <div
+              className="rm-tree"
+              role="tree"
+              aria-label={text.canvas(title)}
+              aria-describedby={hint}
+              aria-multiselectable={editing || undefined}
+              onKeyDown={onKeyDown}
             >
-              {text.dotted}
-            </button>
-            {selectedEdge.implied ? null : (
-              <IconButton
-                label={text.removeLine}
-                icon={<Trash2 />}
-                className="rm-line-remove"
-                onClick={() => {
-                  props.onLineRemove(line)
+              {order.map((key, index) => {
+                const node = byKey.get(key)
+                const box = boxes.get(key)
+                const place = places.get(key)
+                if (node === undefined || box === undefined || place === undefined) return null
+                const status = statuses.get(key) ?? null
+                return (
+                  <div
+                    key={key}
+                    ref={(element) => {
+                      if (element === null) return
+                      nodes.current.set(key, element)
+                      observer?.observe(element)
+                      return () => {
+                        observer?.unobserve(element)
+                        if (nodes.current.get(key) === element) nodes.current.delete(key)
+                      }
+                    }}
+                    data-size={sizeKey(node)}
+                    role="treeitem"
+                    aria-label={nodeLabel(node.title, status, key === next)}
+                    aria-level={place.level}
+                    aria-posinset={place.position}
+                    aria-setsize={place.siblings}
+                    {...(place.children.length > 0 ? { 'aria-expanded': true } : {})}
+                    {...(editing ? { 'aria-selected': selection.has(key) } : {})}
+                    tabIndex={key === tabbable ? 0 : -1}
+                    className="rm-node"
+                    data-key={key}
+                    data-kind={node.kind}
+                    data-status={status ?? undefined}
+                    data-next={key === next || undefined}
+                    data-selected={(editing && selection.has(key)) || undefined}
+                    data-side={box.side}
+                    style={
+                      {
+                        transform: `translate(${String(box.x)}px, ${String(box.y)}px)`,
+                        width: node.kind === 'main' ? LAYOUT.mainWidth : LAYOUT.topicWidth,
+                        '--depth': box.depth,
+                        '--i': Math.min(index, 24),
+                      } as CSSProperties
+                    }
+                    onFocus={() => {
+                      if (latest.current.current !== key) latest.current.onCurrent(key)
+                    }}
+                  >
+                    <span className="rm-node-title">
+                      {node.title.trim() === '' ? '—' : node.title}
+                    </span>
+                    {key === next ? (
+                      // The word is drawn by CSS: the block's name already says "próximo", and the
+                      // visible text stays the block's own name.
+                      <span
+                        className="rm-next-badge"
+                        data-label={text.nextBadge}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="rm-node-mark" key={status ?? 'none'} data-pop="">
+                      <StatusMark status={status} />
+                    </span>
+                    {editing ? (
+                      <>
+                        <span
+                          className="rm-handle"
+                          data-handle={key}
+                          data-at="left"
+                          aria-hidden="true"
+                        />
+                        <span
+                          className="rm-handle"
+                          data-handle={key}
+                          data-at="right"
+                          aria-hidden="true"
+                        />
+                      </>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Controls drawn over the canvas at screen size, whatever the zoom. A right click on one
+          keeps the browser's menu (a block's name being typed can be pasted into). */}
+          <div className="rm-overlay" onContextMenu={keepBrowserMenu}>
+            {gesture?.kind === 'box'
+              ? (() => {
+                  const rect = screenOf(rectBetween(gesture.start, gesture.point))
+                  return (
+                    <div
+                      className="rm-box"
+                      style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+                    />
+                  )
+                })()
+              : null}
+            {editing &&
+            singleBox !== undefined &&
+            singleNode !== undefined &&
+            gesture === null &&
+            renaming === null ? (
+              <AddButtons
+                node={singleNode}
+                box={screenOf(singleBox)}
+                side={singleBox.side}
+                onAdd={props.onAdd}
+              />
+            ) : null}
+            {editing && lineCurve !== null && line !== null && selectedEdge !== undefined ? (
+              <div
+                className="rm-line-bar"
+                data-control=""
+                role="toolbar"
+                aria-label={text.lineStyle}
+                style={{
+                  left: lineCurve.middle.x * shownView.k + shownView.x,
+                  top: lineCurve.middle.y * shownView.k + shownView.y,
+                }}
+                data-panel-in=""
+              >
+                <button
+                  type="button"
+                  className="rm-chip"
+                  aria-pressed={selectedEdge.style === 'solid'}
+                  onClick={() => {
+                    props.onLineStyle(line, 'solid')
+                  }}
+                >
+                  {text.solid}
+                </button>
+                <button
+                  type="button"
+                  className="rm-chip"
+                  aria-pressed={selectedEdge.style === 'dotted'}
+                  onClick={() => {
+                    props.onLineStyle(line, 'dotted')
+                  }}
+                >
+                  {text.dotted}
+                </button>
+                {selectedEdge.implied ? null : (
+                  <IconButton
+                    label={text.removeLine}
+                    icon={<Trash2 />}
+                    className="rm-line-remove"
+                    onClick={() => {
+                      props.onLineRemove(line)
+                    }}
+                  />
+                )}
+              </div>
+            ) : null}
+            {renaming !== null && renameBox !== undefined && renameNode !== undefined ? (
+              <RenameField
+                key={renaming}
+                node={renameNode}
+                box={screenOf(renameBox)}
+                onDone={(value) => {
+                  props.onRename(renameNode.key, value)
                 }}
               />
-            )}
+            ) : null}
           </div>
-        ) : null}
-        {renaming !== null && renameBox !== undefined && renameNode !== undefined ? (
-          <RenameField
-            key={renaming}
-            node={renameNode}
-            box={screenOf(renameBox)}
-            onDone={(value) => {
-              props.onRename(renameNode.key, value)
-            }}
-          />
-        ) : null}
-      </div>
 
-      {roadmap.nodes.length === 0 ? (
-        <p className="rm-canvas-empty">{editing ? text.emptyCanvasEdit : text.emptyCanvas}</p>
-      ) : null}
-      {editing ? <p className="rm-edit-hint">{text.editHint}</p> : null}
-      <p id={hint} className="ui-visually-hidden">
-        {text.canvasHint}
-      </p>
+          {roadmap.nodes.length === 0 ? (
+            <p className="rm-canvas-empty">
+              {editing
+                ? text.emptyCanvasEdit
+                : canCreate
+                  ? text.emptyCanvasCreate
+                  : text.emptyCanvas}
+            </p>
+          ) : null}
+          {editing ? <p className="rm-edit-hint">{text.editHint}</p> : null}
+          <p id={hint} className="ui-visually-hidden">
+            {text.canvasHint}
+          </p>
 
-      <div className="rm-zoom" data-control="">
-        <IconButton
-          label={text.zoomOut}
-          icon={<Minus />}
-          disabled={shownView.k <= ZOOM.min + 0.001}
-          onClick={() => {
-            zoomBy(1 / ZOOM.step)
-          }}
-        />
-        <span className="rm-zoom-level" aria-live="polite">
-          <span className="ui-visually-hidden">
-            {text.zoomLevel(Math.round(shownView.k * 100))}
-          </span>
-          <span aria-hidden="true">{Math.round(shownView.k * 100)}%</span>
-        </span>
-        <IconButton
-          label={text.zoomIn}
-          icon={<Plus />}
-          disabled={shownView.k >= ZOOM.max - 0.001}
-          onClick={() => {
-            zoomBy(ZOOM.step)
-          }}
-        />
-        <IconButton label={text.fit} icon={<Maximize />} onClick={fit} />
-      </div>
-    </div>
+          <div className="rm-zoom" data-control="" onContextMenu={keepBrowserMenu}>
+            <IconButton
+              label={text.zoomOut}
+              icon={<Minus />}
+              disabled={shownView.k <= ZOOM.min + 0.001}
+              onClick={() => {
+                zoomBy(1 / ZOOM.step)
+              }}
+            />
+            <span className="rm-zoom-level" aria-live="polite">
+              <span className="ui-visually-hidden">
+                {text.zoomLevel(Math.round(shownView.k * 100))}
+              </span>
+              <span aria-hidden="true">{Math.round(shownView.k * 100)}%</span>
+            </span>
+            <IconButton
+              label={text.zoomIn}
+              icon={<Plus />}
+              disabled={shownView.k >= ZOOM.max - 0.001}
+              onClick={() => {
+                zoomBy(ZOOM.step)
+              }}
+            />
+            <IconButton label={text.fit} icon={<Maximize />} onClick={fit} />
+          </div>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        label={menuLabel}
+        onCloseAutoFocus={(event) => {
+          // A chosen action takes the focus where it goes (a new block's name); Esc, or a click
+          // away, gives it back to where it was.
+          const run = afterMenu.current
+          afterMenu.current = null
+          if (run === null) return
+          event.preventDefault()
+          run()
+        }}
+      >
+        {menuRows}
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+/** Keeps a right click on a control for the browser, away from the canvas's menu. */
+function keepBrowserMenu(event: ReactMouseEvent) {
+  event.stopPropagation()
+}
+
+function BlockRow({
+  action,
+  first,
+  onSelect,
+}: {
+  action: BlockAction
+  first: boolean
+  onSelect: () => void
+}) {
+  return (
+    <>
+      {action.apart === true && !first ? <ContextMenuSeparator /> : null}
+      <ContextMenuItem
+        icon={action.icon}
+        {...(action.shortcut === undefined ? {} : { shortcut: action.shortcut })}
+        {...(action.tone === undefined ? {} : { tone: action.tone })}
+        onSelect={onSelect}
+      >
+        {action.label}
+      </ContextMenuItem>
+    </>
   )
 }
 

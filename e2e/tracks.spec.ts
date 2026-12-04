@@ -3,7 +3,8 @@ import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app
 
 // Roadmaps and code blocks in the built app: a roadmap opened, a block marked and the progress
 // counted, the keyboard walking the map; a block's references (where to study it) linked by typing
-// without the editor, and opened; the editor adding, moving, linking, renaming and saving blocks; a
+// without the editor, and opened; the editor adding, moving, linking, renaming and saving blocks;
+// the mouse wheel zooming the map and a right click making a block where it was; a
 // save that meets a file changed elsewhere never overwrites it; an old track turns into a roadmap
 // on its first save. JavaScript and Python blocks of a note run with their output under
 // them, and the file's bytes do not change. No request leaves the app's address.
@@ -294,6 +295,90 @@ test.describe('roadmaps', () => {
     await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible()
     await expect(map(page).getByRole('treeitem')).toHaveCount(6)
     expect(outside).toEqual([])
+  })
+
+  test('the mouse wheel zooms the map; a right click on the empty map makes a block there', async ({
+    app,
+  }) => {
+    test.setTimeout(90_000)
+    const { page } = app
+    await openRoadmapScreen(app)
+    const canvas = page.locator('.rm-canvas')
+    const area = await canvas.boundingBox()
+    if (area === null) throw new Error('no canvas')
+    const level = page.locator('.rm-zoom-level [aria-hidden="true"]')
+    const percent = async () => Number.parseInt((await level.textContent()) ?? '', 10)
+
+    // A notch of the wheel zooms one step of the buttons, at the pointer; the page stays put.
+    const start = await percent()
+    await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+    await page.mouse.wheel(0, -100)
+    await expect.poll(percent).toBe(Math.round(start * 1.2))
+    // A pause ends the burst; the other way zooms back out.
+    await page.waitForTimeout(300)
+    await page.mouse.wheel(0, 100)
+    await expect.poll(percent).toBe(start)
+    expect(
+      await page.evaluate(() => [window.scrollY, document.scrollingElement?.scrollTop]),
+    ).toEqual([0, 0])
+    expect((await canvas.boundingBox())?.y).toBe(area.y)
+
+    // Shift+F10 on a block shows its actions; Esc closes the menu and gives the focus back.
+    await block(page, 'BFS').focus()
+    await page.keyboard.press('Shift+F10')
+    const blockMenu = page.getByRole('menu', { name: 'Bloco BFS' })
+    await expect(blockMenu.getByRole('menuitem', { name: 'Abrir' })).toBeVisible()
+    await expect(blockMenu.getByRole('menuitem', { name: 'Marcar como feito' })).toBeVisible()
+    await expect(blockMenu.getByRole('menuitem', { name: 'Novo bloco aqui' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(blockMenu).toBeHidden()
+    await expect(block(page, 'BFS')).toBeFocused()
+
+    // A right click on the empty map, away from the blocks: "Novo bloco aqui" turns the editor on
+    // and makes a block where the click was, its name ready for typing. The spot has room for a
+    // block around it, well inside the map (the map would scroll to show a block at its edge).
+    const spot = await page.evaluate(({ x: left, y: top, width, height }) => {
+      const free = (x: number, y: number) =>
+        [-140, 0, 140].every((dx) =>
+          [-30, 0, 30].every(
+            (dy) =>
+              document
+                .elementFromPoint(x + dx, y + dy)
+                ?.closest('[data-key], [data-control], .rm-edit-hint') === null,
+          ),
+        )
+      for (const fy of [0.85, 0.15, 0.5]) {
+        // On the left: the block's panel opens on the right.
+        for (const fx of [0.2, 0.3, 0.4]) {
+          const x = left + width * fx
+          const y = top + height * fy
+          if (free(x, y)) return { x, y }
+        }
+      }
+      return null
+    }, area)
+    if (spot === null) throw new Error('no empty spot on the map')
+    await page.mouse.click(spot.x, spot.y, { button: 'right' })
+    const canvasMenu = page.getByRole('menu', { name: 'Ações do mapa' })
+    await canvasMenu.getByRole('menuitem', { name: 'Novo bloco aqui' }).click()
+    await expect(page.getByRole('button', { name: 'Salvar' })).toBeVisible()
+    const field = page.getByRole('textbox', { name: 'Nome do bloco' })
+    await expect(field).toBeFocused()
+    await page.keyboard.type('Heaps')
+    await page.keyboard.press('Enter')
+    const made = block(page, 'Heaps')
+    await expect(made).toBeVisible()
+    const at = await center(made)
+    expect(Math.abs(at.x - spot.x)).toBeLessThan(40)
+    expect(Math.abs(at.y - spot.y)).toBeLessThan(40)
+
+    // Saved with the rest, at its place.
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+    const text = (await fileText(page, 'tracks/Caminhos.md')) ?? ''
+    expect(text).toMatch(/^(- |## )Heaps$/mu)
+    expect(text).toMatch(/node heaps .*x=-?\d+ y=-?\d+/u)
+    expect(text).toContain('- [[Grafos]]')
   })
 
   test('a save never overwrites a file changed elsewhere; the edits go to a copy', async ({
