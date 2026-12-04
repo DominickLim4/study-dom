@@ -1,7 +1,7 @@
 import { zoomAt, ZOOM, type View } from './roadmap-geometry'
 
 // What the wheel does over the canvas. A mouse wheel's notch zooms one step at the pointer (the
-// step of the zoom buttons); a trackpad's two-finger scroll pans; Ctrl with the wheel (and a
+// step of the zoom buttons), gliding there unless motion is reduced (glideView); a trackpad's two-finger scroll pans; Ctrl with the wheel (and a
 // trackpad's pinch, which the browser sends as Ctrl and the wheel) zooms smoothly at the pointer;
 // Shift with the wheel pans sideways.
 //
@@ -54,6 +54,33 @@ export function classifyWheel(
 /** What to remember after an event of `kind` at `time` (a pinch leaves nothing). */
 export function rememberWheel(kind: WheelKind, time: number): WheelMemory | null {
   return kind === 'pinch' ? null : { kind, time }
+}
+
+/** How fast a notch's zoom glides to where it goes: the share left shrinks by e every GLIDE_MS. */
+export const GLIDE_MS = 50
+
+/**
+ * The view `share` (0 to 1) of the way from `from` to `to`, moving as one zoom: the canvas point
+ * that both views draw at the same screen point stays there, so the point under the pointer when
+ * the notches came stays under it the whole way. Views of one zoom slide straight across.
+ */
+export function glideView(from: View, to: View, share: number): View {
+  if (share >= 1) return to
+  if (Math.abs(to.k - from.k) < 1e-9) {
+    return { k: from.k, x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }
+  }
+  const at = {
+    x: (from.x * to.k - to.x * from.k) / (to.k - from.k),
+    y: (from.y * to.k - to.y * from.k) / (to.k - from.k),
+  }
+  return zoomAt(from, Math.pow(to.k / from.k, share), at)
+}
+
+/** True when `a` and `b` look the same on screen (within a hair of zoom and half a pixel). */
+export function sameView(a: View, b: View): boolean {
+  return (
+    Math.abs(Math.log(a.k / b.k)) < 1e-3 && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5
+  )
 }
 
 /**

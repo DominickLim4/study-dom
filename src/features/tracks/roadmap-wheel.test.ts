@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { toCanvas, ZOOM } from './roadmap-geometry'
+import { toCanvas, zoomAt, ZOOM } from './roadmap-geometry'
 import {
   classifyWheel,
+  glideView,
   rememberWheel,
+  sameView,
   wheelView,
   WHEEL_BURST_MS,
   type WheelInput,
@@ -97,5 +99,30 @@ describe('the wheel over the canvas', () => {
     // A tilt of the wheel (sideways, nothing up or down) pans even in a burst of notches.
     expect(wheelView(view, wheel({ deltaX: 4 }), 'notch', at, 600).x).toBe(6)
     expect(wheelView(view, wheel({}), 'scroll', at, 600)).toBe(view)
+  })
+
+  it('glides the zoom of notches with the point under the pointer kept still', () => {
+    const from = { x: 40, y: -10, k: 1 }
+    const at = { x: 300, y: 200 }
+    const to = zoomAt(zoomAt(from, ZOOM.step, at), ZOOM.step, at)
+    const under = toCanvas(from, at)
+    for (const share of [0.1, 0.5, 0.9]) {
+      const mid = glideView(from, to, share)
+      expect(mid.k).toBeCloseTo(Math.pow(ZOOM.step, 2 * share))
+      expect(toCanvas(mid, at).x).toBeCloseTo(under.x)
+      expect(toCanvas(mid, at).y).toBeCloseTo(under.y)
+    }
+    expect(glideView(from, to, 0)).toEqual(from)
+    expect(glideView(from, to, 1)).toBe(to)
+    expect(sameView(glideView(from, to, 0.9999), to)).toBe(true)
+    expect(sameView(glideView(from, to, 0.5), to)).toBe(false)
+  })
+
+  it('slides straight across between views of one zoom', () => {
+    expect(glideView({ x: 0, y: 0, k: 2 }, { x: 10, y: -20, k: 2 }, 0.5)).toEqual({
+      x: 5,
+      y: -10,
+      k: 2,
+    })
   })
 })

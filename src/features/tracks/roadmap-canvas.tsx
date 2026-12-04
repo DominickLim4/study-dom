@@ -23,7 +23,7 @@ import {
   ContextMenuTrigger,
   IconButton,
 } from '@/ui'
-import { useEntrance } from '@/ui/motion'
+import { reducedMotion, useEntrance } from '@/ui/motion'
 import {
   LAYOUT,
   layoutRoadmap,
@@ -53,7 +53,15 @@ import {
 } from './roadmap-geometry'
 import { isNavKey, moveFrom, nodeLabel, readingOrder, treePlaces } from './roadmap-nav'
 import { roadmapStrings as text } from './roadmap-strings'
-import { classifyWheel, rememberWheel, wheelView, type WheelMemory } from './roadmap-wheel'
+import {
+  classifyWheel,
+  GLIDE_MS,
+  glideView,
+  rememberWheel,
+  sameView,
+  wheelView,
+  type WheelMemory,
+} from './roadmap-wheel'
 
 // The roadmap drawn on an endless canvas: blocks laid out by layoutRoadmap (with their measured
 // sizes), the tree's lines and the extra ones, pan by dragging the empty canvas or scrolling a
@@ -188,7 +196,15 @@ export function RoadmapCanvas(props: CanvasProps) {
   const nodes = useRef(new Map<string, HTMLDivElement>())
   const hint = useId()
   const [size, setSize] = useState({ width: 0, height: 0 })
-  const [view, setView] = useState<View | null>(null)
+  const [view, setViewNow] = useState<View | null>(null)
+  /** A wheel's notches gliding the zoom to where they go: the view shown last and the time. */
+  const glide = useRef<{ now: View; target: View; time: number; frame: number } | null>(null)
+  /** Every move of the view but the glide's own frames ends the glide going on. */
+  const setView = useCallback((next: View | ((previous: View | null) => View)) => {
+    if (glide.current !== null) cancelAnimationFrame(glide.current.frame)
+    glide.current = null
+    setViewNow(next)
+  }, [])
   const [measured, setMeasured] = useState<ReadonlyMap<string, LayoutSize>>(new Map())
   const [gesture, setGesture] = useState<Gesture | null>(null)
   const gestureRef = useRef<Gesture | null>(null)
@@ -291,12 +307,12 @@ export function RoadmapCanvas(props: CanvasProps) {
         zoomAt(previous ?? shownView, factor, { x: size.width / 2, y: size.height / 2 }),
       )
     },
-    [shownView, size],
+    [shownView, size, setView],
   )
 
   const fit = useCallback(() => {
     setView(fitView(layout.bounds, size))
-  }, [layout.bounds, size])
+  }, [layout.bounds, size, setView])
 
   // What the listeners and the screen's controls read at the moment they run.
   const reach = useRef({ boxes, bounds: layout.bounds, shownView })
@@ -316,15 +332,41 @@ export function RoadmapCanvas(props: CanvasProps) {
       const at = { x: event.clientX - rect.left, y: event.clientY - rect.top }
       const kind = classifyWheel(event, event.timeStamp, wheelMemory.current)
       wheelMemory.current = rememberWheel(kind, event.timeStamp)
-      setView((previous) =>
-        wheelView(previous ?? reach.current.shownView, event, kind, at, rect.height),
-      )
+      if (kind !== 'notch' || reducedMotion()) {
+        setView((previous) =>
+          wheelView(previous ?? reach.current.shownView, event, kind, at, rect.height),
+        )
+        return
+      }
+      // A notch glides there; notches that come while it glides add to where it is going.
+      const going = glide.current
+      const now = going?.now ?? reach.current.shownView
+      const target = wheelView(going?.target ?? now, event, kind, at, rect.height)
+      if (going !== null) {
+        going.target = target
+        return
+      }
+      const step = (time: number) => {
+        const on = glide.current
+        if (on === null) return
+        const share = 1 - Math.exp(-Math.max(0, time - on.time) / GLIDE_MS)
+        const next = glideView(on.now, on.target, share)
+        const done = sameView(next, on.target)
+        on.now = done ? on.target : next
+        on.time = time
+        setViewNow(on.now)
+        if (done) glide.current = null
+        else on.frame = requestAnimationFrame(step)
+      }
+      glide.current = { now, target, time: performance.now(), frame: requestAnimationFrame(step) }
     }
     element.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       element.removeEventListener('wheel', onWheel)
+      if (glide.current !== null) cancelAnimationFrame(glide.current.frame)
+      glide.current = null
     }
-  }, [])
+  }, [setView])
   useImperativeHandle(
     controls,
     () => ({
@@ -355,7 +397,7 @@ export function RoadmapCanvas(props: CanvasProps) {
         })
       },
     }),
-    [],
+    [setView],
   )
 
   // ---- pointer -------------------------------------------------------------------------------
