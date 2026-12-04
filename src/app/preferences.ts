@@ -12,7 +12,7 @@ import { DEFAULT_THEME_SETTING, loadThemeSetting, type ThemeSetting } from './th
 export interface DevicePreferences {
   theme: ThemeSetting
   sidebarCollapsed: boolean
-  /** The sidebar, or the menu bar across the top. */
+  /** The menu bar across the top (the default), or the sidebar. */
   navMode: NavMode
   /** The music player, off unless turned on on this device. */
   musicEnabled: boolean
@@ -27,7 +27,7 @@ export interface DevicePreferences {
 export const DEFAULT_PREFERENCES: DevicePreferences = {
   theme: DEFAULT_THEME_SETTING,
   sidebarCollapsed: false,
-  navMode: 'sidebar',
+  navMode: 'menubar',
   musicEnabled: false,
   noteFaces: DEFAULT_NOTE_FACES,
   attention: DEFAULT_ATTENTION,

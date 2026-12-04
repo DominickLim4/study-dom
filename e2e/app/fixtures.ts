@@ -29,6 +29,50 @@ async function clearAppStorage(page: Page): Promise<void> {
   )
 }
 
+/** Writes `values` into the device-state database (idb-keyval's 'values' store), creating it. */
+export async function writeDeviceValues(
+  page: Page,
+  values: Record<string, unknown>,
+): Promise<void> {
+  await page.evaluate(
+    async ([database, entries]) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(database)
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains('values')) {
+            request.result.createObjectStore('values')
+          }
+        }
+        request.onsuccess = () => {
+          resolve(request.result)
+        }
+        request.onerror = () => {
+          reject(new Error('no device store'))
+        }
+      })
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('values', 'readwrite')
+        for (const [key, value] of Object.entries(entries)) tx.objectStore('values').put(value, key)
+        tx.oncomplete = () => {
+          resolve()
+        }
+        tx.onerror = () => {
+          reject(new Error('write failed'))
+        }
+      })
+      db.close()
+    },
+    [LOCAL_DATABASE, values] as const,
+  )
+}
+
+/**
+ * What a test's device holds before the app first loads. The specs were written against the
+ * sidebar and with no guide over the screen; a spec about the defaults or the guides sets its own
+ * (`test.use({ device: {} })`).
+ */
+export const DEVICE_DEFAULTS: Record<string, unknown> = { 'nav-mode': 'sidebar', guides: 'off' }
+
 export interface AppFixture {
   server: AppServer
   context: BrowserContext
@@ -44,8 +88,9 @@ export interface AppFixture {
  * profile: WebKit refuses the origin private file system to Playwright's default ephemeral
  * contexts. Leftovers from an earlier run on the same port are cleared before the app loads.
  */
-export const test = base.extend<{ app: AppFixture }>({
-  app: async ({ playwright, browserName, viewport }, use, testInfo) => {
+export const test = base.extend<{ app: AppFixture; device: Record<string, unknown> }>({
+  device: [DEVICE_DEFAULTS, { option: true }],
+  app: async ({ playwright, browserName, viewport, device }, use, testInfo) => {
     const server = await startAppServer()
     // The profile lives under an ASCII-only name: the test's own output folder is named after its
     // title, and WebKit on Linux refuses to start with a non-ASCII --user-data-dir ("Próximas").
@@ -59,6 +104,7 @@ export const test = base.extend<{ app: AppFixture }>({
     const page = context.pages()[0] ?? (await context.newPage())
     await page.goto(`${server.origin}${blankPath}`)
     await clearAppStorage(page)
+    if (Object.keys(device).length > 0) await writeDeviceValues(page, device)
 
     const open = async (target: Page = page) => {
       await target.goto(server.url)

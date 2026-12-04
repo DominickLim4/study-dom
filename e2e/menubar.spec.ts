@@ -298,3 +298,25 @@ test.describe('the menu bar', () => {
     )
   })
 })
+
+test.describe('a device that never chose', () => {
+  test.use({ device: { guides: 'off' } })
+
+  test('opens with the menu bar, and the sidebar is still a choice away', async ({ app }) => {
+    const { page } = app
+    await app.open()
+    await page.getByRole('button', { name: 'Começar' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await expect(page.getByRole('menubar', { name: 'Áreas' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeHidden()
+
+    await go(page, '#/configuracoes/aparencia')
+    const sidebar = page
+      .getByRole('radiogroup', { name: 'Navegação' })
+      .getByRole('radio', { name: /^Barra lateral/ })
+    await sidebar.click()
+    await expect(page.getByRole('menubar')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()
+  })
+})

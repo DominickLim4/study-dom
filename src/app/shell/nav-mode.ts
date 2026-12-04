@@ -1,8 +1,8 @@
 import type { LocalStore } from '@/platform/types'
 
-// How the destinations are reached on this device: the sidebar (as it always was), or a menu bar
-// across the top whose menus lead inside each area, with the sidebar shown only in Notas. Read
-// before the first render, saved before it is shown.
+// How the destinations are reached on this device: a menu bar across the top whose menus lead
+// inside each area, with the sidebar shown only in Notas (the default since 0.20), or the sidebar
+// with every area. Read before the first render, saved before it is shown.
 
 export type NavMode = 'sidebar' | 'menubar'
 
@@ -24,13 +24,13 @@ export function isNavMode(value: unknown): value is NavMode {
   return value === 'sidebar' || value === 'menubar'
 }
 
-/** Anything but a stored mode (absent, unreadable, unknown) reads as the sidebar. */
+/** Anything but a stored mode (absent, unreadable, unknown) reads as the menu bar. */
 export async function loadNavMode(local: LocalStore): Promise<NavMode> {
   try {
     const stored = await local.get<unknown>(NAV_MODE_KEY)
-    return isNavMode(stored) ? stored : 'sidebar'
+    return isNavMode(stored) ? stored : 'menubar'
   } catch {
-    return 'sidebar'
+    return 'menubar'
   }
 }
 

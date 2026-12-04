@@ -16,7 +16,7 @@ describe('device preferences', () => {
     expect(await loadDevicePreferences(local)).toEqual({
       theme: { choice: 'dark', light: 'light', dark: 'dark' },
       sidebarCollapsed: true,
-      navMode: 'sidebar',
+      navMode: 'menubar',
       musicEnabled: false,
       noteFaces: { title: 'jost', text: 'jost' },
       attention: DEFAULT_PREFERENCES.attention,
@@ -109,19 +109,19 @@ describe('sidebar state', () => {
 })
 
 describe('navigation mode', () => {
-  it('is the sidebar unless a saved mode says otherwise', async () => {
+  it('is the menu bar unless a saved mode says otherwise', async () => {
     const { local } = createMemoryPlatform()
-    expect(await loadNavMode(local)).toBe('sidebar')
+    expect(await loadNavMode(local)).toBe('menubar')
     await local.set(NAV_MODE_KEY, 'barra')
-    expect(await loadNavMode(local)).toBe('sidebar')
-    await local.set(NAV_MODE_KEY, 'menubar')
-    expect(await loadDevicePreferences(local)).toMatchObject({ navMode: 'menubar' })
+    expect(await loadNavMode(local)).toBe('menubar')
+    await local.set(NAV_MODE_KEY, 'sidebar')
+    expect(await loadDevicePreferences(local)).toMatchObject({ navMode: 'sidebar' })
     const broken: LocalStore = {
       get: () => Promise.reject(new Error('unavailable')),
       set: () => Promise.reject(new Error('unavailable')),
       delete: () => Promise.resolve(),
     }
-    expect(await loadNavMode(broken)).toBe('sidebar')
+    expect(await loadNavMode(broken)).toBe('menubar')
     const state = createNavModeState(broken, 'sidebar')
     await state.setMode('menubar')
     expect(state.getSnapshot()).toBe('menubar')
