@@ -4,6 +4,7 @@ import type { ActivityKind } from '@/vault/activity-format'
 import type { DeckColor, DeckIssue, DeckMedia } from '@/vault/deck-format'
 import type { ReviewRating } from '@/vault/log/events'
 import type { CourseIssue, LessonIssue } from '@/vault/course-format'
+import type { CourseMediaProblem } from '@/vault/course-media'
 import type { StudySummary } from '@/vault/activity-summary'
 import type { ReviewMemory, ReviewQueue } from '@/vault/review-format'
 import type { ProblemProgress } from '@/vault/log/progress'
@@ -222,6 +223,10 @@ export interface IndexedLesson {
   /** Activity blocks that could not be read. */
   brokenActivities: number
   issues: LessonIssue[]
+  /** The name of its module; absent before the first module. */
+  moduleName?: string
+  /** Image embeds of the lesson that will not show, or not travel with the course; absent when none. */
+  mediaProblems?: CourseMediaProblem[]
 }
 
 /**
@@ -242,6 +247,8 @@ export interface IndexedCourse {
   origin?: { by?: string; at?: string }
   /** Its category's names, widest first; absent when it has none or it could not be read. */
   category?: string[]
+  /** Its presentation (the text before the outline) as plain text on one line; absent when none. */
+  description?: string
   modules: string[]
   /** Every lesson of the outline, in order, written or not. */
   lessons: IndexedLesson[]

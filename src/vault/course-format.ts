@@ -119,7 +119,11 @@ export interface OutlineEntry {
 export interface CourseOutline {
   /** The '## ' headings of the body, in order. */
   modules: string[]
+  /** The 0-based body line of each module's heading, in the order of `modules`. */
+  moduleLines: number[]
   lessons: OutlineEntry[]
+  /** Items naming a target an earlier item already took: left out of `lessons` and reported. */
+  repeated: OutlineEntry[]
   issues: CourseIssue[]
 }
 
@@ -136,7 +140,13 @@ export function readOutline(body: string): CourseOutline {
   const scan = scanBody(body)
   const linkAt = new Map<number, WikiLink>()
   for (const { link } of scan.links) linkAt.set(link.start, link)
-  const outline: CourseOutline = { modules: [], lessons: [], issues: [] }
+  const outline: CourseOutline = {
+    modules: [],
+    moduleLines: [],
+    lessons: [],
+    repeated: [],
+    issues: [],
+  }
   const seen = new Set<string>()
   let fence = 0
   let tooManyModules = false
@@ -155,6 +165,7 @@ export function readOutline(body: string): CourseOutline {
       if (heading !== null) {
         if (outline.modules.length < COURSE_LIMITS.maxModules) {
           outline.modules.push((heading[1] ?? '').trim())
+          outline.moduleLines.push(line)
         } else if (!tooManyModules) {
           tooManyModules = true
           outline.issues.push({
@@ -165,6 +176,7 @@ export function readOutline(body: string): CourseOutline {
       } else if (link !== undefined && !link.embed && link.target !== '') {
         const key = pathKey(link.target)
         if (seen.has(key)) {
+          outline.repeated.push({ target: link.target, module: outline.modules.length - 1, line })
           outline.issues.push({
             field: 'outline',
             message: `"${link.target}" is in the outline more than once`,

@@ -107,6 +107,7 @@ describe('index: courses', () => {
       level: 'iniciante',
       language: 'pt',
       origin: { by: 'generated', at: '2026-12-01' },
+      description: 'Apresentação.',
       modules: ['Base', 'Prática'],
       lessons: [
         {
@@ -122,6 +123,7 @@ describe('index: courses', () => {
           ],
           brokenActivities: 2,
           issues: [],
+          moduleName: 'Base',
         },
         {
           target: '02-heap',
@@ -132,6 +134,7 @@ describe('index: courses', () => {
           activities: [],
           brokenActivities: 0,
           issues: [],
+          moduleName: 'Base',
         },
         {
           target: '03-fila',
@@ -143,6 +146,7 @@ describe('index: courses', () => {
           activities: [],
           brokenActivities: 0,
           issues: [{ field: 'course', message: 'the lesson belongs to the course "OUTRO"' }],
+          moduleName: 'Prática',
         },
         {
           target: 'geral',
@@ -154,6 +158,7 @@ describe('index: courses', () => {
           activities: [],
           brokenActivities: 0,
           issues: [{ field: 'type', message: 'the note has no "type: lesson"' }],
+          moduleName: 'Prática',
         },
         {
           target: 'figura.png',
@@ -164,6 +169,7 @@ describe('index: courses', () => {
           activities: [],
           brokenActivities: 0,
           issues: [{ field: 'file', message: 'the outline links to a file that is not a note' }],
+          moduleName: 'Prática',
         },
       ],
       done: 0,
@@ -177,6 +183,26 @@ describe('index: courses', () => {
     expect(broken).toMatchObject({ title: 'Quebrado', issues: [{ field: 'frontmatter' }] })
     expect(broken?.lessons.map((entry) => entry.path)).toEqual([null])
     expect(binary).toMatchObject({ title: 'Binário', issues: [{ field: 'file' }], lessons: [] })
+  })
+
+  it('lists the image embeds of a lesson that will not show or not travel with the course', async () => {
+    const fs = await sample()
+    await fs.write('courses/Heap/assets/ok.png', Uint8Array.of(0x89, 0x50))
+    await fs.write('courses/Heap/assets/velho.bmp', Uint8Array.of(1))
+    await fs.write(
+      'courses/Heap/01-intro.md',
+      `${lesson('L1', 'Intro')}![[./assets/ok.png]] ![[./assets/falta.png]] ![[figura.png]] ![[./assets/velho.bmp]] ![[geral]]\n`,
+    )
+    const index = await start(fs)
+    const heap = (await index.courses()).find((course) => course.dir === 'courses/Heap')
+    expect(
+      heap?.lessons[0]?.mediaProblems?.map((problem) => [problem.target, problem.code]),
+    ).toEqual([
+      ['./assets/falta.png', 'missing'],
+      ['figura.png', 'outside'],
+      ['./assets/velho.bmp', 'type'],
+    ])
+    expect(heap?.lessons[1]?.mediaProblems).toBeUndefined()
   })
 
   it('follows the log: lessons done, activity results, the next lesson', async () => {

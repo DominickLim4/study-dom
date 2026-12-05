@@ -24,6 +24,7 @@ import { MAX_TRACK_ITEMS, TRACK_TYPE } from '@/vault/tracks'
 import { parseRoadmapCategory } from '@/vault/roadmap-categories'
 import { BLOG_LIMITS, postFields } from '@/vault/blog'
 import { CATEGORY_LIMITS } from '@/vault/course-category'
+import { COURSE_DESCRIPTION_MAX, coursePresentation } from '@/vault/course-outline-edit'
 import { isCalendarDate, localDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
@@ -59,8 +60,9 @@ import type { NoteHeading, NoteIssue } from './types'
  * 11: a roadmap's blocks go by their marks only (their items are references); a heading link is an
  *     item of its own (a course's section, with its state), and each block lists its items; a
  *     roadmap's category (`category: Linguagens`).
+ * 12: a course's description (its presentation paragraph, as plain text).
  */
-export const INDEX_VERSION = 11
+export const INDEX_VERSION = 12
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
 export const MAX_ROADMAP_ISSUES = 50
 /** A block's title is cut to this length in the index. */
@@ -74,6 +76,8 @@ export const MAX_TASKS = 5000
 export interface CourseRecord extends CourseFacts {
   modules: string[]
   lessons: OutlineEntry[]
+  /** The presentation before the outline, as plain text on one line (see coursePresentation). */
+  description?: string
 }
 
 /** What a lesson says: its frontmatter facts and the activities of its body. */
@@ -211,6 +215,8 @@ export function analyzeNote(
       modules: outline.modules,
       lessons: outline.lessons,
     }
+    const description = coursePresentation(body).text
+    if (description !== '') record.course.description = description
   }
   if (options.track === true) {
     const issues: TrackRecord['issues'] = []
@@ -398,6 +404,7 @@ const courseSchema = z.object({
     'outline',
   ]),
   modules: z.array(z.string()).max(COURSE_LIMITS.maxModules),
+  description: z.string().min(1).max(COURSE_DESCRIPTION_MAX).optional(),
   lessons: z
     .array(
       z.object({

@@ -10,6 +10,7 @@ import { summarizeStudy } from '@/vault/activity-summary'
 import { readReviewSettings } from '@/vault/settings'
 import { isInBlogDir } from '@/vault/blog'
 import { courseDirOf, isCoursePath, resolveOutline } from '@/vault/course-format'
+import { courseImageProblem, type CourseMediaProblem } from '@/vault/course-media'
 import {
   DECKS_DIR,
   DECK_LIMITS,
@@ -281,6 +282,32 @@ function filesByKey(picture: Picture): Map<string, TreeEntry> {
     if (entry.kind === 'file') files.set(pathKey(entry.path), entry)
   }
   return files
+}
+
+/** The image embeds of the lesson at `path` that will not show or not travel with its course. */
+function lessonMediaProblems(
+  picture: Picture,
+  dir: VaultPath,
+  path: VaultPath | null,
+  files: ReadonlyMap<string, TreeEntry>,
+): CourseMediaProblem[] {
+  const links = path === null ? undefined : picture.notes.get(path)?.record?.links
+  if (path === null || links === undefined) return []
+  const resolutions = picture.links.resolutions(path)
+  const problems: CourseMediaProblem[] = []
+  links.forEach((link, index) => {
+    if (!link.embed) return
+    const resolved = resolutions[index]
+    const file =
+      resolved === null || resolved === undefined ? undefined : files.get(pathKey(resolved.path))
+    const problem = courseImageProblem(
+      dir,
+      link.target,
+      file === undefined ? null : { path: file.path, size: file.size },
+    )
+    if (problem !== null) problems.push(problem)
+  })
+  return problems
 }
 
 /** A media path of a card or cover, relative to `dir`, checked against the vault's files. */
@@ -673,6 +700,7 @@ class Index implements VaultIndexHandle, TaskIndex {
   async courses(): Promise<IndexedCourse[]> {
     const picture = await this.ready()
     const courses: IndexedCourse[] = []
+    let filesOnce: Map<string, TreeEntry> | undefined
     for (const path of [...picture.notes.keys()].sort(byPath)) {
       const note = picture.notes.get(path)
       if (note === undefined || !isCoursePath(path)) continue
@@ -686,7 +714,15 @@ class Index implements VaultIndexHandle, TaskIndex {
         (target, from) => picture.links.resolve(target, from)?.path ?? null,
       )
       issues.push(...resolved.issues)
-      const lessons = resolved.lessons.map((entry) => this.lesson(picture, entry, facts?.id))
+      const files = (filesOnce ??= filesByKey(picture))
+      const lessons = resolved.lessons.map((entry) => {
+        const lesson = this.lesson(picture, entry, facts?.id)
+        const moduleName = facts?.modules[entry.module]
+        if (moduleName !== undefined) lesson.moduleName = moduleName
+        const media = lessonMediaProblems(picture, dir, entry.path, files)
+        if (media.length > 0) lesson.mediaProblems = media
+        return lesson
+      })
       const next = lessons.find((lesson) => !lesson.done)
       const course: IndexedCourse = {
         path,
@@ -706,6 +742,7 @@ class Index implements VaultIndexHandle, TaskIndex {
       if (facts?.language !== undefined) course.language = facts.language
       if (facts?.origin !== undefined) course.origin = { ...facts.origin }
       if (facts?.category !== undefined) course.category = [...facts.category]
+      if (facts?.description !== undefined) course.description = facts.description
       courses.push(course)
     }
     return courses
