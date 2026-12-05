@@ -1,0 +1,120 @@
+import type { Route } from '@/app/router'
+import { areaOf, destinationLabel, type Destination } from '@/app/shell/nav-model'
+import { guidesStrings, type StepText } from './strings'
+
+// Each area's guide: its steps, in order, each pointing at a part of the screen marked with
+// `data-tour="<target>"`. A step without a target is a balloon in the middle of the screen. A step
+// marked optional is left out when its part is not on screen (the filters of an empty list); any
+// other step whose part is missing (the tree of notes, folded into the phone's menu) is shown in
+// the middle instead.
+
+export type TourId = Destination | 'settings' | 'profile'
+
+export interface TourStep extends StepText {
+  /** The `data-tour` value of the part it points at; null for a balloon in the middle. */
+  target: string | null
+  /** Left out when its part is not on screen. */
+  optional?: boolean
+}
+
+export interface Tour {
+  id: TourId
+  /** The area's name, for the balloon's label. */
+  area: string
+  steps: readonly TourStep[]
+}
+
+type Targets = readonly (string | null | { target: string; optional: true })[]
+
+/** Where each step of each tour points, in the order of its texts in guidesStrings.tours. */
+const TARGETS: Record<TourId, Targets> = {
+  home: [
+    'home-greeting',
+    { target: 'home-study', optional: true },
+    'home-today',
+    'nav',
+    'new',
+    'help',
+  ],
+  tasks: ['tasks-list', 'tasks-views', 'tasks-capture', null],
+  review: ['review-counts', 'review-start', null, null],
+  notes: [
+    'notes-tree',
+    { target: 'notes-new', optional: true },
+    { target: 'notes-list', optional: true },
+    null,
+    { target: 'notes-more', optional: true },
+  ],
+  courses: ['courses-list', 'courses-new', 'courses-more', null],
+  tracks: ['tracks-list', 'tracks-new', 'tracks-more', null],
+  decks: ['decks-library', 'decks-new', 'decks-search', 'decks-more', null],
+  problems: [
+    'problems-list',
+    'problems-new',
+    { target: 'problems-filters', optional: true },
+    { target: 'problems-more', optional: true },
+    null,
+  ],
+  blog: ['blog-new', 'blog-posts', 'blog-sidebar', 'blog-more'],
+  settings: [
+    'settings-tabs',
+    'settings-tab-aparencia',
+    'settings-tab-acessibilidade',
+    'settings-tab-musica',
+    'settings-tab-dados',
+  ],
+  profile: ['profile-head', 'profile-edit', 'profile-goals', 'profile-grid'],
+}
+
+export const TOUR_IDS = Object.keys(TARGETS) as TourId[]
+
+export function isTourId(value: string): value is TourId {
+  return (TOUR_IDS as string[]).includes(value)
+}
+
+/** An area's guide, its texts and its targets together. */
+export function tourOf(id: TourId): Tour {
+  const texts = guidesStrings.tours[id]
+  const targets = TARGETS[id]
+  const steps = texts.map((text, index): TourStep => {
+    const target = targets[index] ?? null
+    if (target === null || typeof target === 'string') return { ...text, target }
+    return { ...text, target: target.target, optional: true }
+  })
+  return { id, area: destinationLabel(id), steps }
+}
+
+/** The guide of the area a route belongs to: a lesson's is Cursos', a note's is Notas'. */
+export function tourIdFor(route: Route): TourId {
+  return areaOf(route)
+}
+
+/**
+ * The area whose guide may start by itself on this route: only an area's own main screen (the
+ * list of courses, not a lesson; Revisão before a session, not in one). Null elsewhere: a guide
+ * of the list over a lesson would point at parts that are not there.
+ */
+export function startingArea(route: Route): TourId | null {
+  switch (route.name) {
+    case 'home':
+    case 'tasks':
+    case 'courses':
+    case 'tracks':
+    case 'decks':
+    case 'problems':
+    case 'settings':
+    case 'profile':
+      return route.name
+    case 'review':
+      return route.start ? null : 'review'
+    case 'notes':
+      return 'notes'
+    case 'note':
+      // A note of the person's own, not a lesson, a statement or a post.
+      return areaOf(route) === 'notes' ? 'notes' : null
+    case 'blog':
+      return 'blog'
+    default:
+      return null
+  }
+}

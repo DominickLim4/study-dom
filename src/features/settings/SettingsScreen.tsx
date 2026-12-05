@@ -19,7 +19,7 @@ export interface SettingsScreenProps {
    * Acessibilidade: the attention mode's settings, from the attention feature, and Leitura e
    * visão's choices on this device.
    */
-  accessibility?: { attention: ReactNode; reading?: ReactNode }
+  accessibility?: { attention: ReactNode; reading?: ReactNode; guides?: ReactNode }
   /** Música: the player's switch, the linked accounts and the saved list, from the music feature. */
   music?: { player: ReactNode; accounts?: ReactNode; library: ReactNode }
   /** The screen's h1, so the shell can move focus to it after navigating. */
@@ -38,12 +38,17 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   return (
     <div className="settings">
-      <nav className="settings-tabs" aria-label={settingsStrings.sectionsLabel}>
+      <nav
+        className="settings-tabs"
+        aria-label={settingsStrings.sectionsLabel}
+        data-tour="settings-tabs"
+      >
         {SETTINGS_SECTIONS.map((candidate) => (
           <a
             key={candidate}
             href={sectionHref(candidate)}
             className="settings-tab"
+            data-tour={`settings-tab-${candidate}`}
             aria-current={candidate === section ? 'page' : undefined}
           >
             {settingsStrings.sections[candidate]}
@@ -71,6 +76,14 @@ export function SettingsScreen({
               text={settingsStrings.accessibility.readingText}
             >
               {accessibility.reading}
+            </SettingRow>
+          )}
+          {accessibility.guides === undefined ? null : (
+            <SettingRow
+              title={settingsStrings.accessibility.guidesTitle}
+              text={settingsStrings.accessibility.guidesText}
+            >
+              {accessibility.guides}
             </SettingRow>
           )}
         </>

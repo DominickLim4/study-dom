@@ -1,0 +1,166 @@
+/* The guided tour: the dimmed screen with its cut-out, and the balloon. Above the shell, below
+   dialogs and menus (z-index 40 and up), so anything opened from the screen shows over it. */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+}
+
+.tour-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tour-dim {
+  fill: var(--scrim);
+}
+
+.tour-hole,
+.tour-ring {
+  transform-origin: 0 0;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.tour-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+:root[data-motion='reduce'] :is(.tour-hole, .tour-ring) {
+  transition: none;
+}
+
+/* ---- the balloon ---------------------------------------------------------------------------- */
+
+.tour-balloon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 20px 20px 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+  user-select: none;
+}
+
+.tour-balloon:not([data-placed]) {
+  opacity: 0;
+}
+
+.tour-balloon:focus {
+  outline: none;
+}
+
+.tour-balloon:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tour-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tour-progress {
+  margin: 0;
+  color: var(--accent);
+  font: var(--type-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tour-title {
+  margin: 0;
+  font: var(--type-heading);
+  font-size: 1.0625rem;
+  text-wrap: balance;
+}
+
+.tour-text {
+  margin: 0;
+  color: var(--muted);
+  font: var(--type-body);
+  text-wrap: pretty;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-actions-end {
+  display: flex;
+  gap: 8px;
+}
+
+.tour-skip {
+  margin-left: -8px;
+}
+
+/* The pointer: a small square turned to a diamond, half of it out of the edge facing the target. */
+.tour-arrow {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  transform: rotate(45deg);
+}
+
+.tour-balloon[data-side='bottom'] .tour-arrow {
+  top: 0;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+
+.tour-balloon[data-side='top'] .tour-arrow {
+  top: 100%;
+  border-top-color: transparent;
+  border-left-color: transparent;
+}
+
+.tour-balloon[data-side='right'] .tour-arrow {
+  left: 0;
+  border-top-color: transparent;
+  border-right-color: transparent;
+}
+
+.tour-balloon[data-side='left'] .tour-arrow {
+  left: 100%;
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+}
+
+/* ---- on a phone: a sheet across the bottom -------------------------------------------------- */
+
+.tour-balloon[data-side='sheet'] {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  padding: 20px 20px max(16px, env(safe-area-inset-bottom));
+  border-width: 1px 0 0;
+  border-radius: 20px 20px 0 0;
+}
+
+.tour-balloon[data-side='sheet'] .tour-actions .ui-button {
+  min-height: 44px;
+}

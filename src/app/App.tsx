@@ -34,6 +34,7 @@ import type { NavModeState } from './shell/nav-mode'
 import type { NoteFacesState } from './note-faces'
 import { OfflineProvider } from './offline/OfflineContext'
 import { AttentionHostProvider } from './attention-host'
+import { GuidesHostProvider } from './guides/guides-host'
 import type { AttentionState } from './attention-state'
 import { ReadingProvider } from './ReadingContext'
 import { Opening } from './opening/Opening'
@@ -138,7 +139,9 @@ export function App({
                                                       sidebar={sidebar}
                                                       local={platform.local}
                                                     >
-                                                      <Shell sidebar={sidebar} apple={apple} />
+                                                      <GuidesHostProvider local={platform.local}>
+                                                        <Shell sidebar={sidebar} apple={apple} />
+                                                      </GuidesHostProvider>
                                                     </AttentionHostProvider>
                                                     {/* After the shell, so its commands come first in the palette. */}
                                                     <ThemeCommands />

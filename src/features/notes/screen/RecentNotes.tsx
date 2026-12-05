@@ -138,14 +138,14 @@ export function RecentNotes({
   } else if (listing.value.notes.length === 0) {
     content = (
       <>
-        <EmptyState>{text.empty}</EmptyState>
+        <EmptyState data-tour="notes-list">{text.empty}</EmptyState>
         {howto}
       </>
     )
   } else {
     const notes = [...listing.value.notes].sort((a, b) => b.mtime - a.mtime).slice(0, LIMIT)
     content = (
-      <ul className="notes-recent-list">
+      <ul className="notes-recent-list" data-tour="notes-list">
         {notes.map((note) => {
           const folder = folderOf(note.path)
           return (
@@ -187,11 +187,12 @@ export function RecentNotes({
             variant="primary"
             icon={<FilePlus2 aria-hidden="true" />}
             busy={creating}
+            data-tour="notes-new"
             onClick={onCreate}
           >
             {notesStrings.newNote}
           </Button>
-          <MoreMenu label={text.more}>
+          <MoreMenu label={text.more} data-tour="notes-more">
             <MenuItem icon={<CalendarDays aria-hidden="true" />} onSelect={onDaily}>
               {notesStrings.dailyNote}
             </MenuItem>

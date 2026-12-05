@@ -215,7 +215,7 @@ function Before({
         )
       ) : (
         <>
-          <dl className="rev-counts" data-stagger="">
+          <dl className="rev-counts" data-stagger="" data-tour="review-counts">
             <div>
               <dt>{text.due}</dt>
               <dd>{counts?.due ?? 0}</dd>
@@ -230,7 +230,7 @@ function Before({
             </div>
           </dl>
           {empty ? (
-            <div className="rev-empty">
+            <div className="rev-empty" data-tour="review-start">
               <p>{text.nothingToday}</p>
               {later > 0 ? <p className="rev-quiet">{text.laterToday(later)}</p> : null}
               {next !== null ? (
@@ -240,7 +240,7 @@ function Before({
               ) : null}
             </div>
           ) : (
-            <div className="rev-start">
+            <div className="rev-start" data-tour="review-start">
               <Button variant="primary" onClick={onStart} aria-keyshortcuts="Enter">
                 {text.start}
               </Button>

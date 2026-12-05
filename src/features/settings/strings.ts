@@ -90,6 +90,9 @@ export const settingsStrings = {
     readingTitle: 'Leitura e visão',
     readingText:
       'Texto, espaço, movimento e contraste do jeito que fica melhor para ler. Vale com ou sem o modo de atenção, só neste aparelho.',
+    guidesTitle: 'Guias',
+    guidesText:
+      'Balões que mostram, na primeira visita a cada parte do app, para que ela serve e como usar. Valem neste aparelho.',
   },
 
   appearance: {

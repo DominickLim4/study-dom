@@ -15,6 +15,11 @@ function opening(page: Page): Locator {
   return page.getByRole('dialog', { name: 'Por onde quer começar?' })
 }
 
+/** The guide of an area, which starts once the opening is gone (e2e/guides.spec.ts). */
+function guide(page: Page, area: string): Locator {
+  return page.getByRole('dialog', { name: `Guia de ${area}` })
+}
+
 function cloud(page: Page, name: string): Locator {
   return opening(page).getByRole('button', { name: new RegExp(`^${name}\\b`) })
 }
@@ -75,6 +80,10 @@ test.describe('the opening', () => {
     await expect(page).toHaveURL(/#\/tracks$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
     await expect.poll(() => openingKey(page)).toBe('done')
+    // The area's guide starts once the opening is gone.
+    await expect(guide(page, 'Roadmaps')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(guide(page, 'Roadmaps')).toHaveCount(0)
 
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
@@ -92,6 +101,11 @@ test.describe('the opening', () => {
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeFocused()
     await expect.poll(() => openingKey(page)).toBe('done')
+    // Início's guide follows, and gives the keyboard back to the title when it ends.
+    await expect(guide(page, 'Início')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(guide(page, 'Início')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeFocused()
 
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()

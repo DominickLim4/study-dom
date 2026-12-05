@@ -87,7 +87,7 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
 
   return (
     <div className="pf">
-      <header className="pf-head pf-enter">
+      <header className="pf-head pf-enter" data-tour="profile-head">
         <LevelRing level={level}>
           <Avatar image={profile.avatar} name={name} size="lg" className="pf-head-avatar" />
         </LevelRing>
@@ -117,6 +117,7 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
           <Button
             icon={<Pencil />}
             collapsible
+            data-tour="profile-edit"
             onClick={() => {
               setEditing(true)
             }}
@@ -161,7 +162,7 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
 
       {summary === null ? null : (
         <>
-          <div className="pf-columns">
+          <div className="pf-columns" data-tour="profile-goals">
             <Panel title={text.goals.title} className="pf-panel pf-goals-panel pf-enter">
               <Goals badges={summary.badges} />
             </Panel>
@@ -172,7 +173,7 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
           <Panel title={text.numbers.title} className="pf-panel pf-enter">
             <Numbers totals={summary.totals} longest={summary.streak.longest} />
           </Panel>
-          <Panel title={text.grid.title} className="pf-panel pf-enter">
+          <Panel title={text.grid.title} className="pf-panel pf-enter" data-tour="profile-grid">
             <ActivityGrid grid={summary.grid} />
           </Panel>
           <Panel

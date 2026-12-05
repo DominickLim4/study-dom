@@ -23,7 +23,12 @@ export function PhoneMenu({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <IconButton label={strings.shell.openMenu} icon={<MenuIcon />} ground="frame" />
+        <IconButton
+          label={strings.shell.openMenu}
+          icon={<MenuIcon />}
+          ground="frame"
+          data-tour="nav"
+        />
       </DialogTrigger>
       <DialogContent
         title={strings.appName}

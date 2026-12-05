@@ -69,11 +69,11 @@ export function ProblemsScreen({
           )}
         </div>
         <div className="prob-list-actions">
-          <Button variant="primary" icon={<Plus />} onClick={onNew}>
+          <Button variant="primary" icon={<Plus />} data-tour="problems-new" onClick={onNew}>
             {text.newProblem}
           </Button>
           {onImport === undefined ? null : (
-            <MoreMenu label={text.more}>
+            <MoreMenu label={text.more} data-tour="problems-more">
               <MenuItem icon={<FileUp aria-hidden="true" />} onSelect={onImport}>
                 {text.importPackage}
               </MenuItem>
@@ -91,7 +91,7 @@ export function ProblemsScreen({
         />
       ) : null}
 
-      <div className="prob-list-body">
+      <div className="prob-list-body" data-tour="problems-list">
         {problems === null ? (
           <DataState data={data} refresh={refresh} />
         ) : problems.length === 0 ? (
@@ -209,7 +209,12 @@ function Filters({
     { value: 'none', label: text.filters.noDifficulty },
   ]
   return (
-    <div className="prob-filters" role="group" aria-label={text.filters.label}>
+    <div
+      className="prob-filters"
+      role="group"
+      aria-label={text.filters.label}
+      data-tour="problems-filters"
+    >
       <Select
         label={text.filters.topic}
         value={filters.topic}

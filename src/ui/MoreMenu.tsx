@@ -11,13 +11,21 @@ export interface MoreMenuProps {
   /** On the tinted frame or on the white sheet. */
   ground?: 'frame' | 'sheet'
   className?: string
+  /** Marks the part for the app's guided tours. */
+  'data-tour'?: string
 }
 
 /**
  * The named "⋯" menu at the end of a header: the secondary and maintenance actions of a screen or
  * a part of it, out of the way of the one main action.
  */
-export function MoreMenu({ label, children, ground = 'sheet', className }: MoreMenuProps) {
+export function MoreMenu({
+  label,
+  children,
+  ground = 'sheet',
+  className,
+  'data-tour': tour,
+}: MoreMenuProps) {
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -25,6 +33,7 @@ export function MoreMenu({ label, children, ground = 'sheet', className }: MoreM
           label={label}
           icon={<Ellipsis aria-hidden="true" />}
           ground={ground}
+          data-tour={tour}
           {...(className === undefined ? {} : { className })}
         />
       </MenuTrigger>

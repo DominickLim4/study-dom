@@ -106,17 +106,17 @@ export function CoursesScreen(props: CoursesScreenProps) {
           )}
         </div>
         <div className="crs-list-actions">
-          <Button variant="primary" icon={<Plus />} onClick={onNew}>
+          <Button variant="primary" icon={<Plus />} data-tour="courses-new" onClick={onNew}>
             {text.newCourse}
           </Button>
-          <MoreMenu label={text.more}>
+          <MoreMenu label={text.more} data-tour="courses-more">
             <MenuItem icon={<FileUp aria-hidden="true" />} onSelect={onImport}>
               {text.importPackage}
             </MenuItem>
           </MoreMenu>
         </div>
       </header>
-      <div className="crs-list-body">
+      <div className="crs-list-body" data-tour="courses-list">
         {courses === null || shown === null ? (
           <DataState data={data} refresh={refresh} />
         ) : courses.length === 0 && category === undefined ? (

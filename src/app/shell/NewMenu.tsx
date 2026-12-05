@@ -79,9 +79,9 @@ export function NewMenu({ apple, compact = false }: NewMenuProps) {
     <Menu>
       <MenuTrigger asChild>
         {compact ? (
-          <IconButton label={text.label} icon={<Plus />} ground="frame" />
+          <IconButton label={text.label} icon={<Plus />} ground="frame" data-tour="new" />
         ) : (
-          <button type="button" className="app-module app-new">
+          <button type="button" className="app-module app-new" data-tour="new">
             <Plus className="app-new-icon" aria-hidden="true" />
             <span>{text.label}</span>
             <ChevronDown className="app-new-chevron" aria-hidden="true" />

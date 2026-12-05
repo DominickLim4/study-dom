@@ -141,7 +141,7 @@ export function HomeScreen({
 
   return (
     <div className="home">
-      <header className="home-greeting">
+      <header className="home-greeting" data-tour="home-greeting">
         <h1 ref={headingRef} tabIndex={-1} data-rise="soft">
           {salutation(now)}
           {fact === null ? null : <> {fact}</>}
@@ -163,7 +163,12 @@ export function HomeScreen({
       {start}
 
       {activity.status === 'ready' ? (
-        <div className="home-study" data-rise="" style={{ '--i': 6 } as CSSProperties}>
+        <div
+          className="home-study"
+          data-tour="home-study"
+          data-rise=""
+          style={{ '--i': 6 } as CSSProperties}
+        >
           <RetentionLine activity={activity.value} />
           <WeekLine activity={activity.value} />
         </div>
@@ -177,6 +182,7 @@ export function HomeScreen({
         <Panel
           title={text.todayTitle}
           className="home-today"
+          data-tour="home-today"
           actions={
             <a className="home-link" href={tasksHref}>
               {text.allTasks}

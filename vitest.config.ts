@@ -83,6 +83,8 @@ export default mergeConfig(
           'src/features/music/{links,embed}.ts',
           'src/features/music/accounts/*.ts',
           'src/features/tracks/{roadmap-edit,roadmap-history,roadmap-nav,roadmap-geometry}.ts',
+          'src/app/guides/{guides,seen,start,tours}.ts',
+          'src/app/guides/tour/geometry.ts',
         ],
         exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
         reporter: ['text'],

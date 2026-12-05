@@ -184,7 +184,13 @@ function Sidebar({ shown, openMonth }: { shown: Shown; openMonth: string | null 
     [services, settings.about],
   )
   return (
-    <aside className="bl-sidebar" aria-label={text.sidebar.label} data-rise="" style={SIDEBAR_RISE}>
+    <aside
+      className="bl-sidebar"
+      aria-label={text.sidebar.label}
+      data-tour="blog-sidebar"
+      data-rise=""
+      style={SIDEBAR_RISE}
+    >
       <section className="bl-box bl-drafts-box">
         <h2 className="bl-box-title">
           {text.sidebar.drafts} <span className="bl-count">({drafts.length})</span>
@@ -540,7 +546,12 @@ function Layout({
       <div className="bl-columns">
         {/* The app's sheet is the page's <main> already: the column is a region of it. */}
         {/* The days rise in one after another, as do the pages turned to (motion.css). */}
-        <section className="bl-main" aria-label={text.postsRegion} data-stagger="">
+        <section
+          className="bl-main"
+          aria-label={text.postsRegion}
+          data-tour="blog-posts"
+          data-stagger=""
+        >
           {children}
         </section>
         <Sidebar shown={shown} openMonth={openMonth} />
@@ -575,10 +586,16 @@ export function BlogScreen({ view, headingRef, services }: BlogScreenProps) {
     <header className="bl-app-head">
       <p className="bl-app-title">{text.screenTitle}</p>
       <div className="bl-app-actions">
-        <Button variant="primary" icon={<Plus />} collapsible onClick={services.newPost}>
+        <Button
+          variant="primary"
+          icon={<Plus />}
+          collapsible
+          data-tour="blog-new"
+          onClick={services.newPost}
+        >
           {text.newPost}
         </Button>
-        <MoreMenu label={text.more}>
+        <MoreMenu label={text.more} data-tour="blog-more">
           <MenuItem icon={<Settings2 aria-hidden="true" />} onSelect={services.configure}>
             {text.configure}
           </MenuItem>

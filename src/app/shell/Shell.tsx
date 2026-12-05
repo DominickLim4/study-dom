@@ -35,6 +35,7 @@ import { useTasksHost } from '@/app/tasks-host'
 import { useThemeController } from '@/app/theme/ThemeContext'
 import { UpdateNotice } from '@/app/offline/OfflineContext'
 import { MusicDockSlot, MusicTopBarSlot } from '@/app/music-host'
+import { GuideButton } from '@/app/guides/guides-host'
 import { AnnouncementLine, useAnnounce } from './Announcer'
 import { CaptureDialog } from './CaptureDialog'
 import { MoveDialogHost } from '@/features/notes/files'
@@ -252,7 +253,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         <div className="app-brand">
           <span className="app-brand-name">{strings.appName}</span>
         </div>
-        <nav aria-label={strings.nav.label} className="app-nav">
+        <nav aria-label={strings.nav.label} className="app-nav" data-tour="nav">
           <NavList
             current={route}
             counts={counts}
@@ -317,6 +318,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           </div>
           <AttentionTopBarSlot />
           <MusicTopBarSlot />
+          <GuideButton />
           <span className="app-phone-only">
             <PaneSwitcher />
           </span>
@@ -338,7 +340,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
       </header>
 
       {menuBarRow ? (
-        <div className="app-menubar-row app-desktop-only">
+        <div className="app-menubar-row app-desktop-only" data-tour="nav">
           <Suspense fallback={<MenuBarStandIn route={route} />}>
             <LazyMenuBar route={route} counts={counts} showSidebar={showSidebar} />
           </Suspense>

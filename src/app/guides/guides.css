@@ -1,0 +1,28 @@
+/* Configurações › Acessibilidade › Guias. */
+
+.guides-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.guides-settings-again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.guides-settings-status {
+  margin: 0;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.guides-settings-status:empty {
+  display: none;
+}
+
+.guides-settings-status[data-failed] {
+  color: var(--negative);
+}

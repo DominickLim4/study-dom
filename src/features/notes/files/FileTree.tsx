@@ -838,7 +838,12 @@ export function FileTree({
   }
 
   return (
-    <section className="files" data-variant={variant} aria-labelledby={`files-heading-${variant}`}>
+    <section
+      className="files"
+      data-variant={variant}
+      data-tour="notes-tree"
+      aria-labelledby={`files-heading-${variant}`}
+    >
       <header className="files-head">
         <h2 id={`files-heading-${variant}`} className="files-heading">
           {text.heading[view]}

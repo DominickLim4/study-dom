@@ -179,7 +179,7 @@ export function LibraryScreen({ category, headingRef, services }: LibraryScreenP
         </h1>
       </div>
       <div className="dk-head-actions">
-        <div className="dk-search">
+        <div className="dk-search" data-tour="decks-search">
           <Search className="dk-search-icon" aria-hidden="true" />
           <label htmlFor={searchId} className="ui-visually-hidden">
             {text.search}
@@ -206,13 +206,14 @@ export function LibraryScreen({ category, headingRef, services }: LibraryScreenP
           variant="primary"
           icon={<Plus />}
           collapsible
+          data-tour="decks-new"
           onClick={() => {
             services.newDeck(here?.path ?? category)
           }}
         >
           {text.newDeck}
         </Button>
-        <MoreMenu label={text.more}>
+        <MoreMenu label={text.more} data-tour="decks-more">
           <MenuItem
             icon={<FolderPlus aria-hidden="true" />}
             onSelect={() => {
@@ -302,6 +303,7 @@ export function LibraryScreen({ category, headingRef, services }: LibraryScreenP
       {head}
       {nothingAtAll ? (
         <EmptyState
+          data-tour="decks-library"
           action={
             <Button
               variant="primary"
@@ -318,7 +320,11 @@ export function LibraryScreen({ category, headingRef, services }: LibraryScreenP
         </EmptyState>
       ) : null}
       {here.children.length === 0 ? null : (
-        <section className="dk-section" aria-labelledby={`${searchId}-categories`}>
+        <section
+          className="dk-section"
+          data-tour="decks-library"
+          aria-labelledby={`${searchId}-categories`}
+        >
           <h2 id={`${searchId}-categories`} className="dk-section-title">
             {text.categories}
           </h2>
@@ -330,7 +336,11 @@ export function LibraryScreen({ category, headingRef, services }: LibraryScreenP
         </section>
       )}
       {nothingAtAll ? null : (
-        <section className="dk-section" aria-labelledby={`${searchId}-packs`}>
+        <section
+          className="dk-section"
+          data-tour="decks-library"
+          aria-labelledby={`${searchId}-packs`}
+        >
           <h2 id={`${searchId}-packs`} className="dk-section-title">
             {text.packs}
           </h2>

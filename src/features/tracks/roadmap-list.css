@@ -319,3 +319,14 @@
 .rml-link:hover {
   text-decoration: underline;
 }
+
+/* The list below the header (the guide of Roadmaps points at it): the same rhythm as .rml. */
+.rml-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rml-body:empty {
+  display: none;
+}

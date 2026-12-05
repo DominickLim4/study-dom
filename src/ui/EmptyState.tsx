@@ -6,12 +6,14 @@ export interface EmptyStateProps {
   children: ReactNode
   /** The one next step, if there is one. */
   action?: ReactNode
+  /** Marks the part for the app's guided tours. */
+  'data-tour'?: string
 }
 
 /** An empty block keeps its frame: one sentence across the block, and the next step. */
-export function EmptyState({ children, action }: EmptyStateProps) {
+export function EmptyState({ children, action, 'data-tour': tour }: EmptyStateProps) {
   return (
-    <div className="ui-empty-state">
+    <div className="ui-empty-state" data-tour={tour}>
       <p>{children}</p>
       {action}
     </div>

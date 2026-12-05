@@ -43,12 +43,14 @@ export function TasksScreen({
             value={view}
             options={viewOptions}
             onValueChange={onViewChange}
+            data-tour="tasks-views"
           />
           {onCapture === undefined ? null : (
             <Button
               variant="primary"
               icon={<ListPlus aria-hidden="true" />}
               aria-haspopup="dialog"
+              data-tour="tasks-capture"
               onClick={onCapture}
             >
               {text.capture.title}
@@ -57,7 +59,7 @@ export function TasksScreen({
         </div>
       </header>
 
-      <div className="tasks-body" data-view={view}>
+      <div className="tasks-body" data-view={view} data-tour="tasks-list">
         {data.status === 'ready' ? (
           <TaskView
             view={view}

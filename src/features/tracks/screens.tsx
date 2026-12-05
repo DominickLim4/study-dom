@@ -277,10 +277,10 @@ export function TracksScreen({
           )}
         </div>
         <div className="rml-actions">
-          <Button variant="primary" icon={<Plus />} onClick={onNew}>
+          <Button variant="primary" icon={<Plus />} data-tour="tracks-new" onClick={onNew}>
             {text.newRoadmap}
           </Button>
-          <MoreMenu label={text.listMore}>
+          <MoreMenu label={text.listMore} data-tour="tracks-more">
             <MenuItem
               icon={<FolderPlus aria-hidden="true" />}
               onSelect={() => {
@@ -295,7 +295,9 @@ export function TracksScreen({
           </MoreMenu>
         </div>
       </header>
-      {body}
+      <div className="rml-body" data-tour="tracks-list">
+        {body}
+      </div>
       {dialog?.kind === 'new' ? (
         <CategoryNameDialog
           names={names}
