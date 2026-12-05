@@ -47,10 +47,11 @@ import { TopicsSidebar } from './TopicsSidebar'
 import { ActivityTool, type WriterToolControls } from '@/features/courses/writer/ActivityTool'
 import { CourseDetailsDialog } from '@/features/courses/writer/CourseDetailsDialog'
 import { LessonPanel } from '@/features/courses/writer/LessonPanel'
+import { storeLessonImage } from '@/features/courses/writer/lesson-image'
 import { writerStrings } from '@/features/courses/writer/strings'
 import { useCourseStructure, type StructureControls } from '@/features/courses/writer/useStructure'
 import { WriteOverview } from '@/features/courses/writer/WriteOverview'
-import { createCourseImageLoader, useCourseEditor } from '@/session/course-edit'
+import { useCourseEditor, useCourseImageLoader } from '@/session/course-edit'
 import './reader.css'
 import '@/features/courses/writer/writer.css'
 
@@ -72,8 +73,18 @@ export interface LessonWriterSlots {
   ) => Promise<
     { kind: 'saved'; path: VaultPath; ref: string } | { kind: 'refused'; message: string }
   >
-  /** The lesson's images, read with the course's checks (as useCourseImage reads them). */
-  images: { acquire(path: VaultPath): Promise<string>; release(path: VaultPath): void }
+  /** Images of courses' assets/ folders, read with the course's checks (see LessonImages). */
+  images: LessonImages
+}
+
+/**
+ * The images of a course's assets/ folder a lesson shows, read with the course's checks (as
+ * useCourseImage reads them), in read and write mode alike; any other vault image the lesson
+ * shows is read as a note shows it.
+ */
+export interface LessonImages {
+  acquire(path: VaultPath): Promise<string>
+  release(path: VaultPath): void
 }
 
 /** Below this width of the screen the topics are a drawer over the text instead of beside it. */
@@ -98,7 +109,7 @@ export interface CourseReaderProps {
    * The lesson's text, drawn by the app with the notes' reader (one editor in the app), not
    * editable; the activities in it are the app's blocks, as in any note.
    */
-  renderLesson: (path: VaultPath, label: string) => ReactNode
+  renderLesson: (path: VaultPath, label: string, images: LessonImages) => ReactNode
   coursesHref: string
   categoryHref: (category: string) => string
   /** The course screen at a lesson, or at the presentation without one. */
@@ -772,14 +783,7 @@ function LessonWriting({
 }) {
   const { lesson, index } = place
   const editor = useCourseEditor(dir)
-  const session = useSession()
-  const images = useMemo(() => createCourseImageLoader(session), [session])
-  useEffect(
-    () => () => {
-      images.dispose()
-    },
-    [images],
-  )
+  const images = useCourseImageLoader()
   const panel = (status: ReactNode) => (
     <LessonPanel
       course={course}
@@ -792,14 +796,7 @@ function LessonWriting({
     />
   )
   const storeImage = useCallback<LessonWriterSlots['storeImage']>(
-    async (file, from) => {
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const stored = await editor.storeImage(bytes, file.name, from)
-      if (stored.kind === 'refused') {
-        return { kind: 'refused', message: write.imageRefused[stored.reason] }
-      }
-      return { kind: 'saved', path: stored.path, ref: stored.ref }
-    },
+    (file, from) => storeLessonImage(editor, file, from),
     [editor],
   )
   if (lesson.path === null) {
@@ -866,6 +863,7 @@ function LessonView({
   const missingIds = !done && (lesson.id === undefined || course.id === undefined)
   const popped = (justDone.has(lesson.target) || concluded) && decorativeMotion()
   const titleId = useId()
+  const images = useCourseImageLoader()
 
   return (
     <article className="crs-reading" aria-labelledby={titleId}>
@@ -898,7 +896,7 @@ function LessonView({
             </Button>
           </div>
         ) : (
-          renderLesson(lesson.path, text.lessonLabel(lesson.title))
+          renderLesson(lesson.path, text.lessonLabel(lesson.title), images)
         )}
       </div>
       <nav className="crs-read-foot" aria-label={text.footLabel} data-tour="course-steps">

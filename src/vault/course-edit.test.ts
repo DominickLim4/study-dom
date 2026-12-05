@@ -434,6 +434,25 @@ describe('removeCourseLesson and its undo', () => {
     expect(await outline(fs)).toContainEqual(['03-pendente', 0])
   })
 
+  it('in a course without an id, keeps a lesson that names a course and trashes one that names none', async () => {
+    const fs = await seed()
+    await fs.write(COURSE, COURSE_TEXT.replace('id: C1\r\n', ''))
+    // Its own `course` names a course: whose it is cannot be told, so it stays.
+    await fs.write(`${DIR}/02-heap.md`, lesson('L2', 'Heap', 'OUTRO'))
+    const named = await removeCourseLesson(fs, DIR, { target: '02-heap' }, {}, NOW)
+    expect(named).toMatchObject({
+      kind: 'saved',
+      file: { kind: 'kept', path: `${DIR}/02-heap.md`, reason: 'other-course' },
+    })
+    expect(await fs.stat(`${DIR}/02-heap.md`)).not.toBeNull()
+
+    // No `course` field either: a lesson of this folder, trashed as before.
+    await fs.write(`${DIR}/01-intro.md`, '---\ntype: lesson\nid: L1\n---\nCorpo.\n')
+    const unnamed = await removeCourseLesson(fs, DIR, { target: '01-intro' }, {}, NOW)
+    expect(unnamed).toMatchObject({ kind: 'saved', file: { kind: 'trashed' } })
+    expect(await fs.stat(`${DIR}/01-intro.md`)).toBeNull()
+  })
+
   it('writes nothing when the course changed in between', async () => {
     const base = await seed()
     const fs = changingAfterRead(base, COURSE, () => base.write(COURSE, `${COURSE_TEXT}x\r\n`))

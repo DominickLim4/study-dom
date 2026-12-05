@@ -1,4 +1,5 @@
 import type { LocalStore, VaultFS, VaultPath } from '@/platform/types'
+import { createSharedImageUrls } from '@/session/image-urls'
 import { addAttachment } from '@/vault'
 import type { EmbedPreviews, FencedBlockRenderers } from '@/features/notes/editor/context'
 import type { NoteAccessories, TypedNotes } from '@/features/notes/slots'
@@ -18,58 +19,22 @@ const IMAGE_TYPES: Record<string, string> = {
 }
 
 export interface ImageLoader {
-  /** An object URL for the file at `path`; each call must be paired with one `release`. */
+  /** A URL for the image at `path`; each call must be paired with one `release`. */
   acquire(path: VaultPath): Promise<string>
   release(path: VaultPath): void
   dispose(): void
 }
 
-/** Object URLs for vault images, shared between views and revoked when none shows them. */
+/**
+ * URLs for vault images (see imageUrl: an SVG never gets a URL of the app's origin), shared
+ * between views and let go of when none shows them.
+ */
 export function createImageLoader(fs: VaultFS): ImageLoader {
-  const entries = new Map<VaultPath, { count: number; url: Promise<string> }>()
-  const revoke = (url: Promise<string>) => {
-    url.then(
-      (value) => {
-        URL.revokeObjectURL(value)
-      },
-      () => undefined,
-    )
-  }
-  return {
-    acquire(path) {
-      let entry = entries.get(path)
-      if (entry === undefined) {
-        const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
-        const url = fs.readBytes(path).then(({ bytes }) =>
-          URL.createObjectURL(
-            new Blob([bytes as Uint8Array<ArrayBuffer>], {
-              type: IMAGE_TYPES[extension] ?? 'application/octet-stream',
-            }),
-          ),
-        )
-        entry = { count: 0, url }
-        entries.set(path, entry)
-        // A file that could not be read is tried again by the next view that asks.
-        url.catch(() => {
-          if (entries.get(path)?.url === url) entries.delete(path)
-        })
-      }
-      entry.count++
-      return entry.url
-    },
-    release(path) {
-      const entry = entries.get(path)
-      if (entry === undefined) return
-      entry.count--
-      if (entry.count > 0) return
-      entries.delete(path)
-      revoke(entry.url)
-    },
-    dispose() {
-      for (const entry of entries.values()) revoke(entry.url)
-      entries.clear()
-    },
-  }
+  return createSharedImageUrls(async (path) => {
+    const { bytes } = await fs.readBytes(path)
+    const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+    return { bytes, type: IMAGE_TYPES[extension] ?? 'application/octet-stream' }
+  })
 }
 
 /** A name for a pasted image that came without one (a screenshot is often just 'image.png'). */

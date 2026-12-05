@@ -2,6 +2,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useEffect, useMemo, useState } from 'react'
 import { isVaultFsError, type VaultPath } from '@/platform/types'
+import { lessonImageUrls, type ImageUrls } from '@/session/image-urls'
 import { pathKey, readNote } from '@/vault'
 import { loadFace, Notice } from '@/ui'
 import { docFromBody } from '@/features/notes/buffer/note-buffer'
@@ -23,6 +24,11 @@ export interface NoteReaderProps {
   announce: (message: string, tone?: 'positive' | 'negative') => void
   /** ⌘ instead of Ctrl in shortcut hints. */
   apple: boolean
+  /**
+   * A lesson's: the images of courses' assets/ folders, read with the course's checks (as the
+   * writer reads them); any other image is read as in a note.
+   */
+  courseImages?: ImageUrls
   /** The editor instance, whenever a new one is made (for tests). */
   onEditor?: (editor: Editor | null) => void
 }
@@ -104,6 +110,7 @@ export function NoteReader({
   open,
   announce,
   apple,
+  courseImages,
   onEditor,
 }: NoteReaderProps) {
   const state = useNoteFile(runtime, path)
@@ -156,6 +163,7 @@ export function NoteReader({
         open={open}
         announce={announce}
         apple={apple}
+        {...(courseImages === undefined ? {} : { courseImages })}
         {...(onEditor === undefined ? {} : { onEditor })}
       />
     </div>
@@ -171,6 +179,7 @@ function ReadOnlyText({
   open,
   announce,
   apple,
+  courseImages,
   onEditor,
 }: Omit<NoteReaderProps, 'onEditor'> & {
   doc: JSONContent
@@ -178,6 +187,11 @@ function ReadOnlyText({
   onEditor?: (editor: Editor | null) => void
 }) {
   const [failed, setFailed] = useState(false)
+  const images = useMemo(
+    () =>
+      courseImages === undefined ? runtime.images : lessonImageUrls(courseImages, runtime.images),
+    [courseImages, runtime.images],
+  )
   const context = useMemo<NoteEditorContext>(
     () => ({
       path: () => path,
@@ -192,7 +206,7 @@ function ReadOnlyText({
       createLinkedNote: (target) => {
         announce(text.missingLink(target), 'negative')
       },
-      images: runtime.images,
+      images,
       addAttachment: () => Promise.reject(new Error(text.noAttachments)),
       linkTextFor: (target, from) => runtime.links.linkTextFor(target, from),
       announce,
@@ -200,7 +214,7 @@ function ReadOnlyText({
       ...(runtime.embeds === null ? {} : { embeds: runtime.embeds }),
       ...(runtime.blocks === null ? {} : { blocks: runtime.blocks }),
     }),
-    [announce, apple, open, path, runtime],
+    [announce, apple, images, open, path, runtime],
   )
   const extensions = useMemo(() => noteEditorExtensions(context), [context])
   const editor = useEditor(

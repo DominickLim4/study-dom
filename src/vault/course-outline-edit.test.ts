@@ -3,6 +3,8 @@ import { readOutline } from './course-format'
 import {
   coursePresentation,
   editOutline,
+  outlineShape,
+  restoreLessonLines,
   withCourseInfo,
   type OutlineEdit,
 } from './course-outline-edit'
@@ -297,6 +299,36 @@ describe('editOutline', () => {
     }
   })
 
+  it('refuses a module named by a heading that no longer stands at its index', () => {
+    const text = FM + BODY
+    // The screen saw "Prática" at 0 (before "Fundamentos" was added back above it, say).
+    const stale: OutlineEdit[] = [
+      { op: 'rename-module', index: 0, module: 'Prática', name: 'X' },
+      { op: 'move-module', from: 0, module: 'Prática', to: 1 },
+      { op: 'remove-module', index: 0, module: 'Prática' },
+    ]
+    for (const edit of stale) {
+      expect(editOutline(text, edit), JSON.stringify(edit)).toEqual({
+        ok: false,
+        reason: 'not-found',
+      })
+    }
+    const current: OutlineEdit[] = [
+      { op: 'rename-module', index: 1, module: 'Prática', name: 'X' },
+      { op: 'remove-module', index: 1, module: 'Prática' },
+    ]
+    for (const edit of current) expect(editOutline(text, edit).ok, JSON.stringify(edit)).toBe(true)
+    // (Moving Prática up is refused here for another reason: see the test about two links.)
+    const twoModules = '## A\n\n- [[a]]\n\n## B\n\n- [[b]]\n'
+    expect(editOutline(twoModules, { op: 'move-module', from: 1, module: 'B', to: 0 }).ok).toBe(
+      true,
+    )
+    expect(editOutline(twoModules, { op: 'move-module', from: 1, module: 'A', to: 0 })).toEqual({
+      ok: false,
+      reason: 'not-found',
+    })
+  })
+
   it('refuses to move or remove a lesson its outline links twice', () => {
     for (const edit of [
       { op: 'remove-lesson', target: '01-intro' },
@@ -495,5 +527,45 @@ describe('withCourseInfo', () => {
       reason: 'frontmatter',
     })
     expect(withCourseInfo(text, {})).toEqual({ ok: true, changed: false, text })
+  })
+})
+
+describe('restoreLessonLines', () => {
+  const NO_BREAK = '---\nid: c1\n---\n## M\n- [[a|A]]\n- [[b|B]]'
+
+  function removeB(text: string) {
+    const removed = editOutline(text, { op: 'remove-lesson', target: 'b' })
+    if (!removed.ok || removed.removed === undefined) throw new Error('not removed')
+    return {
+      text: removed.text,
+      item: { ...removed.removed, target: 'b', module: 0, position: 1 },
+    }
+  }
+
+  it('puts the last lesson of a file without a final break back on its own line', () => {
+    const { text, item } = removeB(NO_BREAK)
+    expect(text).toBe('---\nid: c1\n---\n## M\n- [[a|A]]')
+    const restored = restoreLessonLines(text, item, true)
+    expect(restored).toEqual({ ok: true, text: NO_BREAK, changed: true })
+  })
+
+  it('puts the last lesson back on its own line in a file with CRLF breaks', () => {
+    const crlf = NO_BREAK.replaceAll('\n', '\r\n')
+    const { text, item } = removeB(crlf)
+    expect(restoreLessonLines(text, item, true)).toEqual({ ok: true, text: crlf, changed: true })
+  })
+
+  it('places the lesson by its position when the exact place no longer reads as it was', () => {
+    const { item } = removeB(NO_BREAK)
+    // Said to be the same text, but it is not: the offset now falls inside another line.
+    const changed = '---\nid: c1\n---\n## M\n- [[a|Aula A]]\n- [[c|C]]\n'
+    const restored = restoreLessonLines(changed, item, true)
+    expect(restored.ok).toBe(true)
+    if (!restored.ok) return
+    expect(outlineShape(restored.text).lessons.map((lesson) => lesson.target)).toEqual([
+      'a',
+      'b',
+      'c',
+    ])
   })
 })

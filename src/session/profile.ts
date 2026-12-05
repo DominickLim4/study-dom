@@ -11,6 +11,7 @@ import {
   type ProfileIdentity,
 } from '@/vault/profile/identity'
 import { SETTINGS_PATH } from '@/vault/settings'
+import { imageUrl, revokeImageUrl } from './image-urls'
 import { useIndexData, useOpenVault, useVaultIndex, type Measured } from './react'
 
 // The profile of the open vault for its screen: the numbers (computed in the index worker, never
@@ -232,9 +233,7 @@ export function useProfile(): ProfileIdentityState {
         if (read === null) setAvatarImage({ status: 'none' })
         else if ('problem' in read) setAvatarImage({ status: 'problem', problem: read.problem })
         else {
-          // A copy into a fresh buffer: Blob wants an ArrayBuffer, not a view of a shared one.
-          const bytes = new Uint8Array(read.file.bytes)
-          url = URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
+          url = imageUrl(read.file.bytes, read.file.type)
           setAvatarImage({ status: 'ready', url, type: read.file.type })
         }
       },
@@ -244,7 +243,7 @@ export function useProfile(): ProfileIdentityState {
     )
     return () => {
       current = false
-      if (url !== null) URL.revokeObjectURL(url)
+      if (url !== null) revokeImageUrl(url)
     }
   }, [vault, versions.avatar])
 

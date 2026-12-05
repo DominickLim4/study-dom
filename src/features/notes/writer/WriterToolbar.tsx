@@ -124,6 +124,16 @@ export function foldLevel(tools: readonly Tool[], width: number, compact: boolea
   return 1
 }
 
+/**
+ * Gives the text the keyboard with its caret in place, at once. Tiptap's focus() focuses Safari's
+ * editor at once but puts the caret back a frame later; after a menu changed the line (a heading),
+ * keys typed in that frame went where the browser had left the caret: after the line, in a new
+ * paragraph. ProseMirror's own focus() does both together.
+ */
+export function focusText(editor: Editor): void {
+  if (!editor.isDestroyed) editor.view.focus()
+}
+
 function isLinkAddress(value: string): boolean {
   const href = value.trim()
   if (href === '') return true
@@ -343,7 +353,7 @@ export function WriterToolbar({ editor, apple, onImage, tools, insertBlock }: Wr
     if (event.target instanceof HTMLInputElement) return
     if (event.key === 'Escape') {
       event.preventDefault()
-      editor.commands.focus()
+      focusText(editor)
       return
     }
     const controls = Array.from(
@@ -396,7 +406,7 @@ export function WriterToolbar({ editor, apple, onImage, tools, insertBlock }: Wr
           if (event.key === 'Escape') {
             event.preventDefault()
             setEditingLink(false)
-            editor.commands.focus()
+            focusText(editor)
           }
         }}
       >
@@ -459,7 +469,7 @@ export function WriterToolbar({ editor, apple, onImage, tools, insertBlock }: Wr
           title={text.linkCancel}
           onClick={() => {
             setEditingLink(false)
-            editor.commands.focus()
+            focusText(editor)
           }}
         >
           <X aria-hidden="true" />
@@ -477,7 +487,7 @@ export function WriterToolbar({ editor, apple, onImage, tools, insertBlock }: Wr
   const controls: WriterControls = {
     insertBlock,
     focusText: () => {
-      editor.commands.focus()
+      focusText(editor)
     },
     compact,
     toolProps: { 'data-tool': 'app-tool' },
@@ -526,7 +536,7 @@ export function WriterToolbar({ editor, apple, onImage, tools, insertBlock }: Wr
           align="start"
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            editor.commands.focus()
+            focusText(editor)
           }}
         >
           <MenuRadioGroup<BlockSize | ''>
@@ -568,7 +578,14 @@ export function WriterToolbar({ editor, apple, onImage, tools, insertBlock }: Wr
               <Ellipsis aria-hidden="true" />
             </button>
           </MenuTrigger>
-          <MenuContent align="end">
+          <MenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              // The folded tools act on the text: the keyboard goes back there, caret in place.
+              event.preventDefault()
+              focusText(editor)
+            }}
+          >
             {hidden.map((tool) => (
               <MenuItem
                 key={tool.id}

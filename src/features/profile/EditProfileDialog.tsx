@@ -1,5 +1,6 @@
 import { ImageUp, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
+import { imageUrl, revokeImageUrl } from '@/session/image-urls'
 import { PROFILE_LIMITS, isProfileInputError, type ProfileIdentityState } from '@/session/profile'
 import { Button, Dialog, DialogContent } from '@/ui'
 import { deckMediaType, hasDeckMediaSignature } from '@/vault/deck-format'
@@ -80,7 +81,7 @@ function EditForm({
   // The preview's object URL lives as long as the choice.
   useEffect(
     () => () => {
-      if (avatar.kind === 'set') URL.revokeObjectURL(avatar.url)
+      if (avatar.kind === 'set') revokeImageUrl(avatar.url)
     },
     [avatar],
   )
@@ -102,7 +103,7 @@ function EditForm({
         const problem = avatarProblem(bytes, file.name)
         setAvatarError(problem)
         if (problem !== null) return
-        const url = URL.createObjectURL(new Blob([buffer], { type: file.type }))
+        const url = imageUrl(bytes, deckMediaType(file.name) ?? file.type)
         setAvatar({ kind: 'set', bytes, fileName: file.name, url })
       },
       () => {

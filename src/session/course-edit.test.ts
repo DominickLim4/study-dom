@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import type { VaultPath } from '@/platform/types'
-import { createCourseEditor } from './course-edit'
+import { createCourseEditor, createCourseImageLoader } from './course-edit'
 import { createPendingWrites } from './pending'
 
 const DIR = 'courses/Heaps'
@@ -85,5 +85,44 @@ describe('course editor of the session', () => {
       kind: 'refused',
       reason: 'content',
     })
+  })
+})
+
+describe('images of a course for the lesson editor', () => {
+  // A 1×1 PNG, synthetic.
+  const PNG = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    ),
+    (char) => char.charCodeAt(0),
+  )
+  const IMAGE = `${DIR}/assets/a.png`
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the URL a view shows when a view whose read failed lets go late', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    const fs = createMemoryVaultFS()
+    const images = createCourseImageLoader({ vaultFs: () => fs })
+    // Not there yet: the first view's read fails; the file arrives and a second view reads it.
+    await expect(images.acquire(IMAGE)).rejects.toThrow()
+    await fs.write(IMAGE, PNG)
+    const url = await images.acquire(IMAGE)
+    images.release(IMAGE)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(revoke).not.toHaveBeenCalled()
+    images.release(IMAGE)
+    await vi.waitFor(() => {
+      expect(revoke).toHaveBeenCalledWith(url)
+    })
+  })
+
+  it('gives an SVG as a data: URL, never one of the app’s origin', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(`${DIR}/assets/a.svg`, '<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+    const images = createCourseImageLoader({ vaultFs: () => fs })
+    expect(await images.acquire(`${DIR}/assets/a.svg`)).toMatch(/^data:image\/svg\+xml;base64,/u)
   })
 })

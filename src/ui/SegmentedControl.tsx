@@ -20,7 +20,12 @@ export interface SegmentedControlProps<T extends string> {
   'data-tour'?: string
 }
 
-/** One choice among a few, as a radio group: arrow keys move, the selection follows. */
+/**
+ * One choice among a few, as a radio group: arrow keys move, the selection follows. The option
+ * chosen is the group's one tab stop. The group itself is never one: Radix makes it a stop that
+ * sends the keyboard on to the option and steps aside on Shift+Tab only after a render, which
+ * Firefox can miss, so Shift+Tab landed on the group and was sent straight back in.
+ */
 export function SegmentedControl<T extends string>({
   label,
   value,
@@ -29,12 +34,14 @@ export function SegmentedControl<T extends string>({
   describedBy,
   'data-tour': tour,
 }: SegmentedControlProps<T>) {
+  const stop = options.some((option) => option.value === value) ? value : options[0]?.value
   return (
     <RadioGroup.Root
       className="ui-segmented"
       aria-label={label}
       aria-describedby={describedBy}
       data-tour={tour}
+      tabIndex={-1}
       value={value}
       orientation="horizontal"
       onValueChange={(next) => {
@@ -43,7 +50,12 @@ export function SegmentedControl<T extends string>({
       }}
     >
       {options.map((option) => (
-        <RadioGroup.Item key={option.value} value={option.value} className="ui-segmented-item">
+        <RadioGroup.Item
+          key={option.value}
+          value={option.value}
+          className="ui-segmented-item"
+          tabIndex={option.value === stop ? 0 : -1}
+        >
           {option.icon}
           {option.label}
         </RadioGroup.Item>

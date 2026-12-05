@@ -8,6 +8,7 @@ import {
   type DeckMediaProblem,
   type VaultIndex,
 } from '@/vault'
+import { imageUrl, revokeImageUrl } from './image-urls'
 import { useIndexData, useOpenVault, type Measured } from './react'
 
 // The flashcard packs of the open vault, for the library and study screens: read from the index
@@ -90,9 +91,7 @@ export function useDeckImage(dir: VaultPath, ref: string | null, version?: unkno
           setImage({ key, value: { status: 'problem', problem: read.problem } })
           return
         }
-        // A copy into a fresh buffer: Blob wants an ArrayBuffer, not a view of a shared one.
-        const bytes = new Uint8Array(read.file.bytes)
-        url = URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
+        url = imageUrl(read.file.bytes, read.file.type)
         setImage({ key, value: { status: 'ready', url, type: read.file.type } })
       },
       () => {
@@ -101,7 +100,7 @@ export function useDeckImage(dir: VaultPath, ref: string | null, version?: unkno
     )
     return () => {
       current = false
-      if (url !== null) URL.revokeObjectURL(url)
+      if (url !== null) revokeImageUrl(url)
     }
   }, [vault, dir, ref, key])
 

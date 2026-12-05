@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import type { VaultPath } from '@/platform/types'
+import { lessonAlias } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 import { AttachmentRefusal, type NoteEditorContext } from './context'
 
@@ -23,6 +24,16 @@ function imageFiles(list: FileList | null | undefined): File[] {
 
 function baseName(path: VaultPath): string {
   return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/**
+ * A description as an image link's alias holds it (`![[path|alias]]`): one line, without '[', ']'
+ * or '|', which would end the link early, so the codec would save it as plain text and the image
+ * would be gone after a reload. Null for no description.
+ */
+export function imageAlias(alt: string | null | undefined): string | null {
+  const alias = lessonAlias(alt ?? '')
+  return alias === '' ? null : alias
 }
 
 /**
@@ -52,7 +63,7 @@ export function storeAndInsert(
         const tr = view.state.tr.setMeta(uploadsKey, { remove: { id } } satisfies PlaceholderAction)
         if (at !== null && type !== undefined) {
           const target = context.linkTextFor(path, context.path())
-          tr.insert(at, type.create({ target, heading: null, alias: alt ?? null, embed: true }))
+          tr.insert(at, type.create({ target, heading: null, alias: imageAlias(alt), embed: true }))
         }
         view.dispatch(tr)
         return true

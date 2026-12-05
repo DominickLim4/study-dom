@@ -21,7 +21,7 @@ import {
 import type { WorkspaceActions } from '@/features/problems'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useOpenVault } from '@/session'
-import type { LessonWriterSlots } from '@/features/courses/reader/CourseReader'
+import type { LessonImages, LessonWriterSlots } from '@/features/courses/reader/CourseReader'
 import type { ReviewInput, VaultIndex } from '@/vault'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable } from './commands/registry'
@@ -921,7 +921,7 @@ function CourseRoute({
   )
   const loaded = notes.loaded
   const renderLesson = useCallback(
-    (path: VaultPath, label: string): ReactNode => {
+    (path: VaultPath, label: string, images?: LessonImages): ReactNode => {
       if (loaded === null) {
         return (
           <div className="crs-read-loading" aria-busy={!notesFailed}>
@@ -963,6 +963,7 @@ function CourseRoute({
           open={openFromText}
           announce={announceCourse}
           apple={apple}
+          {...(images === undefined ? {} : { courseImages: images })}
         />
       )
     },

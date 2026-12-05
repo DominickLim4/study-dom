@@ -11,8 +11,10 @@ import {
   type ReactNode,
 } from 'react'
 import type { VaultPath } from '@/platform/types'
+import { lessonImageUrls, type ImageUrls } from '@/session/image-urls'
 import { Button, IconButton, Notice } from '@/ui'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
+import { imageAlias } from '@/features/notes/editor/attachments'
 import { AttachmentRefusal, type NoteEditorContext } from '@/features/notes/editor/context'
 import { NoteEditor } from '@/features/notes/editor/NoteEditor'
 import { noteFacesOf } from '@/features/notes/faces'
@@ -33,7 +35,7 @@ const isGone = (editor: Editor): boolean => editor.isDestroyed
 
 export type { WriterControls } from './WriterToolbar'
 
-/** Where the images a writer stores go, and how they are drawn (a course keeps its own). */
+/** Where the images a writer stores go, and how they are drawn (a course's lesson keeps its own). */
 export interface WriterAttachments {
   /**
    * Stores `file` for the note at `from`; resolves its vault path, or rejects with an
@@ -42,8 +44,11 @@ export interface WriterAttachments {
   store: (file: File, from: VaultPath) => Promise<VaultPath>
   /** The link text the note writes for a stored file ('./assets/x.png'). */
   linkText: (path: VaultPath, from: VaultPath) => string
-  /** Object URLs of the images the text shows (each acquire paired with a release). */
-  images: { acquire(path: VaultPath): Promise<string>; release(path: VaultPath): void }
+  /**
+   * The images of courses' assets/ folders the text shows, read with the course's checks (as the
+   * reader reads them); any other image is read as in a note.
+   */
+  images: ImageUrls
 }
 
 export interface NoteWriterProps {
@@ -175,7 +180,10 @@ function OpenWriter({
           },
         )
       },
-      images: attachments?.images ?? runtime.images,
+      images:
+        attachments === undefined
+          ? runtime.images
+          : lessonImageUrls(attachments.images, runtime.images),
       addAttachment: store,
       linkTextFor: (target, from) =>
         attachments === undefined
@@ -245,7 +253,7 @@ function OpenWriter({
     const target = context.linkTextFor(path, buffer.path)
     const embed = {
       type: 'wikiLink',
-      attrs: { target, heading: null, alias: alt === '' ? null : alt, embed: true },
+      attrs: { target, heading: null, alias: imageAlias(alt), embed: true },
     }
     const position = Math.min(at, editor.state.doc.content.size)
     editor
@@ -266,7 +274,7 @@ function OpenWriter({
     editor.view.dispatch(
       editor.state.tr.setNodeMarkup(from, undefined, {
         ...node.attrs,
-        alias: alt === '' ? null : alt,
+        alias: imageAlias(alt),
       }),
     )
     editor.commands.focus()

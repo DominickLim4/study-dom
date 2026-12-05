@@ -46,11 +46,16 @@ export type OutlineEdit =
   | { op: 'retitle-lesson'; target: string; title: string }
   /** A '## name' heading before module `position` (at the end for modules.length). */
   | { op: 'add-module'; name: string; position: number }
-  | { op: 'rename-module'; index: number; name: string }
+  /**
+   * The module edits name a module by its index and, as the person saw it, by its heading
+   * (`module`): when another heading stands at that index now (the outline changed since the
+   * screen was drawn), the edit is refused ('not-found') rather than made on another module.
+   */
+  | { op: 'rename-module'; index: number; module?: string; name: string }
   /** The heading and everything under it, until the next heading, to be module `to`. */
-  | { op: 'move-module'; from: number; to: number }
+  | { op: 'move-module'; from: number; module?: string; to: number }
   /** Only the heading: its lessons and text join the module before (loose for the first). */
-  | { op: 'remove-module'; index: number }
+  | { op: 'remove-module'; index: number; module?: string }
 
 /** Text an edit took out: putting `text` back at `offset` of the result gives the text before. */
 export interface RemovedLines {
@@ -83,6 +88,11 @@ interface Doc {
 
 function parseDoc(text: string): Doc {
   const { frontmatterRaw, body } = splitFrontmatter(text)
+  return parseBody(frontmatterRaw, body, text)
+}
+
+/** A body already split from its frontmatter (`text`: the whole file, for its first line break). */
+function parseBody(frontmatterRaw: string | null, body: string, text: string): Doc {
   const bom = body.startsWith('﻿') ? '﻿' : ''
   const raw = body.slice(bom.length).split('\n')
   const lines = raw.map((part, index): Line => {
@@ -229,6 +239,12 @@ function moduleExists(outline: CourseOutline, module: number): boolean {
   return Number.isInteger(module) && module >= -1 && module < outline.modules.length
 }
 
+/** Module `index` is there and, when the edit names it, still has that heading. */
+function moduleStill(outline: CourseOutline, index: number, name: string | undefined): boolean {
+  if (!Number.isInteger(index) || index < 0 || index >= outline.modules.length) return false
+  return name === undefined || outline.modules[index] === name
+}
+
 /**
  * Puts the lesson lines `block` (an item, then the lines under it) at `position` among the
  * lessons of `module`, in the outline as `doc` reads now. Next to another item the block takes
@@ -285,8 +301,15 @@ function cutBlock(doc: Doc, start: number, end: number): { offset: number; text:
   if ((start === 0 || isBlank(before)) && isBlank(doc.lines[stop]) && stop < endIndex(doc.lines)) {
     stop++
   }
+  const previous = doc.lines[start - 1]
+  const breakBefore = previous?.eol ?? ''
   const offset = offsetOf(doc, start)
   const removed = removeLines(doc, start, stop)
+  // The last line went and the one before lost its break (see removeLines): that break was taken
+  // too, so putting the text back at the end gives the lines as they were, one per line.
+  if (previous !== undefined && breakBefore !== '' && previous.eol === '') {
+    return { offset: render(doc).length, text: breakBefore + bodyOf(removed) }
+  }
   return { offset, text: bodyOf(removed) }
 }
 
@@ -402,7 +425,7 @@ function apply(doc: Doc, edit: OutlineEdit): Planned {
     }
     case 'rename-module': {
       const line = doc.lines[outline.moduleLines[edit.index] ?? -1]
-      if (line === undefined || !moduleExists(outline, edit.index) || edit.index < 0) {
+      if (line === undefined || !moduleStill(outline, edit.index, edit.module)) {
         return { refused: 'not-found' }
       }
       const name = moduleName(edit.name)
@@ -416,7 +439,9 @@ function apply(doc: Doc, edit: OutlineEdit): Planned {
     case 'move-module': {
       const { from, to } = edit
       const start = outline.moduleLines[from]
-      if (start === undefined || from < 0) return { refused: 'not-found' }
+      if (start === undefined || !moduleStill(outline, from, edit.module)) {
+        return { refused: 'not-found' }
+      }
       if (!Number.isInteger(to) || to < 0 || to >= outline.modules.length) {
         return { refused: 'invalid' }
       }
@@ -450,7 +475,9 @@ function apply(doc: Doc, edit: OutlineEdit): Planned {
     }
     case 'remove-module': {
       const start = outline.moduleLines[edit.index]
-      if (start === undefined || edit.index < 0) return { refused: 'not-found' }
+      if (start === undefined || !moduleStill(outline, edit.index, edit.module)) {
+        return { refused: 'not-found' }
+      }
       cutBlock(doc, start, start + 1)
       shape.modules.splice(edit.index, 1)
       for (const lesson of shape.lessons) if (lesson.module >= edit.index) lesson.module--
@@ -517,9 +544,11 @@ export function restoreLessonLines(
   exact: boolean,
   target: string = removed.target,
 ): OutlineEditResult {
-  // The lines without their breaks, and without the blank line a removal may have taken along.
+  // The lines without their breaks, and without the blank line a removal may have taken along
+  // (after them, or the break before a last line).
   const block = removed.text.split('\n').map((line) => line.replace(/\r$/u, ''))
   while (block.length > 1 && (block.at(-1) ?? '').trim() === '') block.pop()
+  while (block.length > 1 && (block[0] ?? '').trim() === '') block.shift()
   const first = block[0] ?? ''
   if (target !== removed.target) {
     const marker = LIST_MARKER.exec(first)?.[0] ?? ''
@@ -533,17 +562,11 @@ export function restoreLessonLines(
   if (before.lessons.some((lesson) => pathKey(lesson.target) === pathKey(target))) {
     return { ok: false, reason: 'invalid' }
   }
-  if (exact && target === removed.target) {
-    const restored = text.slice(0, removed.offset) + removed.text + text.slice(removed.offset)
-    return { ok: true, text: restored, changed: true }
-  }
   const doc = parseDoc(text)
   const outline = outlineOf(doc)
   const module = moduleExists(outline, removed.module) ? removed.module : -1
   const count = outline.lessons.filter((entry) => entry.module === module).length
   const position = Math.min(removed.position, count)
-  if (!placeLesson(doc, block, module, position)) return { ok: false, reason: 'invalid' }
-  const result = render(doc)
   const alias = scanBody(block[0] ?? '').links[0]?.link.alias?.trim()
   const shape = shapeOf(outline)
   shape.lessons.splice(indexAmong(shape, module, position), 0, {
@@ -551,6 +574,13 @@ export function restoreLessonLines(
     title: alias === undefined || alias === '' ? undefined : alias,
     module,
   })
+  // Exactly where it was, when that still reads as the outline meant; else by its position.
+  if (exact && target === removed.target && removed.offset <= text.length) {
+    const restored = text.slice(0, removed.offset) + removed.text + text.slice(removed.offset)
+    if (sameShape(outlineShape(restored), shape)) return { ok: true, text: restored, changed: true }
+  }
+  if (!placeLesson(doc, block, module, position)) return { ok: false, reason: 'invalid' }
+  const result = render(doc)
   if (!sameShape(outlineShape(result), shape)) return { ok: false, reason: 'unsafe' }
   return { ok: true, text: result, changed: true }
 }
@@ -592,7 +622,8 @@ function presentationOf(doc: Doc): Presentation {
  * code block) is edited in the note itself.
  */
 export function coursePresentation(body: string): { text: string; editable: boolean } {
-  const doc = parseDoc(body)
+  // Already a body: a block between "---" lines at its start is text, not a frontmatter.
+  const doc = parseBody(null, body, body)
   const { start, end } = presentationOf(doc)
   const lines = doc.lines.slice(start, end).map((line) => line.content)
   const editable = lines.every((line) => line.trim() !== '' && !SPECIAL_LINE.test(line))

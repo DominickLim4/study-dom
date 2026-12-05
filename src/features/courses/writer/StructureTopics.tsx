@@ -40,7 +40,7 @@ import { sameTarget } from '@/features/courses/reader/outline'
 import { moduleKey } from '@/features/courses/reader/prefs'
 import { dropSlot, endOf, moduleRemoval, stepLesson, stepModule, type DropPlace } from './structure'
 import { writerStrings } from './strings'
-import type { StructureControls } from './useStructure'
+import type { ModuleRef, StructureControls } from './useStructure'
 
 const text = writerStrings
 
@@ -62,7 +62,7 @@ export interface StructureTopicsProps {
 }
 
 type Adding = { kind: 'lesson'; module: number } | { kind: 'module' } | null
-type Dragging = { kind: 'lesson'; target: string } | { kind: 'module'; index: number } | null
+type Dragging = { kind: 'lesson'; target: string } | ({ kind: 'module' } & ModuleRef) | null
 type Indicator = { kind: 'lesson'; place: DropPlace } | { kind: 'module'; before: number } | null
 
 function withModifier(event: MouseEvent): boolean {
@@ -91,7 +91,8 @@ export function StructureTopics(props: StructureTopicsProps) {
   const [dragging, setDragging] = useState<Dragging>(null)
   const draggingRef = useRef<Dragging>(null)
   const [indicator, setIndicator] = useState<Indicator>(null)
-  const [removing, setRemoving] = useState<number | null>(null)
+  // The module whose removal waits for a yes, by its heading as well: the dialog names it.
+  const [removing, setRemoving] = useState<ModuleRef | null>(null)
   const root = useRef<HTMLDivElement>(null)
   // After a move by keyboard, the handle that moved keeps the keyboard once the list is redrawn.
   const focusHandle = useRef<string | null>(null)
@@ -118,10 +119,7 @@ export function StructureTopics(props: StructureTopicsProps) {
     draggingRef.current = next
     setDragging(next)
     event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData(
-      'text/plain',
-      next.kind === 'lesson' ? next.target : (course.modules[next.index] ?? ''),
-    )
+    event.dataTransfer.setData('text/plain', next.kind === 'lesson' ? next.target : next.title)
   }
   const endDrag = () => {
     draggingRef.current = null
@@ -176,7 +174,7 @@ export function StructureTopics(props: StructureTopicsProps) {
       if (slot !== null) void structure.moveLesson(drag.target, slot.module, slot.position)
     } else if (drag.kind === 'module' && at.kind === 'module') {
       const to = at.before > drag.index ? at.before - 1 : at.before
-      if (to !== drag.index) void structure.moveModule(drag.index, to)
+      if (to !== drag.index) void structure.moveModule(drag, to)
     }
   }
 
@@ -195,8 +193,9 @@ export function StructureTopics(props: StructureTopicsProps) {
     event.preventDefault()
     const move = stepModule(course, index, event.key === 'ArrowUp' ? -1 : 1)
     if (move === null || busy) return
-    focusHandle.current = `module:${course.modules[index] ?? ''}`
-    void structure.moveModule(move.from, move.to)
+    const title = course.modules[index] ?? ''
+    focusHandle.current = `module:${title}`
+    void structure.moveModule({ index: move.from, title }, move.to)
   }
 
   // ---- adding -------------------------------------------------------------------------------
@@ -223,8 +222,15 @@ export function StructureTopics(props: StructureTopicsProps) {
     }
   }
 
-  const removal = removing === null ? null : moduleRemoval(course, removing)
-  const removingName = removing === null ? '' : (course.modules[removing] ?? '')
+  // Where the module to remove stands now (the course may have been read again since the menu).
+  const removingAt =
+    removing === null
+      ? -1
+      : course.modules[removing.index] === removing.title
+        ? removing.index
+        : course.modules.indexOf(removing.title)
+  const removal = removingAt < 0 ? null : moduleRemoval(course, removingAt)
+  const removingName = removing?.title ?? ''
 
   const lessonRow = (lesson: IndexedLesson): ReactNode => (
     <LessonRow
@@ -362,7 +368,7 @@ export function StructureTopics(props: StructureTopicsProps) {
             onRename={(on) => {
               setRenaming(on ? `module:${title}` : null)
             }}
-            onCommitRename={(name) => structure.renameModule(index, name)}
+            onCommitRename={(name) => structure.renameModule({ index, title }, name)}
             onToggle={(open) => {
               onToggleModule(title, open)
             }}
@@ -374,7 +380,7 @@ export function StructureTopics(props: StructureTopicsProps) {
               index === course.modules.length - 1
             }
             onDragStart={(event) => {
-              startDrag(event, { kind: 'module', index })
+              startDrag(event, { kind: 'module', index, title })
             }}
             onDragEnd={endDrag}
             onDragOver={(event) => {
@@ -386,14 +392,15 @@ export function StructureTopics(props: StructureTopicsProps) {
             }}
             onStep={(delta) => {
               const move = stepModule(course, index, delta)
-              if (move !== null) void structure.moveModule(move.from, move.to)
+              if (move !== null && !busy) void structure.moveModule({ index, title }, move.to)
             }}
             onAddLesson={() => {
               if (!isOpen(title)) onToggleModule(title, true)
               setAdding({ kind: 'lesson', module: index })
             }}
+            busy={busy}
             onRemove={() => {
-              setRemoving(index)
+              if (!busy) setRemoving({ index, title })
             }}
           >
             {lessonsOf(index).map(lessonRow)}
@@ -434,7 +441,9 @@ export function StructureTopics(props: StructureTopicsProps) {
         confirmLabel={text.removeModuleConfirm}
         tone="danger"
         onConfirm={() => {
-          if (removing !== null) void structure.removeModule(removing)
+          if (removing !== null && removingAt >= 0) {
+            void structure.removeModule({ index: removingAt, title: removing.title })
+          }
           setRemoving(null)
         }}
       />
@@ -791,8 +800,11 @@ function ModuleGroup({
   onRemove,
   children,
   hintId,
+  busy,
 }: {
   hintId: string
+  /** An operation runs or the course shown is not yet the one it left: no move nor removal. */
+  busy: boolean
   course: IndexedCourse
   index: number
   title: string
@@ -908,7 +920,7 @@ function ModuleGroup({
             </MenuItem>
             <MenuItem
               icon={<ArrowUp aria-hidden="true" />}
-              disabled={index === 0}
+              disabled={busy || index === 0}
               onSelect={() => {
                 onStep(-1)
               }}
@@ -917,7 +929,7 @@ function ModuleGroup({
             </MenuItem>
             <MenuItem
               icon={<ArrowDown aria-hidden="true" />}
-              disabled={index === course.modules.length - 1}
+              disabled={busy || index === course.modules.length - 1}
               onSelect={() => {
                 onStep(1)
               }}
@@ -925,7 +937,12 @@ function ModuleGroup({
               {text.moveDown}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem icon={<Trash2 aria-hidden="true" />} tone="danger" onSelect={onRemove}>
+            <MenuItem
+              icon={<Trash2 aria-hidden="true" />}
+              tone="danger"
+              disabled={busy}
+              onSelect={onRemove}
+            >
               {text.removeModule}
             </MenuItem>
           </MenuContent>

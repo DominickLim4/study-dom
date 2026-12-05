@@ -1,11 +1,12 @@
 import { createElement, useEffect, useState, type ReactNode } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
+import { imageUrl, revokeImageUrl } from '@/session/image-urls'
 import { deckMediaType, hasDeckMediaSignature } from '@/vault'
 import type { HNode } from './html'
 
 // A post's body in the app: the tree of allowed elements drawn by React (text stays text), with
-// its images read from the vault, checked, and shown through object URLs.
+// its images read from the vault, checked, and shown through URLs of their own (see imageUrl).
 
 /** An image of the vault for an <img>: its bytes checked against its type first. */
 function VaultImage({ path, alt }: { path: VaultPath; alt: string }) {
@@ -22,7 +23,7 @@ function VaultImage({ path, alt }: { path: VaultPath; alt: string }) {
           setShown({ path, url: null })
           return
         }
-        url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }))
+        url = imageUrl(bytes, type)
         setShown({ path, url })
       },
       () => {
@@ -31,7 +32,7 @@ function VaultImage({ path, alt }: { path: VaultPath; alt: string }) {
     )
     return () => {
       current = false
-      if (url !== null) URL.revokeObjectURL(url)
+      if (url !== null) revokeImageUrl(url)
     }
   }, [vault, path])
   if (shown?.path !== path) return <span className="bl-image-wait" role="img" aria-label={alt} />

@@ -28,6 +28,13 @@ import {
   type RemovedLessonFile,
   type StoredCourseImage,
 } from '@/vault'
+import {
+  createSharedImageUrls,
+  imageUrl,
+  revokeImageUrl,
+  type ImageUrls,
+  type SharedImageUrls,
+} from './image-urls'
 import { useOpenVault, useSession } from './react'
 import type { Session } from './session'
 
@@ -62,16 +69,17 @@ export interface CourseEditor {
     module: { name: string; position: number },
     options?: CourseEditOptions,
   ): Promise<CourseEditResult>
+  /** `module`: the heading the screen shows at `index`; refused ('not-found') once it moved. */
   renameModule(
-    module: { index: number; name: string },
+    module: { index: number; module?: string; name: string },
     options?: CourseEditOptions,
   ): Promise<CourseEditResult>
   moveModule(
-    move: { from: number; to: number },
+    move: { from: number; module?: string; to: number },
     options?: CourseEditOptions,
   ): Promise<CourseEditResult>
   removeModule(
-    module: { index: number },
+    module: { index: number; module?: string },
     options?: CourseEditOptions,
   ): Promise<CourseEditResult<{ into: number; lessons: number }>>
   updateInfo(change: CourseInfoChange, options?: CourseEditOptions): Promise<CourseEditResult>
@@ -152,7 +160,7 @@ export function useCourseEditor(dir: VaultPath): CourseEditor {
   return useMemo(() => createCourseEditor(session, dir), [session, dir])
 }
 
-/** An image of a course ready for an <img>: an object URL of its checked bytes, or its problem. */
+/** An image of a course ready for an <img>: a URL of its checked bytes (see imageUrl), or its problem. */
 export type CourseImage =
   | { status: 'loading' }
   | { status: 'ready'; url: string; type: string }
@@ -161,7 +169,7 @@ export type CourseImage =
 
 /**
  * The image at vault path `path` (in a course's assets/ folder), read with every check of
- * readCourseImage and handed over as an object URL for an <img> element, never as markup: an SVG
+ * readCourseImage and handed over as a URL for an <img> element (see imageUrl), never as markup: an SVG
  * shown this way runs no script. The URL is revoked when the image changes or the screen leaves.
  * `version` reads the file again when it changes.
  */
@@ -181,9 +189,7 @@ export function useCourseImage(path: VaultPath | null, version?: unknown): Cours
           setImage({ key, value: { status: 'problem', problem: read.problem } })
           return
         }
-        // A copy into a fresh buffer: Blob wants an ArrayBuffer, not a view of a shared one.
-        const bytes = new Uint8Array(read.file.bytes)
-        url = URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
+        url = imageUrl(read.file.bytes, read.file.type)
         setImage({ key, value: { status: 'ready', url, type: read.file.type } })
       },
       () => {
@@ -192,7 +198,7 @@ export function useCourseImage(path: VaultPath | null, version?: unknown): Cours
     )
     return () => {
       current = false
-      if (url !== null) URL.revokeObjectURL(url)
+      if (url !== null) revokeImageUrl(url)
     }
   }, [vault, path, key])
 
@@ -201,59 +207,30 @@ export function useCourseImage(path: VaultPath | null, version?: unknown): Cours
 }
 
 /**
- * Object URLs for the images of a course's lessons, shown by the lesson editor: each read with
+ * URLs for the images of a course's lessons, shown by the lesson editor: each read with
  * every check of readCourseImage (as useCourseImage reads them), so an image that is not allowed
  * is never drawn. Shared between views and revoked once none shows them; a refused image rejects
  * with its problem.
  */
-export function createCourseImageLoader(session: Pick<Session, 'vaultFs'>): {
-  acquire(path: VaultPath): Promise<string>
-  release(path: VaultPath): void
-  dispose(): void
-} {
-  const entries = new Map<VaultPath, { count: number; url: Promise<string> }>()
-  const revoke = (url: Promise<string>) => {
-    url.then(
-      (value) => {
-        URL.revokeObjectURL(value)
-      },
-      () => undefined,
-    )
-  }
-  return {
-    acquire(path) {
-      let entry = entries.get(path)
-      if (entry === undefined) {
-        const fs = session.vaultFs()
-        const url =
-          fs === null
-            ? Promise.reject(new Error('no open vault'))
-            : readCourseImage(fs, path).then((read) => {
-                if ('problem' in read) throw new Error(read.problem.code)
-                const bytes = new Uint8Array(read.file.bytes)
-                return URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
-              })
-        entry = { count: 0, url }
-        entries.set(path, entry)
-        // A file that could not be read is tried again by the next view that asks.
-        url.catch(() => {
-          if (entries.get(path)?.url === url) entries.delete(path)
-        })
-      }
-      entry.count++
-      return entry.url
+export function createCourseImageLoader(session: Pick<Session, 'vaultFs'>): SharedImageUrls {
+  return createSharedImageUrls(async (path) => {
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('no open vault')
+    const read = await readCourseImage(fs, path)
+    if ('problem' in read) throw new Error(read.problem.code)
+    return { bytes: read.file.bytes, type: read.file.type }
+  })
+}
+
+/** createCourseImageLoader for the open vault, let go of when the view leaves. */
+export function useCourseImageLoader(): ImageUrls {
+  const session = useSession()
+  const images = useMemo(() => createCourseImageLoader(session), [session])
+  useEffect(
+    () => () => {
+      images.dispose()
     },
-    release(path) {
-      const entry = entries.get(path)
-      if (entry === undefined) return
-      entry.count--
-      if (entry.count > 0) return
-      entries.delete(path)
-      revoke(entry.url)
-    },
-    dispose() {
-      for (const entry of entries.values()) revoke(entry.url)
-      entries.clear()
-    },
-  }
+    [images],
+  )
+  return images
 }

@@ -46,6 +46,12 @@ export type StructureStatus =
       lesson: { title: string; module: number; position: number }
     }
 
+/** A module as the screen shows it: its index in the outline and its heading. */
+export interface ModuleRef {
+  index: number
+  title: string
+}
+
 export interface StructureControls {
   status: StructureStatus
   /**
@@ -61,9 +67,13 @@ export interface StructureControls {
   removeLesson: (target: string, title: string, path: VaultPath | null) => Promise<boolean>
   undo: () => Promise<void>
   addModule: (name: string, position: number) => Promise<boolean>
-  renameModule: (index: number, name: string) => Promise<boolean>
-  moveModule: (from: number, to: number) => Promise<boolean>
-  removeModule: (index: number) => Promise<boolean>
+  /**
+   * A module is named by its index and the heading the screen showed there: when the course
+   * changed under the screen and another module stands at that index, the operation is refused.
+   */
+  renameModule: (module: ModuleRef, name: string) => Promise<boolean>
+  moveModule: (module: ModuleRef, to: number) => Promise<boolean>
+  removeModule: (module: ModuleRef) => Promise<boolean>
   linkOrphan: () => Promise<void>
   trashOrphan: () => Promise<void>
   writePending: (target: string, title: string) => Promise<VaultPath | null>
@@ -246,31 +256,26 @@ export function useCourseStructure(
       text.moduleAdded(name),
     )
 
-  const renameModule: StructureControls['renameModule'] = async (index, name) => {
-    const before = latest.current.modules[index]
+  const renameModule: StructureControls['renameModule'] = async ({ index, title }, name) => {
     const saved = await simple(
-      (stat) => editor.renameModule({ index, name }, { expected: stat }),
+      (stat) => editor.renameModule({ index, module: title, name }, { expected: stat }),
       text.moduleRenamed(name),
     )
-    if (saved && before !== undefined) onModuleRenamed?.(before, name)
+    if (saved) onModuleRenamed?.(title, name)
     return saved
   }
 
-  const moveModule: StructureControls['moveModule'] = (from, to) => {
-    const name = latest.current.modules[from] ?? ''
-    return simple(
-      (stat) => editor.moveModule({ from, to }, { expected: stat }),
-      text.moduleMoved(name, to + 1, latest.current.modules.length),
+  const moveModule: StructureControls['moveModule'] = ({ index, title }, to) =>
+    simple(
+      (stat) => editor.moveModule({ from: index, module: title, to }, { expected: stat }),
+      text.moduleMoved(title, to + 1, latest.current.modules.length),
     )
-  }
 
-  const removeModule: StructureControls['removeModule'] = (index) => {
-    const name = latest.current.modules[index] ?? ''
-    return simple(
-      (stat) => editor.removeModule({ index }, { expected: stat }),
-      text.moduleRemoved(name),
+  const removeModule: StructureControls['removeModule'] = ({ index, title }) =>
+    simple(
+      (stat) => editor.removeModule({ index, module: title }, { expected: stat }),
+      text.moduleRemoved(title),
     )
-  }
 
   const linkOrphan = async () => {
     if (status.kind !== 'orphan') return

@@ -51,3 +51,13 @@ describe('note records', () => {
     }
   })
 })
+
+describe('course records', () => {
+  it('takes the presentation from the body as it is, never splitting a frontmatter off it again', () => {
+    // A body that starts with a block between two "---" lines (thematic breaks), as a frontmatter would.
+    const text =
+      '---\ntype: course\nid: C1\ntitle: Heaps\n---\n---\nUma apresentação entre linhas.\n---\n\n## Um\n\n- [[a|A]]\n'
+    const record = analyzeNote(text, stat, { course: true })
+    expect(record.course?.description).toContain('Uma apresentação entre linhas.')
+  })
+})

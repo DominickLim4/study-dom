@@ -397,7 +397,8 @@ export interface RemovedLesson {
 /**
  * Removes a lesson: its item (and the indented text under it) leaves the outline, then its file
  * goes to the trash, but only a file that is this course's lesson (in its folder, `type: lesson`,
- * `course` naming this course's id): any other note the outline linked stays where it is. Gives
+ * `course` naming this course's id, or, for a course without an id, no `course` at all): any other
+ * note the outline linked stays where it is. Gives
  * what undoRemoveCourseLesson needs. Nothing happens when course.md changed in between.
  */
 export async function removeCourseLesson(
@@ -424,8 +425,12 @@ export async function removeCourseLesson(
     else if (read === null) keep = { kind: 'none' }
     else if (frontmatterKeyValue(read.text, 'type') !== LESSON_TYPE) {
       keep = { kind: 'kept', path, reason: 'not-a-lesson' }
-    } else if (courseId !== null && frontmatterKeyValue(read.text, 'course') !== courseId) {
-      keep = { kind: 'kept', path, reason: 'other-course' }
+    } else {
+      // A course without an id cannot claim a lesson that names a course: it may be another's.
+      const owner = frontmatterKeyValue(read.text, 'course')
+      if (courseId === null ? owner !== null : owner !== courseId) {
+        keep = { kind: 'kept', path, reason: 'other-course' }
+      }
     }
   }
 
@@ -501,7 +506,8 @@ export function addCourseModule(
 export function renameCourseModule(
   fs: VaultFS,
   dir: VaultPath,
-  module: { index: number; name: string },
+  /** `module`: the heading as the person saw it (see OutlineEdit). */
+  module: { index: number; module?: string; name: string },
   options: CourseEditOptions = {},
 ): Promise<CourseEditResult> {
   return editCourse(fs, dir, options, (text) =>
@@ -513,7 +519,7 @@ export function renameCourseModule(
 export function moveCourseModule(
   fs: VaultFS,
   dir: VaultPath,
-  move: { from: number; to: number },
+  move: { from: number; module?: string; to: number },
   options: CourseEditOptions = {},
 ): Promise<CourseEditResult> {
   return editCourse(fs, dir, options, (text) => editOutline(text, { op: 'move-module', ...move }))
@@ -527,7 +533,7 @@ export function moveCourseModule(
 export async function removeCourseModule(
   fs: VaultFS,
   dir: VaultPath,
-  module: { index: number },
+  module: { index: number; module?: string },
   options: CourseEditOptions = {},
 ): Promise<CourseEditResult<{ into: number; lessons: number }>> {
   let lessons = 0
@@ -535,7 +541,11 @@ export async function removeCourseModule(
     lessons = readOutline(splitFrontmatter(text).body).lessons.filter(
       (lesson) => lesson.module === module.index,
     ).length
-    return editOutline(text, { op: 'remove-module', index: module.index })
+    return editOutline(text, {
+      op: 'remove-module',
+      index: module.index,
+      ...(module.module === undefined ? {} : { module: module.module }),
+    })
   })
   return result.kind === 'saved' ? { ...result, into: module.index - 1, lessons } : result
 }

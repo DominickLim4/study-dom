@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { createServer, type Server } from 'node:http'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,7 +48,7 @@ export interface AppServer {
 export async function startAppServer(): Promise<AppServer> {
   let root = distDir
   let reachable = true
-  const server: Server = createServer((request, response) => {
+  const handle = (request: IncomingMessage, response: ServerResponse) => {
     if (!reachable) {
       request.socket.destroy()
       return
@@ -83,9 +83,11 @@ export async function startAppServer(): Promise<AppServer> {
         response.writeHead(404).end()
       }
     })()
-  })
-  await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve))
-  const { port } = server.address() as AddressInfo
+  }
+  const servers = await listenOnLoopback(handle)
+  const [first] = servers
+  if (first === undefined) throw new Error('the static server could not listen')
+  const { port } = first.address() as AddressInfo
   const origin = `http://localhost:${String(port)}`
   return {
     origin,
@@ -96,14 +98,65 @@ export async function startAppServer(): Promise<AppServer> {
     setReachable: (value) => {
       reachable = value
       // Idle kept-alive connections would otherwise outlive the cut.
-      if (!value) server.closeIdleConnections()
+      if (!value) for (const server of servers) server.closeIdleConnections()
     },
     close: () =>
-      new Promise<void>((resolve) => {
-        server.closeAllConnections()
-        server.close(() => {
-          resolve()
-        })
-      }),
+      Promise.all(
+        servers.map(
+          (server) =>
+            new Promise<void>((resolve) => {
+              server.closeAllConnections()
+              server.close(() => {
+                resolve()
+              })
+            }),
+        ),
+      ).then(() => undefined),
   }
+}
+
+function listen(server: Server, port: number, host: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const failed = () => {
+      resolve(false)
+    }
+    server.once('error', failed)
+    server.listen(port, host, () => {
+      server.off('error', failed)
+      resolve(true)
+    })
+  })
+}
+
+/**
+ * Listens on both loopback addresses at one port. "localhost" is ::1 and 127.0.0.1: a browser
+ * whose request is cut on one tries the other, and Windows takes about two seconds to refuse a
+ * port nobody listens on. Firefox, whose offline mode leaves a service worker's requests to the
+ * network, then took over two seconds per cut request, and a part made of a dozen files took
+ * longer to fail than a test waits.
+ */
+async function listenOnLoopback(
+  handle: (request: IncomingMessage, response: ServerResponse) => void,
+): Promise<Server[]> {
+  const close = (server: Server) =>
+    new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve()
+      })
+    })
+  // A machine without an IPv6 loopback serves on the one address it has.
+  const probe = createServer()
+  const ipv6 = await listen(probe, 0, '::1')
+  if (ipv6) await close(probe)
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const first = createServer(handle)
+    if (!(await listen(first, 0, '127.0.0.1'))) throw new Error('no loopback address to serve on')
+    if (!ipv6) return [first]
+    const { port } = first.address() as AddressInfo
+    const second = createServer(handle)
+    if (await listen(second, port, '::1')) return [first, second]
+    // That port is taken on ::1: another one.
+    await close(first)
+  }
+  throw new Error('no port free on both loopback addresses')
 }
