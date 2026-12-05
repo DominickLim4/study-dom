@@ -5,6 +5,8 @@ import type { LocalStore } from '@/platform/types'
 import { useSession, useSessionSnapshot } from '@/session'
 import { Button, Notice, Panel } from '@/ui'
 import { FIRST_STEPS_KEY } from '@/app/start/FirstSteps'
+import { loadGuidesOn, setOpeningShown } from '@/app/guides/guides'
+import { OPENING_KEY } from '@/app/opening/opening-state'
 import { strings } from '@/app/strings'
 import { SetupFrame } from './SetupFrame'
 
@@ -26,9 +28,16 @@ export function FirstRunScreen({ local }: { local: LocalStore }) {
     // Asked for before the vault exists: Início, which opens as soon as it does, shows the first
     // steps. A device that does not answer only means no first steps.
     await local.set(FIRST_STEPS_KEY, 'pending').catch(() => undefined)
+    // The opening plays once the vault is open. Said to be on screen from now: a guided tour of
+    // Início, which opens with the vault, must not start in the moment before the opening shows
+    // (the opening says otherwise if, after all, it does not play).
+    await local.set(OPENING_KEY, 'pending').catch(() => undefined)
+    if (await loadGuidesOn(local)) setOpeningShown(true)
     const result = await session.create()
     if (!result.ok) {
       local.delete(FIRST_STEPS_KEY).catch(() => undefined)
+      local.delete(OPENING_KEY).catch(() => undefined)
+      setOpeningShown(false)
       const reason =
         result.failure.kind === 'storage' && result.failure.code === 'quota'
           ? 'não há espaço livre neste navegador.'

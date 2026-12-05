@@ -5,6 +5,7 @@ import { createMemoryPlatform } from '@/platform/memory/memory'
 import { createSession } from '@/session'
 import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
+import { GUIDES_KEY } from './guides/guides'
 import { createMusicEnabledState } from './music-enabled'
 import { navigate } from './router'
 import { createSidebarState } from './shell/sidebar-state'
@@ -42,6 +43,8 @@ afterEach(() => {
 
 async function mount() {
   const platform = createMemoryPlatform()
+  // No opening or guide over the screens these tests drive (as in the end-to-end fixture).
+  await platform.local.set(GUIDES_KEY, 'off')
   const session = createSession(platform, {
     save: () => undefined,
     createIndex: (vault) => createIndex(vault.fs, vault.info.vaultId, createMemoryIndexCache()),

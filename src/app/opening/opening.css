@@ -1,0 +1,640 @@
+/*
+ * The opening. Only transform and opacity move. The resting styles are the end of the sequence
+ * (the safe open, the key turned in the lock, the clouds in place), so whatever does not animate
+ * is simply there; the sequence plays only once Opening.tsx has measured the layout and written
+ * data-play='full' (or 'still', under reduced motion or with Comemorações off: nothing travels,
+ * the clouds fade in).
+ *
+ * The sequence, from the first frame (about 2 s until the last cloud is in place):
+ *     0 –  420  the safe pops in (spring)
+ *   100 –  680  the key flies in on an arc, stretched; squashes on the keyhole; slides in
+ *   740 – 1040  the key and the dial turn a quarter (overshoot)
+ *  1000 – 1340  the safe crouches (anticipation), then stretches up as the door springs open
+ *  1080 – 1520  the door swings open toward the viewer, overshoots and settles; a glow, sparks
+ *  1120 – 1560  the safe glides up from the middle of the screen to its place
+ *  1220 – 2010  the clouds puff out of the safe, 45 ms apart (words appear as each settles),
+ *               then bob gently
+ */
+
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  background: var(--frame);
+  color: var(--text);
+  user-select: none;
+  animation: opening-layer-in 200ms var(--ease-out);
+}
+
+.opening:focus {
+  outline: none;
+}
+
+.opening[data-state='closed'] {
+  animation: opening-layer-out 220ms var(--ease-out) forwards;
+}
+
+@keyframes opening-layer-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes opening-layer-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.opening-scene {
+  --safe-k: 1;
+  position: relative;
+  min-height: 100%;
+  display: flex;
+}
+
+.opening-skip.opening-skip {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 1;
+}
+
+.opening-stage {
+  margin: auto;
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 64px 16px 32px;
+}
+
+/* Above the clouds as they fly out under it. */
+.opening-question {
+  position: relative;
+  z-index: 1;
+  margin: 4px 0 0;
+  font: var(--type-title);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---- the safe -------------------------------------------------------------------------------- */
+
+.opening-safe {
+  width: calc(136px * var(--safe-k));
+  height: calc(136px * var(--safe-k));
+  flex: none;
+}
+
+.opening-safe-shift {
+  width: 136px;
+  height: 136px;
+  transform-origin: 0 0;
+  scale: var(--safe-k);
+}
+
+.opening-safe-in,
+.opening-safe-squash {
+  position: relative;
+  width: 136px;
+  height: 136px;
+}
+
+.opening-safe-in {
+  transform-origin: 50% 70%;
+}
+
+.opening-safe-squash {
+  transform-origin: 50% 100%;
+}
+
+.opening-safe-body,
+.opening-sparks {
+  position: absolute;
+  inset: 0;
+  width: 136px;
+  height: 136px;
+  overflow: visible;
+}
+
+.opening-ink {
+  fill: var(--text);
+}
+
+.opening-safe-shell {
+  fill: var(--raised);
+  stroke: var(--text);
+}
+
+.opening-safe-inside {
+  fill: color-mix(in srgb, var(--accent) 22%, var(--frame));
+}
+
+.opening-glow {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 104px;
+  height: 94px;
+  fill: var(--accent);
+}
+
+.opening-glow circle {
+  opacity: 0.18;
+}
+
+.opening-sparks path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.opening-door {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 104px;
+  height: 94px;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  transform: perspective(420px) rotateY(-112deg);
+}
+
+.opening-door-face,
+.opening-door-back {
+  position: absolute;
+  inset: 0;
+  width: 104px;
+  height: 94px;
+  overflow: visible;
+  backface-visibility: hidden;
+}
+
+.opening-door-back {
+  transform: rotateY(180deg);
+}
+
+.opening-door-panel {
+  fill: var(--raised);
+  stroke: var(--text);
+}
+
+.opening-door-gear {
+  fill: var(--active);
+}
+
+.opening-dial {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.opening-dial-ring,
+.opening-dial-tick {
+  fill: none;
+  stroke: var(--muted);
+}
+
+.opening-dial-tick {
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* The key's tip rests in the keyhole (52, 45 on the door); it turns about its tip. */
+.opening-key {
+  position: absolute;
+  left: -42px;
+  top: 27px;
+  width: 96px;
+  height: 36px;
+  transform: translateZ(1px);
+  backface-visibility: hidden;
+}
+
+.opening-key svg {
+  display: block;
+  width: 96px;
+  height: 36px;
+  overflow: visible;
+  transform-origin: 94px 18px;
+  transform: translate(0, 0) rotate(90deg) scale(0.5, 1);
+}
+
+.opening-key-shape {
+  fill: var(--accent);
+}
+
+/* ---- the clouds ------------------------------------------------------------------------------ */
+
+.opening-clouds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 16px;
+  max-width: calc(4 * 208px + 3 * 16px);
+}
+
+.opening-cloud {
+  position: relative;
+  display: block;
+  width: 208px;
+  min-height: 132px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.opening-cloud:focus-visible {
+  outline: none;
+}
+
+.opening-cloud-float {
+  position: relative;
+  transition: scale 200ms var(--ease-spring);
+  display: flex;
+  flex-direction: column;
+  min-height: inherit;
+}
+
+.opening-cloud-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.opening-cloud-shape path {
+  fill: var(--raised);
+  stroke: var(--control);
+  stroke-width: 1.5;
+  transition: stroke var(--duration-press) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .opening-cloud:hover .opening-cloud-float {
+    scale: 1.04;
+  }
+
+  .opening-cloud:hover .opening-cloud-shape path {
+    stroke: var(--muted);
+  }
+}
+
+.opening-cloud:active .opening-cloud-float {
+  scale: 0.97;
+}
+
+.opening-cloud:focus-visible .opening-cloud-shape path {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+
+.opening-cloud-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 40px 20px 16px;
+}
+
+.opening-cloud-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--type-label);
+  font-weight: 600;
+}
+
+.opening-cloud-name svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--accent);
+}
+
+.opening-cloud-line {
+  font: var(--type-small);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.opening-explore {
+  margin-top: 4px;
+}
+
+/* ---- the phone ------------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .opening-scene {
+    --safe-k: 0.74;
+  }
+
+  .opening-skip.opening-skip {
+    min-height: var(--touch-target);
+    top: 4px;
+    right: 8px;
+  }
+
+  .opening-stage {
+    gap: 16px;
+    padding: 56px 16px 24px;
+  }
+
+  .opening-clouds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+    width: 100%;
+  }
+
+  .opening-cloud-slot:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 5px);
+  }
+
+  .opening-cloud {
+    width: 100%;
+    min-height: 118px;
+  }
+
+  .opening-cloud-body {
+    padding: 34px 12px 12px;
+  }
+}
+
+/* ---- the sequence ---------------------------------------------------------------------------- */
+
+[data-play='full'] .opening-safe-in {
+  animation: opening-safe-in 400ms var(--ease-spring) 20ms backwards;
+}
+
+@keyframes opening-safe-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  55% {
+    opacity: 1;
+  }
+}
+
+[data-play='full'] .opening-key svg {
+  animation: opening-key 940ms linear 100ms backwards;
+}
+
+@keyframes opening-key {
+  0% {
+    opacity: 0;
+    transform: translate(-170px, 120px) rotate(-40deg) scale(0.55, 0.55);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  }
+  8% {
+    opacity: 1;
+  }
+  28% {
+    transform: translate(-80px, -46px) rotate(-14deg) scale(1.14, 0.88);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4);
+  }
+  46% {
+    transform: translate(0, 0) rotate(0deg) scale(0.82, 1.16);
+    animation-timing-function: ease-out;
+  }
+  54% {
+    transform: translate(0, 0) rotate(0deg) scale(1.06, 0.95);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
+  }
+  62%,
+  68% {
+    transform: translate(0, 0) rotate(0deg) scale(0.5, 1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1);
+  }
+  86% {
+    transform: translate(0, 0) rotate(104deg) scale(0.5, 1);
+    animation-timing-function: ease-in-out;
+  }
+  93% {
+    transform: translate(0, 0) rotate(84deg) scale(0.5, 1);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: translate(0, 0) rotate(90deg) scale(0.5, 1);
+  }
+}
+
+[data-play='full'] .opening-dial {
+  animation: opening-dial 320ms var(--ease-spring) 740ms backwards;
+}
+
+@keyframes opening-dial {
+  from {
+    transform: rotate(-90deg);
+  }
+}
+
+[data-play='full'] .opening-safe-squash {
+  animation: opening-squash 800ms linear 540ms backwards;
+}
+
+@keyframes opening-squash {
+  0% {
+    transform: translateY(0) scale(1, 1);
+    animation-timing-function: ease-out;
+  }
+  6% {
+    transform: translateY(0) scale(1.035, 0.965);
+    animation-timing-function: ease-in-out;
+  }
+  14%,
+  57% {
+    transform: translateY(0) scale(1, 1);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  67% {
+    transform: translateY(4px) scale(1.08, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  79% {
+    transform: translateY(-10px) scale(0.94, 1.08);
+    animation-timing-function: ease-in-out;
+  }
+  90% {
+    transform: translateY(2px) scale(1.02, 0.98);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+[data-play='full'] .opening-safe-shift {
+  animation: opening-shift 440ms var(--ease-out) 1120ms backwards;
+}
+
+@keyframes opening-shift {
+  from {
+    transform: translateY(var(--opening-shift, 0px));
+  }
+}
+
+[data-play='full'] .opening-door {
+  animation: opening-door 440ms linear 1080ms backwards;
+}
+
+@keyframes opening-door {
+  0% {
+    transform: perspective(420px) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.3, 0.1, 0.4, 1);
+  }
+  55% {
+    transform: perspective(420px) rotateY(-128deg);
+    animation-timing-function: ease-in-out;
+  }
+  78% {
+    transform: perspective(420px) rotateY(-102deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: perspective(420px) rotateY(-112deg);
+  }
+}
+
+[data-play='full'] .opening-glow {
+  animation: opening-glow 420ms var(--ease-spring) 1100ms backwards;
+}
+
+@keyframes opening-glow {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+[data-play='full'] .opening-sparks path {
+  animation: opening-spark 480ms var(--ease-out) 1120ms;
+}
+
+[data-play='full'] .opening-sparks path:nth-child(2) {
+  animation-delay: 1160ms;
+}
+
+[data-play='full'] .opening-sparks path:nth-child(3) {
+  animation-delay: 1190ms;
+}
+
+@keyframes opening-spark {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.3);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) scale(1.1);
+  }
+}
+
+[data-play='full'] .opening-question {
+  animation: opening-rise 360ms var(--ease-out) 1200ms backwards;
+}
+
+[data-play='full'] .opening-explore {
+  animation: opening-rise 360ms var(--ease-out) 1600ms backwards;
+}
+
+@keyframes opening-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+[data-play='full'] .opening-cloud {
+  animation: opening-cloud 520ms linear backwards;
+  animation-delay: calc(1220ms + var(--n, 0) * 45ms);
+}
+
+/* In flight a cloud is only a puff; its words appear as it settles. */
+[data-play='full'] .opening-cloud-body {
+  animation: opening-fade 220ms var(--ease-out) backwards;
+  animation-delay: calc(1520ms + var(--n, 0) * 45ms);
+}
+
+@keyframes opening-cloud {
+  0% {
+    opacity: 0;
+    transform: translate(var(--from-x, 0px), var(--from-y, 0px)) scale(0.15);
+    animation-timing-function: cubic-bezier(0.35, 0.25, 0.3, 1);
+  }
+  25% {
+    opacity: 1;
+  }
+  68% {
+    transform: translate(0, -6px) scale(1.06);
+    animation-timing-function: ease-in-out;
+  }
+  86% {
+    transform: translate(0, 2px) scale(0.98);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+[data-play='full'] .opening-cloud-float {
+  animation: opening-bob 3200ms ease-in-out infinite alternate;
+  animation-delay: calc(1800ms + var(--n, 0) * 170ms);
+}
+
+@keyframes opening-bob {
+  to {
+    transform: translateY(-5px);
+  }
+}
+
+/* Still: the safe is open from the first frame; the words and the clouds fade in. */
+[data-play='still'] :is(.opening-question, .opening-explore) {
+  animation: opening-fade 320ms var(--ease-out) backwards;
+}
+
+[data-play='still'] .opening-cloud {
+  animation: opening-fade 320ms var(--ease-out) backwards;
+  animation-delay: calc(80ms + var(--n, 0) * 50ms);
+}
+
+[data-play='still'] .opening-explore {
+  animation-delay: 420ms;
+}
+
+@keyframes opening-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+:root[data-motion='reduce'] .opening-cloud-float {
+  transition: none;
+  scale: none !important;
+}

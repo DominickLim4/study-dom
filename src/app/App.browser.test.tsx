@@ -5,6 +5,7 @@ import { createMemoryPlatform } from '@/platform/memory/memory'
 import { createSession } from '@/session'
 import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
+import { GUIDES_KEY } from './guides/guides'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
 import { DEFAULT_THEME_SETTING, createThemeController } from './theme/theme'
@@ -24,6 +25,8 @@ afterEach(() => {
 
 async function mount(options: { prefersDark?: boolean } = {}) {
   const platform = createMemoryPlatform()
+  // No opening or guide over the screens these tests drive (as in the end-to-end fixture).
+  await platform.local.set(GUIDES_KEY, 'off')
   // The Home's greeting reads the index, so the session gets one, in-process.
   const session = createSession(platform, {
     save: () => undefined,

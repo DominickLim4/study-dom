@@ -24,7 +24,8 @@ import {
   type Destination,
 } from './nav-model'
 
-const icons: Readonly<Record<Destination | 'settings', LucideIcon>> = {
+/** The icon of each destination, wherever the destinations are shown. */
+export const navIcons: Readonly<Record<Destination | 'settings', LucideIcon>> = {
   home: House,
   tasks: ListChecks,
   review: Repeat,
@@ -62,7 +63,7 @@ function NavItem({
   count: number | null
   onNavigate: NavListProps['onNavigate']
 }) {
-  const Icon = icons[name]
+  const Icon = navIcons[name]
   const label = destinationLabel(name)
   const counted = count !== null && (name === 'tasks' || name === 'review') ? { name, count } : null
   return (

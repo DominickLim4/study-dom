@@ -36,6 +36,7 @@ import { OfflineProvider } from './offline/OfflineContext'
 import { AttentionHostProvider } from './attention-host'
 import type { AttentionState } from './attention-state'
 import { ReadingProvider } from './ReadingContext'
+import { Opening } from './opening/Opening'
 import type { ReadingState } from './reading-state'
 
 // Development only: the palette command that loads example content. In the build this is null
@@ -141,6 +142,8 @@ export function App({
                                                     </AttentionHostProvider>
                                                     {/* After the shell, so its commands come first in the palette. */}
                                                     <ThemeCommands />
+                                                    {/* Over the shell, once, after a vault is created here. */}
+                                                    <Opening local={platform.local} />
                                                     {SampleCommands === null ? null : (
                                                       <Suspense fallback={null}>
                                                         <SampleCommands />

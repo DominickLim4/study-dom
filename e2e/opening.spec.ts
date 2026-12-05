@@ -1,0 +1,151 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './app/fixtures'
+
+// The opening: once, after a vault is created on this device (with the guides on), a safe opens
+// and the areas of the app come out of it as clouds under "Por onde quer começar?". Choosing one
+// goes there; "Pular", "Explorar sozinho" and Esc stay on Início. It never plays again.
+
+// A device that never chose anything: the guides are on (the fixture turns them off by default).
+test.use({ device: {} })
+
+const greeting = /^Bo(m dia|a tarde|a noite)\./
+const AREAS = ['Notas', 'Cursos', 'Roadmaps', 'Flashcards', 'Problemas', 'Tarefas', 'Blog']
+
+function opening(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Por onde quer começar?' })
+}
+
+function cloud(page: Page, name: string): Locator {
+  return opening(page).getByRole('button', { name: new RegExp(`^${name}\\b`) })
+}
+
+async function createVault(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Começar' }).click()
+  await expect(opening(page)).toBeVisible()
+}
+
+/** What the device says about the opening. */
+async function openingKey(page: Page): Promise<unknown> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('study-dom-local')
+        request.onsuccess = () => {
+          const db = request.result
+          const get = db.transaction('values').objectStore('values').get('opening')
+          get.onsuccess = () => {
+            db.close()
+            resolve(get.result)
+          }
+          get.onerror = () => {
+            reject(new Error('no value'))
+          }
+        }
+        request.onerror = () => {
+          reject(new Error('no device store'))
+        }
+      }),
+  )
+}
+
+test.describe('the opening', () => {
+  test('shows once after the vault is created, and a cloud goes to its area', async ({ app }) => {
+    const { page } = app
+    await app.open()
+    await createVault(page)
+
+    const clouds = opening(page).getByRole('list', { name: 'Por onde quer começar?' })
+    await expect(clouds.getByRole('button')).toHaveCount(AREAS.length)
+    for (const [index, name] of AREAS.entries()) {
+      await expect(clouds.getByRole('button').nth(index)).toHaveAccessibleName(
+        new RegExp(`^${name}\\b`),
+      )
+    }
+    // The skip is there from the first frame; once the clouds are out the keyboard is on them.
+    await expect(opening(page).getByRole('button', { name: 'Pular' })).toBeVisible()
+    await expect(cloud(page, 'Notas')).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(cloud(page, 'Cursos')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(cloud(page, 'Blog')).toBeFocused()
+
+    await cloud(page, 'Roadmaps').click()
+    await expect(opening(page)).toHaveCount(0)
+    await expect(page).toHaveURL(/#\/tracks$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+    await expect.poll(() => openingKey(page)).toBe('done')
+
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+    await page.goto(`${app.server.url}#/`)
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await expect(opening(page)).toHaveCount(0)
+  })
+
+  test('Pular lands on Início, from the first frame', async ({ app }) => {
+    const { page } = app
+    await app.open()
+    await page.getByRole('button', { name: 'Começar' }).click()
+    await opening(page).getByRole('button', { name: 'Pular' }).click()
+    await expect(opening(page)).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeFocused()
+    await expect.poll(() => openingKey(page)).toBe('done')
+
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await expect(opening(page)).toHaveCount(0)
+  })
+
+  test('Esc and Explorar sozinho stay on Início', async ({ app }) => {
+    const { page } = app
+    await app.open()
+    await createVault(page)
+    await page.keyboard.press('Escape')
+    await expect(opening(page)).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await expect.poll(() => openingKey(page)).toBe('done')
+  })
+
+  test('under reduced motion it still works', async ({ app }) => {
+    const { page } = app
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await app.open()
+    await createVault(page)
+    await expect(cloud(page, 'Flashcards')).toBeVisible()
+    await expect(cloud(page, 'Notas')).toBeFocused()
+    await opening(page).getByRole('button', { name: 'Explorar sozinho' }).click()
+    await expect(opening(page)).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+  })
+})
+
+test.describe('the opening with the sidebar, on a phone', () => {
+  test.use({ device: { 'nav-mode': 'sidebar' }, viewport: { width: 390, height: 844 } })
+
+  test('fits the screen and goes to the chosen area', async ({ app }) => {
+    const { page } = app
+    await app.open()
+    await createVault(page)
+    const flashcards = cloud(page, 'Flashcards')
+    await expect(flashcards).toBeInViewport()
+    const box = await opening(page).boundingBox()
+    expect(box?.width).toBe(390)
+    await flashcards.click()
+    await expect(opening(page)).toHaveCount(0)
+    await expect(page).toHaveURL(/#\/flashcards/)
+  })
+})
+
+test.describe('the opening with the guides off', () => {
+  test.use({ device: { guides: 'off' } })
+
+  test('does not play', async ({ app }) => {
+    const { page } = app
+    await app.open()
+    await page.getByRole('button', { name: 'Começar' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await expect(opening(page)).toHaveCount(0)
+  })
+})

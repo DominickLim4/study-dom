@@ -341,6 +341,21 @@ export const strings = {
     },
   },
 
+  opening: {
+    question: 'Por onde quer começar?',
+    skip: 'Pular',
+    explore: 'Explorar sozinho',
+    areas: {
+      notes: 'Escreva e organize o que você aprende.',
+      courses: 'Siga aulas no seu ritmo, uma de cada vez.',
+      tracks: 'Desenhe o caminho do que quer aprender.',
+      decks: 'Memorize com cartões de pergunta e resposta.',
+      problems: 'Pratique resolvendo exercícios de código.',
+      tasks: 'Anote o que precisa fazer e marque o que fez.',
+      blog: 'Conte em posts o que você aprendeu.',
+    },
+  },
+
   firstRun: {
     title: 'Seus estudos ficam guardados aqui',
     lead: 'Tudo o que você escrever fica neste navegador, neste computador, e não é enviado para servidor nenhum.',
