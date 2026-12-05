@@ -1,5 +1,7 @@
 import type { LocalStore } from '@/platform/types'
-import { isFaceId, loadFace, type FaceId } from '@/ui/faces'
+import { faceFor, type FaceId } from '@/ui/faces'
+import { setDeviceFaces } from './theme/document-faces'
+import { NO_THEME_FACES, type ThemeController, type ThemeFaces } from './theme/theme'
 
 // The faces notes are read in on this device when a note does not pick its own: one for titles
 // (and the greeting), one for text. Kept with the theme in the device store, never in the vault.
@@ -23,8 +25,8 @@ export function parseNoteFaces(stored: unknown): NoteFaces {
   if (typeof stored !== 'object' || stored === null) return DEFAULT_NOTE_FACES
   const record = stored as Record<string, unknown>
   return {
-    title: isFaceId(record['title']) ? record['title'] : DEFAULT_NOTE_FACES.title,
-    text: isFaceId(record['text']) ? record['text'] : DEFAULT_NOTE_FACES.text,
+    title: faceFor('title', record['title']) ?? DEFAULT_NOTE_FACES.title,
+    text: faceFor('text', record['text']) ?? DEFAULT_NOTE_FACES.text,
   }
 }
 
@@ -75,11 +77,43 @@ export function createNoteFacesState(
   }
 }
 
-/** Puts the default faces on <html>, where the type roles read them, and fetches them. */
+/**
+ * Puts the default faces on <html>, where the type roles read them, and fetches them; an active
+ * created theme with faces of its own wins over them (theme/document-faces.ts).
+ */
 export function applyNoteFacesToDocument(faces: NoteFaces): void {
-  const root = document.documentElement
-  root.dataset['titleFace'] = faces.title
-  root.dataset['textFace'] = faces.text
-  void loadFace(faces.title)
-  void loadFace(faces.text)
+  setDeviceFaces(faces)
+}
+
+/**
+ * The faces a note reads in when it picks none, as the notes area shows "Usar o padrão": the
+ * device's, with the active created theme's in their place where it sets them.
+ */
+export function effectiveNoteFaces(
+  device: Pick<NoteFacesState, 'getSnapshot' | 'subscribe'>,
+  theme: Pick<ThemeController, 'getSnapshot' | 'subscribe'>,
+): Pick<NoteFacesState, 'getSnapshot' | 'subscribe'> {
+  let last: { device: NoteFaces; fonts: ThemeFaces; faces: NoteFaces } | null = null
+  return {
+    getSnapshot() {
+      const own = device.getSnapshot()
+      const snapshot = theme.getSnapshot()
+      const fonts =
+        snapshot.custom.find((entry) => entry.key === snapshot.theme)?.fonts ?? NO_THEME_FACES
+      if (last !== null && last.device === own && last.fonts === fonts) return last.faces
+      const faces: NoteFaces = { title: fonts.titles ?? own.title, text: fonts.text ?? own.text }
+      const same =
+        last !== null && last.faces.title === faces.title && last.faces.text === faces.text
+      last = { device: own, fonts, faces: same && last !== null ? last.faces : faces }
+      return last.faces
+    },
+    subscribe(listener) {
+      const stopDevice = device.subscribe(listener)
+      const stopTheme = theme.subscribe(listener)
+      return () => {
+        stopDevice()
+        stopTheme()
+      }
+    },
+  }
 }

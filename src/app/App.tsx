@@ -19,7 +19,7 @@ import { AnnouncerProvider } from './shell/Announcer'
 import { TasksHostProvider } from './tasks-host'
 import { Shell } from './shell/Shell'
 import type { SidebarState } from './shell/sidebar-state'
-import { ThemeCommands } from './theme/ThemeCommands'
+import { CustomThemesSync, ThemeCommands } from './theme/ThemeCommands'
 import { ThemeProvider } from './theme/ThemeContext'
 import type { ThemeController } from './theme/theme'
 import { VaultGate } from './vault-session/VaultGate'
@@ -145,6 +145,7 @@ export function App({
                                                     </AttentionHostProvider>
                                                     {/* After the shell, so its commands come first in the palette. */}
                                                     <ThemeCommands />
+                                                    <CustomThemesSync />
                                                     {/* Over the shell, once, after a vault is created here. */}
                                                     <Opening local={platform.local} />
                                                     {SampleCommands === null ? null : (

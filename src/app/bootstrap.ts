@@ -15,8 +15,8 @@ import { createReadingState } from './reading-state'
 import { loadMenuBar } from './shell/menubar-loader'
 import { createNavModeState } from './shell/nav-mode'
 import { createSidebarState } from './shell/sidebar-state'
-import { applyThemeToDocument } from './theme/ThemeContext'
-import { DEFAULT_THEME_SETTING, createThemeController, resolveTheme } from './theme/theme'
+import { applyThemeToDocument, installCustomThemeStyles } from './theme/ThemeContext'
+import { DEFAULT_THEME_SETTING, createThemeController, lookOf, resolveTheme } from './theme/theme'
 import type { AppProps } from './App'
 
 export interface BootstrapOptions {
@@ -33,16 +33,26 @@ export async function bootstrap(
 ): Promise<AppProps> {
   const systemQuery = matchMedia('(prefers-color-scheme: dark)')
   // The default (light) until the saved preference is read, so the first paint is close to right.
-  applyThemeToDocument(resolveTheme(DEFAULT_THEME_SETTING, systemQuery.matches))
+  const first = resolveTheme(DEFAULT_THEME_SETTING, systemQuery.matches)
+  const firstLook = lookOf(first)
+  if (firstLook !== null) applyThemeToDocument(first, firstLook)
   const [preferences, opening] = await Promise.all([
     loadDevicePreferences(platform.local),
     loadOpening(platform.local),
   ])
   // An opening still to play (a reload before it ended) covers the app from its first frame.
   if (opening) setOpeningShown(true)
+  // A created theme opens from its derived stylesheet kept on the device (the vault, where created
+  // themes live, is read later; CustomThemesSync then brings the list up to date).
   const theme = createThemeController(
-    { local: platform.local, systemQuery, apply: applyThemeToDocument },
+    {
+      local: platform.local,
+      systemQuery,
+      apply: applyThemeToDocument,
+      install: installCustomThemeStyles,
+    },
     preferences.theme,
+    preferences.customThemes,
   )
   // Text size, spacing, motion and the rest go on <html> now, before the first render.
   const reading = createReadingState(

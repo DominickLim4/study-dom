@@ -15,6 +15,7 @@ describe('device preferences', () => {
 
     expect(await loadDevicePreferences(local)).toEqual({
       theme: { choice: 'dark', light: 'light', dark: 'dark' },
+      customThemes: [],
       sidebarCollapsed: true,
       navMode: 'menubar',
       musicEnabled: false,

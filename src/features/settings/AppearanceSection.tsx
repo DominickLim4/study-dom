@@ -1,21 +1,16 @@
 import { Check } from 'lucide-react'
 import { RadioGroup } from 'radix-ui'
-import { useId, type ReactNode } from 'react'
-import {
-  SegmentedControl,
-  THEMES,
-  themeInfo,
-  themesOf,
-  type ColorScheme,
-  type SegmentedOption,
-  type ThemeId,
-  type ThemeInfo,
-} from '@/ui'
+import { useId, useRef, type ReactNode } from 'react'
+import { THEMES, themesOf, type ColorScheme, type ThemeFamily, type ThemeInfo } from '@/ui'
 import { NoteFacesSetting, type NoteFacesControls } from './NoteFacesSetting'
 import { SettingRow } from './SettingRow'
 import { settingsStrings } from './strings'
 
-export type ThemeChoice = 'system' | ThemeId
+/**
+ * A theme as the app names it: a built-in theme's id, or a created theme's key ('custom-…');
+ * 'system' follows the operating system.
+ */
+export type ThemeChoice = string
 
 /** How the app's areas are reached on this device. */
 export type NavigationChoice = 'sidebar' | 'menubar'
@@ -23,19 +18,33 @@ export type NavigationChoice = 'sidebar' | 'menubar'
 /** The theme setting as the app stores it: the choice, and the light and dark pair. */
 export interface ThemeSettingValue {
   choice: ThemeChoice
-  light: ThemeId
-  dark: ThemeId
+  light: ThemeChoice
+  dark: ThemeChoice
+}
+
+/** A created theme, as the picker lists it (its colours are on the page under its key). */
+export interface CustomThemeOption {
+  key: string
+  name: string
+  scheme: ColorScheme
 }
 
 export interface AppearanceControls {
   setting: ThemeSettingValue
   /** The theme on screen now. */
-  shown: ThemeId
+  shown: ThemeChoice
   /** What the operating system prefers right now. */
   systemDark: boolean
-  /** Picks a theme (which also becomes the light or dark half of the pair) or 'system'. */
-  onChoose: (choice: ThemeChoice) => void
+  /**
+   * Picks a theme (which also becomes the light or dark half of the pair) or 'system'. `pointer`:
+   * picked with the pointer, so the change may fade in; from the keyboard it is immediate.
+   */
+  onChoose: (choice: ThemeChoice, pointer: boolean) => void
   onChange: (setting: ThemeSettingValue) => void
+  /** The themes created in the vault, listed with the built-in ones. */
+  custom: readonly CustomThemeOption[]
+  /** Creating, editing, duplicating and removing themes: loaded apart, from the app. */
+  creator?: ReactNode
   /** The default faces of notes on this device. */
   faces: NoteFacesControls
   /** Sidebar or menu bar, on this device. */
@@ -47,7 +56,7 @@ const text = settingsStrings.appearance
 const HUES = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple'] as const
 
 /** A small window drawn with the theme's own tokens: frame, sheet, text, accent and a button. */
-function Sample({ theme }: { theme: ThemeId }) {
+export function Sample({ theme }: { theme: ThemeChoice }) {
   return (
     <span className="theme-sample" data-theme={theme} aria-hidden="true">
       <span className="theme-sample-frame">
@@ -164,18 +173,98 @@ function NavigationPicker({ controls }: { controls: AppearanceControls['navigati
   )
 }
 
-function pairOptions(scheme: ColorScheme): SegmentedOption<ThemeId>[] {
-  return themesOf(scheme).map((theme: ThemeInfo) => ({
-    value: theme.id,
-    label: theme.name,
-    icon: <span className="theme-swatch" data-theme={theme.id} aria-hidden="true" />,
-  }))
+const FAMILY_ORDER: { scheme: ColorScheme; family: ThemeFamily }[] = [
+  { scheme: 'light', family: 'classic' },
+  { scheme: 'dark', family: 'classic' },
+]
+
+/** The themes one half of the system's pair may be: of its scheme, built-in and created. */
+function PairSelect({
+  scheme,
+  value,
+  custom,
+  onChange,
+}: {
+  scheme: ColorScheme
+  value: ThemeChoice
+  custom: readonly CustomThemeOption[]
+  onChange: (value: ThemeChoice) => void
+}) {
+  const id = useId()
+  const mine = custom.filter((theme) => theme.scheme === scheme)
+  return (
+    <div className="ui-field theme-pair-row">
+      <label className="theme-pair-label" htmlFor={id}>
+        {scheme === 'light' ? text.pairLight : text.pairDark}
+      </label>
+      <select
+        id={id}
+        className="ui-input theme-pair-select"
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value)
+        }}
+      >
+        <optgroup label={text.groups.classic}>
+          {themesOf(scheme, 'classic').map((theme) => (
+            <option key={theme.id} value={theme.id}>
+              {theme.name}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label={text.groups.cozy}>
+          {themesOf(scheme, 'cozy').map((theme) => (
+            <option key={theme.id} value={theme.id}>
+              {theme.name}
+            </option>
+          ))}
+        </optgroup>
+        {mine.length === 0 ? null : (
+          <optgroup label={text.groups.mine}>
+            {mine.map((theme) => (
+              <option key={theme.key} value={theme.key}>
+                {theme.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </select>
+    </div>
+  )
+}
+
+function ThemeGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="theme-picker-group" role="presentation">
+      <p className="theme-picker-label" aria-hidden="true">
+        {label}
+      </p>
+      {children}
+    </div>
+  )
+}
+
+function builtInOption(theme: ThemeInfo) {
+  return (
+    <ThemeOption key={theme.id} value={theme.id} name={theme.name} description={theme.description}>
+      <Sample theme={theme.id} />
+    </ThemeOption>
+  )
 }
 
 export function AppearanceSection({ controls }: { controls: AppearanceControls }) {
-  const { setting } = controls
-  const groupLabel = (scheme: ColorScheme) =>
-    scheme === 'light' ? text.lightGroup : text.darkGroup
+  const { setting, custom } = controls
+  // Picked with the pointer (the change fades in) or with the keyboard (it is immediate).
+  const pointer = useRef(false)
+  const known = (value: string) =>
+    value === 'system' ||
+    THEMES.some((theme) => theme.id === value) ||
+    custom.some((theme) => theme.key === value)
+  const shownName =
+    THEMES.find((theme) => theme.id === controls.shown)?.name ??
+    custom.find((theme) => theme.key === controls.shown)?.name ??
+    ''
+  const cozy = [...themesOf('light', 'cozy'), ...themesOf('dark', 'cozy')]
   return (
     <>
       <SettingRow title={text.themeTitle} text={text.themeText}>
@@ -183,9 +272,14 @@ export function AppearanceSection({ controls }: { controls: AppearanceControls }
           className="theme-picker"
           aria-label={text.themeLabel}
           value={setting.choice}
+          onPointerDown={() => {
+            pointer.current = true
+          }}
+          onKeyDown={() => {
+            pointer.current = false
+          }}
           onValueChange={(next) => {
-            const choice = next === 'system' ? 'system' : THEMES.find((t) => t.id === next)?.id
-            if (choice !== undefined) controls.onChoose(choice)
+            if (known(next)) controls.onChoose(next, pointer.current)
           }}
         >
           <ThemeOption value="system" name={text.system} description={text.systemDescription}>
@@ -194,54 +288,52 @@ export function AppearanceSection({ controls }: { controls: AppearanceControls }
               <Sample theme={setting.dark} />
             </span>
           </ThemeOption>
-          {(['light', 'dark'] as const).map((scheme) => (
-            <div key={scheme} className="theme-picker-group" role="presentation">
-              <p className="theme-picker-label" aria-hidden="true">
-                {groupLabel(scheme)}
-              </p>
-              {themesOf(scheme).map((theme) => (
+          {FAMILY_ORDER.map(({ scheme, family }) => (
+            <ThemeGroup
+              key={`${scheme}-${family}`}
+              label={scheme === 'light' ? text.lightGroup : text.darkGroup}
+            >
+              {themesOf(scheme, family).map(builtInOption)}
+            </ThemeGroup>
+          ))}
+          <ThemeGroup label={text.groups.cozy}>{cozy.map(builtInOption)}</ThemeGroup>
+          {custom.length === 0 ? null : (
+            <ThemeGroup label={text.groups.mine}>
+              {custom.map((theme) => (
                 <ThemeOption
-                  key={theme.id}
-                  value={theme.id}
+                  key={theme.key}
+                  value={theme.key}
                   name={theme.name}
-                  description={theme.description}
+                  description={text.customDescription(theme.scheme)}
                 >
-                  <Sample theme={theme.id} />
+                  <Sample theme={theme.key} />
                 </ThemeOption>
               ))}
-            </div>
-          ))}
+            </ThemeGroup>
+          )}
         </RadioGroup.Root>
         {setting.choice === 'system' ? (
-          <p className="settings-muted">
-            {text.systemNow(controls.systemDark, themeInfo(controls.shown).name)}
-          </p>
+          <p className="settings-muted">{text.systemNow(controls.systemDark, shownName)}</p>
         ) : null}
       </SettingRow>
+      {controls.creator === undefined ? null : (
+        <SettingRow title={text.creator.rowTitle} text={text.creator.rowText}>
+          {controls.creator}
+        </SettingRow>
+      )}
       <SettingRow title={text.pairTitle} text={text.pairText}>
         <div className="theme-pair">
-          <div className="theme-pair-row">
-            <p className="theme-pair-label">{text.pairLight}</p>
-            <SegmentedControl
-              label={text.pairLight}
-              value={setting.light}
-              options={pairOptions('light')}
-              onValueChange={(light) => {
-                controls.onChange({ ...setting, light })
+          {(['light', 'dark'] as const).map((scheme) => (
+            <PairSelect
+              key={scheme}
+              scheme={scheme}
+              value={setting[scheme]}
+              custom={custom}
+              onChange={(value) => {
+                controls.onChange({ ...setting, [scheme]: value })
               }}
             />
-          </div>
-          <div className="theme-pair-row">
-            <p className="theme-pair-label">{text.pairDark}</p>
-            <SegmentedControl
-              label={text.pairDark}
-              value={setting.dark}
-              options={pairOptions('dark')}
-              onValueChange={(dark) => {
-                controls.onChange({ ...setting, dark })
-              }}
-            />
-          </div>
+          ))}
         </div>
       </SettingRow>
       <SettingRow title={text.navigation.rowTitle} text={text.navigation.rowText}>

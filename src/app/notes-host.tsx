@@ -23,7 +23,9 @@ import { usePanes } from './panes/panes-host'
 import { navigate, useRoute } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { useNoteFacesState } from './NoteFacesContext'
-import { FACES, type FaceId } from '@/ui'
+import { effectiveNoteFaces } from './note-faces'
+import { useThemeController } from './theme/ThemeContext'
+import { faceInfo, facesFor, type FaceId } from '@/ui'
 import { strings } from './strings'
 
 // The notes feature is heavy (the editor, its grammars): it is loaded the first time it is needed
@@ -73,7 +75,12 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const { accessory: trackAccessory } = useTracksHost()
   const { postTitles } = useBlogHost()
   const types = useMemo(() => combineTypedNotes(catalog, postTitles), [catalog, postTitles])
-  const defaultFaces = useNoteFacesState()
+  const deviceFaces = useNoteFacesState()
+  const themeController = useThemeController()
+  const defaultFaces = useMemo(
+    () => effectiveNoteFaces(deviceFaces, themeController),
+    [deviceFaces, themeController],
+  )
   const [loaded, setLoaded] = useState<LoadedNotes | null>(null)
   const pending = useRef<{ vault: typeof vault; promise: Promise<LoadedNotes> } | null>(null)
 
@@ -225,15 +232,12 @@ export function useNotesCommands(): void {
       return entry?.kind === 'ready' ? entry.buffer : null
     }
     const faceCommands = (['title', 'text'] as const).flatMap((part) =>
-      [null, ...FACES.map((face) => face.id)].map((face: FaceId | null) => ({
+      [null, ...facesFor(part).map((face) => face.id)].map((face: FaceId | null) => ({
         id: `notes.face.${part}.${face ?? 'default'}`,
         title:
           face === null
             ? strings.commands.noteFaceDefault(part)
-            : strings.commands.noteFace(
-                part,
-                FACES.find((candidate) => candidate.id === face)?.name ?? face,
-              ),
+            : strings.commands.noteFace(part, faceInfo(face).name),
         group: strings.commands.groups.notes,
         keywords: ['fonte', 'tipografia', part === 'title' ? 'títulos' : 'texto'],
         run: () => {

@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryPlatform } from '@/platform/memory/memory'
 import type { VaultFS } from '@/platform/types'
 import { LOG_DIR, createIndex, createMemoryIndexCache, createVault } from '@/vault'
+import { PROFILE_LIMITS } from '@/vault/profile/identity'
 import { PNG } from '@/vault/testing/deck-sample'
-import { useProfile, useProfileHistory, useProfileStats } from './profile'
+import { useProfile, useProfileBanner, useProfileHistory, useProfileStats } from './profile'
 import { SessionProvider } from './react'
 import { createSession } from './session'
 
@@ -129,6 +130,39 @@ function Identity() {
   )
 }
 
+function Banner() {
+  const { image, focus, setBanner, setFocus, removeBanner } = useProfileBanner()
+  const [problem, setProblem] = useState('')
+  const at = focus.status === 'ready' ? `${String(focus.value.x)},${String(focus.value.y)}` : '-'
+  return (
+    <>
+      <p data-testid="out">{`${image.status}|${at}${problem}`}</p>
+      {image.status === 'ready' ? <img data-testid="banner" src={image.url} alt="" /> : null}
+      <button type="button" onClick={() => void setBanner(PNG, 'capa.png', { x: 0.2, y: 0.8 })}>
+        capa
+      </button>
+      <button type="button" onClick={() => void setFocus({ x: 1, y: 0 })}>
+        foco
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setBanner(new Uint8Array(PROFILE_LIMITS.bannerBytes + 1), 'capa.png').catch(
+            (error: unknown) => {
+              setProblem(`!${(error as { code: string }).code}`)
+            },
+          )
+        }}
+      >
+        grande
+      </button>
+      <button type="button" onClick={() => void removeBanner()}>
+        tirar
+      </button>
+    </>
+  )
+}
+
 const click = (container: HTMLElement, label: string) => {
   const button = [...container.querySelectorAll('button')].find((b) => b.textContent === label)
   if (button === undefined) throw new Error(`no button ${label}`)
@@ -167,5 +201,23 @@ describe('profile hooks', () => {
     // A change made outside (another device, through the sync) is read again.
     await fs.write('.studydom/avatar.png', PNG)
     await shows(container, 'Ana|Estudo grafos.|ready!content')
+  })
+
+  it('sets, moves, refuses and removes the banner, and reads a broken one as a problem', async () => {
+    const { container, fs } = await mount(Banner)
+    await shows(container, 'none|0.5,0.5')
+    click(container, 'capa')
+    await shows(container, 'ready|0.2,0.8')
+    const image = container.querySelector<HTMLImageElement>('[data-testid="banner"]')
+    expect(image?.src.startsWith('blob:')).toBe(true)
+    click(container, 'foco')
+    await shows(container, 'ready|1,0')
+    click(container, 'grande')
+    await shows(container, 'ready|1,0!too-large')
+    click(container, 'tirar')
+    await shows(container, 'none|0.5,0.5!too-large')
+    // A broken file synced from elsewhere never breaks the profile (Z5).
+    await fs.write('.studydom/banner.png', new TextEncoder().encode('<html></html>'))
+    await shows(container, 'problem|0.5,0.5!too-large')
   })
 })

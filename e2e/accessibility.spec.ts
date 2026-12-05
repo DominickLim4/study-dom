@@ -6,9 +6,10 @@ import { settled } from './app/settled'
 
 // The rules a tool can decide (names, roles, contrast, labels, landmarks), checked by axe on the
 // screens added since the first release: in the light and dark themes the system picks, and in
-// one more light and one more dark theme chosen in Configurações (A11Y_THEMES=all runs all six;
-// every token pair of every theme is also checked by src/ui/themes.test.ts). Keyboard walks and
-// what only a person can judge are not here.
+// one more light and one more dark theme chosen in Configurações, four of the cozy ones and a
+// created theme (A11Y_THEMES=all runs every built-in theme). Every token pair of every built-in
+// theme is also checked by src/ui/themes.test.ts, and of any created one by src/ui/palette.test.ts.
+// Keyboard walks and what only a person can judge are not here.
 
 const greeting = /^Bo(m dia|a tarde|a noite)\./
 
@@ -140,6 +141,11 @@ async function setUp(app: AppFixture): Promise<Page> {
   await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   for (const [path, text] of Object.entries(files)) await writeVaultFile(page, path, text)
+  await writeVaultFile(
+    page,
+    '.studydom/settings.json',
+    JSON.stringify({ themes: { items: [CREATED] } }),
+  )
   await forgetProfileBaseline(page)
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -480,13 +486,32 @@ const screens: {
   },
 ]
 
+/** A created theme, as another device would have written it in the vault's settings. */
+const CREATED = {
+  id: '01JFA11Y00000000000000000T',
+  name: 'Chá da tarde',
+  scheme: 'light',
+  paper: '#fff6f7',
+  accent: '#b33552',
+  fonts: { interface: 'nunito', titles: 'caveat', text: 'newsreader' },
+}
+
 const chosen: { id: string; name: string }[] = [
   { id: 'aurora', name: 'Aurora' },
   { id: 'madrugada', name: 'Madrugada' },
+  // The cozy themes, and one created theme (its colours derived by the app).
+  { id: 'matcha', name: 'Matcha' },
+  { id: 'sakura', name: 'Sakura' },
+  { id: 'lavanda-noturna', name: 'Lavanda noturna' },
+  { id: 'cafe', name: 'Café com leite' },
+  { id: `custom-${CREATED.id}`, name: CREATED.name },
   ...(process.env['A11Y_THEMES'] === 'all'
     ? [
         { id: 'geada', name: 'Geada' },
         { id: 'cerrado', name: 'Cerrado' },
+        { id: 'matcha-noturno', name: 'Matcha noturno' },
+        { id: 'sakura-noturna', name: 'Sakura noturna' },
+        { id: 'lavanda', name: 'Lavanda' },
       ]
     : []),
 ]
@@ -579,7 +604,7 @@ for (const theme of chosen) {
       await go(page, '#/configuracoes/aparencia')
       const option = page
         .getByRole('radiogroup', { name: 'Tema', exact: true })
-        .getByRole('radio', { name: theme.name })
+        .getByRole('radio', { name: theme.name, exact: true })
       await option.click()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id)
       await expect(option).toBeChecked()

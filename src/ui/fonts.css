@@ -13,7 +13,8 @@
 @import '@fontsource-variable/jetbrains-mono/wght-italic.css';
 
 /*
- * Bodoni Moda and the other faces a note may pick are loaded on demand (src/ui/faces.ts).
+ * Bodoni Moda and the other faces a note or a created theme may pick are loaded on demand
+ * (src/ui/faces.ts).
  *
  * Figures in the serif come from Jost. Bodoni's one is a bare stem that reads as a capital I
  * ("I revisão para hoje"), and the greeting states counts; the interface's figures read at once
@@ -28,4 +29,129 @@
   src: url('../../node_modules/@fontsource-variable/jost/files/jost-latin-wght-normal.woff2')
     format('woff2-variations');
   unicode-range: U+0030-0039;
+}
+
+/*
+ * Fallbacks with the metrics of the faces loaded on demand (faces.ts): a system face scaled to the
+ * same average width (size-adjust) and given the same ascent and descent, so the page keeps its
+ * line lengths and heights while a chosen face downloads and does not jump when it arrives.
+ * Measured in Chromium on a Portuguese sample (2026-12-05): sans faces over Arial (Liberation Sans
+ * on Linux has its metrics) and so is Caveat, serifs over Georgia. local() only: nothing is
+ * downloaded for these.
+ */
+@font-face {
+  font-family: 'Nunito Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 98.32%;
+  ascent-override: 102.72%;
+  descent-override: 35.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Quicksand Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 102.61%;
+  ascent-override: 97.45%;
+  descent-override: 24.36%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Fredoka Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 99.16%;
+  ascent-override: 97.82%;
+  descent-override: 24.2%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Comfortaa Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 115.16%;
+  ascent-override: 76.41%;
+  descent-override: 19.97%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond Fallback';
+  src: local('Georgia'), local('Gelasio');
+  size-adjust: 87.08%;
+  ascent-override: 105.65%;
+  descent-override: 33.3%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Playfair Display Fallback';
+  src: local('Georgia'), local('Gelasio');
+  size-adjust: 101.71%;
+  ascent-override: 106.18%;
+  descent-override: 24.58%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'EB Garamond Fallback';
+  src: local('Georgia'), local('Gelasio');
+  size-adjust: 84.15%;
+  ascent-override: 120.03%;
+  descent-override: 35.65%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'DM Serif Display Fallback';
+  src: local('Georgia'), local('Gelasio');
+  size-adjust: 100.9%;
+  ascent-override: 103.07%;
+  descent-override: 33.7%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Caveat Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 74.13%;
+  ascent-override: 129.51%;
+  descent-override: 40.47%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
+  size-adjust: 92.72%;
+  ascent-override: 100.3%;
+  descent-override: 29.12%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Bodoni Moda Fallback';
+  src: local('Georgia'), local('Gelasio');
+  size-adjust: 103.17%;
+  ascent-override: 109.53%;
+  descent-override: 38.77%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia'), local('Gelasio');
+  size-adjust: 84.75%;
+  ascent-override: 115.63%;
+  descent-override: 30.68%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Newsreader Fallback';
+  src: local('Georgia'), local('Gelasio');
+  size-adjust: 99.95%;
+  ascent-override: 74.04%;
+  descent-override: 27.01%;
+  line-gap-override: 0%;
 }

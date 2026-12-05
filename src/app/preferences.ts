@@ -7,10 +7,18 @@ import { DEFAULT_NOTE_FACES, loadNoteFaces, type NoteFaces } from './note-faces'
 import { loadReadingPrefs } from './reading-state'
 import { loadNavMode, type NavMode } from './shell/nav-mode'
 import { loadSidebarCollapsed } from './shell/sidebar-state'
-import { DEFAULT_THEME_SETTING, loadThemeSetting, type ThemeSetting } from './theme/theme'
+import {
+  DEFAULT_THEME_SETTING,
+  loadCustomThemeCache,
+  loadThemeSetting,
+  type CustomThemeEntry,
+  type ThemeSetting,
+} from './theme/theme'
 
 export interface DevicePreferences {
   theme: ThemeSetting
+  /** The created themes the setting names, derived, to open in one before the vault is read. */
+  customThemes: CustomThemeEntry[]
   sidebarCollapsed: boolean
   /** The menu bar across the top (the default), or the sidebar. */
   navMode: NavMode
@@ -26,6 +34,7 @@ export interface DevicePreferences {
 
 export const DEFAULT_PREFERENCES: DevicePreferences = {
   theme: DEFAULT_THEME_SETTING,
+  customThemes: [],
   sidebarCollapsed: false,
   navMode: 'menubar',
   musicEnabled: false,
@@ -44,21 +53,34 @@ export async function loadDevicePreferences(
 ): Promise<DevicePreferences> {
   const loaded = Promise.all([
     loadThemeSetting(local),
+    loadCustomThemeCache(local),
     loadSidebarCollapsed(local),
     loadNavMode(local),
     loadMusicEnabled(local),
     loadNoteFaces(local),
     loadAttentionPrefs(local),
     loadReadingPrefs(local),
-  ]).then(([theme, sidebarCollapsed, navMode, musicEnabled, noteFaces, attention, reading]) => ({
-    theme,
-    sidebarCollapsed,
-    navMode,
-    musicEnabled,
-    noteFaces,
-    attention,
-    reading,
-  }))
+  ]).then(
+    ([
+      theme,
+      customThemes,
+      sidebarCollapsed,
+      navMode,
+      musicEnabled,
+      noteFaces,
+      attention,
+      reading,
+    ]) => ({
+      theme,
+      customThemes,
+      sidebarCollapsed,
+      navMode,
+      musicEnabled,
+      noteFaces,
+      attention,
+      reading,
+    }),
+  )
   let timer: ReturnType<typeof setTimeout> | undefined
   const fallback = new Promise<DevicePreferences>((resolve) => {
     timer = setTimeout(() => {

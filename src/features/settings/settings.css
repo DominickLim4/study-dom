@@ -643,7 +643,8 @@
 .face-sample-text {
   padding-right: 24px;
   font: var(--type-prose);
-  font-size: min(var(--text-size), 1rem);
+  /* A step under the face's reading size (each face sets its own to a similar x-height). */
+  font-size: calc(var(--text-size) * 0.94);
   line-height: 1.4;
   text-wrap: pretty;
 }

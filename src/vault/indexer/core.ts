@@ -45,6 +45,11 @@ import {
 import { LOG_DIR, listLogFiles, mergeEvents, parseLog } from '@/vault/log/log'
 import { UNTRIED, problemProgress, type ProblemProgress } from '@/vault/log/progress'
 import { isFolderPlaceholder, isInMetaDir } from '@/vault/names'
+import {
+  FOLDER_APPEARANCE_LIMITS,
+  isFolderAppearancePath,
+  parseFolderAppearance,
+} from '@/vault/folder-appearance'
 import { basename, dirname, pathKey } from '@/vault/paths'
 import {
   PROBLEMS_DIR,
@@ -63,7 +68,15 @@ import {
   type ProfileSummary,
 } from '@/vault/profile/summary'
 import { factsKey, profileFacts, titleLookup } from './profile'
-import { Picture, byPath, isNotePath, titleOf, type LogFile, type NoteEntry } from './picture'
+import {
+  Picture,
+  byPath,
+  isNotePath,
+  titleOf,
+  type FolderLook,
+  type LogFile,
+  type NoteEntry,
+} from './picture'
 import { INDEX_VERSION, analyzeNote, parseRecord, type NoteRecord } from './record'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, NoteSearch, type Searchable } from './search'
 import type {
@@ -148,7 +161,13 @@ function toError(error: unknown): Error {
 }
 
 function isListed(entry: Entry): boolean {
-  return !isInMetaDir(entry.path) && !(entry.kind === 'file' && isFolderPlaceholder(entry.path))
+  if (isInMetaDir(entry.path)) return false
+  return !(entry.kind === 'file' && (isFolderPlaceholder(entry.path) || isLook(entry)))
+}
+
+/** A folder's appearance file: read into the folder's tree entry, never listed itself. */
+function isLook(entry: Entry): boolean {
+  return entry.kind === 'file' && isFolderAppearancePath(entry.path)
 }
 
 function treeEntry(entry: Entry): TreeEntry {
@@ -527,8 +546,8 @@ function openAttempt(): OpenAttempt {
 class Index implements VaultIndexHandle, TaskIndex {
   private readonly options: Required<IndexOptions>
   private picture: Picture | null = null
-  /** The tree of the first scan, before its notes are read. */
-  private listed: Map<VaultPath, TreeEntry> | null = null
+  /** The picture of the first scan once the vault is listed, before its notes are read. */
+  private listed: Picture | null = null
   private attempt = openAttempt()
   private openFailure: Error | null = null
   private fatal: Error | null = null
@@ -594,11 +613,7 @@ class Index implements VaultIndexHandle, TaskIndex {
     for (;;) {
       this.throwIfClosed()
       if (this.picture !== null) return this.picture.tree()
-      if (this.listed !== null) {
-        return [...this.listed.values()]
-          .sort((a, b) => byPath(a.path, b.path))
-          .map((entry) => ({ ...entry }))
-      }
+      if (this.listed !== null) return this.listed.tree()
       if (this.openFailure !== null) throw this.openFailure
       await Promise.race([this.attempt.listed.promise, this.attempt.done.promise]).catch(
         () => undefined,
@@ -1239,7 +1254,12 @@ class Index implements VaultIndexHandle, TaskIndex {
     const picture = await this.ready()
     if (query.trim() === '') return []
     const count = Math.max(1, Math.min(MAX_SEARCH_LIMIT, Math.floor(limit)))
-    return picture.search.search(query, count, (path) => picture.searchable(path))
+    const hits = picture.search.search(query, count, (path) => picture.searchable(path))
+    for (const hit of hits) {
+      const marker = picture.notes.get(hit.path)?.record?.marker
+      if (marker !== undefined) hit.marker = { ...marker }
+    }
+    return hits
   }
 
   rebuild(): Promise<void> {
@@ -1459,8 +1479,8 @@ class Index implements VaultIndexHandle, TaskIndex {
     // The cache loads while the vault is listed; it is only needed once the listing is done.
     const loading = this.loadCache()
     loading.catch(() => undefined)
-    const { picture, reused, cached, logsRead } = await this.scan(loading, (entries) => {
-      this.listed = entries
+    const { picture, reused, cached, logsRead } = await this.scan(loading, (listed) => {
+      this.listed = listed
       attempt.listed.resolve(undefined)
     })
     this.picture = picture
@@ -1522,12 +1542,14 @@ class Index implements VaultIndexHandle, TaskIndex {
   }
 
   /**
-   * Every file and folder outside `.studydom`, folder placeholders left out. Folders are listed
-   * one level at a time, several at once: storage answers each file's stat separately, and
-   * waiting on them one by one is what makes a large listing slow.
+   * Every file and folder outside `.studydom`, folder placeholders and appearance files left out
+   * (the appearance files are `looks`). Folders are listed one level at a time, several at once:
+   * storage answers each file's stat separately, and waiting on them one by one is what makes a
+   * large listing slow.
    */
-  private listVault(): Promise<Entry[]> {
+  private listVault(): Promise<{ entries: Entry[]; looks: Entry[] }> {
     const result: Entry[] = []
+    const looks: Entry[] = []
     const queue: VaultPath[] = ['']
     let active = 0
     let failed = false
@@ -1535,7 +1557,7 @@ class Index implements VaultIndexHandle, TaskIndex {
       const pump = (): void => {
         if (failed) return
         if (queue.length === 0 && active === 0) {
-          resolve(result)
+          resolve({ entries: result, looks })
           return
         }
         while (active < this.options.readConcurrency && queue.length > 0) {
@@ -1546,6 +1568,7 @@ class Index implements VaultIndexHandle, TaskIndex {
             .then(
               (entries) => {
                 for (const entry of entries) {
+                  if (isLook(entry)) looks.push(entry)
                   if (!isListed(entry)) continue
                   result.push(entry)
                   if (entry.kind === 'dir') queue.push(entry.path)
@@ -1574,13 +1597,19 @@ class Index implements VaultIndexHandle, TaskIndex {
    */
   private async scan<Known extends LoadedCache>(
     source: Known | Promise<Known>,
-    onListed?: (entries: Map<VaultPath, TreeEntry>) => void,
+    onListed?: (picture: Picture) => void,
   ): Promise<{ picture: Picture; reused: number; cached: Known; logsRead: number }> {
-    const listing = await this.listVault()
+    const { entries: listing, looks } = await this.listVault()
     this.throwIfDisposed()
     const picture = new Picture()
     for (const entry of listing) picture.entries.set(entry.path, treeEntry(entry))
-    onListed?.(picture.entries)
+    // Few and tiny: read before the tree is first shown, so folders show their colours at once.
+    await this.readLooks(looks, (folder, look) => {
+      if (look !== null && picture.entries.get(folder)?.kind === 'dir') {
+        picture.looks.set(folder, look)
+      }
+    })
+    onListed?.(picture)
     const cached = await source
     const known = cached.records
 
@@ -1742,6 +1771,43 @@ class Index implements VaultIndexHandle, TaskIndex {
     return search
   }
 
+  /**
+   * Reads folder appearance files, a bounded number at a time; `done` gets the folder and what its
+   * file says, or null when the file is gone. A file that cannot be read, or too large to be one,
+   * says the default; only storage being unavailable stops it.
+   */
+  private async readLooks(
+    files: readonly Entry[],
+    done: (folder: VaultPath, look: FolderLook | null) => void,
+  ): Promise<void> {
+    await forEachLimited(files, this.options.readConcurrency, async (entry) => {
+      const folder = dirname(entry.path)
+      const fallback: FolderLook = {
+        path: entry.path,
+        size: entry.size,
+        mtime: entry.mtime,
+        appearance: parseFolderAppearance(''),
+      }
+      if (entry.size > FOLDER_APPEARANCE_LIMITS.fileBytes) {
+        done(folder, fallback)
+        return
+      }
+      try {
+        const read = await this.fs.readText(entry.path)
+        done(folder, {
+          path: entry.path,
+          size: read.stat.size,
+          mtime: read.stat.mtime,
+          appearance: parseFolderAppearance(read.text),
+        })
+      } catch (error) {
+        if (isVaultFsError(error, 'unavailable')) throw error
+        done(folder, isVaultFsError(error, 'not-found') ? null : fallback)
+      }
+    })
+    this.throwIfDisposed()
+  }
+
   private async readOne(path: VaultPath): Promise<ReadOutcome> {
     let read: { text: string; stat: Stat }
     try {
@@ -1873,6 +1939,12 @@ class Index implements VaultIndexHandle, TaskIndex {
 
     const { changed, contentChanged } = picture
     const toRead: Entry[] = []
+    const looksToRead: Entry[] = []
+    const dropLook = (folder: VaultPath) => {
+      if (!picture.looks.delete(folder)) return
+      picture.treeChanged()
+      changed.add(folder)
+    }
 
     const remove = (path: VaultPath) => {
       const entry = picture.entries.get(path)
@@ -1907,6 +1979,17 @@ class Index implements VaultIndexHandle, TaskIndex {
       const present = new Set(fresh.map((entry) => entry.path))
       for (const path of [...picture.entries.keys()]) {
         if (isWithin(path, scope) && !present.has(path)) remove(path)
+      }
+      const looks = found.filter(isLook)
+      const lookPaths = new Set(looks.map((entry) => entry.path))
+      for (const [folder, look] of [...picture.looks]) {
+        if (isWithin(look.path, scope) && !lookPaths.has(look.path)) dropLook(folder)
+      }
+      for (const entry of looks) {
+        const known = picture.looks.get(dirname(entry.path))
+        const same =
+          known?.path === entry.path && known.size === entry.size && known.mtime === entry.mtime
+        if (!same) looksToRead.push(entry)
       }
       // Folders above the path exist if it does (a placeholder is not listed, its folder is).
       // If it is gone, a folder above it may still have appeared within the same burst (a file
@@ -1976,6 +2059,20 @@ class Index implements VaultIndexHandle, TaskIndex {
           break
       }
     })
+
+    await this.readLooks(looksToRead, (folder, look) => {
+      if (look === null || picture.entries.get(folder)?.kind !== 'dir') {
+        dropLook(folder)
+        return
+      }
+      picture.looks.set(folder, look)
+      picture.treeChanged()
+      changed.add(folder)
+    })
+    // A folder that went away takes its appearance with it.
+    for (const folder of [...picture.looks.keys()]) {
+      if (picture.entries.get(folder)?.kind !== 'dir') dropLook(folder)
+    }
 
     if (logsTouched) await this.refreshLogs(picture)
     // A problem's listing holds its solution files: a change inside its folder changes it.

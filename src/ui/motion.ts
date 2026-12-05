@@ -89,3 +89,32 @@ export function playEntrance(element: HTMLElement | null, kind: keyof typeof ENT
     },
   )
 }
+
+// ---- a theme changing --------------------------------------------------------------------------
+
+type TransitionDocument = Document & {
+  startViewTransition?: (update: () => unknown) => { finished: Promise<unknown> }
+}
+
+/**
+ * Runs `update` (which changes the theme on <html>) as a short cross-fade of the whole page from
+ * the old colours to the new: the browser's view transition, opacity alone, --duration-screen on
+ * --ease-out (motion.css). For a theme picked with the pointer in Aparência only, an occasional
+ * act; a keyboard command or arrowing through the list changes at once, as does reduced motion or
+ * a browser without view transitions.
+ */
+export function fadeThemeChange(update: () => unknown): void {
+  const doc = typeof document === 'undefined' ? null : (document as TransitionDocument)
+  if (doc === null || reducedMotion() || typeof doc.startViewTransition !== 'function') {
+    void update()
+    return
+  }
+  const rootElement = doc.documentElement
+  rootElement.dataset['themeFade'] = ''
+  const transition = doc.startViewTransition(() => update())
+  void transition.finished
+    .catch(() => undefined)
+    .then(() => {
+      delete rootElement.dataset['themeFade']
+    })
+}

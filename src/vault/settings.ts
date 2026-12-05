@@ -114,18 +114,20 @@ export async function readReviewSettings(fs: VaultFS): Promise<ReviewSettings> {
 
 /**
  * Rewrites the file from the version just read: `apply` gets that version (and whether it was
- * unreadable) and returns the whole next object and a result. The write is conditional on that
- * version (`ifUnchanged`); when another device or tab changed the file meanwhile, it is read again
- * and `apply` runs on the new version, so neither change is lost. Errors thrown by `apply` stop it.
+ * unreadable) and returns the whole next object and a result; `next: null` means nothing changes,
+ * and nothing is written. The write is conditional on that version (`ifUnchanged`); when another
+ * device or tab changed the file meanwhile, it is read again and `apply` runs on the new version,
+ * so neither change is lost. Errors thrown by `apply` stop it.
  */
 export async function updateSettingsFile<T>(
   fs: VaultFS,
-  apply: (file: JsonObject, unreadable: boolean) => { next: JsonObject; result: T },
+  apply: (file: JsonObject, unreadable: boolean) => { next: JsonObject | null; result: T },
 ): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const read = await readFile(fs)
     const parsed = read === null ? {} : parseSettings(read.text)
     const { next, result } = apply(parsed ?? {}, parsed === null)
+    if (next === null) return result
     try {
       await fs.write(SETTINGS_PATH, `${JSON.stringify(next, null, 2)}\n`, {
         ifUnchanged: read?.stat ?? null,

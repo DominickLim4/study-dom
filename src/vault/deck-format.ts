@@ -1,6 +1,7 @@
 import { isVaultFsError, type VaultFS, type VaultPath } from '@/platform/types'
 import { hasImageSignature } from './package-format'
 import { splitExtension } from './names'
+import { HUES, type Hue } from './hues'
 import { basename, dirname, isValidName, joinPath, pathKey } from './paths'
 
 // The format of flashcard packs, without the YAML library (page code may import this module;
@@ -22,9 +23,9 @@ export const DECK_TYPE = 'deck'
 /** The frontmatter fields of a deck.md, in the order the app writes them. */
 export const DECK_FIELDS = ['type', 'id', 'title', 'description', 'cover', 'color'] as const
 
-/** The theme's named hues a pack may take. */
-export const DECK_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple'] as const
-export type DeckColor = (typeof DECK_COLORS)[number]
+/** The theme's named hues a pack may take (see hues.ts). */
+export const DECK_COLORS = HUES
+export type DeckColor = Hue
 
 export function isDeckColor(value: unknown): value is DeckColor {
   return typeof value === 'string' && (DECK_COLORS as readonly string[]).includes(value)
