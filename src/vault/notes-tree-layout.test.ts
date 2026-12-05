@@ -15,6 +15,7 @@ import {
   removeTreeSection,
   renameTreeSection,
   treeFolderMoved,
+  treeFolderPlacement,
   type NotesTreeLayout,
 } from './notes-tree-layout'
 import { SETTINGS_PATH } from './settings'
@@ -223,5 +224,21 @@ describe('notes tree layout: changing it', () => {
     const read = await readNotesTreeLayout(base)
     expect(read.sections.map((section) => section.name)).toEqual(['Faculdade', 'Trabalho'])
     expect(read.sections[0]?.folders).toEqual([A])
+  })
+})
+
+describe('treeFolderPlacement', () => {
+  const layout: NotesTreeLayout = {
+    sections: [{ id: 'fac', name: 'Faculdade', folders: [A, B] }],
+    loose: [C],
+  }
+
+  it('tells the separator and place of a listed folder, paths compared as the vault does', () => {
+    expect(treeFolderPlacement(layout, B)).toEqual({ section: 'fac', index: 1 })
+    expect(treeFolderPlacement(layout, 'NOTES/pessoal')).toEqual({ section: null, index: 0 })
+  })
+
+  it('is null for a folder the layout does not list', () => {
+    expect(treeFolderPlacement(layout, D)).toBeNull()
   })
 })

@@ -2,6 +2,7 @@
 // data. Not part of the app build. ?state=
 //   first-run | home (default) | corrupt | newer
 //   notes-empty | notes | note | conflict | missing | save-error
+//   notes-personal (folders with icons and colours, separators, marked notes; -note: one open)
 //   tree | trash | trash-empty | file-image | file-other | large | indexing | index-error
 //   home-tasks | tasks-hoje | tasks-proximas | tasks-por-nota | tasks-none | tasks-indexing
 //   tasks-error
@@ -36,7 +37,16 @@ import { VaultFsError, type Platform, type VaultFS } from '@/platform/types'
 import { createIndex, createMemoryIndexCache, createVault, moveToTrash } from '@/vault'
 import { seedDeckSample } from '@/vault/testing/deck-sample'
 import { syntheticVault } from '@/vault/testing/synthetic-vault'
-import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from './notes-seed'
+import {
+  GONE,
+  GRAPHS,
+  HEAPS,
+  LONG_NOTE,
+  leaveDraft,
+  seedNotes,
+  seedPersonalNotes,
+  seedTree,
+} from './notes-seed'
 import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
 import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawings-seed'
 import { TWO_SUM_DIR, seedProblems } from './problems-seed'
@@ -120,6 +130,8 @@ const encode = (path: string) => path.split('/').map(encodeURIComponent).join('/
 const routes: Record<string, string> = {
   'notes-empty': '#/notes',
   notes: '#/notes?recentes',
+  'notes-personal': '#/notes?recentes',
+  'notes-personal-note': `#/notes/${encode(GRAPHS)}`,
   note: `#/notes/${encode(LONG_NOTE)}`,
   tree: `#/notes/${encode(GRAPHS)}`,
   trash: '#/notes?lixeira',
@@ -319,6 +331,11 @@ if (state !== 'first-run') {
     routes[state] = `#/notes/${encode(GRAPHS)}`
     const view = new URL(location.href).searchParams.get('tree')
     if (view === 'all') await memory.local.set('file-tree-view', 'all')
+  }
+  if (state === 'notes-personal' || state === 'notes-personal-note') {
+    await seedNotes(fs)
+    await seedTree(fs)
+    await seedPersonalNotes(fs)
   }
   if (state === 'started') await memory.local.set('first-steps', 'pending')
   if (state === 'code-run') await seedCodeNote(fs)

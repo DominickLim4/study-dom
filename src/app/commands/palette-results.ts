@@ -1,5 +1,12 @@
 import type { VaultPath } from '@/platform/types'
-import { foldText, matchTitles, noteFileName, type SearchHit, type TextRange } from '@/vault'
+import {
+  foldText,
+  matchTitles,
+  noteFileName,
+  type NoteMarker,
+  type SearchHit,
+  type TextRange,
+} from '@/vault'
 import type { Command } from './registry'
 
 // What the palette lists for a query, in the order it lists it:
@@ -28,6 +35,8 @@ export type PaletteItem =
       snippet: string
       highlights: TextRange[]
       titleHighlights: TextRange[]
+      /** The note's importance marker, when it has one. */
+      marker?: NoteMarker
     }
   | { kind: 'create'; id: string; title: string }
 
@@ -165,6 +174,7 @@ export function paletteSections(input: PaletteInput): PaletteSection[] {
         snippet: hit.snippet,
         highlights: hit.highlights,
         titleHighlights: hit.titleHighlights,
+        ...(hit.marker === undefined ? {} : { marker: hit.marker }),
       })),
     })
   }

@@ -7,13 +7,22 @@ import {
   moveToTrash,
   openDailyNote,
   pathKey,
+  placeTreeFolder,
+  readNotesTreeLayout,
   renameEntry,
   restoreFromTrash,
+  treeFolderMoved,
+  treeFolderPlacement,
+  writeFolderAppearance,
+  writeNoteMarker,
+  type FolderAppearancePatch,
+  type NoteMarker,
   type RenameResult,
   type TrashItem,
 } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 import { checkName } from './names'
+import { isTopFolder } from './tree-arrange'
 import {
   baseName,
   displayName,
@@ -66,7 +75,16 @@ export interface FileActionsDeps {
 }
 
 export type FailReason =
-  'unsaved' | 'exists' | 'not-found' | 'into-itself' | 'invalid' | 'empty' | 'unusable' | 'failed'
+  | 'unsaved'
+  | 'exists'
+  | 'not-found'
+  | 'into-itself'
+  | 'invalid'
+  | 'empty'
+  | 'unusable'
+  | 'failed'
+  | 'refused'
+  | 'changed'
 
 export type Outcome<T extends object = object> =
   ({ ok: true } & T) | { ok: false; reason: FailReason }
@@ -84,6 +102,8 @@ export interface Trashed {
   /** Tabs that closed with it, in order, and the one that was shown. */
   closed: VaultPath[]
   shown: VaultPath | null
+  /** A top-level folder's separator and place in the tree, to put it back there. */
+  placement?: { section: string | null; index: number } | null
 }
 
 export type FileRequest =
@@ -207,10 +227,12 @@ export class FileActions {
       const shown = workspace?.tabsWithin(path).find((tab) => this.deps.isShown(tab)) ?? null
       const release = workspace?.hold(path)
       let trashed: Trashed
+      const placement = kind === 'dir' ? await this.placementOf(path) : null
       try {
         const item = await moveToTrash(this.deps.fs, path, this.now())
         const { closed } = workspace?.closeWithin(path) ?? { closed: [] }
-        trashed = { item, kind, closed, shown }
+        trashed = { item, kind, closed, shown, placement }
+        if (kind === 'dir') await this.followLayout(path, null)
         this.deps.removed?.(path)
       } catch (error) {
         return this.fail(reasonOf(error), path, kind, text.what.trash)
@@ -237,6 +259,12 @@ export class FileActions {
       const outcome = await this.restoreItem(trashed.item, trashed.kind)
       if (!outcome.ok) return outcome
       const { restored } = outcome
+      const place = trashed.placement
+      if (place !== undefined && place !== null && isTopFolder(restored)) {
+        await placeTreeFolder(this.deps.fs, restored, place.section, place.index)
+          .catch(() => placeTreeFolder(this.deps.fs, restored, null, place.index))
+          .catch(() => undefined)
+      }
       const original = trashed.item.originalPath
       const moved = (path: VaultPath) =>
         pathKey(path) === pathKey(original) ? restored : `${restored}${path.slice(original.length)}`
@@ -294,6 +322,59 @@ export class FileActions {
       }
       this.deps.report({ message: text.folderCreated(quote(name.fileName)), tone: 'positive' })
       return { ok: true, path }
+    })
+  }
+
+  /**
+   * Sets the importance marker of the note at `path`: what is unsaved of it is saved first, then
+   * only its `marker` frontmatter line is written (see writeNoteMarker). A note open in the editor
+   * follows the change like any change made elsewhere.
+   */
+  mark(path: VaultPath, marker: NoteMarker): Promise<Outcome> {
+    return this.serial(async () => {
+      const name = quote(nameOf(path, 'note'))
+      const saved = await this.deps.flushPending(path).catch(() => false)
+      if (!saved) return this.refuse('unsaved', text.markUnsaved(name))
+      let result
+      try {
+        result = await writeNoteMarker(this.deps.fs, path, marker)
+      } catch {
+        return this.refuse('failed', text.failed(notesStrings.files.marker.menu.toLowerCase()))
+      }
+      switch (result.status) {
+        case 'saved':
+          this.deps.report({
+            message: text.marked(
+              name,
+              notesStrings.files.marker.describe(marker.importance, marker.pinned),
+            ),
+            tone: 'positive',
+          })
+          return { ok: true }
+        case 'missing':
+          return this.fail('not-found', path, 'note')
+        case 'refused':
+          return this.refuse('refused', text.markRefused(name))
+        case 'changed':
+          return this.refuse('changed', text.markChanged(name))
+      }
+    })
+  }
+
+  /** Sets the icon and/or colour of `folder` (null: back to the default), in its `.folder.json`. */
+  dress(folder: VaultPath, patch: FolderAppearancePatch): Promise<Outcome> {
+    return this.serial(async () => {
+      const name = quote(nameOf(folder, 'dir'))
+      let result
+      try {
+        result = await writeFolderAppearance(this.deps.fs, folder, patch)
+      } catch {
+        return this.refuse('failed', text.failed(text.what.dress))
+      }
+      if (result.status === 'missing') return this.fail('not-found', folder, 'dir')
+      if (result.status === 'unreadable') return this.refuse('refused', text.dressUnreadable(name))
+      this.deps.report({ message: text.dressed(name), tone: 'positive' })
+      return { ok: true }
     })
   }
 
@@ -359,9 +440,30 @@ export class FileActions {
       release?.()
     }
     const relocated = { from, to, result }
+    if (kind === 'dir') await this.followLayout(from, isTopFolder(to) ? to : null)
     this.deps.relocated?.(from, to)
     this.deps.report(relocationFeedback(kind, relocated, how))
     return { ok: true, ...relocated }
+  }
+
+  /**
+   * The separators and manual order of the tree's first level follow a folder renamed, moved or
+   * deleted (`to` null). It only arranges the tree: a failure leaves the folder loose, nothing else.
+   */
+  private async followLayout(from: VaultPath, to: VaultPath | null): Promise<void> {
+    if (from === '') return
+    await treeFolderMoved(this.deps.fs, from, to).catch(() => undefined)
+  }
+
+  private async placementOf(
+    folder: VaultPath,
+  ): Promise<{ section: string | null; index: number } | null> {
+    if (!isTopFolder(folder)) return null
+    try {
+      return treeFolderPlacement(await readNotesTreeLayout(this.deps.fs), folder)
+    } catch {
+      return null
+    }
   }
 
   private async restoreItem(
@@ -385,6 +487,11 @@ export class FileActions {
     return { ok: true, restored }
   }
 
+  private refuse(reason: FailReason, message: string): { ok: false; reason: FailReason } {
+    this.deps.report({ message, tone: 'negative' })
+    return { ok: false, reason }
+  }
+
   private fail(
     reason: FailReason,
     path: VaultPath,
@@ -401,6 +508,8 @@ export class FileActions {
       empty: () => notesStrings.files.nameEmpty,
       unusable: () => notesStrings.files.nameUnusable,
       failed: () => text.failed(what ?? text.what.rename),
+      refused: () => text.failed(what ?? text.what.rename),
+      changed: () => text.failed(what ?? text.what.rename),
     }[reason]()
     this.deps.report({ message, tone: 'negative' })
     return { ok: false, reason }

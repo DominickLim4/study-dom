@@ -1,0 +1,383 @@
+/*
+ * The Notas entry: a search, the folders as cards shaped like folders (a tab on top, both in the
+ * folder's hue), the marked notes and the recent ones with an excerpt. The cards are the one
+ * memorable thing; everything around them is the quiet list style of the notes area.
+ */
+.notes-recent.notes-entry {
+  max-width: calc(1000px + 2 * 40px);
+}
+
+.entry-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  margin-bottom: 32px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--muted);
+  transition: border-color var(--duration-press) var(--ease-out);
+}
+
+.entry-search:focus-within {
+  border-color: var(--focus);
+  outline: calc(var(--focus-width) - 1px) solid var(--focus);
+}
+
+.entry-search > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.entry-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.entry-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.entry-search-clear {
+  flex: none;
+}
+
+.entry-section + .entry-section {
+  margin-top: 36px;
+}
+
+.entry-section > .notes-recent-subtitle {
+  margin-bottom: 10px;
+}
+
+.entry-quiet {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.entry-drop-hint {
+  margin-top: 12px;
+}
+
+/* A separator of the tree, named over its shelf of cards, with the same rule. */
+.entry-shelf + .entry-shelf {
+  margin-top: 22px;
+}
+
+.entry-shelf-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+}
+
+.entry-shelf-name::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: '';
+}
+
+/* ---- folder cards ------------------------------------------------------------------------- */
+
+.entry-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 16px 14px;
+  padding-top: 8px;
+}
+
+.entry-cards > li {
+  display: flex;
+}
+
+.entry-card {
+  --card-edge: color-mix(in srgb, var(--card-hue, var(--muted)) 26%, var(--border));
+  --card-paper: color-mix(in srgb, var(--card-hue, var(--muted)) 7%, var(--sheet));
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 124px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--card-edge);
+  border-radius: 3px var(--radius-card) var(--radius-card) var(--radius-card);
+  background: var(--card-paper);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The folder's tab: the same paper and edge, joined to the card along the top. */
+.entry-card::before {
+  position: absolute;
+  top: -8px;
+  left: -1px;
+  width: 44%;
+  height: 9px;
+  border: 1px solid var(--card-edge);
+  border-bottom: 0;
+  border-radius: 7px 12px 0 0;
+  background: var(--card-paper);
+  content: '';
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry-card:hover {
+    --card-edge: color-mix(in srgb, var(--card-hue, var(--muted)) 48%, var(--border));
+  }
+}
+
+.entry-card:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* A note held over the card: the card opens up for it. */
+.entry-card[data-drop-target] {
+  --card-edge: var(--card-hue, var(--accent));
+  --card-paper: color-mix(in srgb, var(--card-hue, var(--accent)) 14%, var(--sheet));
+
+  scale: 1.02;
+}
+
+.entry-card[data-drop-target] .entry-card-tile svg {
+  translate: 0 -2px;
+}
+
+.entry-card-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--card-hue, var(--muted)) 15%, var(--raised));
+  color: var(--card-hue, var(--muted));
+}
+
+.entry-card-tile svg,
+.entry-card-tile [data-pending] {
+  display: block;
+  width: 20px;
+  height: 20px;
+  transition: translate var(--duration-press) var(--ease-out);
+}
+
+.entry-card-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.entry-card-meta {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- note rows ---------------------------------------------------------------------------- */
+
+.notes-recent-row.entry-note {
+  align-items: start;
+}
+
+.notes-recent-row.entry-note > .notes-recent-icon {
+  margin-top: 3px;
+}
+
+.entry-note-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.entry-note-title > .notes-recent-title {
+  min-width: 0;
+}
+
+.entry-note .notes-recent-when {
+  padding-top: 2px;
+}
+
+.entry-excerpt {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.entry-excerpt mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--yellow) 30%, transparent);
+  color: var(--text);
+}
+
+/* ---- an opened folder --------------------------------------------------------------------- */
+
+.entry-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: -6px 0 16px -10px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.entry-trail-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.entry-trail-link {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry-trail-link:hover {
+    background: var(--hover-sheet);
+    color: var(--text);
+  }
+}
+
+.entry-trail-link:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 1px;
+}
+
+.entry-folder-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.entry-folder-head > .entry-card-tile {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border-radius: 14px;
+}
+
+.entry-folder-head > .entry-card-tile svg,
+.entry-folder-head > .entry-card-tile [data-pending] {
+  width: 24px;
+  height: 24px;
+}
+
+.entry-folder-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-folder-name {
+  overflow: hidden;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-folder-name:focus {
+  outline: none;
+}
+
+.entry-folder-name:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.entry-folder-meta {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-folder-new {
+  flex: none;
+}
+
+/* ---- motion: the travel goes under reduced motion; the state (colour, edge) stays ---------- */
+
+:root[data-motion='reduce'] .entry-card[data-drop-target] {
+  scale: none;
+}
+
+:root[data-motion='reduce'] .entry-card[data-drop-target] .entry-card-tile svg {
+  translate: none;
+}
+
+@media (max-width: 640px) {
+  .entry-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+
+  .entry-card {
+    min-height: 120px;
+    padding: 12px;
+  }
+
+  .entry-folder-head {
+    flex-wrap: wrap;
+  }
+
+  .entry-folder-new {
+    width: 100%;
+  }
+}
+
+@container pane (max-width: 408px) {
+  .entry-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+
+  .entry-card {
+    min-height: 120px;
+    padding: 12px;
+  }
+}

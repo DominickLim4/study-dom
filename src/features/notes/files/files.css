@@ -65,6 +65,7 @@
 }
 
 .files-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -151,6 +152,147 @@
   flex: none;
   color: var(--muted);
   font: var(--type-small);
+}
+
+/* Notes under a folder, at any depth: quiet, in figures that line up. */
+.files-count {
+  flex: none;
+  min-width: 2ch;
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Where a pinned note lives, beside it in the Fixadas group. */
+.files-origin {
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * Indentation guides: one hairline per level above the row, under each ancestor's chevron, so a
+ * deep tree reads as columns. Drawn on the row itself and reaching across the gap to the next.
+ */
+.files-row::before {
+  position: absolute;
+  top: 0;
+  bottom: -2px;
+  left: 8px;
+  width: calc(var(--files-level, 0) * 14px);
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 6.5px,
+    var(--control) 6.5px 7.5px,
+    transparent 7.5px 14px
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.files[data-variant='sheet'] .files-row::before {
+  left: 14px;
+  width: calc(var(--files-level, 0) * 16px);
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 6.5px,
+    var(--control) 6.5px 7.5px,
+    transparent 7.5px 16px
+  );
+}
+
+/* A folder still waiting for its chosen icon: the same box, empty, so nothing shifts. */
+.files-icon[data-pending] {
+  display: inline-block;
+}
+
+/* Named separators: a small label and a rule, quieter than the folders they hold. */
+.files-row[data-group] {
+  min-height: 26px;
+  margin-top: 10px;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 600;
+}
+
+.files-row[data-group]:first-child {
+  margin-top: 0;
+}
+
+.files-row[data-group] .files-name {
+  flex: 0 1 auto;
+}
+
+.files-row[data-group='pinned'] .files-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.files-rule {
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background: var(--control);
+}
+
+.files-row[data-group]::before {
+  display: none;
+}
+
+/* Where a dragged folder will land: a line between rows, or the outline of the separator. */
+.files-row[data-drop-line]::after {
+  position: absolute;
+  right: 4px;
+  left: calc(8px + var(--files-level, 0) * 14px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+.files-row[data-drop-line='before']::after {
+  top: -2px;
+}
+
+.files-row[data-drop-line='after']::after {
+  bottom: -2px;
+}
+
+.files-row[data-drop-line='into'] {
+  background: var(--active);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.files-row[data-drop-line='into']::after {
+  display: none;
+}
+
+/* The "Só importantes" filter, said once above the tree with the way back. */
+.files-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--radius-control);
+  background: var(--hover);
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.files-filter > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.files-filter > span {
+  flex: 1;
+  min-width: 0;
 }
 
 .files-issue {

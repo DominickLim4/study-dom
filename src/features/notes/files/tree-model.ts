@@ -7,7 +7,9 @@ import {
   TRACKS_DIR,
   foldText,
   pathKey,
+  type FolderAppearance,
   type NoteIssue,
+  type NoteMarker,
   type TreeEntry,
 } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
@@ -27,12 +29,34 @@ export interface TreeNode {
   name: string
   kind: TreeKind
   size: number
+  /** When the file last changed; 0 for a folder. */
+  mtime: number
   children: TreeNode[]
+  /** Notes under a folder, at any depth; 0 for a note or a file. */
+  notes: number
+  /** The latest change of a note under a folder, at any depth; 0 when it holds none. */
+  latest: number
   /** Why the index could not read the note fully; only notes carry one. */
   issue?: NoteIssue
+  /** A folder's chosen icon and colour (its `.folder.json`); absent for the default look. */
+  appearance?: FolderAppearance
+  /** A note's importance marker; absent when it has none. */
+  marker?: NoteMarker
   /** In the notes view, a folder the app keeps in place: it is not renamed, moved or deleted there. */
   fixed?: FixedFolder
+  /**
+   * A row the arranged notes tree adds that is not a folder of the vault: a named separator, or
+   * the "Fixadas" group at the top. Its path is not a vault path (it starts with ':').
+   */
+  group?: TreeGroup
+  /**
+   * A second showing of a note elsewhere in the tree (under "Fixadas"): its row is keyed by the
+   * group's path and its own, so the note's row in its folder keeps its key.
+   */
+  alias?: true
 }
+
+export type TreeGroup = { type: 'section'; id: string } | { type: 'pinned' }
 
 /**
  * What the sidebar's tree shows. 'notes', the default, is the person's own notes and drawings:
@@ -115,7 +139,7 @@ export function viewTree(root: TreeNode, view: TreeView): TreeNode {
   }
   fixed.sort((a, b) => (a.fixed === 'daily' ? -1 : b.fixed === 'daily' ? 1 : 0))
   rest.sort(compareNodes)
-  return { path: '', name: '', kind: 'dir', size: 0, children: [...fixed, ...rest] }
+  return emptyFolder('', '', [...fixed, ...rest])
 }
 
 /**
@@ -153,9 +177,19 @@ export function revealFolders(view: TreeView, path: VaultPath): VaultPath[] {
 }
 
 export interface TreeRow {
+  /**
+   * Unique among the rows: the node's path, or for a second showing of a note (under "Fixadas")
+   * the group's path and the note's.
+   */
+  key: string
   node: TreeNode
   /** 1 for the vault's top level. */
   level: number
+  /**
+   * How many steps the row is drawn in: its depth, where the rows of a group (a separator,
+   * "Fixadas") sit level with the group, which reads as a heading over them.
+   */
+  indent: number
   /** Index of the row of the folder holding it, or -1 at the top level. */
   parent: number
   posInSet: number
@@ -213,13 +247,14 @@ export function ancestorsOf(path: VaultPath): VaultPath[] {
 export function buildTree(
   entries: readonly TreeEntry[],
   issues: ReadonlyMap<VaultPath, NoteIssue> = new Map(),
+  markers: ReadonlyMap<VaultPath, NoteMarker> = new Map(),
 ): TreeNode {
-  const root: TreeNode = { path: '', name: '', kind: 'dir', size: 0, children: [] }
+  const root = emptyFolder('', '')
   const dirs = new Map<VaultPath, TreeNode>([['', root]])
   const dirFor = (path: VaultPath): TreeNode => {
     const known = dirs.get(path)
     if (known !== undefined) return known
-    const node: TreeNode = { path, name: baseName(path), kind: 'dir', size: 0, children: [] }
+    const node = emptyFolder(path, baseName(path))
     dirs.set(path, node)
     dirFor(parentPath(path)).children.push(node)
     return node
@@ -227,42 +262,111 @@ export function buildTree(
   for (const entry of entries) {
     if (entry.path === '') continue
     if (entry.kind === 'dir') {
-      dirFor(entry.path)
+      const node = dirFor(entry.path)
+      if (entry.appearance !== undefined) node.appearance = { ...entry.appearance }
       continue
     }
     const kind: TreeKind = isNotePath(entry.path) ? 'note' : 'file'
     const issue = kind === 'note' ? issues.get(entry.path) : undefined
+    const marker = kind === 'note' ? markers.get(entry.path) : undefined
     dirFor(parentPath(entry.path)).children.push({
       path: entry.path,
       name: displayName(entry.path, kind),
       kind,
       size: entry.size,
+      mtime: entry.mtime,
       children: [],
+      notes: 0,
+      latest: 0,
       ...(issue === undefined ? {} : { issue }),
+      ...(marker === undefined ? {} : { marker: { ...marker } }),
     })
   }
   for (const dir of dirs.values()) dir.children.sort(compareNodes)
+  tally(root)
   return root
 }
 
-/** The rows shown when the folders in `expanded` are open; ARIA level, position and parent. */
-export function visibleRows(root: TreeNode, expanded: ReadonlySet<VaultPath>): TreeRow[] {
+/** A folder node with nothing counted yet. */
+export function emptyFolder(path: VaultPath, name: string, children: TreeNode[] = []): TreeNode {
+  return { path, name, kind: 'dir', size: 0, mtime: 0, children, notes: 0, latest: 0 }
+}
+
+/** Sets each folder's note count and latest change from what is under it (iteratively: deep trees). */
+function tally(root: TreeNode): void {
+  const order: TreeNode[] = []
+  const stack = [root]
+  while (stack.length > 0) {
+    const node = stack.pop()
+    if (node?.kind !== 'dir') continue
+    order.push(node)
+    for (const child of node.children) if (child.kind === 'dir') stack.push(child)
+  }
+  for (let at = order.length - 1; at >= 0; at--) {
+    const folder = order[at]
+    if (folder === undefined) continue
+    let notes = 0
+    let latest = 0
+    for (const child of folder.children) {
+      if (child.kind === 'dir') {
+        notes += child.notes
+        latest = Math.max(latest, child.latest)
+      } else if (child.kind === 'note') {
+        notes++
+        latest = Math.max(latest, child.mtime)
+      }
+    }
+    folder.notes = notes
+    folder.latest = latest
+  }
+}
+
+const NOTHING: ReadonlySet<string> = new Set()
+
+/**
+ * The rows shown when the folders in `expanded` are open; ARIA level, position and parent. Groups
+ * of the arranged tree (separators, "Fixadas") are open unless their path is in `collapsed`.
+ */
+export function visibleRows(
+  root: TreeNode,
+  expanded: ReadonlySet<VaultPath>,
+  collapsed: ReadonlySet<string> = NOTHING,
+): TreeRow[] {
   const rows: TreeRow[] = []
-  const walk = (nodes: TreeNode[], level: number, parent: number) => {
+  const walk = (
+    nodes: TreeNode[],
+    level: number,
+    parent: number,
+    parentKey: string,
+    indent: number,
+  ) => {
     nodes.forEach((node, index) => {
-      const open = node.kind === 'dir' && expanded.has(node.path)
+      const open =
+        node.kind === 'dir' &&
+        (node.group === undefined ? expanded.has(node.path) : !collapsed.has(node.path))
+      const key = node.alias === true ? `${parentKey}/${node.path}` : node.path
       rows.push({
+        key,
         node,
         level,
+        indent,
         parent,
         posInSet: index + 1,
         setSize: nodes.length,
         expanded: open,
       })
-      if (open) walk(node.children, level + 1, rows.length - 1)
+      if (open) {
+        walk(
+          node.children,
+          level + 1,
+          rows.length - 1,
+          key,
+          node.group === undefined ? indent + 1 : indent,
+        )
+      }
     })
   }
-  walk(root.children, 1, -1)
+  walk(root.children, 1, -1, '', 0)
   return rows
 }
 

@@ -1,0 +1,45 @@
+/*
+ * A note's importance: a shape per level (triangle, diamond, dot) in the theme's red, orange and
+ * blue, so it reads without colour; a pin when the note is pinned.
+ */
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+}
+
+.marker-shape {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+.marker-shape[data-level='alta'] {
+  fill: var(--red);
+}
+
+.marker-shape[data-level='media'] {
+  fill: var(--orange);
+}
+
+.marker-shape[data-level='baixa'] {
+  fill: var(--blue);
+}
+
+.marker-pin {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+
+.marker[data-labelled] {
+  gap: 5px;
+  font: var(--type-small);
+}
+
+.marker-text {
+  color: var(--muted);
+}

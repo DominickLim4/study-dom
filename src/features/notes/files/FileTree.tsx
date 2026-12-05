@@ -1,4 +1,6 @@
 import {
+  ArrowDown,
+  ArrowUp,
   CalendarDays,
   ChevronRight,
   ChevronsDownUp,
@@ -10,19 +12,26 @@ import {
   FileImage,
   FilePlus2,
   FileText,
-  Folder,
   FolderInput,
-  FolderOpen,
   FolderPlus,
+  ListFilter,
+  PaintBucket,
   PenTool,
   Pencil,
+  Pin,
+  PinOff,
+  Rows3,
   Shapes,
+  SeparatorHorizontal,
   Trash2,
 } from 'lucide-react'
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -35,12 +44,18 @@ import {
 } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useVaultIndex } from '@/session'
+import { useNotesTreeLayout } from '@/session/personal'
 import {
   Button,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
   IconButton,
   Menu,
@@ -52,10 +67,24 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from '@/ui'
+import { NOTES_TREE_LIMITS, isNotesTreeError, type NoteMarker, type NotesTreeLayout } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 import type { FileActions } from './actions'
+import { FolderGlyph } from './FolderGlyph'
+import { ImportanceShape, MarkerSign } from './MarkerSign'
 import { NameField } from './NameField'
 import { editableName } from './names'
+import {
+  arrangeNotesTree,
+  dropFolder,
+  importantOnly,
+  isGroupPath,
+  isTopFolder,
+  openFolders,
+  placeOfFolder,
+  shiftFolder,
+  type FolderPlace,
+} from './tree-arrange'
 import { useExpandedFolders, useTreeData } from './tree-data'
 import { isTypeAheadKey, treeKeyAction } from './tree-keys'
 import {
@@ -76,8 +105,14 @@ import {
 } from './tree-model'
 import './files.css'
 
+const FolderLookDialog = lazy(() =>
+  import('./FolderLookDialog').then((module) => ({ default: module.FolderLookDialog })),
+)
+
 const text = notesStrings.files
-const DRAG_TYPE = 'application/x-study-dom-entry'
+export const DRAG_TYPE = 'application/x-study-dom-entry'
+/** The kind of what is dragged ('note', 'file', 'dir'), next to its path. */
+export const DRAG_KIND_TYPE = 'application/x-study-dom-kind'
 const TYPE_AHEAD_MS = 600
 const OPEN_ON_HOVER_MS = 700
 /** Where a note made from the tree goes when no folder is chosen: the app's notes folder. */
@@ -85,6 +120,12 @@ export const DEFAULT_NOTE_DIR = NOTES_DIR
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const DRAWING = /\.excalidraw$/i
 const TREE_VIEWS: readonly TreeView[] = ['notes', 'all']
+const EMPTY_LAYOUT: NotesTreeLayout = { sections: [], loose: [] }
+/** The share of a top-level folder's row, at its top and bottom, that drops before or after it. */
+const EDGE = 0.3
+const NO_LEVEL = 'none'
+const LEVEL_CHOICES = ['alta', 'media', 'baixa', NO_LEVEL] as const
+type LevelChoice = (typeof LEVEL_CHOICES)[number]
 
 export interface FileTreeProps {
   vaultId: string
@@ -119,27 +160,30 @@ export interface FileTreeProps {
   onViewChange: (view: TreeView) => void
   /** Shows the notes' trash; offered in the tree's options. */
   onOpenTrash?: () => void
+  /** Says what happened to a separator (made, renamed, removed) or why it could not be. */
+  onAnnounce?: (message: string, tone: 'positive' | 'negative') => void
 }
 
 type Editing =
   | { mode: 'rename'; path: VaultPath; kind: TreeKind }
   | { mode: 'create'; parent: VaultPath; kind: 'note' | 'dir' }
+  | { mode: 'section'; id: string | null; name: string; place?: VaultPath }
 
 type Drag = { path: VaultPath; kind: TreeKind } | null
 
-function rowId(path: VaultPath): string {
-  return `files-row-${encodeURIComponent(path)}`
+/** Where a dragged top-level folder would go: before or after a row, or into a separator. */
+type DropLine = { key: string; where: 'before' | 'after' | 'into' } | null
+
+function rowId(key: string): string {
+  return `files-row-${encodeURIComponent(key)}`
 }
 
 function NodeIcon({ node, expanded }: { node: TreeNode; expanded: boolean }) {
   if (node.fixed === 'daily') return <CalendarDays className="files-icon" aria-hidden="true" />
   if (node.fixed === 'drawings') return <Shapes className="files-icon" aria-hidden="true" />
+  if (node.group?.type === 'pinned') return <Pin className="files-icon" aria-hidden="true" />
   if (node.kind === 'dir') {
-    return expanded ? (
-      <FolderOpen className="files-icon" aria-hidden="true" />
-    ) : (
-      <Folder className="files-icon" aria-hidden="true" />
-    )
+    return <FolderGlyph appearance={node.appearance} open={expanded} className="files-icon" />
   }
   if (node.kind === 'note') return <FileText className="files-icon" aria-hidden="true" />
   if (DRAWING.test(node.path)) return <PenTool className="files-icon" aria-hidden="true" />
@@ -152,11 +196,17 @@ function NodeIcon({ node, expanded }: { node: TreeNode; expanded: boolean }) {
 
 /**
  * The folder a new note or folder goes in when created from a row (or dropped on it); without a
- * row, the top of what the view shows.
+ * row, the top of what the view shows. A separator or "Fixadas" stands for the top.
  */
 function folderFor(node: TreeNode | null, view: TreeView): VaultPath {
-  if (node === null) return viewRoot(view) === '' ? DEFAULT_NOTE_DIR : viewRoot(view)
+  if (node === null || node.group !== undefined) {
+    return viewRoot(view) === '' ? DEFAULT_NOTE_DIR : viewRoot(view)
+  }
   return placeIn(view, node.kind === 'dir' ? node.path : parentPath(node.path))
+}
+
+function sectionError(error: unknown): string {
+  return isNotesTreeError(error) ? text.sections.errors[error.code] : text.sections.errors.failed
 }
 
 interface RowViewProps {
@@ -164,11 +214,14 @@ interface RowViewProps {
   focused: boolean
   selected: boolean
   dropTarget: boolean
+  dropLine: 'before' | 'after' | 'into' | null
   dragging: boolean
   renaming: boolean
   actions: FileActions
-  register: (path: VaultPath, element: HTMLElement | null) => void
+  register: (key: string, element: HTMLElement | null) => void
   onEndEdit: (focus: VaultPath | null) => void
+  /** The id of the hint on reordering, for the folders that can be reordered; null in no view. */
+  hintId: string | null
 }
 
 const RowView = memo(function RowView({
@@ -176,35 +229,53 @@ const RowView = memo(function RowView({
   focused,
   selected,
   dropTarget,
+  dropLine,
   dragging,
   renaming,
   actions,
   register,
   onEndEdit,
+  hintId,
 }: RowViewProps) {
-  const { node, level, expanded } = row
+  const { node, level, expanded, key, indent } = row
+  const id = rowId(key)
+  const section = node.group?.type === 'section'
+  const pinnedGroup = node.group?.type === 'pinned'
+  const countId = `${id}-count`
+  const showCount = node.kind === 'dir' && !pinnedGroup && node.notes > 0
+  const reorderable =
+    hintId !== null &&
+    (section || (node.kind === 'dir' && node.group === undefined && isTopFolder(node.path)))
+  const describedBy =
+    [showCount ? countId : null, reorderable ? hintId : null]
+      .filter((part) => part !== null)
+      .join(' ') || undefined
   return (
     <div
       ref={(element) => {
-        register(node.path, element)
+        register(key, element)
       }}
-      id={rowId(node.path)}
+      id={id}
       role="treeitem"
       className="files-row"
       data-path={node.path}
+      data-key={key}
       data-kind={node.kind}
+      data-group={node.group?.type}
       data-current={selected || undefined}
       data-drop-target={dropTarget || undefined}
+      data-drop-line={dropLine ?? undefined}
       data-dragging={dragging || undefined}
       aria-level={level}
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
       aria-expanded={node.kind === 'dir' ? expanded : undefined}
       aria-selected={selected}
+      aria-describedby={describedBy}
       tabIndex={focused ? 0 : -1}
-      title={node.path}
-      draggable={!renaming && node.fixed === undefined}
-      style={{ '--files-level': level - 1 } as CSSProperties}
+      title={node.group === undefined ? node.path : undefined}
+      draggable={!renaming && node.fixed === undefined && node.group === undefined}
+      style={{ '--files-level': indent } as CSSProperties}
     >
       {node.kind === 'dir' ? (
         <ChevronRight
@@ -215,7 +286,7 @@ const RowView = memo(function RowView({
       ) : (
         <span className="files-chevron-space" aria-hidden="true" />
       )}
-      <NodeIcon node={node} expanded={expanded} />
+      {section ? null : <NodeIcon node={node} expanded={expanded} />}
       {renaming ? (
         <NameField
           kind={node.kind}
@@ -232,10 +303,35 @@ const RowView = memo(function RowView({
           }}
         />
       ) : (
-        <span className="files-name">{node.name}</span>
+        <span className="files-name">
+          {node.name}
+          {section ? (
+            <span className="ui-visually-hidden">{`, ${text.sections.sectionKind}`}</span>
+          ) : null}
+        </span>
       )}
-      {node.kind === 'dir' && expanded && node.children.length === 0 ? (
+      {node.kind === 'note' ? <MarkerSign marker={node.marker} pin={node.alias !== true} /> : null}
+      {node.alias === true ? (
+        <span className="files-meta files-origin">
+          {parentPath(node.path).split('/').at(-1) ?? ''}
+        </span>
+      ) : null}
+      {section ? <span className="files-rule" aria-hidden="true" /> : null}
+      {node.kind === 'dir' && !section && expanded && node.children.length === 0 ? (
         <span className="files-meta">{text.emptyFolder}</span>
+      ) : null}
+      {section && expanded && node.children.length === 0 ? (
+        <span className="files-meta">{text.sections.emptyHint}</span>
+      ) : null}
+      {showCount ? (
+        <>
+          <span className="files-count" aria-hidden="true">
+            {node.notes.toLocaleString('pt-BR')}
+          </span>
+          <span id={countId} hidden>
+            {text.count(node.notes)}
+          </span>
+        </>
       ) : null}
       {node.issue === undefined ? null : (
         <span className="files-issue" title={text.issue[node.issue.code]}>
@@ -250,7 +346,9 @@ const RowView = memo(function RowView({
 /**
  * The vault's files in the sidebar: an ARIA tree with one tab stop. Notes open on Enter or click;
  * folders open with the arrows; names are typed in place (F2, new note, new folder); rows move by
- * dragging onto a folder or with "Mover para…"; Delete sends to the trash with Desfazer.
+ * dragging onto a folder or with "Mover para…"; Delete sends to the trash with Desfazer. In the
+ * notes view the first level is arranged by the person: pinned notes first, then named separators
+ * holding folders in a manual order (dragged, or Alt+arrows).
  */
 export function FileTree({
   vaultId,
@@ -266,21 +364,38 @@ export function FileTree({
   view: chosenView,
   onViewChange,
   onOpenTrash,
+  onAnnounce,
 }: FileTreeProps) {
   const data = useTreeData()
   const view: TreeView = chosenView ?? 'notes'
   const top = viewRoot(view)
   const index = useVaultIndex()
+  const tree = useNotesTreeLayout()
+  const layout = tree.state.status === 'ready' ? tree.state.value : EMPTY_LAYOUT
   const { expanded, set: setExpanded } = useExpandedFolders(local, vaultId)
-  const [focusPath, setFocusPath] = useState<VaultPath | null>(null)
+  const { expanded: collapsed, set: setCollapsed } = useExpandedFolders(
+    local,
+    vaultId,
+    'notes-tree-collapsed',
+  )
+  const [focusKey, setFocusKey] = useState<string | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [drag, setDrag] = useState<Drag>(null)
   const [dropAt, setDropAt] = useState<VaultPath | null>(null)
+  const [dropLine, setDropLine] = useState<DropLine>(null)
   const [menuFor, setMenuFor] = useState<TreeNode | null>(null)
+  const [dressing, setDressing] = useState<TreeNode | null>(null)
+  const [important, setImportant] = useState(false)
+  const treeId = useId()
+  const reorderHintId = `${treeId}-reorder`
   const [rebuilding, setRebuilding] = useState(false)
-  const elements = useRef(new Map<VaultPath, HTMLElement>())
+  const elements = useRef(new Map<string, HTMLElement>())
   const treeElement = useRef<HTMLDivElement>(null)
-  const pendingFocus = useRef<VaultPath | null>(null)
+  const pendingFocus = useRef<string | null>(null)
+  /** Asking for focus always renders, so the effect below runs even when the tab stop stays. */
+  const [, setFocusAsked] = useState(0)
+  /** The row that has the focus; kept when the focus is lost to nothing (see the effect below). */
+  const holding = useRef<string | null>(null)
   const typed = useRef({ text: '', at: 0 })
   const hoverTimer = useRef<{ path: VaultPath; timer: ReturnType<typeof setTimeout> } | null>(null)
   /** What a menu item asked for, run once the menu has closed and let go of the focus. */
@@ -294,35 +409,62 @@ export function FileTree({
     event.preventDefault()
     run()
   }
+  const announce = useCallback(
+    (message: string, tone: 'positive' | 'negative') => {
+      onAnnounce?.(message, tone)
+    },
+    [onAnnounce],
+  )
 
   const vaultRoot = data.kind === 'ready' && chosenView !== null ? data.root : null
-  const root = useMemo(
+  const viewed = useMemo(
     () => (vaultRoot === null ? null : viewTree(vaultRoot, view)),
     [vaultRoot, view],
   )
-  const rows = useMemo(() => (root === null ? [] : visibleRows(root, expanded)), [root, expanded])
+  const arranged = useMemo(
+    () =>
+      viewed === null || view !== 'notes'
+        ? viewed
+        : arrangeNotesTree(viewed, layout, { pinned: text.sections.pinned }),
+    [viewed, view, layout],
+  )
+  const root = useMemo(
+    () => (arranged !== null && important ? importantOnly(arranged) : arranged),
+    [arranged, important],
+  )
+  const rows = useMemo(() => {
+    if (root === null) return []
+    return important ? visibleRows(root, openFolders(root)) : visibleRows(root, expanded, collapsed)
+  }, [root, expanded, collapsed, important])
   const indexOf = useMemo(() => {
-    const map = new Map<VaultPath, number>()
-    rows.forEach((row, at) => map.set(row.node.path, at))
+    const map = new Map<string, number>()
+    rows.forEach((row, at) => map.set(row.key, at))
     return map
+  }, [rows])
+  /** The rows in blocks: a key press re-renders the one or two blocks it touches, not every row. */
+  const blocks = useMemo(() => {
+    const list: TreeRow[][] = []
+    for (let at = 0; at < rows.length; at += ROW_BLOCK) list.push(rows.slice(at, at + ROW_BLOCK))
+    return list
   }, [rows])
 
   const focusedIndex = (() => {
-    const at = focusPath === null ? undefined : indexOf.get(focusPath)
+    const at = focusKey === null ? undefined : indexOf.get(focusKey)
     if (at !== undefined) return at
     const shown = current === null ? undefined : indexOf.get(current)
     return shown ?? (rows.length > 0 ? 0 : -1)
   })()
   const focusedRow = rows[focusedIndex] ?? null
 
-  const register = useCallback((path: VaultPath, element: HTMLElement | null) => {
-    if (element === null) elements.current.delete(path)
-    else elements.current.set(path, element)
+  const register = useCallback((key: string, element: HTMLElement | null) => {
+    if (element === null) elements.current.delete(key)
+    else elements.current.set(key, element)
   }, [])
 
-  const focusRow = useCallback((path: VaultPath) => {
-    setFocusPath(path)
-    pendingFocus.current = path
+  const focusRow = useCallback((key: string) => {
+    setFocusKey(key)
+    pendingFocus.current = key
+    setFocusAsked((asked) => asked + 1)
   }, [])
 
   const endEdit = useCallback(
@@ -335,13 +477,24 @@ export function FileTree({
 
   // Focus follows the roving tab stop once its row is rendered.
   useLayoutEffect(() => {
-    const path = pendingFocus.current
-    if (path === null) return
-    const element = elements.current.get(path)
-    if (element === undefined) return
-    pendingFocus.current = null
-    element.focus({ preventScroll: true })
-    element.scrollIntoView({ block: 'nearest' })
+    const key = pendingFocus.current
+    if (key !== null) {
+      const element = elements.current.get(key)
+      if (element === undefined) return
+      pendingFocus.current = null
+      element.focus({ preventScroll: true })
+      element.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    // A row the tree moved (a folder reordered, put in a separator) can drop the focus to the
+    // page on the way: it goes back to that row, so the keyboard keeps its place.
+    const held = holding.current
+    if (held === null) return
+    const active = document.activeElement
+    if (active !== null && active !== document.body) return
+    const element = elements.current.get(held)
+    if (element === undefined) holding.current = null
+    else element.focus({ preventScroll: true })
   })
 
   // The note on screen is revealed: its folders open and its row scrolls into view (unless the
@@ -392,11 +545,15 @@ export function FileTree({
   )
 
   const toggle = (path: VaultPath, open: boolean) => {
-    setExpanded((current) => {
-      if (current.has(path) === open) return current
+    // A separator or "Fixadas" is open unless remembered as closed.
+    const grouped = isGroupPath(path)
+    const update = grouped ? setCollapsed : setExpanded
+    const wanted = grouped ? !open : open
+    update((now) => {
+      if (now.has(path) === wanted) return now
       // Closing a folder keeps what was open inside it, for when it opens again.
-      const next = new Set(current)
-      if (open) next.add(path)
+      const next = new Set(now)
+      if (wanted) next.add(path)
       else next.delete(path)
       return next
     })
@@ -414,22 +571,130 @@ export function FileTree({
     setEditing({ mode: 'create', parent, kind })
   }
 
+  // ---- separators and the order of the first level -------------------------------------------
+
+  const writeOrder = (place: FolderPlace | null, focus?: string) => {
+    if (place === null) return
+    tree.orderFolders(place.section, place.folders).then(
+      () => {
+        if (focus !== undefined) focusRow(focus)
+      },
+      (error: unknown) => {
+        announce(sectionError(error), 'negative')
+      },
+    )
+  }
+
+  const reorder = (node: TreeNode, delta: -1 | 1) => {
+    if (arranged === null || view !== 'notes') return
+    if (node.group?.type === 'section') {
+      const ids = layout.sections.map((section) => section.id)
+      const at = ids.indexOf(node.group.id)
+      const to = at + delta
+      if (at === -1 || to < 0 || to >= ids.length) return
+      const [moved] = ids.splice(at, 1)
+      if (moved === undefined) return
+      ids.splice(to, 0, moved)
+      tree.orderSections(ids).then(
+        () => {
+          focusRow(node.path)
+        },
+        (error: unknown) => {
+          announce(sectionError(error), 'negative')
+        },
+      )
+      return
+    }
+    if (node.kind !== 'dir' || !isTopFolder(node.path)) return
+    writeOrder(shiftFolder(arranged, node.path, delta), node.path)
+  }
+
+  const putInSection = (folder: VaultPath, section: string | null) => {
+    tree.placeFolder(folder, section).then(
+      () => {
+        focusRow(folder)
+      },
+      (error: unknown) => {
+        announce(sectionError(error), 'negative')
+      },
+    )
+  }
+
+  const removeSection = (node: TreeNode) => {
+    if (node.group?.type !== 'section') return
+    const name = node.name
+    tree.removeSection(node.group.id).then(
+      () => {
+        announce(text.sections.removed(name), 'positive')
+      },
+      (error: unknown) => {
+        announce(sectionError(error), 'negative')
+      },
+    )
+  }
+
+  const commitSection = async (typedName: string): Promise<boolean> => {
+    if (editing?.mode !== 'section') return true
+    try {
+      if (editing.id === null) {
+        const added = await tree.addSection(typedName)
+        if (editing.place !== undefined) await tree.placeFolder(editing.place, added.id)
+        setEditing(null)
+        focusRow(editing.place ?? `:section:${added.id}`)
+      } else {
+        await tree.renameSection(editing.id, typedName)
+        setEditing(null)
+        focusRow(`:section:${editing.id}`)
+      }
+      return true
+    } catch (error) {
+      announce(sectionError(error), 'negative')
+      return false
+    }
+  }
+
+  const validateSection = (value: string): string | null => {
+    const clean = value.replace(/\s+/gu, ' ').trim()
+    if (clean === '' || Array.from(clean).length > NOTES_TREE_LIMITS.nameLength) {
+      return text.sections.errors.invalid
+    }
+    const key = clean.toLocaleLowerCase('pt-BR')
+    const taken = layout.sections.some(
+      (section) =>
+        section.name.toLocaleLowerCase('pt-BR') === key &&
+        (editing?.mode !== 'section' || section.id !== editing.id),
+    )
+    return taken ? text.sections.errors.duplicate : null
+  }
+
+  // ---- markers ---------------------------------------------------------------------------------
+
+  const mark = (node: TreeNode, marker: NoteMarker) => {
+    void actions.mark(node.path, marker)
+  }
+
   const remove = (node: TreeNode) => {
-    if (node.fixed !== undefined) return
+    if (node.group?.type === 'section') {
+      removeSection(node)
+      return
+    }
+    if (node.fixed !== undefined || node.group !== undefined) return
     const at = indexOf.get(node.path) ?? -1
-    const neighbour = rows.slice(at + 1).find((row) => !isWithin(row.node.path, node.path))
+    const neighbour = rows
+      .slice(at + 1)
+      .find((row) => row.node.alias !== true && !isWithin(row.node.path, node.path))
     const before = rows[at - 1]
     void actions.trash(node.path, node.kind).then((outcome) => {
       if (!outcome.ok) return
-      const next = neighbour?.node.path ?? before?.node.path ?? null
+      const next = neighbour?.key ?? before?.key ?? null
       if (next !== null && treeElement.current?.contains(document.activeElement) === true) {
         focusRow(next)
       }
     })
   }
 
-  const openMenuAt = (path: VaultPath) => {
-    const element = elements.current.get(path)
+  const openMenuAt = (key: string) => {
+    const element = elements.current.get(key)
     if (element === undefined) return
     const box = element.getBoundingClientRect()
     element.dispatchEvent(
@@ -453,14 +718,14 @@ export function FileTree({
     const action = treeKeyAction(key, rows, focusedIndex)
     if (action === null) {
       if (!isTypeAheadKey(key)) return
-      const now = Date.now()
+      const now = typedAt()
       const buffer = now - typed.current.at > TYPE_AHEAD_MS ? key.key : typed.current.text + key.key
       typed.current = { text: buffer, at: now }
       const found = typeAhead(rows, focusedIndex, buffer)
       const row = rows[found]
       if (row !== undefined) {
         event.preventDefault()
-        focusRow(row.node.path)
+        focusRow(row.key)
       }
       return
     }
@@ -469,7 +734,7 @@ export function FileTree({
     switch (action.type) {
       case 'focus': {
         const row = rows[action.index]
-        if (row !== undefined) focusRow(row.node.path)
+        if (row !== undefined) focusRow(row.key)
         break
       }
       case 'expand':
@@ -479,7 +744,7 @@ export function FileTree({
         toggle(action.path, false)
         break
       case 'expand-all':
-        setExpanded((open) => new Set([...open, ...action.paths]))
+        for (const path of action.paths) toggle(path, true)
         break
       case 'open': {
         const row = rows[focusedIndex]
@@ -487,7 +752,10 @@ export function FileTree({
         break
       }
       case 'rename':
-        if (focusedRow !== null && focusedRow.node.fixed === undefined) {
+        if (focusedRow === null) break
+        if (focusedRow.node.group?.type === 'section') {
+          setEditing({ mode: 'section', id: focusedRow.node.group.id, name: focusedRow.node.name })
+        } else if (focusedRow.node.fixed === undefined && focusedRow.node.group === undefined) {
           setEditing({ mode: 'rename', path: focusedRow.node.path, kind: focusedRow.node.kind })
         }
         break
@@ -495,23 +763,27 @@ export function FileTree({
         if (focusedRow !== null) remove(focusedRow.node)
         break
       case 'menu':
-        openMenuAt(action.path)
+        if (focusedRow !== null) openMenuAt(focusedRow.key)
+        break
+      case 'reorder':
+        if (focusedRow !== null) reorder(focusedRow.node, action.delta)
         break
     }
   }
 
-  const rowFromEvent = (event: { target: EventTarget }): TreeNode | null => {
+  const rowFromEvent = (event: { target: EventTarget }): TreeRow | null => {
     const element = (event.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')
-    const path = element?.dataset['path']
-    if (path === undefined) return null
-    return rows[indexOf.get(path) ?? -1]?.node ?? null
+    const key = element?.dataset['key']
+    if (key === undefined) return null
+    return rows[indexOf.get(key) ?? -1] ?? null
   }
 
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
-    const node = rowFromEvent(event)
-    if (node === null || editing?.mode === 'rename') return
-    setFocusPath(node.path)
-    if (node.kind === 'dir') toggle(node.path, !expanded.has(node.path))
+    const row = rowFromEvent(event)
+    if (row === null || editing?.mode === 'rename') return
+    const { node } = row
+    setFocusKey(row.key)
+    if (node.kind === 'dir') toggle(node.path, !row.expanded)
     else open(node, event.metaKey || event.ctrlKey)
   }
 
@@ -528,9 +800,40 @@ export function FileTree({
     hoverTimer.current = null
   }
 
+  /** Where a top-level folder dragged over `row` would be put in the order, if anywhere. */
+  const orderDrop = (row: TreeRow | null, clientY: number): DropLine => {
+    if (drag?.kind !== 'dir' || view !== 'notes' || row === null) return null
+    if (!isTopFolder(drag.path) || important) return null
+    const { node } = row
+    if (node.group?.type === 'section') return { key: row.key, where: 'into' }
+    if (node.kind !== 'dir' || !isTopFolder(node.path) || node.path === drag.path) return null
+    const element = elements.current.get(row.key)
+    if (element === undefined) return null
+    const box = element.getBoundingClientRect()
+    const at = (clientY - box.top) / Math.max(1, box.height)
+    if (at < EDGE) return { key: row.key, where: 'before' }
+    if (at > 1 - EDGE) return { key: row.key, where: 'after' }
+    return null
+  }
+
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
     if (drag === null || !event.dataTransfer.types.includes(DRAG_TYPE)) return
-    const node = rowFromEvent(event)
+    const row = rowFromEvent(event)
+    const line = orderDrop(row, event.clientY)
+    if (line !== null) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      setDropAt(null)
+      setDropLine((now) => (now?.key === line.key && now.where === line.where ? now : line))
+      clearHover()
+      return
+    }
+    setDropLine(null)
+    const node = row?.node ?? null
+    if (node?.group !== undefined) {
+      setDropAt(null)
+      return
+    }
     const target = node === null ? top : folderFor(node, view)
     if (!canDrop(target)) {
       setDropAt(null)
@@ -540,7 +843,7 @@ export function FileTree({
     event.dataTransfer.dropEffect = 'move'
     setDropAt(target)
     // Hovering over a closed folder opens it, to reach the folders inside.
-    if (node?.kind === 'dir' && !expanded.has(node.path)) {
+    if (node?.kind === 'dir' && row !== null && !row.expanded) {
       if (hoverTimer.current?.path !== node.path) {
         clearHover()
         const path = node.path
@@ -558,15 +861,31 @@ export function FileTree({
     clearHover()
     setDrag(null)
     setDropAt(null)
+    setDropLine(null)
   }
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     if (drag === null) return
     event.preventDefault()
-    const node = rowFromEvent(event)
-    const target = node === null ? top : folderFor(node, view)
+    const row = rowFromEvent(event)
+    const line = orderDrop(row, event.clientY)
     const moving = drag
     endDrag()
+    if (line !== null && row !== null && arranged !== null) {
+      writeOrder(
+        dropFolder(
+          arranged,
+          moving.path,
+          row.node.path,
+          line.where === 'before' ? 'before' : 'after',
+        ),
+        moving.path,
+      )
+      return
+    }
+    const node = row?.node ?? null
+    if (node?.group !== undefined) return
+    const target = node === null ? top : folderFor(node, view)
     if (!canDrop(target)) return
     void actions.move(moving.path, moving.kind, target).then((outcome) => {
       if (outcome.ok) focusRow(outcome.to)
@@ -621,11 +940,26 @@ export function FileTree({
         </span>
       </div>
     ) : null
+  const filterLine = important ? (
+    <div className="files-filter" role="status">
+      <ListFilter aria-hidden="true" />
+      <span>{rows.length === 0 ? text.filter.nothing : text.filter.showing}</span>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          setImportant(false)
+        }}
+      >
+        {text.filter.showAll}
+      </Button>
+    </div>
+  ) : null
 
   const creatingAt = editing?.mode === 'create' ? editing : null
   const parentRow = creatingAt === null ? undefined : rows[indexOf.get(creatingAt.parent) ?? -1]
   /** How far the name field is indented: one step deeper than its folder's row. */
-  const createLevel = parentRow?.level ?? 0
+  const createLevel = parentRow === undefined ? 0 : parentRow.indent + 1
   const createRow =
     creatingAt === null ? null : (
       <div
@@ -640,7 +974,7 @@ export function FileTree({
       >
         <span className="files-chevron-space" aria-hidden="true" />
         {creatingAt.kind === 'dir' ? (
-          <Folder className="files-icon" aria-hidden="true" />
+          <FolderGlyph appearance={undefined} className="files-icon" />
         ) : (
           <FileText className="files-icon" aria-hidden="true" />
         )}
@@ -661,13 +995,43 @@ export function FileTree({
           }}
           onCancel={() => {
             setEditing(null)
-            const back = parentRow === undefined ? focusedRow?.node.path : creatingAt.parent
+            const back = parentRow === undefined ? focusedRow?.key : creatingAt.parent
             if (back !== undefined && treeElement.current !== null) focusRow(back)
           }}
         />
       </div>
     )
   const createAfter = creatingAt === null ? null : (indexOf.get(creatingAt.parent) ?? -1)
+
+  const sectionEdit = editing?.mode === 'section' ? editing : null
+  const sectionField =
+    sectionEdit === null ? null : (
+      <div className="files-row" data-editing data-group="section" role="none">
+        <span className="files-chevron-space" aria-hidden="true" />
+        <NameField
+          kind="dir"
+          initial={sectionEdit.name}
+          creating={sectionEdit.id === null}
+          label={
+            sectionEdit.id === null
+              ? text.sections.newSectionName
+              : text.sections.renameLabel(sectionEdit.name)
+          }
+          validate={validateSection}
+          onCommit={commitSection}
+          onCancel={() => {
+            setEditing(null)
+            const back =
+              sectionEdit.id === null
+                ? (sectionEdit.place ?? focusedRow?.key)
+                : `:section:${sectionEdit.id}`
+            if (back !== undefined) focusRow(back)
+          }}
+        />
+      </div>
+    )
+  const renamingSection =
+    sectionEdit !== null && sectionEdit.id !== null ? `:section:${sectionEdit.id}` : null
 
   let body
   if (data.kind === 'loading' || chosenView === null) {
@@ -681,7 +1045,7 @@ export function FileTree({
   } else if (data.kind === 'failed') {
     body = failure(data.detail)
   } else {
-    const showEmpty = rows.length === 0 && creatingAt === null
+    const showEmpty = rows.length === 0 && creatingAt === null && !important
     body = (
       <ContextMenu
         onOpenChange={(openMenu) => {
@@ -694,13 +1058,16 @@ export function FileTree({
             className="files-body"
             data-drop-target={dropAt === top || undefined}
             onContextMenu={(event) => {
-              const node = rowFromEvent(event)
-              setMenuFor(node)
-              if (node !== null) setFocusPath(node.path)
+              const row = rowFromEvent(event)
+              setMenuFor(row?.node ?? null)
+              if (row !== null) setFocusKey(row.key)
             }}
             onDragOver={onDragOver}
             onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null)
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setDropAt(null)
+                setDropLine(null)
+              }
             }}
             onDrop={onDrop}
           >
@@ -725,13 +1092,33 @@ export function FileTree({
                 onKeyDown={onKeyDown}
                 onClick={onClick}
                 onFocus={(event) => {
-                  const node = rowFromEvent(event)
-                  if (node !== null && node.path !== focusPath) setFocusPath(node.path)
+                  const row = rowFromEvent(event)
+                  // Focus that lands on a row wins over a programmatic focus still waiting for
+                  // a render (one asked for the row that already held the tab stop renders
+                  // nothing, and would otherwise pull the focus back on the next render).
+                  if (row !== null && pendingFocus.current !== row.key) pendingFocus.current = null
+                  if (row !== null && row.key !== focusKey) setFocusKey(row.key)
+                  holding.current = row?.key ?? null
+                }}
+                onBlur={(event) => {
+                  const key = rowFromEvent(event)?.key ?? null
+                  holding.current = null
+                  // Lost to nothing: a click on no control, or the row moved by the tree. The
+                  // row is kept for the commit under way only (moved rows are put back by the
+                  // effect in that same commit; a click leaves the focus where it went).
+                  if (event.relatedTarget !== null || key === null) return
+                  holding.current = key
+                  queueMicrotask(() => {
+                    const back = elements.current.get(key) === document.activeElement
+                    if (!back && holding.current === key) holding.current = null
+                  })
                 }}
                 onDragStart={(event) => {
-                  const node = rowFromEvent(event)
-                  if (node === null) return
+                  const row = rowFromEvent(event)
+                  if (row === null || row.node.group !== undefined) return
+                  const { node } = row
                   event.dataTransfer.setData(DRAG_TYPE, node.path)
+                  event.dataTransfer.setData(DRAG_KIND_TYPE, node.kind)
                   event.dataTransfer.setData('text/plain', node.path)
                   event.dataTransfer.effectAllowed = 'move'
                   setDrag({ path: node.path, kind: node.kind })
@@ -739,21 +1126,37 @@ export function FileTree({
                 onDragEnd={endDrag}
               >
                 {createAfter === -1 ? createRow : null}
-                {rows.map((row, at) => (
-                  <RowFragment
-                    key={row.node.path}
-                    after={at === createAfter ? createRow : null}
-                    row={row}
-                    focused={at === focusedIndex}
-                    selected={row.node.path === current}
-                    dropTarget={dropAt !== null && dropAt !== top && row.node.path === dropAt}
-                    dragging={drag !== null && isWithin(row.node.path, drag.path)}
-                    renaming={editing?.mode === 'rename' && editing.path === row.node.path}
-                    actions={actions}
-                    register={register}
-                    onEndEdit={endEdit}
-                  />
-                ))}
+                {blocks.map((block, at) => {
+                  const start = at * ROW_BLOCK
+                  const holds = (index: number | null) =>
+                    index !== null && index >= start && index < start + block.length
+                  return (
+                    <RowBlock
+                      key={block[0]?.key ?? at}
+                      rows={block}
+                      start={start}
+                      focusedIndex={holds(focusedIndex) ? focusedIndex : -1}
+                      current={current}
+                      createAfter={holds(createAfter) ? createAfter : null}
+                      createRow={holds(createAfter) ? createRow : null}
+                      renamingSection={renamingSection}
+                      sectionField={
+                        renamingSection !== null && block.some((row) => row.key === renamingSection)
+                          ? sectionField
+                          : null
+                      }
+                      dropAt={dropAt !== null && dropAt !== top ? dropAt : null}
+                      dropLine={dropLine}
+                      drag={drag}
+                      renaming={editing?.mode === 'rename' ? editing.path : null}
+                      actions={actions}
+                      register={register}
+                      onEndEdit={endEdit}
+                      hintId={view === 'notes' && !important ? reorderHintId : null}
+                    />
+                  )
+                })}
+                {sectionEdit !== null && sectionEdit.id === null ? sectionField : null}
               </div>
             )}
             {drag === null ? null : (
@@ -769,67 +1172,67 @@ export function FileTree({
             event.preventDefault()
             const run = afterMenu.current
             afterMenu.current = null
-            const back = menuFor?.path ?? focusedRow?.node.path
+            const back = focusedRow?.key
             if (back !== undefined) elements.current.get(back)?.focus({ preventScroll: true })
             run?.()
           }}
         >
           <TreeMenu
             node={menuFor}
+            view={view}
+            layout={layout}
+            place={
+              menuFor !== null && arranged !== null && view === 'notes' && menuFor.kind === 'dir'
+                ? placeOfFolder(arranged, menuFor.path)
+                : null
+            }
             apple={apple}
             formatShortcut={formatShortcut}
-            onOpen={(background) => {
-              const node = menuFor
-              if (node !== null)
-                afterMenu.current = () => {
-                  open(node, background)
-                }
+            after={(run) => {
+              afterMenu.current = run
             }}
-            onOpenBeside={() => {
-              const node = menuFor
-              if (node !== null)
-                afterMenu.current = () => {
-                  onOpen(node.path, node.kind, { background: false, beside: true })
-                  onNavigate?.()
-                }
+            onOpen={(node, background) => {
+              open(node, background)
             }}
-            onCreate={(kind) => {
-              const node = menuFor
-              afterMenu.current = () => {
-                startCreate(kind, node)
-              }
+            onOpenBeside={(node) => {
+              onOpen(node.path, node.kind, { background: false, beside: true })
+              onNavigate?.()
+            }}
+            onCreate={(kind, node) => {
+              startCreate(kind, node)
             }}
             {...(onCreateDrawing === undefined
               ? {}
               : {
-                  onCreateDrawing: () => {
-                    const node = menuFor
-                    afterMenu.current = () => {
-                      onCreateDrawing(node === null ? null : folderFor(node, view))
-                      onNavigate?.()
-                    }
+                  onCreateDrawing: (node: TreeNode | null) => {
+                    onCreateDrawing(node === null ? null : folderFor(node, view))
+                    onNavigate?.()
                   },
                 })}
-            onRename={() => {
-              const node = menuFor
-              if (node === null) return
-              afterMenu.current = () => {
-                setEditing({ mode: 'rename', path: node.path, kind: node.kind })
-              }
+            onRename={(node) => {
+              if (node.group?.type === 'section') {
+                setEditing({ mode: 'section', id: node.group.id, name: node.name })
+              } else setEditing({ mode: 'rename', path: node.path, kind: node.kind })
             }}
-            onMove={() => {
-              const node = menuFor
-              if (node === null) return
-              afterMenu.current = () => {
-                actions.request({ type: 'move', path: node.path, kind: node.kind })
-              }
+            onMove={(node) => {
+              actions.request({ type: 'move', path: node.path, kind: node.kind })
             }}
-            onDelete={() => {
-              const node = menuFor
-              if (node !== null)
-                afterMenu.current = () => {
-                  remove(node)
-                }
+            onDelete={remove}
+            onMark={mark}
+            onDress={(node) => {
+              setDressing(node)
+            }}
+            onReorder={reorder}
+            onPlace={(node, section) => {
+              putInSection(node.path, section)
+            }}
+            onNewSection={(node) => {
+              setEditing({
+                mode: 'section',
+                id: null,
+                name: '',
+                ...(node === null ? {} : { place: node.path }),
+              })
             }}
           />
         </ContextMenuContent>
@@ -867,6 +1270,27 @@ export function FileTree({
             >
               {text.newFolder}
             </MenuItem>
+            {view === 'notes' ? (
+              <MenuItem
+                icon={<SeparatorHorizontal aria-hidden="true" />}
+                onSelect={() => {
+                  optionsAfter.current = () => {
+                    setImportant(false)
+                    setEditing({ mode: 'section', id: null, name: '' })
+                  }
+                }}
+              >
+                {text.sections.newSection}
+              </MenuItem>
+            ) : null}
+            <MenuItem
+              icon={<ListFilter aria-hidden="true" />}
+              onSelect={() => {
+                setImportant((now) => !now)
+              }}
+            >
+              {important ? text.filter.showAll : text.filter.important}
+            </MenuItem>
             <MenuItem
               icon={<ChevronsDownUp aria-hidden="true" />}
               disabled={expanded.size === 0}
@@ -893,12 +1317,108 @@ export function FileTree({
         </Menu>
       </header>
       {statusLine}
+      {filterLine}
+      <span id={reorderHintId} hidden>
+        {text.sections.reorderHint}
+      </span>
       <div className="files-scroll">{body}</div>
+      {dressing === null ? null : (
+        <Suspense fallback={null}>
+          <FolderLookDialog
+            name={dressing.name}
+            appearance={dressing.appearance}
+            onClose={() => {
+              const path = dressing.path
+              setDressing(null)
+              focusRow(path)
+            }}
+            onSave={(patch) => actions.dress(dressing.path, patch)}
+          />
+        </Suspense>
+      )}
     </section>
   )
 }
 
-function RowFragment(props: RowViewProps & { after: ReactNode }) {
+/** The time of a typed key, for type-ahead (read in the key handler, never while rendering). */
+function typedAt(): number {
+  return Date.now()
+}
+
+/** Rows rendered together; see `blocks`. */
+const ROW_BLOCK = 64
+
+interface RowBlockProps {
+  rows: readonly TreeRow[]
+  /** The index of the first row in the whole list. */
+  start: number
+  /** The focused row's index when it is in this block, -1 otherwise. */
+  focusedIndex: number
+  current: VaultPath | null
+  /** The row after which the name field of a new entry shows, when it is in this block. */
+  createAfter: number | null
+  createRow: ReactNode
+  renamingSection: string | null
+  sectionField: ReactNode
+  dropAt: VaultPath | null
+  dropLine: DropLine
+  drag: Drag
+  /** The path being renamed in place, if any. */
+  renaming: VaultPath | null
+  actions: FileActions
+  register: (key: string, element: HTMLElement | null) => void
+  onEndEdit: (focus: VaultPath | null) => void
+  hintId: string | null
+}
+
+const RowBlock = memo(function RowBlock({
+  rows,
+  start,
+  focusedIndex,
+  current,
+  createAfter,
+  createRow,
+  renamingSection,
+  sectionField,
+  dropAt,
+  dropLine,
+  drag,
+  renaming,
+  actions,
+  register,
+  onEndEdit,
+  hintId,
+}: RowBlockProps) {
+  return (
+    <>
+      {rows.map((row, offset) => {
+        const at = start + offset
+        return row.key === renamingSection ? (
+          <RowFragment key={row.key} sectionField={sectionField} />
+        ) : (
+          <RowFragment
+            key={row.key}
+            after={at === createAfter ? createRow : null}
+            row={row}
+            focused={at === focusedIndex}
+            selected={row.node.path === current}
+            dropTarget={dropAt !== null && row.node.path === dropAt}
+            dropLine={dropLine?.key === row.key ? dropLine.where : null}
+            dragging={drag !== null && isWithin(row.node.path, drag.path)}
+            renaming={renaming === row.node.path && row.node.alias !== true}
+            actions={actions}
+            register={register}
+            onEndEdit={onEndEdit}
+            hintId={hintId}
+          />
+        )
+      })}
+    </>
+  )
+})
+
+function RowFragment(props: (RowViewProps & { after: ReactNode }) | { sectionField: ReactNode }) {
+  if ('sectionField' in props) return <>{props.sectionField}</>
   const { after, ...rest } = props
   return (
     <>
@@ -908,69 +1428,201 @@ function RowFragment(props: RowViewProps & { after: ReactNode }) {
   )
 }
 
-function TreeMenu({
-  node,
-  apple,
-  formatShortcut,
-  onOpen,
-  onOpenBeside,
-  onCreate,
-  onCreateDrawing,
-  onRename,
-  onMove,
-  onDelete,
-}: {
+interface TreeMenuProps {
   node: TreeNode | null
+  view: TreeView
+  layout: NotesTreeLayout
+  /** The list a top-level folder is shown in (notes view), for the order and separator items. */
+  place: FolderPlace | null
   apple: boolean
   formatShortcut: (shortcut: string) => string
-  onOpen: (background: boolean) => void
-  onOpenBeside: () => void
-  onCreate: (kind: 'note' | 'dir') => void
-  onCreateDrawing?: () => void
-  onRename: () => void
-  onMove: () => void
-  onDelete: () => void
-}) {
+  /** Runs `run` once the menu has closed and given the focus back. */
+  after: (run: () => void) => void
+  onOpen: (node: TreeNode, background: boolean) => void
+  onOpenBeside: (node: TreeNode) => void
+  onCreate: (kind: 'note' | 'dir', node: TreeNode | null) => void
+  onCreateDrawing?: (node: TreeNode | null) => void
+  onRename: (node: TreeNode) => void
+  onMove: (node: TreeNode) => void
+  onDelete: (node: TreeNode) => void
+  onMark: (node: TreeNode, marker: NoteMarker) => void
+  onDress: (node: TreeNode) => void
+  onReorder: (node: TreeNode, delta: -1 | 1) => void
+  onPlace: (node: TreeNode, section: string | null) => void
+  onNewSection: (node: TreeNode | null) => void
+}
+
+function TreeMenu(props: TreeMenuProps) {
+  const { node, view, layout, place, apple, formatShortcut, after } = props
   const menu = text.menu
+  const later = (run: () => void) => () => {
+    after(run)
+  }
   const creating = (
     <>
       <ContextMenuItem
         icon={<FilePlus2 aria-hidden="true" />}
-        onSelect={() => {
-          onCreate('note')
-        }}
+        onSelect={later(() => {
+          props.onCreate('note', node)
+        })}
       >
         {menu.newNote}
       </ContextMenuItem>
       <ContextMenuItem
         icon={<FolderPlus aria-hidden="true" />}
-        onSelect={() => {
-          onCreate('dir')
-        }}
+        onSelect={later(() => {
+          props.onCreate('dir', node)
+        })}
       >
         {menu.newFolder}
       </ContextMenuItem>
-      {onCreateDrawing === undefined ? null : (
-        <ContextMenuItem icon={<PenTool aria-hidden="true" />} onSelect={onCreateDrawing}>
+      {props.onCreateDrawing === undefined ? null : (
+        <ContextMenuItem
+          icon={<PenTool aria-hidden="true" />}
+          onSelect={later(() => {
+            props.onCreateDrawing?.(node)
+          })}
+        >
           {menu.newDrawing}
         </ContextMenuItem>
       )}
     </>
   )
+  const orderItems = (target: TreeNode, canUp: boolean, canDown: boolean) => (
+    <>
+      <ContextMenuItem
+        icon={<ArrowUp aria-hidden="true" />}
+        shortcut={apple ? '⌥↑' : 'Alt+↑'}
+        disabled={!canUp}
+        onSelect={later(() => {
+          props.onReorder(target, -1)
+        })}
+      >
+        {text.sections.moveUp}
+      </ContextMenuItem>
+      <ContextMenuItem
+        icon={<ArrowDown aria-hidden="true" />}
+        shortcut={apple ? '⌥↓' : 'Alt+↓'}
+        disabled={!canDown}
+        onSelect={later(() => {
+          props.onReorder(target, 1)
+        })}
+      >
+        {text.sections.moveDown}
+      </ContextMenuItem>
+    </>
+  )
+
+  if (node === null) {
+    return (
+      <>
+        {creating}
+        {view === 'notes' ? (
+          <ContextMenuItem
+            icon={<SeparatorHorizontal aria-hidden="true" />}
+            onSelect={later(() => {
+              props.onNewSection(null)
+            })}
+          >
+            {text.sections.newSection}
+          </ContextMenuItem>
+        ) : null}
+      </>
+    )
+  }
+  if (node.group?.type === 'section') {
+    const ids = layout.sections.map((section) => section.id)
+    const at = ids.indexOf(node.group.id)
+    return (
+      <>
+        <ContextMenuItem
+          icon={<Pencil aria-hidden="true" />}
+          shortcut="F2"
+          onSelect={later(() => {
+            props.onRename(node)
+          })}
+        >
+          {text.sections.renameSection}
+        </ContextMenuItem>
+        {orderItems(node, at > 0, at !== -1 && at < ids.length - 1)}
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          icon={<Trash2 aria-hidden="true" />}
+          tone="danger"
+          onSelect={later(() => {
+            props.onDelete(node)
+          })}
+        >
+          {text.sections.remove}
+        </ContextMenuItem>
+      </>
+    )
+  }
+  if (node.group !== undefined) return creating
   // The app's own folders stay where it expects them: only what can be made inside them.
-  if (node === null || node.fixed !== undefined) return creating
+  if (node.fixed !== undefined) return creating
+  const marker = node.marker ?? { importance: null, pinned: false }
+  const placeAt = place === null ? -1 : place.folders.indexOf(node.path)
   return (
     <>
       {node.kind === 'dir' ? (
-        creating
+        <>
+          {creating}
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            icon={<PaintBucket aria-hidden="true" />}
+            onSelect={later(() => {
+              props.onDress(node)
+            })}
+          >
+            {text.look.menu}
+          </ContextMenuItem>
+          {place === null ? null : (
+            <>
+              <ContextMenuSub>
+                <ContextMenuSubTrigger icon={<Rows3 aria-hidden="true" />}>
+                  {text.sections.placeIn}
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent>
+                  <ContextMenuRadioGroup
+                    value={place.section ?? ''}
+                    values={['', ...layout.sections.map((section) => section.id)]}
+                    onValueChange={(id) => {
+                      after(() => {
+                        props.onPlace(node, id === '' ? null : id)
+                      })
+                    }}
+                  >
+                    <ContextMenuRadioItem value="">{text.sections.noSection}</ContextMenuRadioItem>
+                    {layout.sections.map((section) => (
+                      <ContextMenuRadioItem key={section.id} value={section.id}>
+                        {section.name}
+                      </ContextMenuRadioItem>
+                    ))}
+                  </ContextMenuRadioGroup>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    icon={<SeparatorHorizontal aria-hidden="true" />}
+                    onSelect={later(() => {
+                      props.onNewSection(node)
+                    })}
+                  >
+                    {text.sections.newSection}
+                  </ContextMenuItem>
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+              {orderItems(node, placeAt > 0, placeAt !== -1 && placeAt < place.folders.length - 1)}
+            </>
+          )}
+        </>
       ) : (
         <>
           <ContextMenuItem
             icon={<FileText aria-hidden="true" />}
             shortcut="Enter"
-            onSelect={() => {
-              onOpen(false)
-            }}
+            onSelect={later(() => {
+              props.onOpen(node, false)
+            })}
           >
             {menu.open}
           </ContextMenuItem>
@@ -978,34 +1630,101 @@ function TreeMenu({
             <ContextMenuItem
               icon={<ExternalLink aria-hidden="true" />}
               shortcut={formatShortcut('Mod+Enter')}
-              onSelect={() => {
-                onOpen(true)
-              }}
+              onSelect={later(() => {
+                props.onOpen(node, true)
+              })}
             >
               {menu.openBackground}
             </ContextMenuItem>
           ) : null}
-          <ContextMenuItem icon={<Columns2 aria-hidden="true" />} onSelect={onOpenBeside}>
+          <ContextMenuItem
+            icon={<Columns2 aria-hidden="true" />}
+            onSelect={later(() => {
+              props.onOpenBeside(node)
+            })}
+          >
             {menu.openBeside}
+          </ContextMenuItem>
+          {node.kind === 'note' ? (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuSub>
+                <ContextMenuSubTrigger
+                  icon={<ImportanceShape level={marker.importance ?? 'alta'} />}
+                >
+                  {text.marker.menu}
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent>
+                  <ContextMenuRadioGroup<LevelChoice>
+                    value={marker.importance ?? NO_LEVEL}
+                    values={LEVEL_CHOICES}
+                    onValueChange={(choice) => {
+                      props.onMark(node, {
+                        ...marker,
+                        importance: choice === NO_LEVEL ? null : choice,
+                      })
+                    }}
+                  >
+                    {(['alta', 'media', 'baixa'] as const).map((level) => (
+                      <ContextMenuRadioItem
+                        key={level}
+                        value={level}
+                        icon={<ImportanceShape level={level} />}
+                      >
+                        {text.marker.choice[level]}
+                      </ContextMenuRadioItem>
+                    ))}
+                    <ContextMenuRadioItem value={NO_LEVEL}>
+                      {text.marker.choice.none}
+                    </ContextMenuRadioItem>
+                  </ContextMenuRadioGroup>
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+              <ContextMenuItem
+                icon={marker.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+                onSelect={() => {
+                  props.onMark(node, { ...marker, pinned: !marker.pinned })
+                }}
+              >
+                {marker.pinned ? text.marker.unpin : text.marker.pin}
+              </ContextMenuItem>
+            </>
+          ) : null}
+        </>
+      )}
+      {node.alias === true ? null : (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            icon={<Pencil aria-hidden="true" />}
+            shortcut="F2"
+            onSelect={later(() => {
+              props.onRename(node)
+            })}
+          >
+            {menu.rename}
+          </ContextMenuItem>
+          <ContextMenuItem
+            icon={<FolderInput aria-hidden="true" />}
+            onSelect={later(() => {
+              props.onMove(node)
+            })}
+          >
+            {menu.move}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            icon={<Trash2 aria-hidden="true" />}
+            tone="danger"
+            shortcut={apple ? '⌘⌫' : 'Delete'}
+            onSelect={later(() => {
+              props.onDelete(node)
+            })}
+          >
+            {menu.delete}
           </ContextMenuItem>
         </>
       )}
-      <ContextMenuSeparator />
-      <ContextMenuItem icon={<Pencil aria-hidden="true" />} shortcut="F2" onSelect={onRename}>
-        {menu.rename}
-      </ContextMenuItem>
-      <ContextMenuItem icon={<FolderInput aria-hidden="true" />} onSelect={onMove}>
-        {menu.move}
-      </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem
-        icon={<Trash2 aria-hidden="true" />}
-        tone="danger"
-        shortcut={apple ? '⌘⌫' : 'Delete'}
-        onSelect={onDelete}
-      >
-        {menu.delete}
-      </ContextMenuItem>
     </>
   )
 }

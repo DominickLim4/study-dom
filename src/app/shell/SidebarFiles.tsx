@@ -37,6 +37,9 @@ export function SidebarFiles({ route, apple, variant = 'sidebar', onNavigate }: 
       onViewChange={(next) => {
         void treeView.set(next)
       }}
+      onAnnounce={(message, tone) => {
+        announce(message, tone)
+      }}
       onOpenTrash={() => {
         navigate({ name: 'trash' })
       }}

@@ -16,6 +16,11 @@ export interface NameFieldProps {
   onCommit: (typed: string) => Promise<boolean>
   onCancel: () => void
   className?: string
+  /**
+   * For a name that is not a file's (a separator's): why `value` cannot be used, or null. Without
+   * it the name is checked as the file name the vault would write.
+   */
+  validate?: (value: string) => string | null
 }
 
 /**
@@ -31,6 +36,7 @@ export function NameField({
   onCommit,
   onCancel,
   className,
+  validate,
 }: NameFieldProps) {
   const [value, setValue] = useState(initial)
   const [touched, setTouched] = useState(false)
@@ -38,7 +44,13 @@ export function NameField({
   const input = useRef<HTMLInputElement>(null)
   const done = useRef(false)
   const hintId = useId()
-  const check = checkName(kind, value)
+  const invalid = validate === undefined ? null : validate(value)
+  const check =
+    validate === undefined
+      ? checkName(kind, value)
+      : invalid === null
+        ? ({ ok: true, fileName: value, changed: false } as const)
+        : ({ ok: false, reason: 'unusable' } as const)
 
   useEffect(() => {
     const element = input.current
@@ -92,7 +104,7 @@ export function NameField({
 
   let hint: string | null = null
   if (!check.ok && (touched || value !== '')) {
-    hint = check.reason === 'empty' ? text.nameEmpty : text.nameUnusable
+    hint = invalid ?? (check.reason === 'empty' ? text.nameEmpty : text.nameUnusable)
   } else if (check.ok && check.changed) {
     hint = text.savesAs(check.fileName)
   }

@@ -1,8 +1,15 @@
 import { getSchema, type JSONContent } from '@tiptap/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryPlatform, createMemoryRecoveryDevice } from '@/platform/memory/memory'
-import type { VaultPath } from '@/platform/types'
-import { createVault, listTrash, type RenameResult } from '@/vault'
+import type { VaultFS, VaultPath } from '@/platform/types'
+import {
+  addTreeSection,
+  createVault,
+  listTrash,
+  placeTreeFolder,
+  readNotesTreeLayout,
+  type RenameResult,
+} from '@/vault'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import { parseMarkdown } from '@/features/notes/markdown/codec'
 import { noteSchemaExtensions } from '@/features/notes/markdown/extensions'
@@ -364,6 +371,106 @@ describe('deleting', () => {
     expect(await fs.stat('notes/a.md')).not.toBeNull()
     expect(await fs.stat('notes/b.md')).toBeNull()
     expect(reports.at(-1)?.message).toBe('Lixeira esvaziada.')
+  })
+})
+
+async function seedTwo(fs: VaultFS): Promise<void> {
+  await fs.write('notes/Cálculo/a.md', 'A')
+  await fs.write('notes/Física/b.md', 'B')
+}
+
+describe('the separators of the tree follow top-level folders', () => {
+  it('keeps a renamed folder in its separator, at its place', async () => {
+    const { fs, actions } = await setup()
+    await seedTwo(fs)
+    const { id } = await addTreeSection(fs, 'Faculdade')
+    await placeTreeFolder(fs, 'notes/Cálculo', id)
+    await placeTreeFolder(fs, 'notes/Física', id)
+
+    await actions.rename('notes/Cálculo', 'dir', 'Cálculo I')
+
+    expect((await readNotesTreeLayout(fs)).sections[0]?.folders).toEqual([
+      'notes/Cálculo I',
+      'notes/Física',
+    ])
+  })
+
+  it('takes a folder moved deeper out of its separator', async () => {
+    const { fs, actions } = await setup()
+    await seedTwo(fs)
+    const { id } = await addTreeSection(fs, 'Faculdade')
+    await placeTreeFolder(fs, 'notes/Cálculo', id)
+
+    await actions.move('notes/Cálculo', 'dir', 'notes/Física')
+
+    expect((await readNotesTreeLayout(fs)).sections[0]?.folders).toEqual([])
+  })
+
+  it('puts a folder brought back from the trash in its separator again', async () => {
+    const { fs, actions } = await setup()
+    await seedTwo(fs)
+    const { id } = await addTreeSection(fs, 'Faculdade')
+    await placeTreeFolder(fs, 'notes/Física', id)
+    await placeTreeFolder(fs, 'notes/Cálculo', id)
+
+    const outcome = await actions.trash('notes/Física', 'dir')
+    if (!outcome.ok) throw new Error('trash failed')
+    expect((await readNotesTreeLayout(fs)).sections[0]?.folders).toEqual(['notes/Cálculo'])
+    await actions.undoTrash(outcome)
+
+    expect((await readNotesTreeLayout(fs)).sections[0]?.folders).toEqual([
+      'notes/Física',
+      'notes/Cálculo',
+    ])
+  })
+})
+
+describe('marking notes and dressing folders', () => {
+  it('marks a note on its own frontmatter line and says so', async () => {
+    const { fs, actions, reports } = await setup()
+    const lines = (...parts: string[]) => parts.map((part) => `${part}\n`).join('')
+    await fs.write('notes/Limites.md', lines('---', 'id: x', 'tags: [a]', '---', '# Limites'))
+
+    const outcome = await actions.mark('notes/Limites.md', { importance: 'alta', pinned: true })
+
+    expect(outcome).toEqual({ ok: true })
+    const written = (await fs.readText('notes/Limites.md')).text
+    expect(written).toBe(
+      lines('---', 'id: x', 'tags: [a]', 'marker: ["fixada","alta"]', '---', '# Limites'),
+    )
+    expect(reports.at(-1)).toEqual({
+      message: '“Limites”: fixada, importância alta.',
+      tone: 'positive',
+    })
+  })
+
+  it('says why a marker could not be written', async () => {
+    const { fs, actions, reports } = await setup()
+    const old = ['---', 'marker:', '  - alta', '---', 'Texto', ''].join('\n')
+    await fs.write('notes/Velha.md', old)
+
+    const outcome = await actions.mark('notes/Velha.md', { importance: 'baixa', pinned: false })
+
+    expect(outcome).toEqual({ ok: false, reason: 'refused' })
+    expect(reports.at(-1)?.tone).toBe('negative')
+    expect((await fs.readText('notes/Velha.md')).text).toBe(old)
+  })
+
+  it('gives a folder an icon and a colour, in its own file', async () => {
+    const { fs, actions, reports } = await setup()
+    await fs.write('notes/Cálculo/a.md', 'A')
+
+    const outcome = await actions.dress('notes/Cálculo', { icon: 'sigma', color: 'teal' })
+
+    expect(outcome).toEqual({ ok: true })
+    expect(JSON.parse((await fs.readText('notes/Cálculo/.folder.json')).text)).toEqual({
+      icon: 'sigma',
+      color: 'teal',
+    })
+    expect(reports.at(-1)).toEqual({
+      message: 'A pasta “Cálculo” mudou de ícone e cor.',
+      tone: 'positive',
+    })
   })
 })
 

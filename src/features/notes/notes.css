@@ -257,6 +257,14 @@
   min-width: 0;
 }
 
+/* The note's folder, and its importance beside it when it has one. */
+.note-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
 .note-folder {
   min-width: 0;
   overflow: hidden;
