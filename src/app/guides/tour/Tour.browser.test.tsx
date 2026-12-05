@@ -110,6 +110,31 @@ describe('the tour', () => {
     expect(document.activeElement).toBe(before)
   })
 
+  it('gives the focus to its opener when it ends, even if a click left the focus on the page', async () => {
+    // Safari does not focus a button that is clicked: the page had the focus when the tour started.
+    const opener = document.createElement('button')
+    opener.textContent = 'Como usar esta tela'
+    document.body.append(opener)
+    const target = document.createElement('button')
+    target.dataset['tour'] = 'first'
+    document.body.append(target)
+    const host = document.createElement('div')
+    document.body.append(host)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    root = createRoot(host)
+    act(() => {
+      root?.render(<Tour tour={tour} here="tracks" opener={opener} onEnd={vi.fn()} />)
+    })
+    await expect.element(balloon()).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    act(() => {
+      root?.unmount()
+    })
+    root = undefined
+    expect(document.activeElement).toBe(opener)
+  })
+
   it('ends with Pular and with Esc', async () => {
     const onEnd = vi.fn()
     mount(onEnd)

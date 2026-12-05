@@ -1,5 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
+import {
+  expect,
+  readDeviceValue,
+  test,
+  vaultFiles,
+  writeVaultFile,
+  type AppFixture,
+} from './app/fixtures'
 
 // Roadmaps and code blocks in the built app: a roadmap opened, a block marked and the progress
 // counted, the keyboard walking the map; a block's references (where to study it) linked by typing
@@ -538,6 +545,14 @@ test.describe('roadmaps', () => {
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await expect(card('Caminhos')).toBeHidden()
+    // The device has it: it is written right after the click, and a reload a few milliseconds
+    // later, faster than any hand, would come before it.
+    const { vaultId } = JSON.parse((await fileText(page, '.studydom/vault.json')) ?? '{}') as {
+      vaultId?: string
+    }
+    await expect
+      .poll(() => readDeviceValue(page, `roadmap-categories-collapsed:${String(vaultId)}`))
+      .toEqual(['algoritmos'])
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Algoritmos/u })).toHaveAttribute(

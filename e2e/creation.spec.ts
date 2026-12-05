@@ -51,11 +51,15 @@ async function goTo(page: Page, area: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: area })).toBeVisible()
 }
 
-/** The vault's files and their text (the helper puts each file's mtime before its text). */
+/**
+ * The vault's files by path in NFC, and their text (the helper puts each file's mtime before its
+ * text). WebKit on macOS hands stored names back decomposed ("prática" as "a" plus a combining
+ * accent); the app reads them in NFC, and so does this.
+ */
 async function vaultTexts(page: Page): Promise<Record<string, string>> {
   return Object.fromEntries(
     Object.entries(await vaultFiles(page)).map(([path, value]) => [
-      path,
+      path.normalize('NFC'),
       value.slice(value.indexOf(' ') + 1),
     ]),
   )

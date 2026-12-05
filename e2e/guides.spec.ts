@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, test, type AppFixture } from './app/fixtures'
+import { expect, readDeviceValue, test, type AppFixture } from './app/fixtures'
 
 // The guides: on the first visit to each area a guided tour points at the parts of the screen,
 // step by step, with Próximo, Voltar, Pular, the arrow keys and Esc; once it ends, however it
@@ -50,6 +50,14 @@ async function progress(tour: Locator): Promise<[number, number]> {
   return [Number(match?.[1]), Number(match?.[2])]
 }
 
+/**
+ * The device holds `area` among the guides already shown. The app writes it in the background as
+ * the guide ends; a reload a few milliseconds later, faster than any hand, would come before it.
+ */
+async function expectSeenOnDevice(page: Page, area: string): Promise<void> {
+  await expect.poll(() => readDeviceValue(page, 'tours-seen')).toContain(area)
+}
+
 /** No guide shows, even after the time one would take to start. */
 async function expectNoGuide(page: Page): Promise<void> {
   // A guide waits for its screen to settle (about half a second) before it starts.
@@ -90,6 +98,7 @@ test('the guide of Início starts by itself after the vault is created and is wa
   await expect(tour).toHaveCount(0)
 
   // Seen on this device: a reload does not bring it back.
+  await expectSeenOnDevice(page, 'home')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   await expectNoGuide(page)
@@ -147,6 +156,7 @@ test('Pular and Esc end a guide; each area starts its own once; "?" shows it aga
   await page.keyboard.press('Escape')
   await expect(tracks).toHaveCount(0)
 
+  await expectSeenOnDevice(page, 'tracks')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
   await expectNoGuide(page)
