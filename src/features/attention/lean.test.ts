@@ -6,6 +6,7 @@ const open: LeanLayout = {
   backlinksOpen: true,
   maximized: null,
   menuBarShown: true,
+  topicsCollapsed: false,
 }
 const twoPanes = { focused: 'p2', panes: 2 }
 const after = { focused: 'p2', paneIds: ['p1', 'p2'] }
@@ -19,6 +20,7 @@ describe('Tela enxuta', () => {
       backlinksOpen: false,
       maximized: 'p2',
       menuBarShown: false,
+      topicsCollapsed: true,
     })
     // One pane is never maximized: left as it was.
     expect(enterLean(open, { focused: 'p1', panes: 1 }).applied.maximized).toBeNull()
@@ -70,6 +72,33 @@ describe('Tela enxuta', () => {
     expect(
       leaveLean(unseen, { ...unseen.applied, backlinksOpen: false }, after).backlinksOpen,
     ).toBe(false)
+  })
+
+  it('folds the course topics and puts them back, unless the person unfolded them meanwhile', () => {
+    const memory = enterLean(open, twoPanes)
+    expect(leaveLean(memory, memory.applied, after).topicsCollapsed).toBe(false)
+    expect(
+      leaveLean(memory, { ...memory.applied, topicsCollapsed: false }, after).topicsCollapsed,
+    ).toBe(false)
+    const folded = enterLean({ ...open, topicsCollapsed: true }, twoPanes)
+    expect(
+      leaveLean(folded, { ...folded.applied, topicsCollapsed: false }, after).topicsCollapsed,
+    ).toBe(false)
+    expect(leaveLean(folded, folded.applied, after).topicsCollapsed).toBe(true)
+    // Not known when the mode began: left alone, on and off.
+    const unknown = enterLean({ ...open, topicsCollapsed: null }, twoPanes)
+    expect(unknown.applied.topicsCollapsed).toBeNull()
+    expect(
+      leaveLean(unknown, { ...unknown.applied, topicsCollapsed: true }, after).topicsCollapsed,
+    ).toBe(true)
+  })
+
+  it('reads a memory written before the course topics, leaving them alone', () => {
+    const older: Record<string, unknown> = { ...open }
+    delete older['topicsCollapsed']
+    const memory = parseLeanMemory({ before: older, applied: { ...older, sidebarCollapsed: true } })
+    expect(memory?.before.topicsCollapsed).toBeNull()
+    expect(memory?.applied.topicsCollapsed).toBeNull()
   })
 
   it('reads back only a memory it wrote', () => {

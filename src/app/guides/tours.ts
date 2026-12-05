@@ -8,7 +8,8 @@ import { guidesStrings, type StepText } from './strings'
 // other step whose part is missing (the tree of notes, folded into the phone's menu) is shown in
 // the middle instead.
 
-export type TourId = Destination | 'settings' | 'profile'
+/** The areas, plus the course screen (topics beside a lesson), which has its own guide. */
+export type TourId = Destination | 'settings' | 'profile' | 'course'
 
 export interface TourStep extends StepText {
   /** The `data-tour` value of the part it points at; null for a balloon in the middle. */
@@ -46,6 +47,12 @@ const TARGETS: Record<TourId, Targets> = {
     { target: 'notes-more', optional: true },
   ],
   courses: ['courses-list', 'courses-new', 'courses-more', null],
+  course: [
+    'course-topics',
+    'course-topics-toggle',
+    { target: 'course-width', optional: true },
+    { target: 'course-steps', optional: true },
+  ],
   tracks: ['tracks-list', 'tracks-new', 'tracks-more', null],
   decks: ['decks-library', 'decks-new', 'decks-search', 'decks-more', null],
   problems: [
@@ -81,17 +88,21 @@ export function tourOf(id: TourId): Tour {
     if (target === null || typeof target === 'string') return { ...text, target }
     return { ...text, target: target.target, optional: true }
   })
-  return { id, area: destinationLabel(id), steps }
+  return { id, area: id === 'course' ? guidesStrings.courseArea : destinationLabel(id), steps }
 }
 
-/** The guide of the area a route belongs to: a lesson's is Cursos', a note's is Notas'. */
+/**
+ * The guide of what a route shows: the course screen's own, else its area's (a lesson opened
+ * for editing is Cursos', a note's is Notas').
+ */
 export function tourIdFor(route: Route): TourId {
-  return areaOf(route)
+  return route.name === 'course' ? 'course' : areaOf(route)
 }
 
 /**
  * The area whose guide may start by itself on this route: only an area's own main screen (the
- * list of courses, not a lesson; Revisão before a session, not in one). Null elsewhere: a guide
+ * list of courses, not a lesson's note; the course screen, which has its own; Revisão before a
+ * session, not in one). Null elsewhere: a guide
  * of the list over a lesson would point at parts that are not there.
  */
 export function startingArea(route: Route): TourId | null {
@@ -114,6 +125,8 @@ export function startingArea(route: Route): TourId | null {
       return areaOf(route) === 'notes' ? 'notes' : null
     case 'blog':
       return 'blog'
+    case 'course':
+      return 'course'
     default:
       return null
   }

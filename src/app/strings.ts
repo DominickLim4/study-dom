@@ -174,6 +174,8 @@ export const strings = {
     newCourse: 'Novo curso',
     importPackage: 'Importar curso ou problema',
     concludeLesson: 'Concluir aula',
+    showTopics: 'Mostrar tópicos do curso',
+    hideTopics: 'Recolher tópicos do curso',
     goReview: 'Ir para Revisão',
     startReview: 'Começar revisão',
     startFocus: 'Iniciar foco',
@@ -255,6 +257,8 @@ export const strings = {
   courses: {
     loading: 'Carregando os cursos…',
     loadFailed: 'Não foi possível carregar os cursos.',
+    lessonLoading: 'Abrindo a aula…',
+    lessonLoadFailed: 'Não foi possível abrir a aula agora.',
     lessonDone: (title: string) => `Aula “${title}” concluída.`,
     lessonDoneQueued:
       'Aula concluída. O registro ficou neste aparelho e vai para seus dados em seguida.',

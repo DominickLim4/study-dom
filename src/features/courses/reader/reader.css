@@ -1,0 +1,887 @@
+/*
+ * The course screen. The topics are a tonal column at the left of the sheet (a drawer over the
+ * text when the screen is narrow); the text is a centered column that scrolls on its own, under a
+ * bar with the path, the width of the text and "⋯". The screen fills its pane: nothing here makes
+ * the pane scroll.
+ *
+ * Width of the text (better-typography): "Confortável" is the reading measure of the notes
+ * (--measure-prose, set in Leitura e visão). "Ampla" opens the column to most of the area, but
+ * running text (paragraphs, lists, headings, quotes) keeps a reading measure of at most about 75
+ * characters (38em, or the person's own wider measure); code, activities, tables and images take
+ * the whole width.
+ */
+
+.crs-reader {
+  --topics-width: 288px;
+
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---- the topics ------------------------------------------------------------------------------ */
+
+.crs-reader-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--topics-width);
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  animation: crs-topics-in var(--duration-panel) var(--ease-out) backwards;
+}
+
+@keyframes crs-topics-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+.crs-reader-scrim {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  animation: crs-fade-in var(--duration-panel) var(--ease-out) backwards;
+}
+
+@keyframes crs-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.crs-reader-drawer {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--topics-width) + 32px, 88%);
+  border-right: 1px solid var(--border);
+  background: var(--raised);
+  box-shadow: var(--shadow-float);
+  overscroll-behavior: contain;
+  animation: crs-drawer-in 240ms var(--ease-out) backwards;
+}
+
+@keyframes crs-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+.crs-topics,
+.crs-topics-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.crs-topics {
+  font-size: var(--fs-body);
+  user-select: none;
+}
+
+.crs-topics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 0 16px;
+}
+
+.crs-topics-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-decoration: none;
+}
+
+.crs-topics-back:hover {
+  color: var(--text);
+}
+
+.crs-topics-back svg {
+  width: 14px;
+  height: 14px;
+}
+
+.crs-topics-course {
+  display: block;
+  margin: 6px 16px 0;
+  color: var(--text);
+  font: var(--type-heading);
+  text-decoration: none;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.crs-topics-course:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crs-topics-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 16px 0;
+}
+
+.crs-topics-progress .ui-meter {
+  height: 4px;
+}
+
+.crs-topics-count {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.crs-topics-filter {
+  position: relative;
+  margin: 12px 12px 6px;
+}
+
+.crs-topics-filter svg {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.crs-topics-filter-input {
+  width: 100%;
+  height: var(--control-height-sm);
+  padding: 0 10px 0 31px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.crs-topics-filter-input::placeholder {
+  color: var(--muted);
+}
+
+.crs-topics-filter-input:focus-visible {
+  border-color: var(--focus);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 0;
+}
+
+.crs-topics-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.crs-topics-list,
+.crs-topics-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  list-style: none;
+}
+
+.crs-topics-module {
+  margin-top: 6px;
+}
+
+.crs-topics-module-toggle {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  font: var(--type-body);
+  font-weight: 600;
+  text-align: start;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.crs-topics-module-toggle:hover {
+  background: var(--hover-sheet);
+}
+
+.crs-topics-module-toggle:focus-visible,
+.crs-topic:focus-visible,
+.crs-topics-back:focus-visible,
+.crs-topics-course:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+.crs-topics-module-toggle[aria-disabled='true'] {
+  cursor: default;
+}
+
+.crs-topics-module-toggle[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.crs-topics-caret {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 160ms var(--ease-out);
+}
+
+.crs-topics-module-toggle[aria-expanded='true'] .crs-topics-caret {
+  transform: rotate(90deg);
+}
+
+.crs-topics-module-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crs-topics-module-count {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/*
+ * A module opens and closes by the height of its row in a one-row grid (0fr to 1fr): only the
+ * module's own box changes size, and what is folded is out of the keyboard's way (inert).
+ */
+.crs-topics-module-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    visibility 0s linear 220ms;
+}
+
+.crs-topics-module-body[data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    visibility 0s linear 0s;
+}
+
+.crs-topics-module-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.crs-topics-sublist {
+  position: relative;
+  margin: 2px 0 4px 15px;
+  padding-left: 9px;
+  border-left: 1px solid var(--border);
+}
+
+.crs-topics-module-empty {
+  margin: 2px 0 6px 32px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.crs-topic {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: var(--radius-row);
+  color: var(--text);
+  line-height: 1.35;
+  text-decoration: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.crs-topic:hover {
+  background: var(--hover-sheet);
+}
+
+.crs-topic[aria-current='page'] {
+  background: var(--active);
+  font-weight: 500;
+}
+
+/* The current lesson's mark: the accent bar at its left edge (it glides between lessons). */
+.crs-topic-bar {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.crs-topics-list > li > .crs-topic .crs-topic-bar {
+  left: 0;
+}
+
+.crs-topic-mark {
+  width: 15px;
+  height: 15px;
+  color: var(--control);
+}
+
+.crs-topic[data-done] .crs-topic-mark {
+  color: var(--positive);
+}
+
+.crs-topic[data-pending] {
+  color: var(--muted);
+}
+
+.crs-topic-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crs-topic-tag {
+  padding: 0 7px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  white-space: nowrap;
+}
+
+.crs-topics-empty {
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* ---- the text: bar, column, foot ------------------------------------------------------------- */
+
+.crs-reader-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.crs-reader-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--fs-body);
+  user-select: none;
+}
+
+.crs-reader-path {
+  flex: 1;
+  min-width: 0;
+}
+
+.crs-reader-path ol {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  list-style: none;
+}
+
+.crs-reader-path li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.crs-reader-path li + li::before {
+  flex: none;
+  margin: 0 8px;
+  color: var(--control);
+  content: '›';
+}
+
+.crs-reader-path a,
+.crs-reader-path span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.crs-reader-path a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.crs-reader-path a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crs-reader-path a[aria-current='page'] {
+  color: var(--text);
+}
+
+.crs-reader-path a:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.crs-reader-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.crs-reader-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.crs-reader-column {
+  /* The text's own size, as in a note: the measure is counted in it. */
+  font-size: var(--text-size);
+  width: 100%;
+  max-width: calc(var(--measure-prose) + 2 * 40px);
+  margin: 0 auto;
+  padding: 36px 40px 64px;
+}
+
+.crs-reader-column[data-width='wide'] {
+  --read-measure: max(var(--measure-prose), 38em);
+
+  max-width: min(100%, 76rem);
+}
+
+/*
+ * In the wide column, running text keeps a reading measure and what is wide takes the width: the
+ * text is a three-column grid whose middle column is the measure (counted in the text's own size),
+ * and code, activities, tables and images span all three.
+ */
+.crs-reader-column[data-width='wide'] .crs-reading > .crs-read-head {
+  max-width: var(--read-measure);
+  margin-inline: auto;
+}
+
+.crs-reader-column[data-width='wide'] .note-prose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(var(--read-measure), 100%) minmax(0, 1fr);
+}
+
+.crs-reader-column[data-width='wide'] .note-prose > * {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.crs-reader-column[data-width='wide']
+  .note-prose
+  > :is(
+    .react-renderer:has(.note-code),
+    .note-code,
+    .tableWrapper,
+    table,
+    pre,
+    p:has(> .note-embed)
+  ) {
+  grid-column: 1 / -1;
+}
+
+.crs-reader-column[data-width='wide'] .crs-overview-intro {
+  max-width: var(--read-measure);
+}
+
+.crs-read-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.crs-read-title {
+  font: var(--type-reading-title);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.crs-read-title:focus {
+  outline: none;
+}
+
+.crs-read-title:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 4px;
+}
+
+.crs-read-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.crs-read-done,
+.crs-read-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crs-read-done svg {
+  width: 14px;
+  height: 14px;
+  color: var(--positive);
+}
+
+.crs-read-category {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.crs-read-category:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crs-read-category svg {
+  width: 14px;
+  height: 14px;
+}
+
+.crs-read-body {
+  min-height: 30vh;
+}
+
+.crs-read-loading,
+.crs-read-state {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: var(--fs-body);
+}
+
+.crs-read-link {
+  color: var(--accent);
+  font-size: var(--fs-body);
+}
+
+.crs-read-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-panel);
+  font-size: var(--fs-body);
+}
+
+.crs-read-pending-title {
+  font: var(--type-heading);
+}
+
+/* The foot: the lesson before, "Concluir aula" (the screen's one main action), the one after. */
+.crs-read-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--fs-body);
+  user-select: none;
+}
+
+.crs-read-conclude {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.crs-read-concluded {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  color: var(--text);
+  font: var(--type-label);
+}
+
+.crs-read-concluded svg {
+  width: 18px;
+  height: 18px;
+  color: var(--positive);
+}
+
+.crs-step-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: var(--radius-row);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.crs-step-link[data-direction='next'] {
+  flex-direction: row-reverse;
+  text-align: end;
+}
+
+.crs-step-link:not([data-empty]):hover {
+  background: var(--hover-sheet);
+}
+
+.crs-step-link:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.crs-step-link > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.crs-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crs-step-label {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.crs-step-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.crs-step-link[data-direction='next'] .crs-step-title {
+  justify-content: flex-end;
+}
+
+/* ---- the presentation ------------------------------------------------------------------------ */
+
+.crs-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  font-size: var(--fs-body);
+}
+
+.crs-overview .crs-read-head {
+  margin-bottom: 0;
+}
+
+.crs-overview-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font: var(--type-prose);
+  text-wrap: pretty;
+}
+
+.crs-overview-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 20px;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.crs-overview-meter {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.crs-overview-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.crs-overview-next-title {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.crs-overview-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crs-overview-done svg {
+  width: 18px;
+  height: 18px;
+  color: var(--positive);
+}
+
+.crs-outline-title {
+  font: var(--type-heading);
+}
+
+/* ---- the lesson bar of the editor: "Ler aula" ------------------------------------------------ */
+
+a.crs-lesson-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.crs-lesson-read:hover {
+  color: var(--text);
+}
+
+a.crs-lesson-read svg {
+  width: 14px;
+  height: 14px;
+}
+
+a.crs-lesson-read:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* ---- narrow: a pane beside another, a phone -------------------------------------------------- */
+
+@container pane (max-width: 666px) {
+  .crs-reader-column {
+    padding: 28px 24px 56px;
+  }
+
+  .crs-reader-width {
+    display: none;
+  }
+}
+
+@container pane (max-width: 480px) {
+  .crs-reader-bar {
+    padding: 6px 8px 6px 12px;
+  }
+
+  .crs-reader-column {
+    padding: 20px 16px 48px;
+  }
+
+  .crs-read-title {
+    font-size: 1.625rem;
+    line-height: 1.2;
+  }
+
+  .crs-read-foot {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .crs-read-conclude {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .crs-step-link[data-empty] {
+    display: none;
+  }
+
+  .crs-step-link[data-direction='next'] {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .crs-topics-filter-input {
+    /* No zoom on focus in Safari on a phone. */
+    font-size: 1rem;
+  }
+
+  .crs-topic,
+  .crs-topics-module-toggle {
+    min-height: var(--touch-target);
+  }
+}
+
+/* ---- Leitura e visão --------------------------------------------------------------------- */
+
+:root[data-text-size] .crs-reader {
+  --topics-width: clamp(288px, 18rem, 360px);
+}
+
+:root[data-motion='reduce'] :is(.crs-reader-side, .crs-reader-drawer, .crs-reader-scrim) {
+  animation: none;
+}
+
+:root[data-motion='reduce'] :is(.crs-topics-module-body, .crs-topics-caret) {
+  transition: none;
+}
+
+:root[data-targets='large'] :is(.crs-topic, .crs-topics-module-toggle) {
+  min-height: var(--touch-target);
+}

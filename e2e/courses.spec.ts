@@ -172,14 +172,19 @@ test.describe('courses', () => {
     const lessonBefore = lessonFile(imported, '01-introducao.md')
     expect(lessonBefore).toMatch(/\nid: /)
 
-    // ---- the lesson: quiz wrong then right, exercise solved ------------------------------------
+    // ---- the lesson, on the course's screen: quiz wrong then right, exercise solved -------------
     await lessons.nth(0).getByRole('link', { name: 'Introdução aos grafos' }).click()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Introdução aos grafos' }),
     ).toBeVisible()
+    await expect(page).toHaveURL(/#\/courses\/grafos\/01-introducao$/)
+    await expect(page.getByText('Aula 1 de 2')).toBeVisible()
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Onde você está' })
+        .getByRole('link', { name: 'Grafos' }),
+    ).toBeVisible()
     const bar = page.getByRole('navigation', { name: 'Aula do curso' }).first()
-    await expect(bar).toContainText('Aula 1 de 2')
-    await expect(bar.getByRole('link', { name: 'Grafos' })).toBeVisible()
 
     const quiz = page.locator('.crs-act[data-kind="quiz"]')
     await quiz.getByRole('radio', { name: 'Só de vértices' }).check()
@@ -214,7 +219,7 @@ test.describe('courses', () => {
 
     // ---- conclude: the list counts it -----------------------------------------------------------
     await bar.getByRole('button', { name: 'Concluir aula' }).click()
-    await expect(page.locator('.crs-lesson-bar .crs-lesson-done')).toBeVisible()
+    await expect(bar.getByRole('status')).toHaveText('Aula concluída')
     // The lesson file was read, answered and concluded, never written.
     expect(lessonFile(await vaultFiles(page), '01-introducao.md')).toBe(lessonBefore)
 
@@ -237,9 +242,10 @@ test.describe('courses', () => {
     await expect(generate.getByText('Importado.')).toBeVisible()
     await generate.getByRole('button', { name: 'Abrir a aula' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Busca em largura' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Aula do curso' }).first()).toContainText(
-      'Aula 2 de 2',
-    )
+    await expect(page.getByText('Aula 2 de 2')).toBeVisible()
+    await expect(
+      page.getByRole('document', { name: 'Texto da aula Busca em largura' }),
+    ).toContainText('camadas')
 
     // ---- the same reply again: already there ----------------------------------------------------
     await goToCourses(page)
@@ -252,7 +258,7 @@ test.describe('courses', () => {
     await importer.getByRole('button', { name: 'Fechar', exact: true }).first().click()
     await expect(importer).toBeHidden()
 
-    // Opening and closing the lesson again leaves its bytes as they were.
+    // Opening the lesson again, for reading and then for editing, leaves its bytes as they were.
     await page
       .locator('.crs-row')
       .getByRole('link', { name: /Grafos/ })
@@ -260,6 +266,11 @@ test.describe('courses', () => {
     await page.locator('.crs-lesson').nth(0).getByRole('link').click()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Introdução aos grafos' }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Mais ações do curso' }).click()
+    await page.getByRole('menuitem', { name: 'Editar aula' }).click()
+    await expect(
+      page.getByRole('textbox', { name: /^Texto da nota Introdução aos grafos/ }),
     ).toBeVisible()
     await page.getByTitle('Fechar Introdução aos grafos').click()
     await expect(

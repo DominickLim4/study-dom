@@ -15,6 +15,8 @@ import {
 export interface CourseCatalog extends TypedNotes {
   /** The course and the place in its outline of the lesson note at `path`. */
   lessonAt(path: VaultPath): { course: IndexedCourse; lesson: IndexedLesson } | null
+  /** The course in folder `dir` and its lesson with the outline target `target`. */
+  lessonIn(dir: VaultPath, target: string): { course: IndexedCourse; lesson: IndexedLesson } | null
   /** Follows the index until the returned function is called; may be started again. */
   start(): () => void
 }
@@ -28,6 +30,7 @@ export function createCourseCatalog(source: {
 }): CourseCatalog {
   let notes = new Map<string, TypedNote>()
   let lessons = new Map<string, { course: IndexedCourse; lesson: IndexedLesson }>()
+  let courses = new Map<string, IndexedCourse>()
   let version = 0
   let generation = 0
   let index: VaultIndex | null = null
@@ -41,7 +44,7 @@ export function createCourseCatalog(source: {
     const current = index
     if (current === null) return
     try {
-      const [courses, problems, tracks] = await Promise.all([
+      const [allCourses, problems, tracks] = await Promise.all([
         current.courses(),
         current.problems(),
         current.tracks(),
@@ -58,7 +61,9 @@ export function createCourseCatalog(source: {
           previous?.type === note.type && previous.title === note.title ? previous : note,
         )
       }
-      for (const course of courses) {
+      const nextCourses = new Map<string, IndexedCourse>()
+      for (const course of allCourses) {
+        nextCourses.set(pathKey(course.dir), course)
         keep(course.path, { type: 'course', title: course.title })
         for (const lesson of course.lessons) {
           if (lesson.path === null) continue
@@ -70,6 +75,7 @@ export function createCourseCatalog(source: {
       for (const track of tracks) keep(track.path, { type: 'track', title: track.title })
       notes = nextNotes
       lessons = nextLessons
+      courses = nextCourses
       version++
       for (const listener of [...listeners]) listener()
     } catch {
@@ -104,6 +110,14 @@ export function createCourseCatalog(source: {
       }
     },
     lessonAt: (path) => lessons.get(pathKey(path)) ?? null,
+    lessonIn(dir, target) {
+      const course = courses.get(pathKey(dir))
+      const key = target.normalize('NFC').toLowerCase()
+      const lesson = course?.lessons.find(
+        (candidate) => candidate.target.normalize('NFC').toLowerCase() === key,
+      )
+      return course === undefined || lesson === undefined ? null : { course, lesson }
+    },
     start() {
       running = true
       const stopSource = source.subscribeIndex(attach)

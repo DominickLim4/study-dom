@@ -260,9 +260,29 @@ const screens: {
     },
   },
   {
-    name: 'uma aula com atividades',
+    name: 'a apresentação de um curso, com os tópicos ao lado',
     open: async (page) => {
+      await go(page, '#/courses/grafos')
+      await expect(page.getByRole('heading', { level: 1, name: 'Grafos' })).toBeVisible()
+      // Beside the text, or (in a pane beside another) a drawer behind its button.
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Tópicos do curso' })
+          .or(page.getByRole('button', { name: 'Tópicos', exact: true })),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: 'uma aula com atividades, na tela do curso',
+    open: async (page) => {
+      // The lesson's old note address leads to its course's screen.
       await go(page, '#/notes/courses/grafos/01-introducao.md')
+      await expect(page).toHaveURL(/#\/courses\/grafos\/01-introducao$/)
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Tópicos do curso' })
+          .or(page.getByRole('button', { name: 'Tópicos', exact: true })),
+      ).toBeVisible()
       // The rendered quiz, not the block's source: the editor keeps the source in the page
       // (clipped from sight), and it matches the same words before the quiz has loaded.
       await expect(

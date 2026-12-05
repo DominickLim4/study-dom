@@ -6,7 +6,7 @@ import { TOUR_IDS, isTourId, startingArea, tourIdFor, tourOf } from './tours'
 describe('the guides of the areas', () => {
   it('cover every area of the navigation, Configurações and Perfil', () => {
     const areas = NAV_GROUPS.flatMap((group) => group.items)
-    expect([...TOUR_IDS].sort()).toEqual([...areas, 'settings', 'profile'].sort())
+    expect([...TOUR_IDS].sort()).toEqual([...areas, 'settings', 'profile', 'course'].sort())
     expect(isTourId('tracks')).toBe(true)
     expect(isTourId('music')).toBe(false)
   })
@@ -39,7 +39,9 @@ describe('the guides of the areas', () => {
   })
 
   it('belong to the area of what is shown, and start only on the area’s own screen', () => {
-    expect(tourIdFor({ name: 'course', dir: 'courses/python' })).toBe('courses')
+    expect(tourIdFor({ name: 'course', dir: 'courses/python' })).toBe('course')
+    expect(tourIdFor({ name: 'course', dir: 'courses/python', lesson: '01' })).toBe('course')
+    expect(tourIdFor({ name: 'note', path: 'courses/python/01.md' })).toBe('courses')
     expect(tourIdFor({ name: 'note', path: 'notes/a.md' })).toBe('notes')
     expect(startingArea({ name: 'tracks' })).toBe('tracks')
     expect(startingArea({ name: 'home' })).toBe('home')
@@ -50,7 +52,8 @@ describe('the guides of the areas', () => {
     expect(startingArea({ name: 'note', path: 'courses/python/01.md' })).toBeNull()
     expect(startingArea({ name: 'review', start: false })).toBe('review')
     expect(startingArea({ name: 'review', start: true })).toBeNull()
-    expect(startingArea({ name: 'course', dir: 'courses/python' })).toBeNull()
+    expect(startingArea({ name: 'course', dir: 'courses/python' })).toBe('course')
+    expect(tourOf('course').area).toBe('Curso')
     expect(startingArea({ name: 'trash' })).toBeNull()
   })
 })

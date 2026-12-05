@@ -19,6 +19,7 @@ import type { IndexedTask } from '@/vault'
 import { loadAttention, type AttentionModule } from './attention-loader'
 import type { AttentionState } from './attention-state'
 import { registerCommands } from './commands/registry'
+import { useCoursesHost } from './courses-host'
 import { useFocusClock } from './focus-host'
 import { useNavMode } from './NavModeContext'
 import { useNotesHost } from './notes-host'
@@ -192,6 +193,7 @@ function AttentionHostInner({
   const panes = usePanes()
   const notes = useNotesHost()
   const navMode = useNavMode()
+  const { readerPrefs } = useCoursesHost()
   const { setHolding } = useAnnouncementHold()
   const lean = prefs.on && prefs.lean
   const [pickRequest, setPickRequest] = useState(0)
@@ -221,6 +223,7 @@ function AttentionHostInner({
       backlinksOpen: panels?.getSnapshot().backlinksOpen ?? null,
       maximized: layout.maximized,
       menuBarShown: stored === null || stored.menuBarShown,
+      topicsCollapsed: readerPrefs.getSnapshot()?.collapsed ?? null,
     }
     if (lean && stored === null) {
       const entered = module.enterLean(current, {
@@ -231,6 +234,7 @@ function AttentionHostInner({
       void memory.set({ memory: entered, menuBarShown: applied.menuBarShown }).then(() => {
         void sidebar.setCollapsed(applied.sidebarCollapsed)
         if (applied.backlinksOpen !== null) panels?.setBacklinksOpen(applied.backlinksOpen)
+        if (applied.topicsCollapsed !== null) void readerPrefs.setCollapsed(applied.topicsCollapsed)
         if (applied.maximized !== null) {
           panes.store.update((now) =>
             applied.maximized === now.focused && now.panes.length > 1
@@ -250,12 +254,15 @@ function AttentionHostInner({
       if (back.backlinksOpen !== null && back.backlinksOpen !== current.backlinksOpen) {
         panels?.setBacklinksOpen(back.backlinksOpen)
       }
+      if (back.topicsCollapsed !== null && back.topicsCollapsed !== current.topicsCollapsed) {
+        void readerPrefs.setCollapsed(back.topicsCollapsed)
+      }
       if (back.maximized !== current.maximized) {
         panes.store.update((now) => ({ ...now, maximized: back.maximized }))
       }
       void memory.set(null)
     }
-  }, [lean, memory, module, panels, panes, sidebar, stored])
+  }, [lean, memory, module, panels, panes, readerPrefs, sidebar, stored])
 
   // The notes area loaded while the mode was on: its backlinks panel joins in.
   useEffect(() => {

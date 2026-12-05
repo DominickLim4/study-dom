@@ -196,9 +196,14 @@ function Arrangement({ visible, slot }: { visible: Pane[]; slot: (pane: Pane) =>
 
 // ---- one pane -------------------------------------------------------------------------------
 
-/** Which screen a route shows: Tarefas' views are one screen (switching keeps it mounted). */
-function screenOf(route: Route): string {
-  return routeHref(route.name === 'tasks' ? { name: 'tasks', view: null } : route)
+/**
+ * Which screen a route shows: Tarefas' views are one screen, and so is a course's screen whatever
+ * lesson it shows (switching keeps it mounted: the topics stay, only the text changes).
+ */
+export function screenOf(route: Route): string {
+  if (route.name === 'tasks') return routeHref({ name: 'tasks', view: null })
+  if (route.name === 'course') return routeHref({ name: 'course', dir: route.dir })
+  return routeHref(route)
 }
 
 interface PaneViewProps {

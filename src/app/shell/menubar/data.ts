@@ -45,9 +45,10 @@ export interface CourseSummary {
   category?: string[]
   done: number
   total: number
-  next: { title: string; path: VaultPath | null } | null
+  /** `target` is the lesson's outline target, its place on the course screen. */
+  next: { title: string; target: string; path: VaultPath | null } | null
   /** The first MENU_CAP lessons; `path` null for one not written yet. */
-  lessons: { title: string; path: VaultPath | null; done: boolean }[]
+  lessons: { title: string; target: string; path: VaultPath | null; done: boolean }[]
   lessonCount: number
 }
 
@@ -148,10 +149,16 @@ export function courseSummary(course: IndexedCourse): CourseSummary {
     title: course.title,
     done: course.done,
     total: course.total,
-    next: nextLesson === null ? null : { title: nextLesson.title, path: nextLesson.path },
-    lessons: course.lessons
-      .slice(0, MENU_CAP)
-      .map((lesson) => ({ title: lesson.title, path: lesson.path, done: lesson.done })),
+    next:
+      nextLesson === null
+        ? null
+        : { title: nextLesson.title, target: nextLesson.target, path: nextLesson.path },
+    lessons: course.lessons.slice(0, MENU_CAP).map((lesson) => ({
+      title: lesson.title,
+      target: lesson.target,
+      path: lesson.path,
+      done: lesson.done,
+    })),
     lessonCount: course.lessons.length,
   }
   if (course.category !== undefined) summary.category = [...course.category]

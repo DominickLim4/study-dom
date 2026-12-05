@@ -34,6 +34,9 @@ export const guidesStrings = {
     failed: 'Não foi possível gravar neste aparelho. Tente de novo.',
   },
 
+  /** The course screen's guide, named as the place it explains. */
+  courseArea: 'Curso',
+
   tours: {
     home: [
       {
@@ -133,8 +136,26 @@ export const guidesStrings = {
         text: 'No menu ⋯, Importar curso traz um curso que alguém preparou.',
       },
       {
-        title: 'Marcar o avanço',
-        text: 'Dentro de uma aula, leia, faça os exercícios e clique em Concluir aula no fim. O avanço do curso sobe sozinho.',
+        title: 'Estudar um curso',
+        text: 'Ao abrir um curso, as aulas ficam à esquerda e o texto no centro. Leia, faça os exercícios e clique em Concluir aula no fim: o avanço sobe sozinho.',
+      },
+    ],
+    course: [
+      {
+        title: 'As aulas do curso',
+        text: 'À esquerda ficam as aulas, em módulos que abrem e fecham. A aula aberta tem uma barra ao lado; as concluídas, um visto. O filtro acha uma aula pelo nome.',
+      },
+      {
+        title: 'Mais espaço para ler',
+        text: 'Este botão recolhe as aulas para o texto ocupar a tela, e as traz de volta. Numa tela estreita, elas abrem por cima do texto.',
+      },
+      {
+        title: 'Largura do texto',
+        text: 'Confortável mantém as linhas curtas, boas de ler. Ampla abre espaço para código, tabelas e imagens; o texto continua numa largura de leitura.',
+      },
+      {
+        title: 'De uma aula para a outra',
+        text: 'No fim de cada aula, Concluir aula marca o avanço; Anterior e Próxima levam às aulas vizinhas. Para mudar o texto, use Editar aula no menu ⋯.',
       },
     ],
     tracks: [

@@ -37,10 +37,12 @@ export type Route =
    */
   | { name: 'courses'; category?: string }
   /**
-   * A course: its presentation and outline; `dir` is 'courses/<folder>'. With `module`, shown at
-   * that module of its outline (a '## ' heading of course.md).
+   * The course screen: the topics at the side and, in the middle, the course's presentation or,
+   * with `lesson`, one of its lessons (the outline's link target, its file name without '.md').
+   * `dir` is 'courses/<folder>'. With `module`, the presentation is shown at that module of its
+   * outline (a '## ' heading of course.md).
    */
-  | { name: 'course'; dir: VaultPath; module?: string }
+  | { name: 'course'; dir: VaultPath; module?: string; lesson?: string }
   /** Trilhas: the list of tracks. */
   | { name: 'tracks' }
   /** A track: its items; `path` is its note under tracks/. */
@@ -88,6 +90,7 @@ const CATEGORY_PARAM = 'categoria'
 const NO_CATEGORY_PARAM = 'sem-categoria'
 const MODULE_PARAM = 'modulo'
 const MAX_MODULE_LENGTH = 300
+const MAX_LESSON_LENGTH = 300
 const TOPIC_PARAM = 'topico'
 const DIFFICULTY_PARAM = 'dificuldade'
 const MAX_TOPIC_LENGTH = 100
@@ -243,10 +246,16 @@ export function parseHash(hash: string): Route {
   if (raw.startsWith(`${COURSES_PATH}/`)) {
     const rest = raw.slice(COURSES_PATH.length + 1)
     const query = rest.indexOf('?')
-    const folder = (query === -1 ? rest : rest.slice(0, query)).replace(/\/+$/, '')
+    const place = (query === -1 ? rest : rest.slice(0, query)).replace(/\/+$/, '')
+    // '<folder>' or '<folder>/<lesson>': the lesson is one encoded segment (its own slashes, if
+    // any, are encoded).
+    const slash = place.indexOf('/')
+    const folder = slash === -1 ? place : place.slice(0, slash)
     const dir = folderIn(COURSES_DIR, folder)
     if (dir === null) return { name: 'courses' }
     const route: Route = { name: 'course', dir }
+    const lesson = slash === -1 ? '' : (decode(place.slice(slash + 1))?.trim() ?? '')
+    if (lesson !== '' && lesson.length <= MAX_LESSON_LENGTH) route.lesson = lesson
     const module =
       query === -1 ? '' : (new URLSearchParams(rest.slice(query + 1)).get(MODULE_PARAM) ?? '')
     if (module.trim() !== '' && module.length <= MAX_MODULE_LENGTH) route.module = module.trim()
@@ -330,7 +339,9 @@ export function routeHref(route: Route): string {
       if (route.category === '') return `#${COURSES_PATH}?${NO_CATEGORY_PARAM}`
       return `#${COURSES_PATH}?${new URLSearchParams({ [CATEGORY_PARAM]: route.category }).toString()}`
     case 'course': {
-      const base = `#${COURSES_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+      const folder = `#${COURSES_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+      const base =
+        route.lesson === undefined ? folder : `${folder}/${encodeURIComponent(route.lesson)}`
       return route.module === undefined
         ? base
         : `${base}?${new URLSearchParams({ [MODULE_PARAM]: route.module }).toString()}`

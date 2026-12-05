@@ -20,15 +20,16 @@ import type {
 } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
-import type { ActivityKind } from '@/vault'
+import { pathKey, type ActivityKind } from '@/vault'
 import { registerCommands } from './commands/registry'
 import { formatShortcut } from './commands/shortcuts'
 import { useEventsHost } from './events-host'
 import { usePaneActions } from './panes/pane-actions'
 import { usePanes } from './panes/panes-host'
-import { navigate, routeHref, type Route } from './router'
+import { navigate, routeForFile, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
+import { createReaderPrefs, type ReaderPrefsStore } from './course-reader-prefs'
 import { createCourseCatalog, type CourseCatalog } from './typed-notes'
 
 // Courses for the whole app. The feature (screens, activities, import flows) loads on first use:
@@ -75,6 +76,22 @@ interface CoursesHost {
   generate: (dir: VaultPath, target: string) => void
   /** Set by the shell (under the notes host): opens a route in a pane beside the focused one. */
   bridgeRef: { current: { openBeside: (route: Route) => Promise<void> } | null }
+  /** What the course screen remembers on this device. */
+  readerPrefs: ReaderPrefsStore
+  /**
+   * Where a file opens: a lesson of an outline on its course's screen, any other file as before.
+   * A lesson the catalog does not know yet opens as a note (and redirects once it is known).
+   */
+  routeFor: (path: VaultPath) => Route
+  /** The course screen at the lesson note at `path`; null when it is not a lesson of an outline. */
+  lessonRoute: (path: VaultPath) => Extract<Route, { name: 'course' }> | null
+  /**
+   * "Editar aula": the lesson's note is about to open in the notes editor, which must not send it
+   * back to the course screen. Kept until the note has its tab.
+   */
+  requestEdit: (path: VaultPath) => void
+  editRequested: (path: VaultPath) => boolean
+  forgetEdit: (path: VaultPath) => void
 }
 
 const CoursesHostContext = createContext<CoursesHost | null>(null)
@@ -105,12 +122,40 @@ export function CoursesHostProvider({
 
   const catalog = useMemo(() => createCourseCatalog(session), [session])
   useEffect(() => catalog.start(), [catalog])
+  const readerPrefs = useMemo(() => createReaderPrefs(local), [local])
+  const [edits] = useState(() => new Set<string>())
+  const requestEdit = useCallback(
+    (path: VaultPath) => {
+      edits.add(pathKey(path))
+    },
+    [edits],
+  )
+  const editRequested = useCallback((path: VaultPath) => edits.has(pathKey(path)), [edits])
+  const forgetEdit = useCallback(
+    (path: VaultPath) => {
+      edits.delete(pathKey(path))
+    },
+    [edits],
+  )
+  const lessonRoute = useCallback(
+    (path: VaultPath): Extract<Route, { name: 'course' }> | null => {
+      const found = catalog.lessonAt(path)
+      return found === null
+        ? null
+        : { name: 'course', dir: found.course.dir, lesson: found.lesson.target }
+    },
+    [catalog],
+  )
+  const routeFor = useCallback(
+    (path: VaultPath): Route => lessonRoute(path) ?? routeForFile(path),
+    [lessonRoute],
+  )
 
   // The services stay the same object for the open vault (the notes keep the components made
   // with them); what they call is the latest.
-  const latest = useRef({ events, announce, session })
+  const latest = useRef({ events, announce, session, routeFor, requestEdit })
   useLayoutEffect(() => {
-    latest.current = { events, announce, session }
+    latest.current = { events, announce, session, routeFor, requestEdit }
   })
   const services = useMemo<CoursesServices>(
     () => ({
@@ -129,6 +174,18 @@ export function CoursesHostProvider({
         if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
         else navigate(route)
       },
+      lessonHref: (dir, target) => routeHref({ name: 'course', dir, lesson: target }),
+      readLesson: (dir, target, beside = false) => {
+        const route: Route = { name: 'course', dir, lesson: target }
+        if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
+        else navigate(route)
+      },
+      editLesson: (path, beside = false) => {
+        latest.current.requestEdit(path)
+        const route: Route = { name: 'note', path }
+        if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
+        else navigate(route)
+      },
       openLink: (target, from, beside) => {
         const index = latest.current.session.index()
         const found = index === null ? Promise.resolve(null) : index.resolveLink(target, from)
@@ -138,7 +195,7 @@ export function CoursesHostProvider({
               latest.current.announce(strings.courses.linkMissing(target), 'negative')
               return
             }
-            const route: Route = { name: 'note', path }
+            const route = latest.current.routeFor(path)
             if (beside && bridgeRef.current !== null) void bridgeRef.current.openBeside(route)
             else navigate(route)
           },
@@ -199,8 +256,39 @@ export function CoursesHostProvider({
   )
 
   const host = useMemo<CoursesHost>(
-    () => ({ ensure, loaded, services, catalog, slots, openNew, openImport, generate, bridgeRef }),
-    [catalog, ensure, generate, loaded, openImport, openNew, services, slots],
+    () => ({
+      ensure,
+      loaded,
+      services,
+      catalog,
+      slots,
+      openNew,
+      openImport,
+      generate,
+      bridgeRef,
+      readerPrefs,
+      routeFor,
+      lessonRoute,
+      requestEdit,
+      editRequested,
+      forgetEdit,
+    }),
+    [
+      catalog,
+      editRequested,
+      ensure,
+      forgetEdit,
+      generate,
+      lessonRoute,
+      loaded,
+      openImport,
+      openNew,
+      readerPrefs,
+      requestEdit,
+      routeFor,
+      services,
+      slots,
+    ],
   )
   const openCourse = (dir: VaultPath) => {
     navigate({ name: 'course', dir })
@@ -229,8 +317,11 @@ export function CoursesHostProvider({
               if (!open) setLessonAsked(null)
             }}
             services={services}
-            onOpenLesson={(path) => {
-              navigate({ name: 'note', path })
+            onOpenLesson={() => {
+              // The lesson asked for, on its course's screen (its file is new to the catalog).
+              if (lessonAsked !== null) {
+                navigate({ name: 'course', dir: lessonAsked.dir, lesson: lessonAsked.target })
+              }
             }}
           />
         </>
@@ -247,7 +338,7 @@ export function useCoursesHost(): CoursesHost {
 
 /** The courses commands of the palette, and the pane actions the courses use; in the shell. */
 export function useCoursesCommands(): void {
-  const { openNew, openImport, catalog, services, bridgeRef } = useCoursesHost()
+  const { openNew, openImport, catalog, services, bridgeRef, readerPrefs } = useCoursesHost()
   const panes = usePanes()
   const actions = usePaneActions()
   useEffect(() => {
@@ -256,18 +347,28 @@ export function useCoursesCommands(): void {
       bridgeRef.current = null
     }
   }, [actions, bridgeRef])
-  // Re-registered when the catalog learns something new, so "Concluir aula" is offered or not.
+  // Re-registered when the catalog learns something new, so "Concluir aula" is offered or not,
+  // and when the topics fold or unfold, so the command says what it will do.
   useSyncExternalStore(
     (listener) => catalog.subscribe(listener),
     () => catalog.version(),
   )
+  const prefs = useSyncExternalStore(readerPrefs.subscribe, readerPrefs.getSnapshot)
 
   useEffect(() => {
-    const focusedLesson = () => {
+    const focusedRoute = () => {
       const layout = panes.store.getSnapshot()
-      const route = layout.panes.find((pane) => pane.id === layout.focused)?.route
-      return route?.name === 'note' ? catalog.lessonAt(route.path) : null
+      return layout.panes.find((pane) => pane.id === layout.focused)?.route
     }
+    const focusedLesson = () => {
+      const route = focusedRoute()
+      if (route?.name === 'note') return catalog.lessonAt(route.path)
+      if (route?.name === 'course' && route.lesson !== undefined) {
+        return catalog.lessonIn(route.dir, route.lesson)
+      }
+      return null
+    }
+    const topicsCollapsed = () => readerPrefs.getSnapshot()?.collapsed ?? false
     return registerCommands([
       {
         id: 'nav.courses',
@@ -318,6 +419,16 @@ export function useCoursesCommands(): void {
           )
         },
       },
+      {
+        id: 'courses.topics',
+        title: topicsCollapsed() ? strings.commands.showTopics : strings.commands.hideTopics,
+        group: strings.commands.groups.courses,
+        keywords: ['tópicos', 'topicos', 'sumário', 'barra', 'curso', 'aulas'],
+        run: () => {
+          void readerPrefs.setCollapsed(!topicsCollapsed())
+        },
+        when: () => focusedRoute()?.name === 'course',
+      },
     ])
-  }, [catalog, openImport, openNew, panes.store, services])
+  }, [catalog, openImport, openNew, panes.store, prefs, readerPrefs, services])
 }

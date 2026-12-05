@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { HomeScreen } from '@/features/home'
 import { EntryMenu, NameField, notesViewFolderName, parentPath } from '@/features/notes/files'
 import { SettingsScreen } from '@/features/settings'
@@ -106,7 +114,15 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
         />
       )
     case 'course':
-      return <CourseRoute dir={route.dir} module={route.module} headingRef={headingRef} />
+      return (
+        <CourseRoute
+          dir={route.dir}
+          lesson={route.lesson}
+          module={route.module}
+          headingRef={headingRef}
+          apple={apple}
+        />
+      )
     case 'review':
       return <ReviewRoute start={route.start} headingRef={headingRef} />
     case 'tracks':
@@ -285,6 +301,7 @@ function NotesRoute({
   const announce = useAnnounce()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const redirect = useLessonRedirect(route, loaded)
 
   useEffect(() => {
     let current = true
@@ -296,6 +313,10 @@ function NotesRoute({
     }
   }, [ensure, attempt])
 
+  useEffect(() => {
+    if (redirect !== null && redirect !== 'wait') navigate(redirect, { replace: true })
+  }, [navigate, redirect])
+
   const announceNotes = useCallback(
     (message: string, tone: 'positive' | 'negative' = 'positive') => {
       announce(message, tone)
@@ -304,7 +325,7 @@ function NotesRoute({
   )
 
   const state: Loading =
-    loaded !== null
+    loaded !== null && redirect === null
       ? { status: 'ready', loaded }
       : failed
         ? { status: 'error' }
@@ -382,6 +403,49 @@ function NotesRoute({
       announce={announceNotes}
     />
   )
+}
+
+/** How long a note of courses/ waits for the catalog of lessons before it opens as a note. */
+const LESSON_WAIT_MS = 3000
+
+/**
+ * The course screen a lesson's note address leads to: a lesson of an outline is read on its
+ * course's screen, unless it is being edited ("Editar aula", or a tab of it is open in the notes).
+ * 'wait' while that cannot be told yet (the notes or the catalog of lessons still loading, for a
+ * note under courses/); null to show the note.
+ */
+function useLessonRedirect(
+  route: Extract<Route, { name: 'notes' | 'note' | 'trash' | 'file' }>,
+  loaded: LoadedNotes | null,
+): Route | 'wait' | null {
+  const { catalog, lessonRoute, editRequested, forgetEdit } = useCoursesHost()
+  const version = useSyncExternalStore(
+    (listener) => catalog.subscribe(listener),
+    () => catalog.version(),
+  )
+  const path = route.name === 'note' ? route.path : null
+  const [waitedOut, setWaitedOut] = useState<string | null>(null)
+  const underCourses = path?.toLowerCase().startsWith('courses/') === true
+  const known = version > 0 || waitedOut === path
+  useEffect(() => {
+    if (path === null || known || !underCourses) return
+    const timer = setTimeout(() => {
+      setWaitedOut(path)
+    }, LESSON_WAIT_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [known, path, underCourses])
+  const editing =
+    path !== null && (editRequested(path) || loaded?.runtime.workspace.groupOf(path) !== null)
+  // A requested edit is over once the note has its tab (closing it goes back to reading).
+  const hasTab = path !== null && loaded !== null && loaded.runtime.workspace.groupOf(path) !== null
+  useEffect(() => {
+    if (path !== null && hasTab) forgetEdit(path)
+  }, [forgetEdit, hasTab, path])
+  if (path === null || editing) return null
+  if (loaded === null || (underCourses && !known)) return underCourses ? 'wait' : null
+  return lessonRoute(path)
 }
 
 type DrawingsLoading =
@@ -761,7 +825,7 @@ function CoursesRoute({
   category?: string
   headingRef: Ref<HTMLHeadingElement>
 }) {
-  const { openNew, openImport, generate } = useCoursesHost()
+  const { openNew, openImport, generate, routeFor } = useCoursesHost()
   const { state, retry } = useCoursesLoaded()
   const { open } = useCourseNavigation()
   const pane = usePaneScope()
@@ -785,7 +849,7 @@ function CoursesRoute({
         open({ name: 'course', dir }, beside)
       }}
       onOpenLesson={(path, beside) => {
-        open({ name: 'note', path }, beside)
+        open(routeFor(path), beside)
       }}
       onGenerate={generate}
       onNew={openNew}
@@ -800,21 +864,106 @@ function CoursesRoute({
   )
 }
 
-/** A course: its presentation and outline; lessons open as notes in this pane or beside it. */
+/**
+ * The course screen: topics beside a lesson to read, or the course's presentation. The lesson's
+ * text is drawn by the notes' reader (the notes feature loads with it), not editable.
+ */
 function CourseRoute({
   dir,
+  lesson,
   module,
   headingRef,
+  apple,
 }: {
   dir: VaultPath
+  lesson: string | undefined
   module: string | undefined
   headingRef: Ref<HTMLHeadingElement>
+  apple: boolean
 }) {
-  const { generate } = useCoursesHost()
+  const { generate, services, readerPrefs, routeFor, requestEdit } = useCoursesHost()
+  const notes = useNotesHost()
   const announce = useAnnounce()
   const { state, retry } = useCoursesLoaded()
   const { open } = useCourseNavigation()
   const pane = usePaneScope()
+  const [notesFailed, setNotesFailed] = useState(false)
+  const [notesAttempt, setNotesAttempt] = useState(0)
+  const { ensure } = notes
+  const wantsText = lesson !== undefined
+  useEffect(() => {
+    if (!wantsText) return
+    let current = true
+    ensure().catch(() => {
+      if (current) setNotesFailed(true)
+    })
+    return () => {
+      current = false
+    }
+  }, [ensure, notesAttempt, wantsText])
+
+  const announceCourse = useCallback(
+    (message: string, tone: 'positive' | 'negative' = 'positive') => {
+      announce(message, tone)
+    },
+    [announce],
+  )
+  const openFromText = useCallback(
+    (path: VaultPath, options?: { beside?: boolean }) => {
+      open(routeFor(path), options?.beside === true)
+    },
+    [open, routeFor],
+  )
+  const loaded = notes.loaded
+  const renderLesson = useCallback(
+    (path: VaultPath, label: string): ReactNode => {
+      if (loaded === null) {
+        return (
+          <div className="crs-read-loading" aria-busy={!notesFailed}>
+            {notesFailed ? (
+              <div className="notes-loading-status" role="alert">
+                <p>{strings.courses.lessonLoadFailed}</p>
+                <OfflineHint
+                  onOnline={() => {
+                    setNotesFailed(false)
+                    setNotesAttempt((value) => value + 1)
+                  }}
+                />
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setNotesFailed(false)
+                    setNotesAttempt((value) => value + 1)
+                  }}
+                >
+                  {strings.notes.retry}
+                </Button>
+              </div>
+            ) : (
+              <p className="notes-loading-status" role="status">
+                <Spinner size={14} label={null} />
+                {strings.courses.lessonLoading}
+              </p>
+            )}
+          </div>
+        )
+      }
+      const { NoteReader } = loaded.module
+      return (
+        <NoteReader
+          key={path}
+          runtime={loaded.runtime}
+          path={path}
+          label={label}
+          open={openFromText}
+          announce={announceCourse}
+          apple={apple}
+        />
+      )
+    },
+    [announceCourse, apple, loaded, notesFailed, openFromText],
+  )
+
   if (state.status !== 'ready') {
     return (
       <CoursesLoadingView
@@ -825,28 +974,43 @@ function CourseRoute({
       />
     )
   }
-  const { CourseScreen } = state.module
+  const { CourseReader } = state.module
   return (
-    <CourseScreen
+    <CourseReader
       dir={dir}
+      {...(lesson === undefined ? {} : { lesson })}
       {...(module === undefined ? {} : { module })}
       headingRef={headingRef}
+      services={services}
+      prefs={readerPrefs}
+      renderLesson={renderLesson}
       coursesHref={routeHref({ name: 'courses' })}
-      noteHref={noteHref}
+      categoryHref={(category) => routeHref({ name: 'courses', category })}
+      placeHref={(target) =>
+        routeHref(
+          target === null ? { name: 'course', dir } : { name: 'course', dir, lesson: target },
+        )
+      }
+      onNavigate={(target, beside) => {
+        open(
+          target === null ? { name: 'course', dir } : { name: 'course', dir, lesson: target },
+          beside,
+        )
+      }}
       onBack={() => {
         pane.navigate({ name: 'courses' })
       }}
-      onOpenLesson={(path, beside) => {
-        open({ name: 'note', path }, beside)
-      }}
-      onGenerate={generate}
-      categoryHref={(category) => routeHref({ name: 'courses', category })}
       onOpenCategory={(category) => {
         pane.navigate({ name: 'courses', category })
       }}
-      announce={(message, tone = 'positive') => {
-        announce(message, tone)
+      onGenerate={(target) => {
+        generate(dir, target)
       }}
+      onEdit={(path, beside) => {
+        requestEdit(path)
+        open({ name: 'note', path }, beside)
+      }}
+      announce={announceCourse}
     />
   )
 }

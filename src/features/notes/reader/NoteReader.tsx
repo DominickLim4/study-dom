@@ -1,0 +1,250 @@
+import type { Editor, JSONContent } from '@tiptap/core'
+import { EditorContent, useEditor } from '@tiptap/react'
+import { useEffect, useMemo, useState } from 'react'
+import { isVaultFsError, type VaultPath } from '@/platform/types'
+import { pathKey, readNote } from '@/vault'
+import { loadFace, Notice } from '@/ui'
+import { docFromBody } from '@/features/notes/buffer/note-buffer'
+import type { NoteEditorContext } from '@/features/notes/editor/context'
+import { noteEditorExtensions } from '@/features/notes/editor/extensions'
+import { noteFacesOf } from '@/features/notes/faces'
+import { notesStrings } from '@/features/notes/strings'
+import type { NotesRuntime } from '@/features/notes/workspace/runtime'
+
+const text = notesStrings.reader
+
+export interface NoteReaderProps {
+  runtime: NotesRuntime
+  path: VaultPath
+  /** The accessible name of the text ("Texto da aula Busca em largura"). */
+  label: string
+  /** Opens a note a link points to, or beside this view with `beside`. */
+  open: (path: VaultPath, options?: { beside?: boolean }) => void
+  announce: (message: string, tone?: 'positive' | 'negative') => void
+  /** ⌘ instead of Ctrl in shortcut hints. */
+  apple: boolean
+  /** The editor instance, whenever a new one is made (for tests). */
+  onEditor?: (editor: Editor | null) => void
+}
+
+type ReadState =
+  | { status: 'loading'; path: VaultPath }
+  | { status: 'failed'; path: VaultPath; code: 'not-found' | 'unreadable' }
+  | {
+      status: 'ready'
+      path: VaultPath
+      doc: JSONContent
+      body: string
+      frontmatter: string | null
+      /** Bumped on every read, so a changed file gets a new editor. */
+      revision: number
+    }
+
+function within(path: VaultPath, changed: VaultPath): boolean {
+  if (changed === '') return true
+  const key = pathKey(path)
+  const target = pathKey(changed)
+  return key === target || key.startsWith(`${target}/`)
+}
+
+/**
+ * Reads a note from its file, again whenever the file changes (an edit saved in another pane or
+ * tab, a sync). Only reads: nothing here writes to the vault.
+ */
+function useNoteFile(runtime: NotesRuntime, path: VaultPath): ReadState {
+  const [state, setState] = useState<ReadState>({ status: 'loading', path })
+  useEffect(() => {
+    let alive = true
+    let revision = 0
+    const read = () => {
+      readNote(runtime.fs, path).then(
+        (note) => {
+          if (!alive) return
+          revision++
+          setState({
+            status: 'ready',
+            path,
+            doc: docFromBody(note.body),
+            body: note.body,
+            frontmatter: note.frontmatterRaw,
+            revision,
+          })
+        },
+        (error: unknown) => {
+          if (!alive) return
+          setState({
+            status: 'failed',
+            path,
+            code: isVaultFsError(error, 'not-found') ? 'not-found' : 'unreadable',
+          })
+        },
+      )
+    }
+    read()
+    const stop = runtime.fs.watch((paths) => {
+      if (paths.some((changed) => within(path, changed))) read()
+    })
+    return () => {
+      alive = false
+      stop()
+    }
+  }, [path, runtime])
+  return state.path === path ? state : { status: 'loading', path }
+}
+
+/**
+ * A note shown to be read: the notes' own editor and codec, not editable, with the app's blocks
+ * (activities) drawn and code blocks that run. Nothing it shows is handed back to be saved, and a
+ * link to a note that does not exist only says so: reading never writes.
+ */
+export function NoteReader({
+  runtime,
+  path,
+  label,
+  open,
+  announce,
+  apple,
+  onEditor,
+}: NoteReaderProps) {
+  const state = useNoteFile(runtime, path)
+  const faces = useMemo(
+    () => noteFacesOf(state.status === 'ready' ? state.frontmatter : null),
+    [state],
+  )
+  useEffect(() => {
+    if (faces.title !== null) void loadFace(faces.title)
+    if (faces.text !== null) void loadFace(faces.text)
+  }, [faces.title, faces.text])
+
+  if (state.status === 'loading') {
+    return (
+      <div className="note-reader" aria-busy="true">
+        <p className="ui-visually-hidden" role="status">
+          {text.loading}
+        </p>
+        <div className="note-skeleton" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+    )
+  }
+  if (state.status === 'failed') {
+    return (
+      <div className="note-reader">
+        <Notice tone="negative" role="alert">
+          {state.code === 'not-found' ? text.notFound : text.unreadable}
+        </Notice>
+      </div>
+    )
+  }
+  return (
+    <div
+      className="note-reader"
+      data-title-face={faces.title ?? undefined}
+      data-text-face={faces.text ?? undefined}
+    >
+      <ReadOnlyText
+        key={state.revision}
+        runtime={runtime}
+        path={path}
+        doc={state.doc}
+        body={state.body}
+        label={label}
+        open={open}
+        announce={announce}
+        apple={apple}
+        {...(onEditor === undefined ? {} : { onEditor })}
+      />
+    </div>
+  )
+}
+
+function ReadOnlyText({
+  runtime,
+  path,
+  doc,
+  body,
+  label,
+  open,
+  announce,
+  apple,
+  onEditor,
+}: Omit<NoteReaderProps, 'onEditor'> & {
+  doc: JSONContent
+  body: string
+  onEditor?: (editor: Editor | null) => void
+}) {
+  const [failed, setFailed] = useState(false)
+  const context = useMemo<NoteEditorContext>(
+    () => ({
+      path: () => path,
+      links: {
+        resolve: (target, from) => runtime.links.resolve(target, from),
+        suggest: () => [],
+        subscribe: (listener) => runtime.links.subscribe(listener),
+        whenLoaded: () => runtime.links.whenLoaded(),
+      },
+      openNote: open,
+      // Reading never creates a note a link names: it says the note is not there.
+      createLinkedNote: (target) => {
+        announce(text.missingLink(target), 'negative')
+      },
+      images: runtime.images,
+      addAttachment: () => Promise.reject(new Error(text.noAttachments)),
+      linkTextFor: (target, from) => runtime.links.linkTextFor(target, from),
+      announce,
+      apple,
+      ...(runtime.embeds === null ? {} : { embeds: runtime.embeds }),
+      ...(runtime.blocks === null ? {} : { blocks: runtime.blocks }),
+    }),
+    [announce, apple, open, path, runtime],
+  )
+  const extensions = useMemo(() => noteEditorExtensions(context), [context])
+  const editor = useEditor(
+    {
+      extensions,
+      content: doc,
+      enableContentCheck: true,
+      editable: false,
+      immediatelyRender: true,
+      shouldRerenderOnTransaction: false,
+      autofocus: false,
+      editorProps: {
+        attributes: {
+          class: 'note-prose',
+          role: 'document',
+          'aria-label': label,
+        },
+      },
+      onContentError: ({ editor: broken }) => {
+        broken.setEditable(false, false)
+        setFailed(true)
+      },
+    },
+    [doc, extensions],
+  )
+
+  useEffect(() => {
+    onEditor?.(editor)
+    return () => {
+      onEditor?.(null)
+    }
+  }, [editor, onEditor])
+
+  if (failed) {
+    return (
+      <div className="note-readonly">
+        <p className="note-readonly-notice" role="status">
+          {text.contentError}
+        </p>
+        <pre className="note-readonly-source" tabIndex={0} aria-label={label}>
+          {body}
+        </pre>
+      </div>
+    )
+  }
+  return <EditorContent editor={editor} className="note-reader-text" />
+}

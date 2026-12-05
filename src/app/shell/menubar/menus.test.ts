@@ -69,10 +69,10 @@ function course(dir: string, title: string, category?: string[], done = 0): Cour
     title,
     done,
     total: 2,
-    next: done < 2 ? { title: 'Aula 1', path: `${dir}/01.md` } : null,
+    next: done < 2 ? { title: 'Aula 1', target: '01', path: `${dir}/01.md` } : null,
     lessons: [
-      { title: 'Aula 1', path: `${dir}/01.md`, done: done > 0 },
-      { title: 'Aula 2', path: null, done: false },
+      { title: 'Aula 1', target: '01', path: `${dir}/01.md`, done: done > 0 },
+      { title: 'Aula 2', target: '02', path: null, done: false },
     ],
     lessonCount: 2,
   }
@@ -228,7 +228,7 @@ describe('menu bar: Cursos', () => {
     items(lessons)[0]?.onActivate?.()
     expect(went).toEqual([
       { name: 'course', dir: 'courses/b' },
-      { name: 'note', path: 'courses/b/01.md' },
+      { name: 'course', dir: 'courses/b', lesson: '01' },
     ])
   })
 
@@ -271,7 +271,7 @@ describe('menu bar: Cursos', () => {
       { name: 'courses', category: 'Backend' },
       { name: 'courses', category: 'Backend/Python' },
       { name: 'course', dir: 'courses/api' },
-      { name: 'note', path: 'courses/api/01.md' },
+      { name: 'course', dir: 'courses/api', lesson: '01' },
       { name: 'courses', category: '' },
     ])
   })
@@ -330,10 +330,10 @@ describe('menu bar: Cursos', () => {
       category: ['Backend'],
       done: 1,
       total: 2,
-      next: { title: 'Dois', path: null },
+      next: { title: 'Dois', target: '02', path: null },
       lessons: [
-        { title: 'Um', path: 'courses/x/01.md', done: true },
-        { title: 'Dois', path: null, done: false },
+        { title: 'Um', target: '01', path: 'courses/x/01.md', done: true },
+        { title: 'Dois', target: '02', path: null, done: false },
       ],
       lessonCount: 2,
     })

@@ -124,7 +124,8 @@ test.describe('the sidebar tree', () => {
     // The course's own file, from the course, and back.
     await nav.getByRole('link', { name: 'Cursos' }).click()
     await page.locator('.crs-row').filter({ hasText: 'Grafos' }).locator('a.crs-row-main').click()
-    await page.getByRole('link', { name: 'Editar curso' }).click()
+    await page.getByRole('button', { name: 'Mais ações do curso' }).click()
+    await page.getByRole('menuitem', { name: 'Editar curso' }).click()
     await expect(page.getByRole('textbox', { name: /^Texto da nota/ })).toContainText(
       'Um curso curto.',
     )
