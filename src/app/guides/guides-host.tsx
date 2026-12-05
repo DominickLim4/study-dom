@@ -44,6 +44,8 @@ interface Running {
   id: TourId
   /** A new key for each showing: "?" on a running guide starts it over. */
   key: number
+  /** What showed it, where the focus goes back when it ends; null when it started by itself. */
+  opener: HTMLElement | null
 }
 
 export interface GuidesControls {
@@ -53,8 +55,11 @@ export interface GuidesControls {
   setOn: (on: boolean) => Promise<boolean>
   /** Forgets the areas seen, so each guide starts again; resolves to whether it was saved. */
   resetSeen: () => Promise<boolean>
-  /** Shows the guide of the area on screen, from its first step. */
-  showHere: () => void
+  /**
+   * Shows the guide of the area on screen, from its first step. `opener` is the control that asked
+   * for it, which gets the focus back when the guide ends (Safari does not focus a clicked button).
+   */
+  showHere: (opener?: HTMLElement) => void
 }
 
 const GuidesContext = createContext<GuidesControls | null>(null)
@@ -117,9 +122,9 @@ export function GuidesHostProvider({
     setQuiet(null)
   }
 
-  const show = useCallback((id: TourId) => {
+  const show = useCallback((id: TourId, opener: HTMLElement | null = null) => {
     nextKey.current += 1
-    setRunning({ id, key: nextKey.current })
+    setRunning({ id, key: nextKey.current, opener })
   }, [])
 
   // Seen as soon as it ends, however it ends; written to the device in the background.
@@ -196,9 +201,12 @@ export function GuidesHostProvider({
     return true
   }, [area, local])
 
-  const showHere = useCallback(() => {
-    show(here)
-  }, [here, show])
+  const showHere = useCallback(
+    (opener?: HTMLElement) => {
+      show(here, opener ?? null)
+    },
+    [here, show],
+  )
 
   // "Mostrar o guia desta tela", in the palette while guides are on.
   useLayoutEffect(
@@ -209,7 +217,9 @@ export function GuidesHostProvider({
           title: guidesStrings.command,
           group: strings.commands.groups.help,
           keywords: guidesStrings.commandKeywords,
-          run: showHere,
+          run: () => {
+            showHere()
+          },
           when: () => on === true,
         },
       ]),
@@ -230,6 +240,7 @@ export function GuidesHostProvider({
             key={running.key}
             tour={tourOf(running.id)}
             here={here}
+            opener={running.opener}
             onEnd={() => {
               finish(running.id)
             }}
@@ -252,7 +263,9 @@ export function GuideButton() {
       ground="frame"
       aria-haspopup="dialog"
       data-tour="help"
-      onClick={showHere}
+      onClick={(event) => {
+        showHere(event.currentTarget)
+      }}
     />
   )
 }

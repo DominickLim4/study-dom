@@ -38,6 +38,11 @@ export interface TourProps {
   here: string
   /** Called once, when the tour ends: finished with Concluir, or closed (Pular, Esc). */
   onEnd: (how: TourEnd) => void
+  /**
+   * The control that showed the tour, where the focus goes back when it ends. Without one, the
+   * focus goes back to whatever had it when the tour started.
+   */
+  opener?: HTMLElement | null
 }
 
 interface Layout {
@@ -80,7 +85,7 @@ function shrunk(rect: Rect, factor: number): Rect {
   }
 }
 
-export function Tour({ tour, here, onEnd }: TourProps) {
+export function Tour({ tour, here, onEnd, opener = null }: TourProps) {
   const [steps] = useState(() => stepsShown(tour.steps))
   const [index, setIndex] = useState(0)
   const [layout, setLayout] = useState<Layout | null>(null)
@@ -123,9 +128,12 @@ export function Tour({ tour, here, onEnd }: TourProps) {
     else if (here !== tour.id) end('skipped')
   }, [end, here, total, tour.id])
 
-  // The focus: into the balloon when the tour starts, back where it was when it ends.
+  // The focus: into the balloon when the tour starts, back to its opener (or where it was) when it
+  // ends. The opener is named rather than read from the focus: a click on a button does not focus
+  // it in Safari, and the focus would go back to the page instead.
+  const openerRef = useRef(opener)
   useLayoutEffect(() => {
-    let before = document.activeElement
+    let before = openerRef.current ?? document.activeElement
     const balloon = balloonRef.current
     balloon?.focus({ preventScroll: true })
     // Whatever opened the tour may still hand the focus back to where it came from (the palette,

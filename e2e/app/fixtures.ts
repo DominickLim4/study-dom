@@ -66,6 +66,38 @@ export async function writeDeviceValues(
   )
 }
 
+/** Reads one value of the device-state database; undefined when it is not there. */
+export async function readDeviceValue(page: Page, key: string): Promise<unknown> {
+  return page.evaluate(
+    async ([database, name]) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(database)
+        request.onsuccess = () => {
+          resolve(request.result)
+        }
+        request.onerror = () => {
+          reject(new Error('no device store'))
+        }
+      })
+      try {
+        if (!db.objectStoreNames.contains('values')) return undefined
+        return await new Promise<unknown>((resolve, reject) => {
+          const request = db.transaction('values').objectStore('values').get(name)
+          request.onsuccess = () => {
+            resolve(request.result)
+          }
+          request.onerror = () => {
+            reject(new Error('read failed'))
+          }
+        })
+      } finally {
+        db.close()
+      }
+    },
+    [LOCAL_DATABASE, key] as const,
+  )
+}
+
 /**
  * What a test's device holds before the app first loads. The specs were written against the
  * sidebar, a theme that follows the system and no guide over the screen; a spec about the
