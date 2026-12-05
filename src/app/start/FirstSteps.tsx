@@ -8,6 +8,7 @@ import { runCommand } from '@/app/commands/registry'
 import { useLogVersion } from '@/app/events-host'
 import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
+import { firstStepsShown, type FirstStepsDone } from './first-steps-model'
 import './first-steps.css'
 
 /** After the greeting, the date and the backup line (HomeScreen's entrance), before the retention line. */
@@ -20,7 +21,7 @@ const RISE = { '--i': 5 } as CSSProperties
 export const FIRST_STEPS_KEY = 'first-steps'
 
 type Step = keyof typeof strings.firstSteps.items
-type Done = Record<Step, boolean>
+type Done = FirstStepsDone
 
 /** Three steps in the order a person new to the app takes them, each with its one action. */
 const STEPS: readonly { step: Step; run: () => void }[] = [
@@ -44,13 +45,16 @@ export interface FirstStepsProps {
 
 /**
  * The first steps after a vault is created: a short checklist under the greeting, each step
- * ticked once it has happened, never over the work. "Dispensar" remembers it on the device.
+ * ticked once it has happened, never over the work. "Dispensar" remembers it on the device, and
+ * so does the last step happening: once all three are done, they go for good.
  */
 export function FirstSteps({ local, isMine }: FirstStepsProps) {
   const text = strings.firstSteps
-  const [shown, setShown] = useState(false)
+  const [stored, setStored] = useState<unknown>(undefined)
   const titleId = useId()
   const mounted = useRef(true)
+  const done = useStepsDone(isMine, stored === 'pending')
+  const shown = firstStepsShown(stored, done)
 
   useEffect(() => {
     mounted.current = true
@@ -63,7 +67,7 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
     let alive = true
     local.get<unknown>(FIRST_STEPS_KEY).then(
       (value) => {
-        if (alive) setShown(value === 'pending')
+        if (alive) setStored(value)
       },
       () => undefined,
     )
@@ -72,13 +76,19 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
     }
   }, [local])
 
+  // Every step happened: remembered on the device, so they do not come back.
+  const finished = stored === 'pending' && !shown
+  useEffect(() => {
+    if (finished) void local.set(FIRST_STEPS_KEY, 'done').catch(() => undefined)
+  }, [finished, local])
+
   if (!shown) return null
   return (
     <section className="first-steps" aria-labelledby={titleId} data-rise="" style={RISE}>
       <h2 id={titleId} className="first-steps-title">
         {text.title}
       </h2>
-      <Steps isMine={isMine} />
+      <Steps done={done} />
       <Button
         size="sm"
         variant="ghost"
@@ -90,7 +100,7 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
             .set(FIRST_STEPS_KEY, 'dismissed')
             .catch(() => undefined)
             .then(() => {
-              if (mounted.current) setShown(false)
+              if (mounted.current) setStored('dismissed')
             })
         }}
       >
@@ -100,14 +110,14 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
   )
 }
 
-/** The steps, read from what the index already knows; none is ticked until it has answered. */
-function Steps({ isMine }: { isMine: (path: VaultPath) => boolean }) {
-  const text = strings.firstSteps
+/** What the index already knows of each step; null until it has answered (or while not shown). */
+function useStepsDone(isMine: (path: VaultPath) => boolean, wanted: boolean): Done | null {
   // Read again whenever the app wrote to the log: a review is only in the log.
   const logVersion = useLogVersion()
   const read = useMemo(
     () =>
-      async (index: VaultIndex): Promise<Done> => {
+      async (index: VaultIndex): Promise<Done | null> => {
+        if (!wanted) return null
         const now = new Date().toISOString()
         const [notes, decks, activity] = await Promise.all([
           index.notes(),
@@ -121,10 +131,15 @@ function Steps({ isMine }: { isMine: (path: VaultPath) => boolean }) {
         }
       },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isMine, logVersion],
+    [isMine, logVersion, wanted],
   )
   const progress = useIndexData(read)
-  const done: Done | null = progress.status === 'ready' ? progress.value : null
+  return progress.status === 'ready' ? progress.value : null
+}
+
+/** The steps; none is ticked until the index has answered. */
+function Steps({ done }: { done: Done | null }) {
+  const text = strings.firstSteps
 
   return (
     <ol className="first-steps-list">

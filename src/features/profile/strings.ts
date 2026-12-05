@@ -191,6 +191,68 @@ export const profileStrings = {
     missing: 'item que não está mais no vault',
   },
 
+  banner: {
+    add: 'Adicionar banner',
+    adjust: 'Ajustar banner',
+    title: 'Banner do perfil',
+    intro:
+      'Uma imagem larga no alto do seu perfil. Ela acompanha seus dados para todos os seus aparelhos.',
+    choose: 'Escolher imagem…',
+    replace: 'Trocar imagem…',
+    remove: 'Remover imagem',
+    center: 'Centralizar',
+    hint: 'PNG, JPEG, WebP, GIF ou SVG, até 8 MB.',
+    none: 'Sem imagem, o banner é um desenho com as cores do tema.',
+    removed: 'Ao salvar, o banner volta a ser o desenho com as cores do tema.',
+    focusTitle: 'O que fica à vista',
+    focusHelp:
+      'Arraste o ponto até a parte mais importante da imagem, ou use as setas (com Shift, anda mais). Home volta ao centro.',
+    focusLabel: 'Ponto de foco do banner',
+    focusValue: (x: number, y: number) =>
+      `${n(Math.round(x * 100))}% da esquerda, ${n(Math.round(y * 100))}% do alto`,
+    previewTitle: 'Como fica',
+    previewWide: 'No computador',
+    previewNarrow: 'No celular',
+    type: 'Esse arquivo não é uma imagem aceita (PNG, JPEG, WebP, GIF ou SVG).',
+    content: 'O conteúdo do arquivo não é a imagem que a extensão diz.',
+    size: 'A imagem passa de 8 MB.',
+    read: 'Não foi possível ler esse arquivo.',
+    broken: 'Não foi possível mostrar essa imagem. Escolha outra.',
+    storedProblem: {
+      'too-large':
+        'A imagem guardada passa de 8 MB e não é mostrada; o perfil usa o desenho. Escolha outra ou remova.',
+      content:
+        'A imagem guardada não é a imagem que a extensão diz e não é mostrada; o perfil usa o desenho. Escolha outra ou remova.',
+      unreadable:
+        'Não foi possível ler a imagem guardada; o perfil usa o desenho. Escolha outra ou remova.',
+    },
+    cancel: 'Cancelar',
+    save: 'Salvar banner',
+    saved: 'Banner salvo.',
+    saveFailed: 'Não foi possível salvar o banner. Tente de novo.',
+  },
+
+  progress: {
+    title: 'Progresso',
+    loading: 'Lendo o registro de estudo…',
+    failed: 'Não foi possível ler o registro de estudo.',
+    what: 'O quê',
+    today: 'Hoje',
+    weekCol: 'Esta semana',
+    all: 'Sempre',
+    rows: {
+      focusMinutes: 'Minutos de foco',
+      attempts: 'Tentativas',
+      problemsSolved: 'Problemas resolvidos',
+      reviews: 'Revisões',
+      lessonsDone: 'Aulas concluídas',
+      notesStudied: 'Notas estudadas',
+      streak: 'Sequência',
+    },
+    streakCell: (current: number, longest: number) =>
+      `${n(current)} ${plural(current, 'dia', 'dias')} agora, a maior ${n(longest)} ${plural(longest, 'dia', 'dias')}`,
+  },
+
   editor: {
     title: 'Editar perfil',
     name: 'Nome',

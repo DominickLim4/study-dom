@@ -227,4 +227,106 @@ test.describe('profile', () => {
     await expect(cell(todayDate)).toBeFocused()
     await expect(page.locator('.pf-grid-summary')).toContainText('1 dia de estudo no último ano')
   })
+
+  test('a banner is added, its focal point moved by keys and by dragging, kept after a reload, and removed', async ({
+    app,
+  }) => {
+    const { page } = app
+    await createVault(app)
+    await chip(page).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible()
+    // Without an image, the theme's pattern.
+    await expect(page.locator('.pf-banner .pf-banner-pattern')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Adicionar banner' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Banner do perfil' })
+    const input = dialog.getByTestId('profile-banner-input')
+    // Refused where it is chosen: a page named as a picture, a type it does not take.
+    await input.setInputFiles({
+      name: 'mar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('<p>'),
+    })
+    await expect(dialog.getByRole('alert')).toHaveText(/não é a imagem que a extensão diz/)
+    await input.setInputFiles({ name: 'mar.html', mimeType: 'text/html', buffer: PNG })
+    await expect(dialog.getByRole('alert')).toHaveText(/não é uma imagem aceita/)
+    await input.setInputFiles({ name: 'mar.png', mimeType: 'image/png', buffer: PNG })
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+
+    // The point starts in the centre; Shift+arrow moves it a tenth.
+    const point = dialog.getByRole('slider', { name: 'Ponto de foco do banner' })
+    await expect(point).toHaveAttribute('aria-valuetext', '50% da esquerda, 50% do alto')
+    await point.focus()
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.press('ArrowUp')
+    await expect(point).toHaveAttribute('aria-valuetext', '60% da esquerda, 49% do alto')
+    await dialog.getByRole('button', { name: 'Salvar banner' }).click()
+    await expect(dialog).toHaveCount(0)
+    const shown = page.locator('.pf-banner img')
+    await expect(shown).toHaveCSS('object-position', '60% 49%')
+
+    await page.reload()
+    await expect(page.locator('.pf-banner img')).toHaveCSS('object-position', '60% 49%')
+    let files = await vaultFiles(page)
+    expect(Object.keys(files)).toContain('.studydom/banner.png')
+    expect(files['.studydom/settings.json']).toMatch(
+      /"bannerFocus":\s*\{\s*"x":\s*0\.6,\s*"y":\s*0\.49/u,
+    )
+
+    // Dragging on the image puts the point under the pointer; Cancelar keeps what was saved.
+    await page.getByRole('button', { name: 'Ajustar banner' }).click()
+    const frame = dialog.locator('.pf-focus-frame')
+    const box = await frame.boundingBox()
+    if (box === null) throw new Error('the adjuster has no box')
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.8, { steps: 4 })
+    await page.mouse.up()
+    expect(Number(await point.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(18)
+    expect(Number(await point.getAttribute('aria-valuenow'))).toBeLessThanOrEqual(22)
+    await dialog.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(page.locator('.pf-banner img')).toHaveCSS('object-position', '60% 49%')
+
+    // Removed: the pattern again, and nothing left in the vault.
+    await page.getByRole('button', { name: 'Ajustar banner' }).click()
+    await dialog.getByRole('button', { name: 'Remover imagem' }).click()
+    await dialog.getByRole('button', { name: 'Salvar banner' }).click()
+    await expect(page.locator('.pf-banner .pf-banner-pattern')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Adicionar banner' })).toBeVisible()
+    files = await vaultFiles(page)
+    expect(Object.keys(files).filter((path) => path.startsWith('.studydom/banner'))).toEqual([])
+    expect(files['.studydom/settings.json']).not.toContain('bannerFocus')
+  })
+
+  test('a banner that is not an image, or that cannot be drawn, never breaks the profile', async ({
+    app,
+  }) => {
+    const { page } = app
+    await createVault(app)
+    // Synced from elsewhere: named as a PNG, and not one.
+    await writeVaultFile(page, '.studydom/banner.png', 'not an image')
+    await chip(page).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible()
+    await expect(page.locator('.pf-banner .pf-banner-pattern')).toBeVisible()
+    await expect(page.locator('.pf-banner img')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Editar perfil' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Ajustar banner' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Banner do perfil' })
+    await expect(dialog).toContainText('não é a imagem que a extensão diz')
+
+    // A file that starts as a PNG and is broken inside: accepted by its first bytes, and the
+    // screen falls back to the pattern where the browser cannot draw it.
+    const broken = Buffer.concat([PNG.subarray(0, 16), Buffer.from('broken inside')])
+    await dialog
+      .getByTestId('profile-banner-input')
+      .setInputFiles({ name: 'quebrada.png', mimeType: 'image/png', buffer: broken })
+    await expect(
+      dialog.getByText('Não foi possível mostrar essa imagem. Escolha outra.'),
+    ).toBeVisible()
+    await dialog.getByRole('button', { name: 'Salvar banner' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('.pf-banner .pf-banner-pattern')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible()
+  })
 })

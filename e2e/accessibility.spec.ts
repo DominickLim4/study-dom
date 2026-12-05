@@ -68,6 +68,9 @@ const files: Record<string, string> = {
     startedAt: '2026-12-01T10:00:00.000Z',
     durationMs: 30 * 60_000,
   })}\n`,
+  // The profile's banner, an SVG (shown only through an <img>).
+  '.studydom/banner.svg':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400" viewBox="0 0 1600 400"><rect width="1600" height="400" fill="#e9a77f"/><circle cx="1100" cy="180" r="80" fill="#fff3dc"/></svg>',
   'flashcards/Programação/Python/Básico/deck.md':
     '---\ntype: deck\nid: d-basico\ntitle: "Python básico"\ncolor: blue\n---\n```card\nid: c-py-1\nfront: Como criar uma **lista** vazia?\nback: "`[]`"\n```\n',
 }
@@ -435,6 +438,16 @@ const screens: {
       await go(page, '#/perfil')
       await page.getByRole('button', { name: 'Editar perfil' }).click()
       await expect(page.getByRole('dialog', { name: 'Editar perfil' })).toBeVisible()
+    },
+  },
+  {
+    name: 'Banner do perfil, com o ajuste do ponto de foco',
+    open: async (page) => {
+      await go(page, '#/perfil')
+      await page.getByRole('button', { name: 'Ajustar banner' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Banner do perfil' })
+      await expect(dialog.getByRole('slider', { name: 'Ponto de foco do banner' })).toBeVisible()
+      await expect(dialog.locator('.pf-banner-preview img').first()).toBeVisible()
     },
   },
   {

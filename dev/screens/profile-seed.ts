@@ -13,6 +13,7 @@ import {
   startFocus,
   type LogEvent,
 } from '@/vault'
+import { setBanner } from '@/vault/profile/banner'
 import { writeProfile } from '@/vault/profile/identity'
 
 const DEVICE = 'web-devprofile00'
@@ -147,4 +148,28 @@ export async function seedProfileIdentity(fs: VaultFS): Promise<void> {
     name: 'Ana Ribeiro',
     bio: 'Estudando algoritmos e estruturas de dados, um problema por dia.',
   })
+}
+
+/**
+ * A banner for the profile: a drawn landscape (hills under a low sun) as an SVG, with its focal
+ * point on the sun; or, for `broken`, a file named as a PNG whose bytes are not one.
+ */
+export async function seedProfileBanner(fs: VaultFS, kind: 'image' | 'broken'): Promise<void> {
+  if (kind === 'broken') {
+    await fs.write('.studydom/banner.png', 'not an image')
+    return
+  }
+  const svg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">',
+    '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">',
+    '<stop offset="0" stop-color="#f6d7b0"/><stop offset="0.6" stop-color="#e9a77f"/>',
+    '<stop offset="1" stop-color="#b8605a"/></linearGradient></defs>',
+    '<rect width="1600" height="900" fill="url(#sky)"/>',
+    '<circle cx="1120" cy="420" r="90" fill="#fff3dc"/>',
+    '<path d="M0 560 C260 470 470 520 700 560 S1180 470 1600 540 V900 H0Z" fill="#8a4a52"/>',
+    '<path d="M0 650 C300 600 520 690 820 640 S1300 600 1600 660 V900 H0Z" fill="#5e3443"/>',
+    '<path d="M0 760 C380 720 640 790 980 750 S1400 740 1600 770 V900 H0Z" fill="#3b2233"/>',
+    '</svg>',
+  ].join('')
+  await setBanner(fs, new TextEncoder().encode(svg), 'entardecer.svg', { x: 0.7, y: 0.47 })
 }

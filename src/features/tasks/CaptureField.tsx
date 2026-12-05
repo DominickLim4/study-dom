@@ -44,6 +44,8 @@ export interface CaptureFieldProps {
   inputRef?: Ref<HTMLInputElement>
   /** After a task was written. */
   onCaptured?: () => void
+  /** The date and priority show only once something is typed (see TaskCapture). */
+  compact?: boolean
 }
 
 /** Quick capture: a line of text appended as a task to today's daily note. */
@@ -54,6 +56,7 @@ export function CaptureField({
   autoFocus,
   inputRef,
   onCaptured,
+  compact,
 }: CaptureFieldProps) {
   return (
     <TaskCapture<DateChoice, PriorityChoice>
@@ -64,6 +67,7 @@ export function CaptureField({
       defaultPriority="none"
       {...(autoFocus === undefined ? {} : { autoFocus })}
       {...(inputRef === undefined ? {} : { inputRef })}
+      {...(compact === undefined ? {} : { compact })}
       onSubmit={async (line, date, priority) => {
         const meta: TaskMeta = {}
         const due = dueOf(date, today)

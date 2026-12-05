@@ -23,6 +23,11 @@ export interface TaskCaptureProps<D extends string, P extends string> {
   onSubmit: (text: string, date: D, priority: P) => Promise<boolean>
   inputRef?: Ref<HTMLInputElement>
   autoFocus?: boolean
+  /**
+   * Shows the date and the priority only once something is typed, so the field reads as one quiet
+   * line where it is not the main thing (Início). Until then the defaults apply.
+   */
+  compact?: boolean
 }
 
 /** One line of text, a quick date and a priority; Enter writes it. */
@@ -35,6 +40,7 @@ export function TaskCapture<D extends string, P extends string>({
   onSubmit,
   inputRef,
   autoFocus,
+  compact = false,
 }: TaskCaptureProps<D, P>) {
   const fieldId = useId()
   const [text, setText] = useState('')
@@ -87,44 +93,46 @@ export function TaskCapture<D extends string, P extends string>({
           {labels.submit}
         </Button>
       </div>
-      <div className="ui-capture-options">
-        <SegmentedControl
-          label={labels.date}
-          value={date}
-          options={dateOptions}
-          onValueChange={setDate}
-        />
-        <Menu>
-          <MenuTrigger asChild>
-            <button
-              type="button"
-              className="ui-capture-priority"
-              aria-label={`${labels.priority}: ${chosen?.label ?? ''}`}
-            >
-              {chosen?.label}
-              <ChevronDown aria-hidden="true" />
-            </button>
-          </MenuTrigger>
-          <MenuContent align="start">
-            {priorityOptions.map((option) => (
-              <MenuItem
-                key={option.value}
-                icon={
-                  <Check
-                    aria-hidden="true"
-                    style={{ visibility: option.value === priority ? 'visible' : 'hidden' }}
-                  />
-                }
-                onSelect={() => {
-                  setPriority(option.value)
-                }}
+      {compact && text === '' ? null : (
+        <div className="ui-capture-options" data-reveal={compact ? '' : undefined}>
+          <SegmentedControl
+            label={labels.date}
+            value={date}
+            options={dateOptions}
+            onValueChange={setDate}
+          />
+          <Menu>
+            <MenuTrigger asChild>
+              <button
+                type="button"
+                className="ui-capture-priority"
+                aria-label={`${labels.priority}: ${chosen?.label ?? ''}`}
               >
-                {option.label}
-              </MenuItem>
-            ))}
-          </MenuContent>
-        </Menu>
-      </div>
+                {chosen?.label}
+                <ChevronDown aria-hidden="true" />
+              </button>
+            </MenuTrigger>
+            <MenuContent align="start">
+              {priorityOptions.map((option) => (
+                <MenuItem
+                  key={option.value}
+                  icon={
+                    <Check
+                      aria-hidden="true"
+                      style={{ visibility: option.value === priority ? 'visible' : 'hidden' }}
+                    />
+                  }
+                  onSelect={() => {
+                    setPriority(option.value)
+                  }}
+                >
+                  {option.label}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        </div>
+      )}
     </form>
   )
 }

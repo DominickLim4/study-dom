@@ -302,7 +302,7 @@ test.describe('two tabs', () => {
     await writeVaultFile(other, 'notes/so-aqui.md', 'x')
     await other.reload()
     await expect(
-      other.getByRole('region', { name: 'Notas recentes' }).getByRole('link', { name: /so-aqui/ }),
+      other.getByRole('region', { name: 'Continuar' }).getByRole('link', { name: /so-aqui/ }),
     ).toBeVisible()
 
     // The first tab replaces the vault with the export, which has no note.

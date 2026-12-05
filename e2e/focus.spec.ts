@@ -68,8 +68,15 @@ async function vaultId(page: Page): Promise<string> {
   return (JSON.parse(record.slice(record.indexOf(' ') + 1)) as { vaultId: string }).vaultId
 }
 
+/** The focus minutes in Perfil's Progresso (today, this week, all time). */
 function minutesRow(page: Page) {
-  return page.locator('.home-progress tbody tr').filter({ hasText: 'Minutos de foco' })
+  return page.locator('.pf-progress tbody tr').filter({ hasText: 'Minutos de foco' })
+}
+
+async function go(page: Page, hash: string): Promise<void> {
+  await page.evaluate((target) => {
+    location.hash = target
+  }, hash)
 }
 
 test.describe('focus', () => {
@@ -110,7 +117,7 @@ test.describe('focus', () => {
     expect(outside).toEqual([])
   })
 
-  test('a session that started ten minutes ago is ended and its minutes show on Home', async ({
+  test('a session that started ten minutes ago is ended and its minutes show in Perfil and on Home', async ({
     app,
   }) => {
     const outside = outsideRequests(app)
@@ -133,6 +140,7 @@ test.describe('focus', () => {
       'aria-label',
       /Foco: faltam 1[45]:/u,
     )
+    await go(page, '#/perfil')
     await expect(minutesRow(page).locator('td').first()).toHaveText('0')
 
     await page.locator('.focus-trigger').click()
@@ -144,6 +152,7 @@ test.describe('focus', () => {
       page.getByText('Sessão de foco encerrada: 10 min registrados.').first(),
     ).toBeVisible()
     await expect(minutesRow(page).locator('td').first()).toHaveText('10')
+    await go(page, '#/')
     await expect(page.locator('.retention-day[data-side="today"][data-studied]')).toHaveCount(1)
     expect(outside).toEqual([])
   })

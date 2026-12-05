@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useSession, useSessionSnapshot } from '@/session'
-import { EmptyState, Panel } from '@/ui'
+import { Panel } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import type { NoteMeta, StudyActivity, TreeEntry, VaultIndex } from '@/vault'
-import { ProgressTable, WeekLine } from './Progress'
 import { RetentionLine } from './RetentionLine'
 import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
@@ -19,7 +18,8 @@ const fullDate = new Intl.DateTimeFormat('pt-BR', {
 const relative = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
 
-const RECENT_LIMIT = 6
+/** The note to continue, and a few more under it. */
+const RECENT_LIMIT = 4
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -139,6 +139,8 @@ export function HomeScreen({
           ? null
           : greetingFact({ files: files.length, tasks: taskCounts, reviews }, today)
 
+  const [latest, ...earlier] = recent
+
   return (
     <div className="home">
       <header className="home-greeting" data-tour="home-greeting">
@@ -148,14 +150,6 @@ export function HomeScreen({
         </h1>
         <p className="home-date" data-rise="" style={{ '--i': 3 } as CSSProperties}>
           {capitalize(fullDate.format(now))}
-          {reviews !== null && reviews > 0 ? (
-            <>
-              {' · '}
-              <a className="home-review-link" href={reviewHref}>
-                {text.startReview}
-              </a>
-            </>
-          ) : null}
         </p>
         <BackupReminder now={now} />
       </header>
@@ -170,7 +164,6 @@ export function HomeScreen({
           style={{ '--i': 6 } as CSSProperties}
         >
           <RetentionLine activity={activity.value} />
-          <WeekLine activity={activity.value} />
         </div>
       ) : null}
 
@@ -193,21 +186,45 @@ export function HomeScreen({
           <div className="home-today-list">{todayTasks}</div>
         </Panel>
 
-        <Panel title={text.recentTitle} className="home-recent">
+        <Panel title={text.continueTitle} className="home-continue">
+          <div className="home-review">
+            {reviews === null ? (
+              <p className="home-muted" role="status">
+                {text.reviewsLoading}
+              </p>
+            ) : reviews === 0 ? (
+              <p className="home-muted">{text.noReviews}</p>
+            ) : (
+              <>
+                <p className="home-review-count">{text.reviewsDue(reviews)}</p>
+                <a
+                  className="ui-button home-review-start"
+                  data-variant="secondary"
+                  data-size="sm"
+                  href={reviewHref}
+                >
+                  <span className="ui-button-label">{text.startReview}</span>
+                </a>
+              </>
+            )}
+          </div>
+
+          <h3 className="home-continue-heading">{text.recentTitle}</h3>
           {notes.status === 'loading' ? (
             <p className="home-muted" role="status">
               {text.notesLoading}
             </p>
           ) : notes.status === 'error' ? (
-            <EmptyState>{text.notesFailed}</EmptyState>
-          ) : recent.length === 0 ? (
-            <EmptyState>{text.noNotes}</EmptyState>
+            <p className="home-muted">{text.notesFailed}</p>
+          ) : latest === undefined ? (
+            <p className="home-muted">{text.noNotes}</p>
           ) : (
             <ul className="home-recent-list" data-stagger={recentEntering ? '' : undefined}>
-              {recent.map(({ note, place }) => (
+              {[latest, ...earlier].map(({ note, place }, index) => (
                 <li key={note.path}>
                   <a
-                    className="home-recent-item ui-lift"
+                    className="home-recent-item"
+                    data-latest={index === 0 ? '' : undefined}
                     href={noteHref(note.path)}
                     onClick={(event) => {
                       if (event.button !== 0 || event.metaKey || event.ctrlKey) return
@@ -225,18 +242,6 @@ export function HomeScreen({
                 </li>
               ))}
             </ul>
-          )}
-        </Panel>
-
-        <Panel title={text.progress.title} className="home-progress-panel">
-          {activity.status === 'ready' ? (
-            <ProgressTable activity={activity.value} />
-          ) : activity.status === 'error' ? (
-            <EmptyState>{text.progress.failed}</EmptyState>
-          ) : (
-            <p className="home-muted" role="status">
-              {text.progress.loading}
-            </p>
           )}
         </Panel>
       </div>

@@ -1,11 +1,18 @@
 import { Flame, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState, type Ref } from 'react'
 import type { HistoryItem, ProfileSummary } from '@/vault'
-import { useProfile, useProfileHistory, useProfileStats } from '@/session/profile'
+import {
+  BANNER_CENTER,
+  useProfile,
+  useProfileBanner,
+  useProfileHistory,
+  useProfileStats,
+} from '@/session/profile'
 import { Button, Panel, Spinner } from '@/ui'
 import { ActivityGrid } from './ActivityGrid'
 import { Avatar } from './Avatar'
 import { Badges } from './Badges'
+import { BannerDialog } from './BannerDialog'
 import { CountUp } from './CountUp'
 import { EditProfileDialog } from './EditProfileDialog'
 import { Goals } from './Goals'
@@ -15,6 +22,8 @@ import { newlyUnlocked, pointsToNext, readSeen, seenOf, streakHint } from './mod
 import { Numbers } from './Numbers'
 import { Points } from './Points'
 import { PointsGuide } from './PointsGuide'
+import { ProfileBanner } from './ProfileBanner'
+import { Progress } from './Progress'
 import { profileStrings as text } from './strings'
 import './profile.css'
 
@@ -74,7 +83,9 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
   const profile = useProfile()
   const stats = useProfileStats(services.logVersion)
   const history = useProfileHistory(services.logVersion, HISTORY_PAGE_SIZE)
+  const banner = useProfileBanner()
   const [editing, setEditing] = useState(false)
+  const [editingBanner, setEditingBanner] = useState(false)
   const summary = stats.status === 'ready' ? stats.value : null
   const reveal = useReveal(summary, services.revealed)
 
@@ -85,8 +96,19 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
   const hint =
     summary === null ? null : streakHint(summary.streak.current, summary.series, summary.today)
 
+  // The pattern without an image is the person's own: seeded by their name.
+  const seed = name === '' ? text.title : name
+
   return (
     <div className="pf">
+      <ProfileBanner
+        image={banner.image}
+        focus={banner.focus.status === 'ready' ? banner.focus.value : BANNER_CENTER}
+        seed={seed}
+        onEdit={() => {
+          setEditingBanner(true)
+        }}
+      />
       <header className="pf-head pf-enter" data-tour="profile-head">
         <LevelRing level={level}>
           <Avatar image={profile.avatar} name={name} size="lg" className="pf-head-avatar" />
@@ -173,6 +195,9 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
           <Panel title={text.numbers.title} className="pf-panel pf-enter">
             <Numbers totals={summary.totals} longest={summary.streak.longest} />
           </Panel>
+          <Panel title={text.progress.title} className="pf-panel pf-enter">
+            <Progress logVersion={services.logVersion} />
+          </Panel>
           <Panel title={text.grid.title} className="pf-panel pf-enter" data-tour="profile-grid">
             <ActivityGrid grid={summary.grid} />
           </Panel>
@@ -206,6 +231,13 @@ export function ProfileScreen({ headingRef, services }: ProfileScreenProps) {
         </>
       )}
 
+      <BannerDialog
+        open={editingBanner}
+        onOpenChange={setEditingBanner}
+        banner={banner}
+        seed={seed}
+        announce={services.announce}
+      />
       <EditProfileDialog
         open={editing}
         onOpenChange={setEditing}

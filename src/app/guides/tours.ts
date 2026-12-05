@@ -71,7 +71,7 @@ const TARGETS: Record<TourId, Targets> = {
     'settings-tab-musica',
     'settings-tab-dados',
   ],
-  profile: ['profile-head', 'profile-edit', 'profile-goals', 'profile-grid'],
+  profile: ['profile-head', 'profile-banner', 'profile-edit', 'profile-goals', 'profile-grid'],
 }
 
 export const TOUR_IDS = Object.keys(TARGETS) as TourId[]
