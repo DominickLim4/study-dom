@@ -14,13 +14,14 @@
 //   course-reader-overview (the same course's presentation)
 //   review (before a session) | review-front | review-back | review-problem | review-summary
 //   review-empty (no cards) | review-none-today (everything reviewed yesterday)
-//   home-study (the retention line and Progresso with weeks of history)
+//   home-study (the retention line with weeks of history)
 //   focus-running | focus-paused (a focus session in the top bar) | track | code-run
 //   full (a vault with notes, daily notes, drawings, problems, a course, a track and cards: the
 //   sidebar's notes view next to everything it leaves out; add &tree=all for every file)
 //   started (Início right after the vault was created, with the first steps)
 //   decks (three flashcard packs in two categories, one with images, on the Flashcards screen)
 //   profile (Perfil with a name, a bio and a synthetic year of study)
+//   profile-banner (the same with a banner image) | profile-broken (a banner file that is not one)
 // &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
 // &nav=menubar opens it with the menu bar instead of the sidebar.
 import { StrictMode } from 'react'
@@ -57,7 +58,7 @@ import {
   seedStudyLog,
   seedTrack,
 } from './study-seed'
-import { seedProfileIdentity, seedProfileYear } from './profile-seed'
+import { seedProfileBanner, seedProfileIdentity, seedProfileYear } from './profile-seed'
 
 const state = new URL(location.href).searchParams.get('state') ?? 'home'
 const device = createMemoryRecoveryDevice()
@@ -153,6 +154,8 @@ const routes: Record<string, string> = {
   'review-none-today': '#/review',
   'home-study': '#/',
   profile: '#/perfil',
+  'profile-banner': '#/perfil',
+  'profile-broken': '#/perfil',
   'focus-running': `#/notes/${encode(CODE_NOTE)}`,
   'focus-paused': '#/',
   track: `#/tracks/${encode(TRACK.slice('tracks/'.length))}`,
@@ -292,11 +295,13 @@ if (state !== 'first-run') {
     })
   }
   if (state === 'track') await seedTrack(fs)
-  if (state === 'profile') {
+  if (state === 'profile' || state === 'profile-banner' || state === 'profile-broken') {
     await seedCourses(fs)
     await seedProfileYear(fs)
     await seedProfileIdentity(fs)
   }
+  if (state === 'profile-banner') await seedProfileBanner(fs, 'image')
+  if (state === 'profile-broken') await seedProfileBanner(fs, 'broken')
   if (state === 'decks') await seedDeckSample(fs)
   if (state === 'full') {
     await seedNotes(fs)

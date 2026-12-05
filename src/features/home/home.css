@@ -1,7 +1,9 @@
 /*
  * Início: a centred 1100px column on a 12-column grid (77px columns, 16px gutters:
- * 12 × 77 + 11 × 16 = 1100). Today's work spans 8 columns and the recent notes 4, so the two
- * panels meet on one column line.
+ * 12 × 77 + 11 × 16 = 1100). Three bands, nothing more: the greeting (9 columns) with the date and
+ * at most one quiet line, the retention line across all 12, then what to do now: today's tasks on
+ * 8 columns and "Continuar" (the review waiting and the note to go back to) on 4. Detailed
+ * progress lives in Perfil.
  */
 .home {
   width: 100%;
@@ -31,24 +33,6 @@
 
 .home-date {
   color: var(--muted);
-}
-
-.home-review-link {
-  color: var(--muted);
-  text-decoration: underline;
-  text-decoration-color: var(--control);
-  text-underline-offset: 3px;
-}
-
-.home-review-link:hover {
-  color: var(--text);
-  text-decoration-color: currentColor;
-}
-
-.home-review-link:focus-visible {
-  border-radius: 3px;
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
 }
 
 /* The backup reminder: one quiet line under the date, never a panel. */
@@ -94,14 +78,14 @@
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: start;
   gap: var(--gap);
-  margin-top: 44px;
+  margin-top: 48px;
 }
 
 .home-today {
   grid-column: span 8;
 }
 
-.home-recent {
+.home-continue {
   grid-column: span 4;
 }
 
@@ -133,6 +117,32 @@
 
 .home-muted {
   color: var(--muted);
+}
+
+.home-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.home-review-count {
+  flex: 1 1 12rem;
+  text-wrap: pretty;
+}
+
+.home-review-start {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.home-continue-heading {
+  margin: 0 0 -12px;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
 }
 
 .home-recent-list {
@@ -169,6 +179,19 @@
   white-space: nowrap;
 }
 
+/* The last note touched is the one to continue: a step larger than the ones under it. */
+.home-recent-item[data-latest] {
+  padding-block: 10px;
+}
+
+.home-recent-item[data-latest] .home-recent-title {
+  font: var(--type-heading);
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 .home-recent-meta {
   display: flex;
   justify-content: space-between;
@@ -196,7 +219,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 40px;
+  margin-top: 48px;
 }
 
 .retention {
@@ -294,54 +317,6 @@
   color: var(--muted);
 }
 
-.home-week {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Progresso -------------------------------------------------------------------------- */
-
-.home-progress-panel {
-  grid-column: 1 / -1;
-}
-
-.home-progress {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.home-progress th,
-.home-progress td {
-  padding: 8px 12px 8px 0;
-  border-bottom: 1px solid var(--rule);
-  text-align: right;
-  font-weight: 400;
-}
-
-.home-progress th[scope='row'],
-.home-progress thead th:first-child {
-  text-align: left;
-}
-
-.home-progress thead th {
-  color: var(--muted);
-  font-size: var(--fs-small);
-}
-
-.home-progress td[colspan] {
-  text-align: right;
-}
-
-/* Larger or looser text (Leitura e visão): the headings break inside words before the table
-   outgrows a phone. */
-:root:is([data-text-size], [data-spacing]) .home-progress :is(th, td) {
-  padding-right: 8px;
-  overflow-wrap: anywhere;
-}
-
 :root[data-motion='reduce'] .retention-mark {
   transition: none;
 }
@@ -351,7 +326,7 @@
   .home-today {
     grid-column: span 7;
   }
-  .home-recent {
+  .home-continue {
     grid-column: span 5;
   }
 }
@@ -361,7 +336,7 @@
     padding-top: 48px;
   }
   .home-today,
-  .home-recent {
+  .home-continue {
     grid-column: 1 / -1;
   }
 }
@@ -374,8 +349,9 @@
     font-size: 30px;
     line-height: 1.12;
   }
+  .home-study,
   .home-grid {
-    margin-top: 28px;
+    margin-top: 32px;
   }
 }
 
@@ -388,7 +364,8 @@
     font-size: 30px;
     line-height: 1.12;
   }
+  .home-study,
   .home-grid {
-    margin-top: 28px;
+    margin-top: 32px;
   }
 }

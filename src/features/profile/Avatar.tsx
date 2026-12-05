@@ -1,4 +1,5 @@
 import { UserRound } from 'lucide-react'
+import { useState } from 'react'
 import type { AvatarImage } from '@/session/profile'
 import { initials } from './model'
 import './avatar.css'
@@ -15,10 +16,13 @@ export interface AvatarProps {
 
 /**
  * The avatar: the image when there is one (always through an <img>, so an SVG runs nothing), else
- * the initials on the theme's accent, else a quiet figure. Decorative: the name beside it says who.
+ * the initials on the theme's accent, else a quiet figure; also when the image cannot be drawn. Decorative: the name beside it says who.
  */
 export function Avatar({ image, name, size, preview, className }: AvatarProps) {
-  const url = preview ?? (image.status === 'ready' ? image.url : null)
+  const chosen = preview ?? (image.status === 'ready' ? image.url : null)
+  // An image the browser cannot draw (it starts right and is broken inside) falls back too.
+  const [broken, setBroken] = useState<string | null>(null)
+  const url = chosen !== null && chosen !== broken ? chosen : null
   const letters = initials(name)
   return (
     <span
@@ -28,7 +32,14 @@ export function Avatar({ image, name, size, preview, className }: AvatarProps) {
       aria-hidden="true"
     >
       {url !== null ? (
-        <img src={url} alt="" draggable={false} />
+        <img
+          src={url}
+          alt=""
+          draggable={false}
+          onError={() => {
+            setBroken(url)
+          }}
+        />
       ) : letters === '' ? (
         <UserRound />
       ) : (

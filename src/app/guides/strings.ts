@@ -49,7 +49,7 @@ export const guidesStrings = {
       },
       {
         title: 'O que fazer hoje',
-        text: 'Escreva uma tarefa no campo e aperte Enter para anotar. Clique no quadradinho de uma tarefa para marcar como feita.',
+        text: 'Escreva uma tarefa e aperte Enter para anotar; clique no quadradinho para marcar como feita. Ao lado, as revisões de hoje e a última nota em que você mexeu, para continuar.',
       },
       {
         title: 'Todas as partes do app',
@@ -268,6 +268,10 @@ export const guidesStrings = {
       {
         title: 'Seu perfil',
         text: 'Seu nível, seus pontos e os dias seguidos de estudo. O anel enche até o próximo nível.',
+      },
+      {
+        title: 'Seu banner',
+        text: 'Coloque uma imagem no alto do perfil e escolha a parte que fica à vista. Sem imagem, aparece um desenho com as cores do tema.',
       },
       {
         title: 'Editar perfil',

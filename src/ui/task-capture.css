@@ -95,3 +95,29 @@
     height: 40px;
   }
 }
+
+/*
+ * Compact capture (Início): the date and priority appear once something is typed. They rise in a
+ * few pixels and fade, once, so the line growing under the field reads as the field opening;
+ * under reduced motion they only fade.
+ */
+.ui-capture-options[data-reveal] {
+  animation: ui-capture-reveal 160ms var(--ease-out) backwards;
+}
+
+@keyframes ui-capture-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ui-capture-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+:root[data-motion='reduce'] .ui-capture-options[data-reveal] {
+  animation-name: ui-capture-fade;
+}

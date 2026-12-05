@@ -52,6 +52,272 @@
   outline-offset: var(--focus-offset);
 }
 
+/* ---- the banner: the person's image across the column, or a pattern in the theme's hues ------- */
+
+/*
+ * A wide strip on the card radius, as tall as a fifth of the pane (never below 120px or above
+ * 208px). The image is cropped around its focal point (object-position); without one, waves in the
+ * theme's seven hues on the panel tone. Decorative: nothing is written over it but its own button,
+ * which keeps its solid fill on any picture.
+ */
+.pf-banner {
+  position: relative;
+  height: clamp(120px, 19cqi, 208px);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.pf-banner-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.pf-banner-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  /* Appears once decoded, instead of painting in pieces over the pattern. */
+  opacity: 0;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.pf-banner-picture img[data-loaded] {
+  opacity: 1;
+}
+
+.pf-banner-pattern {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pf-wave[data-hue='red'] {
+  --pf-wave: var(--red);
+}
+.pf-wave[data-hue='orange'] {
+  --pf-wave: var(--orange);
+}
+.pf-wave[data-hue='yellow'] {
+  --pf-wave: var(--yellow);
+}
+.pf-wave[data-hue='green'] {
+  --pf-wave: var(--green);
+}
+.pf-wave[data-hue='teal'] {
+  --pf-wave: var(--teal);
+}
+.pf-wave[data-hue='blue'] {
+  --pf-wave: var(--blue);
+}
+.pf-wave[data-hue='purple'] {
+  --pf-wave: var(--purple);
+}
+
+.pf-banner-picture[data-kind='pattern'] {
+  background: color-mix(in oklab, var(--accent) 5%, var(--surface));
+}
+
+.pf-wave-line {
+  fill: none;
+  stroke: color-mix(in oklab, var(--pf-wave) 50%, var(--surface));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pf-banner-edit.ui-button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  border-color: var(--border);
+  background: var(--raised);
+}
+
+.pf-banner-edit.ui-button:hover:not(:disabled) {
+  background: var(--hover-sheet);
+}
+
+/* The avatar's ring sits on the banner's lower edge, on a disc of the sheet. */
+.pf-banner + .pf-head {
+  align-items: start;
+  padding-top: 0;
+}
+
+.pf-banner + .pf-head .pf-ring {
+  isolation: isolate;
+  margin-top: -64px;
+  margin-left: 24px;
+}
+
+.pf-banner + .pf-head .pf-ring::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--sheet);
+}
+
+.pf-banner + .pf-head :is(.pf-head-who, .pf-head-side) {
+  padding-top: 12px;
+}
+
+/* ---- the banner's dialog: the adjuster and how it looks ------------------------------------- */
+
+.pf-dialog.pf-banner-dialog {
+  width: min(640px, calc(100vw - 24px));
+}
+
+.pf-banner-intro {
+  margin-top: -6px;
+  text-wrap: pretty;
+}
+
+.pf-banner-sample {
+  position: relative;
+  height: 120px;
+  border-radius: var(--radius-row);
+}
+
+.pf-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: -10px;
+}
+
+.pf-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-focus .ui-field-hint {
+  text-wrap: pretty;
+}
+
+.pf-focus-stage {
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: var(--radius-row);
+  background: var(--surface);
+}
+
+/* The whole image at its own shape, so a point on the frame is a point on the image. */
+.pf-focus-frame {
+  position: relative;
+  width: min(100%, calc(260px * var(--pf-ratio)));
+  aspect-ratio: var(--pf-ratio);
+  border-radius: 6px;
+  background: var(--active);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.pf-focus-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.pf-focus-broken {
+  display: grid;
+  height: 100%;
+  padding: 16px;
+  color: var(--negative);
+  place-items: center;
+  text-align: center;
+}
+
+/* A layer the size of the frame, moved by the point's share of it; the handle sits on its corner. */
+.pf-focus-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pf-focus-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--sheet);
+  border-radius: 50%;
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+  background: color-mix(in oklab, var(--accent) 35%, transparent);
+  box-shadow: 0 0 0 1px var(--text) inset;
+  cursor: grab;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+.pf-focus-handle:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pf-focus-frame:active .pf-focus-handle {
+  cursor: grabbing;
+}
+
+/* A finger, or Alvos maiores: the handle grows to the touch target (the whole image also takes a
+   tap or a drag). */
+@media (pointer: coarse) {
+  .pf-focus-handle {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+:root[data-targets='large'] .pf-focus-handle {
+  width: var(--touch-target);
+  height: var(--touch-target);
+}
+
+.pf-banner-previews {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 4fr);
+  gap: 6px 12px;
+  align-items: end;
+}
+
+.pf-banner-previews > .ui-field-label {
+  grid-column: 1 / -1;
+}
+
+.pf-banner-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.pf-banner-preview .pf-banner-picture {
+  position: relative;
+  border-radius: 8px;
+}
+
+/* The column at 1100px (about 5.5 : 1) and a phone (about 3 : 1). */
+.pf-banner-preview[data-shape='wide'] .pf-banner-picture {
+  aspect-ratio: 1100 / 200;
+}
+
+.pf-banner-preview[data-shape='narrow'] .pf-banner-picture {
+  aspect-ratio: 358 / 120;
+}
+
 /* ---- header: the avatar in its level ring, who, and the two facts ---------------------------- */
 
 .pf-head {
@@ -1064,6 +1330,19 @@
     padding: 24px 16px 40px;
   }
 
+  .pf-banner + .pf-head .pf-ring {
+    margin-top: -52px;
+    margin-left: 12px;
+  }
+
+  .pf-banner-previews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pf-banner-preview[data-shape='narrow'] {
+    width: 60%;
+  }
+
   .pf-head {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -1180,6 +1459,10 @@
 }
 
 /* Reduced motion: the change of state stays, the travel goes; the entrance is only a fade. */
+:root[data-motion='reduce'] .pf-banner-picture img {
+  transition-duration: 120ms;
+}
+
 :root[data-motion='reduce'] .pf-enter {
   animation-name: pf-fade;
   animation-duration: 200ms;
@@ -1221,4 +1504,41 @@
 :root[data-celebrations='off'] .pf-badge-button:focus-visible .pf-medal,
 :root[data-celebrations='off'] .pf-badge-button[data-state='open'] .pf-medal {
   transform: none;
+}
+
+/* ---- Progresso: today, this week and all time (moved here from Início) ------------------------ */
+
+.pf-progress {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-progress th,
+.pf-progress td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  font-weight: 400;
+}
+
+.pf-progress tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.pf-progress th[scope='row'],
+.pf-progress thead th:first-child {
+  text-align: left;
+}
+
+.pf-progress thead th {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* Larger or looser text (Leitura e visão): the headings break inside words before the table
+   outgrows a phone. */
+:root:is([data-text-size], [data-spacing]) .pf-progress :is(th, td) {
+  padding-right: 8px;
+  overflow-wrap: anywhere;
 }

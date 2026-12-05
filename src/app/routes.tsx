@@ -239,7 +239,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       reviewHref={routeHref({ name: 'review', start: true })}
       logVersion={logVersion}
       todayTasks={<HomeTodayTasks data={data} refresh={refresh} today={today} actions={actions} />}
-      capture={<CaptureField writer={actions.writer} today={today} defaultDate="today" />}
+      capture={<CaptureField writer={actions.writer} today={today} defaultDate="today" compact />}
       tasksHref={routeHref({ name: 'tasks', view: 'hoje' })}
       noteHref={noteHref}
       openNote={actions.openNote}
