@@ -20,6 +20,10 @@
  *   3100 – 4400  "Por onde quer começar?" rises word by word from a mask; the hint follows
  *   3250 – 4500  the balloons: each trail's circles from the vault outward, then the balloon grows
  *                from its tail, 95 ms apart; afterwards each drifts a few px, slowly
+ *
+ * Nothing shows before its own lines draw: the door's face fills in only once its frame is drawn.
+ * The hand-off after a choice (Opening.tsx, with the Web Animations API) moves the same two
+ * properties: the rest recedes, the chosen balloon comes to the middle, then the layer opens.
  */
 
 .opening {
@@ -39,21 +43,29 @@
   background: var(--frame);
   color: var(--text);
   user-select: none;
-  animation: opening-layer-in 400ms var(--ease-quint);
 }
 
 .opening:focus {
   outline: none;
 }
 
+/*
+ * The layer is opaque from its first frame (the app behind never shows through it); only what is
+ * on it comes in. It goes as a short cross-fade when nothing travels; after a hand-off
+ * (Opening.tsx) it has already faded, and goes at once.
+ */
 .opening[data-state='closed'] {
   animation: opening-layer-out 360ms var(--ease-quint) forwards;
 }
 
-@keyframes opening-layer-in {
-  from {
-    opacity: 0;
-  }
+.opening[data-state='closed'][data-handed] {
+  animation: none;
+  opacity: 0;
+}
+
+/* During the hand-off nothing on the layer answers the pointer; the layer still holds it. */
+.opening[data-leaving] .opening-scene {
+  pointer-events: none;
 }
 
 @keyframes opening-layer-out {
@@ -71,17 +83,45 @@
   flex-direction: column;
 }
 
-/* A faint wash of the accent behind the safe: light in the room, not a decoration. */
+/*
+ * A faint wash of the accent behind the safe: light in the room, not a decoration. Its falloff is
+ * eased (many stops on a scrim curve, mixed in oklab) and a static grain, a level or two either
+ * way (overlay on the ground, so it adds no tint), dithers away the steps an 8-bit screen would
+ * show as rings. The wash carries the ground itself, so the grain has something to blend with.
+ */
 .opening-wash {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(
-    circle 440px at 50% 200px,
-    color-mix(in srgb, var(--accent) 9%, transparent),
-    transparent
-  );
+  background:
+    radial-gradient(
+      circle 520px at 50% 200px in oklab,
+      color-mix(in oklab, var(--accent) 9%, transparent) 0%,
+      color-mix(in oklab, var(--accent) 6.64%, transparent) 19%,
+      color-mix(in oklab, var(--accent) 4.87%, transparent) 34%,
+      color-mix(in oklab, var(--accent) 3.44%, transparent) 47%,
+      color-mix(in oklab, var(--accent) 2.5%, transparent) 56.5%,
+      color-mix(in oklab, var(--accent) 1.75%, transparent) 65%,
+      color-mix(in oklab, var(--accent) 1.13%, transparent) 73%,
+      color-mix(in oklab, var(--accent) 0.68%, transparent) 80.2%,
+      color-mix(in oklab, var(--accent) 0.38%, transparent) 86.1%,
+      color-mix(in oklab, var(--accent) 0.19%, transparent) 91%,
+      color-mix(in oklab, var(--accent) 0.07%, transparent) 95.2%,
+      color-mix(in oklab, var(--accent) 0.02%, transparent) 98.2%,
+      transparent 100%
+    ),
+    var(--frame);
+}
+
+.opening-wash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.45;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
 }
 
 :root[data-scheme='dark'] .opening {
@@ -89,12 +129,29 @@
   --balloon-shade: rgb(0 0 0 / 55%);
 }
 
+:root[data-scheme='dark'] .opening-wash::after {
+  opacity: 0.32;
+}
+
 :root[data-scheme='dark'] .opening-wash {
-  background: radial-gradient(
-    circle 440px at 50% 200px,
-    color-mix(in srgb, var(--accent) 10%, transparent),
-    transparent
-  );
+  background:
+    radial-gradient(
+      circle 520px at 50% 200px in oklab,
+      color-mix(in oklab, var(--accent) 10%, transparent) 0%,
+      color-mix(in oklab, var(--accent) 7.38%, transparent) 19%,
+      color-mix(in oklab, var(--accent) 5.41%, transparent) 34%,
+      color-mix(in oklab, var(--accent) 3.82%, transparent) 47%,
+      color-mix(in oklab, var(--accent) 2.78%, transparent) 56.5%,
+      color-mix(in oklab, var(--accent) 1.94%, transparent) 65%,
+      color-mix(in oklab, var(--accent) 1.26%, transparent) 73%,
+      color-mix(in oklab, var(--accent) 0.76%, transparent) 80.2%,
+      color-mix(in oklab, var(--accent) 0.42%, transparent) 86.1%,
+      color-mix(in oklab, var(--accent) 0.21%, transparent) 91%,
+      color-mix(in oklab, var(--accent) 0.08%, transparent) 95.2%,
+      color-mix(in oklab, var(--accent) 0.02%, transparent) 98.2%,
+      transparent 100%
+    ),
+    var(--frame);
 }
 
 .opening-bar {
@@ -192,8 +249,10 @@
   transform: perspective(520px) rotateY(-68deg);
 }
 
-.opening-door-face {
+/* The door's face fills in only once its frame has drawn: before that, nothing shows. */
+.opening-door-fill {
   fill: var(--frame);
+  stroke: none;
 }
 
 /* The gap is a little longer than the line, so an undrawn line shows not even its round cap. */
@@ -424,7 +483,8 @@
   scale: 1.015;
 }
 
-.opening-balloon:is([data-hover], :focus-visible) :is(.opening-bubble, .opening-dot) {
+.opening-balloon:is([data-hover], [data-chosen], :focus-visible)
+  :is(.opening-bubble, .opening-dot) {
   border-color: var(--accent);
 }
 
@@ -517,6 +577,11 @@
 
 /* ---- the sequence ---------------------------------------------------------------------------- */
 
+/* The brand and Pular come in with the layer's first frames (Pular answers from the first). */
+[data-play] .opening-bar {
+  animation: opening-fade 500ms var(--ease-quint) backwards;
+}
+
 [data-play='full'] .opening-wash {
   animation: opening-fade 2200ms var(--ease-quint) 2750ms backwards;
 }
@@ -529,6 +594,10 @@
   from {
     opacity: 0;
   }
+}
+
+[data-play='full'] .opening-door-fill {
+  animation: opening-fade 300ms var(--ease-quint) 900ms backwards;
 }
 
 [data-play='full'] .opening-draw {

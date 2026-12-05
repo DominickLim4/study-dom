@@ -10,7 +10,7 @@ import {
 import type { LocalStore } from '@/platform/types'
 import { Button } from '@/ui'
 import { decorativeMotion } from '@/ui/motion'
-import { setOpeningShown } from '@/app/guides/guides'
+import { isOpeningShown, setOpeningShown } from '@/app/guides/guides'
 import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
 import { navIcons } from '@/app/shell/NavList'
@@ -21,9 +21,11 @@ import './opening.css'
 // The opening, once, after a vault is created on this device: a vault door draws itself in the
 // middle of the screen, a key glides into it, the handle turns, the door swings open, the vault
 // eases up, and the areas of the app appear as thought balloons whose trails lead back to it, under
-// "Por onde quer começar?". Choosing a balloon goes to that area (whose own guide then starts);
-// "Explorar sozinho", "Pular" and Esc stay on Início. Início is already there behind it. The
-// timings live in opening.css; SEQUENCE_MS is when the last balloon has arrived.
+// "Por onde quer começar?". Choosing a balloon hands off to that area (whose own guide then
+// starts): the rest recedes, the chosen balloon comes to the middle, the area loads behind the
+// still opaque layer, and the layer opens onto it. "Explorar sozinho", "Pular" and Esc hand off
+// the same way, softer, to Início. The sequence's timings live in opening.css (SEQUENCE_MS is when
+// the last balloon has arrived); the hand-off's, in HANDOFF below.
 
 const text = strings.opening
 
@@ -54,11 +56,15 @@ const TRAIL = [
 ] as const
 
 type Phase = 'waiting' | 'open' | 'closed'
+type Choice = OpeningArea | 'explore'
 
 /** Plays the opening when this device asked for it; renders nothing otherwise. */
 export function Opening({ local }: { local: LocalStore }) {
-  const [phase, setPhase] = useState<Phase>('waiting')
-  const ending = useRef<OpeningArea | 'explore' | null>(null)
+  // Creating the vault, or the app starting with an opening still to play, already said it is
+  // coming: then it covers the app from its very first frame, and the device only confirms.
+  const [phase, setPhase] = useState<Phase>(() => (isOpeningShown() ? 'open' : 'waiting'))
+  const ending = useRef<Choice | null>(null)
+  const layer = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let alive = true
@@ -66,7 +72,7 @@ export function Opening({ local }: { local: LocalStore }) {
       if (!alive) return
       if (show) {
         setOpeningShown(true)
-        setPhase('open')
+        if (ending.current === null) setPhase('open')
       } else {
         // Creating the vault said it was coming; it is not.
         setOpeningShown(false)
@@ -78,13 +84,20 @@ export function Opening({ local }: { local: LocalStore }) {
     }
   }, [local])
 
-  function end(choice: OpeningArea | 'explore') {
+  function end(choice: Choice) {
     if (ending.current !== null) return
     ending.current = choice
     void finishOpening(local)
-    // The area loads behind the layer while it fades away.
-    if (choice !== 'explore') navigate(destinationRoute(choice))
-    setPhase('closed')
+    const content = layer.current
+    if (content === null || !decorativeMotion()) {
+      // Still: the area loads behind the layer while it fades away.
+      if (choice !== 'explore') navigate(destinationRoute(choice))
+      setPhase('closed')
+      return
+    }
+    void handOff(content, choice).then(() => {
+      setPhase('closed')
+    })
   }
 
   if (phase === 'waiting') return null
@@ -97,6 +110,7 @@ export function Opening({ local }: { local: LocalStore }) {
     >
       <RadixDialog.Portal>
         <RadixDialog.Content
+          ref={layer}
           className="opening"
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
@@ -109,6 +123,162 @@ export function Opening({ local }: { local: LocalStore }) {
       </RadixDialog.Portal>
     </RadixDialog.Root>
   )
+}
+
+// ---- the hand-off ------------------------------------------------------------------------------
+
+const EXPO = 'cubic-bezier(0.16, 1, 0.3, 1)'
+const QUINT = 'cubic-bezier(0.22, 1, 0.36, 1)'
+/** The chosen balloon passing through the screen: it gathers speed, then lets go. */
+const THROUGH = 'cubic-bezier(0.33, 0, 0.67, 1)'
+
+/**
+ * The hand-off, in ms: to an area, and (softer, shorter) to Início. `reveal` is when the layer
+ * starts to open (later if the area is not there yet), `fade` how long it takes.
+ */
+const HANDOFF = {
+  area: { recede: 400, gather: 600, navigate: 240, reveal: 400, fade: 600, zoom: 540, rise: 760 },
+  home: { recede: 380, gather: 0, navigate: 0, reveal: 260, fade: 540, zoom: 0, rise: 700 },
+} as const
+
+/** How long the area may take to load behind the layer before it opens anyway. */
+const AREA_WAIT_MS = 600
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      resolve()
+    })
+  })
+}
+
+function screenTitle(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('.app-sheet [data-pane-id] h1')
+}
+
+/**
+ * From the choice to the screen behind, about a second: everything but the chosen balloon recedes
+ * (fading, a little smaller, drifting away from it, nearest first); the balloon comes to the
+ * middle and turns accent; the area loads behind the opaque layer; then the balloon passes through
+ * the screen while the layer fades and the sheet rises into place. Only transform and opacity.
+ */
+async function handOff(layer: HTMLElement, choice: Choice): Promise<void> {
+  const time = choice === 'explore' ? HANDOFF.home : HANDOFF.area
+  const start = performance.now()
+  layer.dataset['leaving'] = ''
+  const balloon =
+    choice === 'explore'
+      ? null
+      : layer.querySelector<HTMLElement>(`.opening-balloon[data-area='${choice}']`)
+  const chosen = balloon?.closest<HTMLElement>('.opening-slot') ?? null
+  if (balloon !== null) balloon.dataset['chosen'] = ''
+
+  // Where things recede from: the chosen balloon, or the middle of the screen.
+  const from = chosen?.getBoundingClientRect()
+  const fromX = from === undefined ? window.innerWidth / 2 : from.left + from.width / 2
+  const fromY = from === undefined ? window.innerHeight / 2 : from.top + from.height / 2
+
+  const parts = [
+    ...layer.querySelectorAll<HTMLElement>(
+      '.opening-bar, .opening-safe, .opening-heading, .opening-slot, .opening-explore',
+    ),
+  ].filter((part) => part !== chosen)
+  layer.querySelector('.opening-wash')?.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: time.recede + 200,
+    easing: QUINT,
+    fill: 'forwards',
+  })
+  for (const part of parts) {
+    const box = part.getBoundingClientRect()
+    const dx = box.left + box.width / 2 - fromX
+    const dy = box.top + box.height / 2 - fromY
+    const distance = Math.hypot(dx, dy) || 1
+    const push = 18
+    part.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        {
+          opacity: 0,
+          transform: `translate(${((dx / distance) * push).toFixed(1)}px, ${((dy / distance) * push).toFixed(1)}px) scale(0.96)`,
+        },
+      ],
+      {
+        duration: time.recede,
+        delay: Math.min(120, distance * 0.12),
+        easing: EXPO,
+        fill: 'forwards',
+      },
+    )
+  }
+
+  let toMiddle = 'none'
+  if (chosen !== null && from !== undefined) {
+    const dx = window.innerWidth / 2 - fromX
+    const dy = window.innerHeight / 2 - fromY
+    toMiddle = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`
+    chosen.animate([{ transform: 'none' }, { transform: `${toMiddle} scale(1.06)` }], {
+      duration: time.gather,
+      easing: EXPO,
+      fill: 'forwards',
+    })
+    // Its trail let go of the vault, which is gone.
+    for (const dot of chosen.querySelectorAll<HTMLElement>('.opening-dot')) {
+      dot.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 260,
+        easing: QUINT,
+        fill: 'forwards',
+      })
+    }
+  }
+
+  // The area loads behind the layer, which is still opaque.
+  if (choice !== 'explore') {
+    await wait(time.navigate)
+    const before = screenTitle()
+    navigate(destinationRoute(choice))
+    const started = performance.now()
+    await nextFrame()
+    while (performance.now() - started < AREA_WAIT_MS) {
+      const title = screenTitle()
+      if (title !== null && title !== before) break
+      await nextFrame()
+    }
+  }
+  // The reveal starts while the balloon is still settling, or once the area is there.
+  const until = time.reveal - (performance.now() - start)
+  if (until > 0) await wait(until)
+
+  // The reveal: through the balloon, onto the screen.
+  if (chosen !== null) {
+    chosen.animate(
+      [
+        { opacity: 1, transform: `${toMiddle} scale(1.06)` },
+        { opacity: 0, transform: `${toMiddle} scale(1.6)` },
+      ],
+      { duration: time.zoom, easing: THROUGH, fill: 'forwards' },
+    )
+  }
+  const sheet = document.querySelector<HTMLElement>('.app-sheet')
+  sheet?.animate(
+    [
+      { opacity: 0, transform: 'translateY(18px) scale(0.985)' },
+      { opacity: 1, transform: 'none' },
+    ],
+    { duration: time.rise, delay: 60, easing: EXPO, fill: 'backwards' },
+  )
+  const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: time.fade,
+    delay: chosen === null ? 0 : 60,
+    easing: QUINT,
+    fill: 'forwards',
+  })
+  await fade.finished.catch(() => undefined)
+  // Gone at once on close: the fade above was its exit.
+  layer.dataset['handed'] = ''
 }
 
 /**
@@ -311,6 +481,7 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
                 <button
                   type="button"
                   className="opening-balloon"
+                  data-area={area}
                   style={{ '--n': index } as CSSProperties}
                   // Hover follows the pointer moving, not entering: Firefox sends mouseenter
                   // when a balloon appears under a still pointer.
@@ -376,6 +547,7 @@ function SafeArt() {
         </svg>
         <div className="opening-glow" aria-hidden="true" />
         <svg className="opening-vault-door" viewBox="0 0 24 24" aria-hidden="true">
+          <rect className="opening-door-fill" x="3" y="3" width="18" height="18" rx="2" />
           <rect
             className="opening-door-face opening-draw"
             x="3"

@@ -68,6 +68,35 @@ async function layout(page: Page) {
   })
 }
 
+/**
+ * From now on, every frame: notes any frame where Início shows with the opening not fully over it,
+ * or where the opening is there but see-through. Read with `frames`.
+ */
+function watchFrames(): void {
+  const seen = { frames: 0, covered: 0, uncovered: [] as string[] }
+  ;(window as unknown as { openingFrames: typeof seen }).openingFrames = seen
+  const hello = /^Bo(m dia|a tarde|a noite)\./
+  const tick = () => {
+    seen.frames += 1
+    const layer = document.querySelector('.opening')
+    const opaque = layer !== null && getComputedStyle(layer).opacity === '1'
+    const home = [...document.querySelectorAll('h1')].some((title) => hello.test(title.textContent))
+    if (opaque) seen.covered += 1
+    if (layer !== null && !opaque) seen.uncovered.push(`frame ${String(seen.frames)}: see-through`)
+    else if (home && !opaque) seen.uncovered.push(`frame ${String(seen.frames)}: Início uncovered`)
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+
+async function frames(page: Page): Promise<{ covered: number; uncovered: string[] }> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { openingFrames: { covered: number; uncovered: string[] } })
+        .openingFrames,
+  )
+}
+
 test.describe('the opening', () => {
   test('shows once after the vault is created, and a balloon goes to its area', async ({ app }) => {
     const { page } = app
@@ -106,6 +135,28 @@ test.describe('the opening', () => {
     await page.goto(`${app.server.url}#/`)
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
     await expect(opening(page)).toHaveCount(0)
+  })
+
+  test('covers the app from its very first frame, after Começar and after a reload', async ({
+    app,
+  }) => {
+    const { page } = app
+    await app.open()
+    await page.evaluate(watchFrames)
+    await createVault(page)
+    await page.waitForTimeout(600)
+    const created = await frames(page)
+    expect(created.uncovered).toEqual([])
+    expect(created.covered).toBeGreaterThan(0)
+
+    // A reload while it still plays: the app starts under it.
+    await page.addInitScript(watchFrames)
+    await page.reload()
+    await expect(opening(page)).toBeVisible()
+    await page.waitForTimeout(600)
+    const reloaded = await frames(page)
+    expect(reloaded.uncovered).toEqual([])
+    expect(reloaded.covered).toBeGreaterThan(0)
   })
 
   test('Pular lands on Início, from the first frame', async ({ app }) => {

@@ -39,8 +39,10 @@ describe('Opening', () => {
     await expect.element(dialog.getByRole('button', { name: /^Roadmaps/ })).toBeVisible()
 
     await dialog.getByRole('button', { name: /^Roadmaps/ }).click()
-    expect(location.hash).toBe('#/tracks')
-    await expect.poll(() => isOpeningShown()).toBe(false)
+    // The area loads behind the layer during the hand-off, before the layer goes.
+    await expect.poll(() => location.hash).toBe('#/tracks')
+    // Gone after the hand-off, about a second.
+    await expect.poll(() => isOpeningShown(), { timeout: 4000 }).toBe(false)
     await expect.element(dialog).not.toBeInTheDocument()
     await expect.poll(() => local.get(OPENING_KEY)).toBe('done')
   })

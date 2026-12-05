@@ -8,6 +8,8 @@ import { createAttentionState } from './attention-state'
 import { createAppMusicAccounts, startMusicAccounts } from './music-accounts'
 import { createMusicEnabledState } from './music-enabled'
 import { applyNoteFacesToDocument, createNoteFacesState } from './note-faces'
+import { setOpeningShown } from './guides/guides'
+import { loadOpening } from './opening/opening-state'
 import { loadDevicePreferences } from './preferences'
 import { createReadingState } from './reading-state'
 import { loadMenuBar } from './shell/menubar-loader'
@@ -32,7 +34,12 @@ export async function bootstrap(
   const systemQuery = matchMedia('(prefers-color-scheme: dark)')
   // The default (light) until the saved preference is read, so the first paint is close to right.
   applyThemeToDocument(resolveTheme(DEFAULT_THEME_SETTING, systemQuery.matches))
-  const preferences = await loadDevicePreferences(platform.local)
+  const [preferences, opening] = await Promise.all([
+    loadDevicePreferences(platform.local),
+    loadOpening(platform.local),
+  ])
+  // An opening still to play (a reload before it ended) covers the app from its first frame.
+  if (opening) setOpeningShown(true)
   const theme = createThemeController(
     { local: platform.local, systemQuery, apply: applyThemeToDocument },
     preferences.theme,
