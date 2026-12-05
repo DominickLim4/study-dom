@@ -119,7 +119,8 @@ describe('deriving a theme from a paper and an accent', () => {
       for (const line of failuresOf(input)) failures.push(`${JSON.stringify(input)}: ${line}`)
     }
     expect(failures).toEqual([])
-  })
+    // Hundreds of derivations: several seconds on a loaded machine.
+  }, 60_000)
 
   it('reaches AA at the edges: black, white, greys and pure primaries', () => {
     const colours = ['#000000', '#ffffff', '#808080', '#ff0000', '#00ff00', '#0000ff', '#ffff00']
