@@ -10,6 +10,11 @@ export interface LeanLayout {
   maximized: string | null
   /** The menu bar row (only in the menu bar navigation; always true otherwise). */
   menuBarShown: boolean
+  /**
+   * The topics beside a course's text folded away; null while the device has not said (and in a
+   * memory written before the course screen had them): left alone then.
+   */
+  topicsCollapsed: boolean | null
 }
 
 export interface LeanMemory {
@@ -33,6 +38,7 @@ export function leanTarget(current: LeanLayout, context: LeanContext): LeanLayou
     backlinksOpen: current.backlinksOpen === null ? null : false,
     maximized: context.panes > 1 ? context.focused : current.maximized,
     menuBarShown: false,
+    topicsCollapsed: current.topicsCollapsed === null ? null : true,
   }
 }
 
@@ -89,6 +95,12 @@ export function leaveLean(
         : restored(before.backlinksOpen, applied.backlinksOpen, current.backlinksOpen),
     maximized,
     menuBarShown: restored(before.menuBarShown, applied.menuBarShown, current.menuBarShown),
+    topicsCollapsed:
+      current.topicsCollapsed === null ||
+      before.topicsCollapsed === null ||
+      applied.topicsCollapsed === null
+        ? current.topicsCollapsed
+        : restored(before.topicsCollapsed, applied.topicsCollapsed, current.topicsCollapsed),
   }
 }
 
@@ -99,7 +111,11 @@ function isLayout(value: unknown): value is LeanLayout {
     typeof layout['sidebarCollapsed'] === 'boolean' &&
     (layout['backlinksOpen'] === null || typeof layout['backlinksOpen'] === 'boolean') &&
     (layout['maximized'] === null || typeof layout['maximized'] === 'string') &&
-    typeof layout['menuBarShown'] === 'boolean'
+    typeof layout['menuBarShown'] === 'boolean' &&
+    // Absent in a memory written before the course screen had its topics.
+    (layout['topicsCollapsed'] === undefined ||
+      layout['topicsCollapsed'] === null ||
+      typeof layout['topicsCollapsed'] === 'boolean')
   )
 }
 
@@ -115,12 +131,14 @@ export function parseLeanMemory(value: unknown): LeanMemory | null {
       backlinksOpen: before.backlinksOpen,
       maximized: before.maximized,
       menuBarShown: before.menuBarShown,
+      topicsCollapsed: before.topicsCollapsed ?? null,
     },
     applied: {
       sidebarCollapsed: applied.sidebarCollapsed,
       backlinksOpen: applied.backlinksOpen,
       maximized: applied.maximized,
       menuBarShown: applied.menuBarShown,
+      topicsCollapsed: applied.topicsCollapsed ?? null,
     },
   }
 }

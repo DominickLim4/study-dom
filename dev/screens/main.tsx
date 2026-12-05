@@ -10,6 +10,8 @@
 //   problems (the list) | problem (Two Sum's workspace; its statement opens beside it when wide)
 //   courses (the list) | course (a course's outline) | lesson (a lesson with its activities)
 //   lesson-beside (the lesson with a note of one's own beside it)
+//   course-reader (the course screen at a lesson of a course with three modules)
+//   course-reader-overview (the same course's presentation)
 //   review (before a session) | review-front | review-back | review-problem | review-summary
 //   review-empty (no cards) | review-none-today (everything reviewed yesterday)
 //   home-study (the retention line and Progresso with weeks of history)
@@ -37,7 +39,14 @@ import { GONE, GRAPHS, HEAPS, LONG_NOTE, leaveDraft, seedNotes, seedTree } from 
 import { seedNotesWithoutTasks, seedTasks } from './tasks-seed'
 import { BFS_DRAWING, BFS_NOTE, leaveDrawingDraft, seedDrawings } from './drawings-seed'
 import { TWO_SUM_DIR, seedProblems } from './problems-seed'
-import { COURSE_DIR, LESSON_WITH_ACTIVITIES, seedCourses } from './courses-seed'
+import {
+  COURSE_DIR,
+  LESSON_WITH_ACTIVITIES,
+  READER_DIR,
+  READER_LESSON,
+  seedCourseReader,
+  seedCourses,
+} from './courses-seed'
 import { seedMenuBar } from './menubar-seed'
 import { seedCards, seedDueProblem, seedReviewedYesterday } from './review-seed'
 import {
@@ -132,6 +141,8 @@ const routes: Record<string, string> = {
   courses: '#/courses',
   course: `#/courses/${encodeURIComponent(COURSE_DIR.slice('courses/'.length))}`,
   lesson: `#/notes/${encode(LESSON_WITH_ACTIVITIES)}`,
+  'course-reader': `#/courses/${encodeURIComponent(READER_DIR.slice('courses/'.length))}/${READER_LESSON}`,
+  'course-reader-overview': `#/courses/${encodeURIComponent(READER_DIR.slice('courses/'.length))}`,
   review: '#/review',
   decks: '#/flashcards',
   'review-front': '#/review?comecar',
@@ -261,6 +272,10 @@ if (state !== 'first-run') {
   if (state === 'drawing-conflict') await leaveDrawingDraft(device, vaultId, fs)
   if (state === 'problems' || state === 'problem') await seedProblems(fs)
   if (['courses', 'course', 'lesson', 'lesson-beside'].includes(state)) await seedCourses(fs)
+  if (state === 'course-reader' || state === 'course-reader-overview') {
+    await seedCourses(fs)
+    await seedCourseReader(fs)
+  }
   if (state.startsWith('review') && state !== 'review-empty') await seedCards(fs)
   if (state === 'review' || state === 'review-problem') await seedDueProblem(fs)
   if (state === 'review-none-today') await seedReviewedYesterday(fs)

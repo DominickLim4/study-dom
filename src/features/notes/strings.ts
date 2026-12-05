@@ -297,6 +297,17 @@ export const notesStrings = {
     editorLabel: (title: string) => `Texto da nota ${title}`,
   },
 
+  /** A note shown to be read, not edited (a lesson on its course's screen). */
+  reader: {
+    loading: 'Abrindo o texto…',
+    notFound: 'O arquivo deste texto não existe mais. Ele pode ter sido apagado ou movido.',
+    unreadable: 'Não foi possível abrir este texto.',
+    contentError:
+      'Este texto tem algo que o leitor ainda não consegue mostrar; abaixo, o texto como está no arquivo.',
+    missingLink: (target: string) => `“${target}” não existe ainda.`,
+    noAttachments: 'Para pôr um arquivo aqui, edite o texto.',
+  },
+
   status: {
     saved: 'Salvo',
     savedAt: (time: string) => `Salvo às ${time}`,

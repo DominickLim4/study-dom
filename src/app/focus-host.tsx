@@ -135,6 +135,11 @@ export function FocusHostProvider({ local, children }: { local: LocalStore; chil
         return make('problem', found?.path ?? `${route.dir}/problem.md`, found?.id)
       }
       case 'course': {
+        // A lesson on its course's screen is the lesson studied; the presentation, the course.
+        const lesson = route.lesson === undefined ? null : catalog.lessonIn(route.dir, route.lesson)
+        if (lesson?.lesson.path != null) {
+          return make('lesson', lesson.lesson.path, lesson.lesson.id)
+        }
         const courses = (await index?.courses().catch(() => [])) ?? []
         const found = courses.find((course) => pathKey(course.dir) === pathKey(route.dir))
         return make('course', found?.path ?? `${route.dir}/course.md`, found?.id)

@@ -116,6 +116,8 @@ describe('hash routes', () => {
       { name: 'courses', category: 'Ciência de dados' },
       { name: 'courses', category: '' },
       { name: 'course', dir: 'courses/Grafos em Python' },
+      { name: 'course', dir: 'courses/Grafos em Python', lesson: '01-introdução' },
+      { name: 'course', dir: 'courses/py', lesson: 'aulas/02 laços' },
       { name: 'review', start: false },
       { name: 'tracks' },
       { name: 'track', path: 'tracks/Grafos do zero.md' },
@@ -150,6 +152,30 @@ describe('hash routes', () => {
     expect(parseHash('#/courses/a%2Fb')).toEqual({ name: 'courses' })
     expect(parseHash('#/courses/..')).toEqual({ name: 'courses' })
     expect(routeHref({ name: 'course', dir: 'courses/Heaps 2' })).toBe('#/courses/Heaps%202')
+  })
+
+  it('reads a lesson on its course’s screen, its slashes and spaces encoded', () => {
+    expect(routeHref({ name: 'course', dir: 'courses/py', lesson: 'aulas/02 laços' })).toBe(
+      '#/courses/py/aulas%2F02%20la%C3%A7os',
+    )
+    expect(parseHash('#/courses/py/01-intro')).toEqual({
+      name: 'course',
+      dir: 'courses/py',
+      lesson: '01-intro',
+    })
+    expect(parseHash('#/courses/py/01-intro/')).toEqual({
+      name: 'course',
+      dir: 'courses/py',
+      lesson: '01-intro',
+    })
+    // Undecodable, blank or huge: the course's presentation.
+    expect(parseHash('#/courses/py/%E0%A4%A')).toEqual({ name: 'course', dir: 'courses/py' })
+    expect(parseHash('#/courses/py/%20')).toEqual({ name: 'course', dir: 'courses/py' })
+    expect(parseHash(`#/courses/py/${'a'.repeat(301)}`)).toEqual({
+      name: 'course',
+      dir: 'courses/py',
+    })
+    expect(parseHash('#/courses/../x')).toEqual({ name: 'courses' })
   })
 
   it('reads a course opened at a module, and drops an empty or huge one', () => {

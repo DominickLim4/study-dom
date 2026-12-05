@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowRight, Check, CircleCheck } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, ArrowRight, BookOpen, Check, CircleCheck } from 'lucide-react'
 import type { VaultPath } from '@/platform/types'
 import { Button } from '@/ui'
 import { lessonAt, useCoursesData } from '@/features/courses/data'
 import { coursesStrings } from '@/features/courses/strings'
 import type { CoursesServices } from '@/features/courses/services'
-import type { IndexedCourse, IndexedLesson } from '@/vault'
+import type { IndexedLesson } from '@/vault'
+import { useConclude } from './conclude'
 
 const text = coursesStrings.lesson
 
@@ -17,56 +17,26 @@ export interface LessonBarProps {
   services: CoursesServices
 }
 
-/** Records the lesson as done; the bar follows the index when the log is read again. */
-function useConclude(
-  course: IndexedCourse | null,
-  lesson: IndexedLesson | null,
-  services: CoursesServices,
-): { conclude: (() => void) | null; busy: boolean } {
-  const [busy, setBusy] = useState(false)
-  if (course === null || lesson === null || lesson.done) return { conclude: null, busy }
-  const courseId = course.id
-  const lessonId = lesson.id
-  if (courseId === undefined || lessonId === undefined) return { conclude: null, busy }
-  return {
-    busy,
-    conclude: () => {
-      setBusy(true)
-      services
-        .recordLessonDone({ lesson: lessonId, course: courseId })
-        .then(
-          (result) => {
-            if (result.status === 'failed') {
-              services.announce(coursesStrings.activity.notRecorded, 'negative')
-            } else if (result.status === 'queued') {
-              services.announce(coursesStrings.activity.queued)
-            } else services.announce(coursesStrings.lesson.concluded, 'positive')
-          },
-          () => {
-            services.announce(coursesStrings.activity.notRecorded, 'negative')
-          },
-        )
-        .finally(() => {
-          setBusy(false)
-        })
-    },
-  }
-}
-
 /**
- * The bar shown with a lesson: its course (a link back), its place in the outline, the lessons
- * before and after it, and "Concluir aula". Above the text it is a compact line; after the text
- * it offers to conclude and go on.
+ * The bar shown with a lesson opened in the notes editor ("Editar aula"): its course (a link
+ * back), "Ler aula" (the course screen at this lesson), its place in the outline, the lessons
+ * before and after it (opened for editing too), and "Concluir aula". Above the text it is a
+ * compact line; after the text it offers to conclude and go on.
  */
-export function LessonBar({ path, placement, open, services }: LessonBarProps) {
+export function LessonBar({ path, placement, services }: LessonBarProps) {
   const { data } = useCoursesData()
   const found = data.status === 'ready' ? lessonAt(data.courses, path) : null
-  const { conclude, busy } = useConclude(found?.course ?? null, found?.lesson ?? null, services)
+  const { conclude, busy, concluded } = useConclude(
+    found?.course ?? null,
+    found?.lesson ?? null,
+    services,
+  )
   if (found === null) return null
   const { course, lesson, index } = found
   const previous = course.lessons[index - 1] ?? null
   const next = course.lessons[index + 1] ?? null
-  const missingIds = !lesson.done && (lesson.id === undefined || course.id === undefined)
+  const done = lesson.done || concluded
+  const missingIds = !done && (lesson.id === undefined || course.id === undefined)
 
   const go =
     (target: IndexedLesson | null) =>
@@ -76,10 +46,12 @@ export function LessonBar({ path, placement, open, services }: LessonBarProps) {
         services.openCourse(course.dir)
         return
       }
-      open(target.path, { beside: event.metaKey || event.ctrlKey || event.shiftKey })
+      const beside = event.metaKey || event.ctrlKey || event.shiftKey
+      // Editing goes on in the next lesson's text; a lesson that has a tab already shows there.
+      services.editLesson(target.path, beside)
     }
 
-  const concludeButton = lesson.done ? (
+  const concludeButton = done ? (
     <span className="crs-lesson-done" role="status">
       <CircleCheck aria-hidden="true" />
       {text.concluded}
@@ -103,7 +75,7 @@ export function LessonBar({ path, placement, open, services }: LessonBarProps) {
   if (placement === 'end') {
     return (
       <nav className="crs-lesson-end" aria-label={text.barLabel}>
-        {lesson.done ? null : <p className="crs-quiet">{text.endHint}</p>}
+        {done ? null : <p className="crs-quiet">{text.endHint}</p>}
         <div className="crs-lesson-end-actions">
           {concludeButton}
           {next === null ? null : (
@@ -130,6 +102,21 @@ export function LessonBar({ path, placement, open, services }: LessonBarProps) {
         {course.title}
       </a>
       <span className="crs-lesson-place">{text.place(index + 1, course.lessons.length)}</span>
+      <a
+        className="crs-lesson-read"
+        href={services.lessonHref(course.dir, lesson.target)}
+        onClick={(event) => {
+          event.preventDefault()
+          services.readLesson(
+            course.dir,
+            lesson.target,
+            event.metaKey || event.ctrlKey || event.shiftKey,
+          )
+        }}
+      >
+        <BookOpen aria-hidden="true" />
+        {text.read}
+      </a>
       <span className="crs-lesson-bar-spacer" />
       <div className="crs-lesson-steps">
         <button

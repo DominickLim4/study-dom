@@ -1,11 +1,11 @@
-// Courses: the list, a course's outline, the bar shown with a lesson, the activity blocks drawn in
+// Courses: the list, the course screen (topics beside a lesson to read), the bar shown with a lesson, the activity blocks drawn in
 // notes, and the flows that bring content in (the guide for a new course: written by hand, asked of
 // an assistant or imported; a lesson asked for; a package imported). Loaded on first use: it reads YAML (activities, packages), which stays
 // out of the first-load bundle. CodeMirror loads later still, with the first exercise shown.
 import './courses.css'
 
 export { CoursesScreen, type CoursesScreenProps } from './list/CoursesScreen'
-export { CourseScreen, type CourseScreenProps } from './course/CourseScreen'
+export { CourseReader, type CourseReaderProps } from './reader/CourseReader'
 export { LessonBar, type LessonBarProps } from './lesson/LessonBar'
 export { ActivityBlock, type ActivityBlockProps } from './activities/ActivityBlock'
 export { CourseGuide, type CourseGuideProps } from './create/CourseGuide'

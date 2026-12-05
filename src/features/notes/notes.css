@@ -1756,3 +1756,21 @@ a.notes-recent-row:hover {
 :root[data-targets='large'] .note-backlinks-toggle {
   height: var(--touch-target);
 }
+
+/* A note shown to be read (a lesson on its course's screen): the same text, not editable. */
+.note-reader {
+  font-size: var(--text-size);
+}
+
+.note-reader .note-prose {
+  min-height: 0;
+  caret-color: transparent;
+}
+
+/* The language of a code block is a word here, not a control. */
+.note-reader .note-code-language:disabled {
+  appearance: none;
+  padding: 0 4px;
+  border-color: transparent;
+  opacity: 1;
+}

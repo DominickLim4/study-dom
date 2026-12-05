@@ -1,3 +1,4 @@
+export { NoteReader, type NoteReaderProps } from './reader/NoteReader'
 export { NotesScreen, type NotesRoute, type NotesScreenProps } from './screen/NotesScreen'
 export {
   createNotesRuntime,

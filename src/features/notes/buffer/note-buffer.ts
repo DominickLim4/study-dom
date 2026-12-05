@@ -107,7 +107,8 @@ function sourceOf(body: string): string {
   return body.replace(/\r\n?/g, '\n')
 }
 
-function docFromBody(body: string): JSONContent {
+/** The editor document of a note body, as the codec reads it. */
+export function docFromBody(body: string): JSONContent {
   return openNote(sourceOf(body)).doc
 }
 

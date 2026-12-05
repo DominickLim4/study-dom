@@ -192,8 +192,9 @@ function courseItem(context: MenuContext, course: CourseSummary): Item {
           course.next.path === null
             ? withMeta(quiet(`${course.dir}-next`, course.next.title), text.lessonPending)
             : placeItem(context, `${course.dir}-next`, course.next.title, {
-                name: 'note',
-                path: course.next.path,
+                name: 'course',
+                dir: course.dir,
+                lesson: course.next.target,
               }),
         )
       }
@@ -204,7 +205,11 @@ function courseItem(context: MenuContext, course: CourseSummary): Item {
           entries.push(withMeta(quiet(id, lesson.title), text.lessonPending))
           return
         }
-        const item = placeItem(context, id, lesson.title, { name: 'note', path: lesson.path })
+        const item = placeItem(context, id, lesson.title, {
+          name: 'course',
+          dir: course.dir,
+          lesson: lesson.target,
+        })
         entries.push(lesson.done ? withMeta(item, text.lessonDone) : item)
       })
       if (course.lessonCount > course.lessons.length) {

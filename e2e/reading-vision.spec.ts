@@ -48,6 +48,41 @@ const files: Record<string, string> = {
   }),
   'flashcards/Python/deck.md':
     '---\ntype: deck\nid: d-python\ntitle: "Python básico"\ncolor: blue\n---\n```card\nid: c-py-1\nfront: Como criar uma lista vazia?\nback: "Com colchetes vazios"\n```\n',
+  'courses/grafos/course.md': [
+    '---',
+    'type: course',
+    'id: c-grafos',
+    'title: "Grafos e seus percursos mais comuns"',
+    '---',
+    'Um curso curto sobre grafos.',
+    '',
+    '## Fundamentos da representação de grafos',
+    '',
+    '- [[01-introducao|Introdução aos grafos e às suas representações]]',
+    '- [[02-largura|Busca em largura]]',
+    '',
+  ].join('\n'),
+  'courses/grafos/01-introducao.md': [
+    '---',
+    'type: lesson',
+    'id: l-intro',
+    'course: c-grafos',
+    'title: "Introdução aos grafos e às suas representações"',
+    '---',
+    'Um grafo é um conjunto de vértices ligados por arestas. Ele modela redes de estradas, de amizades e de dependências entre tarefas.',
+    '',
+    '```js',
+    "const vizinhos = { a: ['b', 'c'], b: ['a'], c: ['a'] }",
+    '```',
+    '',
+    '```quiz',
+    'id: q-intro',
+    'question: Do que um grafo é feito?',
+    'options: ["Só de vértices", "Vértices e arestas"]',
+    'answer: 1',
+    '```',
+    '',
+  ].join('\n'),
   'blog/Um ano de algoritmos.md':
     '---\ntype: post\ntitle: Um ano de algoritmos\ndate: 2026-11-20\ndraft: false\nlabels: ["grafos"]\n---\nO que aprendi estudando grafos durante um ano inteiro, um pouco por dia.\n',
 }
@@ -386,6 +421,24 @@ test.describe('Leitura e visão', () => {
         name: 'um problema',
         hash: '#/problems/Ilhas',
         ready: () => expect(page.locator('.prob-ws').first()).toBeVisible(),
+      },
+      {
+        name: 'uma aula na tela do curso',
+        hash: '#/courses/grafos/01-introducao',
+        ready: () =>
+          expect(
+            page.locator('.crs-act[data-kind="quiz"]').getByText('Do que um grafo é feito?'),
+          ).toBeVisible({
+            timeout: 15_000,
+          }),
+      },
+      {
+        name: 'a apresentação de um curso',
+        hash: '#/courses/grafos',
+        ready: () =>
+          expect(
+            page.getByRole('heading', { level: 1, name: 'Grafos e seus percursos mais comuns' }),
+          ).toBeVisible(),
       },
       {
         name: 'Flashcards',

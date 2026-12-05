@@ -133,3 +133,146 @@ export async function seedCourses(fs: VaultFS): Promise<void> {
     ),
   )
 }
+
+// ---- the course screen: a longer course, with loose lessons, three modules and one to write ----
+
+export const READER_DIR = 'courses/algoritmos-em-grafos'
+export const READER_LESSON = '04-busca-em-largura'
+const READER_ID = 'curso-grafos'
+
+const readerLessons: { target: string; title: string; module: string | null; body: string }[] = [
+  {
+    target: '00-boas-vindas',
+    title: 'Boas-vindas',
+    module: null,
+    body: 'Este curso percorre grafos do zero: como representar, como percorrer e como achar caminhos.',
+  },
+  {
+    target: '01-o-que-e-um-grafo',
+    title: 'O que é um grafo',
+    module: 'Fundamentos',
+    body: 'Um grafo é um conjunto de vértices ligados por arestas. Ele modela estradas, amizades e dependências entre tarefas.',
+  },
+  {
+    target: '02-representacao',
+    title: 'Lista e matriz de adjacência',
+    module: 'Fundamentos',
+    body: 'A lista de adjacência guarda, para cada vértice, os vizinhos dele. A matriz guarda um sim ou não para cada par.\n\n| Estrutura | Memória | Vizinhos de v |\n| --- | --- | --- |\n| Lista | O(V + E) | O(grau de v) |\n| Matriz | O(V²) | O(V) |\n',
+  },
+  {
+    target: '03-graus-e-caminhos',
+    title: 'Graus, caminhos e ciclos',
+    module: 'Fundamentos',
+    body: 'O grau de um vértice é o número de arestas que tocam nele. Um caminho é uma sequência de vértices ligados; um ciclo volta ao começo.',
+  },
+  {
+    target: READER_LESSON,
+    title: 'Busca em largura',
+    module: 'Percursos',
+    body: [
+      'A busca em largura visita os vértices por camadas: primeiro os vizinhos da origem, depois os vizinhos deles, e assim por diante. Uma fila guarda quem falta visitar, na ordem em que foi descoberto.',
+      '',
+      'Em um grafo sem pesos, a primeira vez que a busca chega a um vértice é pelo caminho com menos arestas. Por isso ela serve para achar a menor distância em número de passos.',
+      '',
+      '```js',
+      'function largura(adj, origem) {',
+      '  const dist = new Map([[origem, 0]])',
+      '  const fila = [origem]',
+      '  while (fila.length > 0) {',
+      '    const v = fila.shift()',
+      '    for (const w of adj[v]) {',
+      '      if (!dist.has(w)) {',
+      '        dist.set(w, dist.get(v) + 1)',
+      '        fila.push(w)',
+      '      }',
+      '    }',
+      '  }',
+      '  return dist',
+      '}',
+      '```',
+      '',
+      '## Atividades',
+      '',
+      '```quiz',
+      'id: q-largura-1',
+      'question: Que estrutura guarda os vértices a visitar na busca em largura?',
+      'options: ["Pilha", "Fila", "Heap"]',
+      'answer: 1',
+      'explanation: Quem foi descoberto primeiro é visitado primeiro.',
+      '```',
+    ].join('\n'),
+  },
+  {
+    target: '05-busca-em-profundidade',
+    title: 'Busca em profundidade',
+    module: 'Percursos',
+    body: 'A busca em profundidade segue um caminho até o fim antes de voltar. Uma pilha (ou a recursão) guarda o caminho.',
+  },
+  {
+    target: '06-ordenacao-topologica',
+    title: 'Ordenação topológica',
+    module: 'Percursos',
+    body: '',
+  },
+  {
+    target: '07-dijkstra',
+    title: 'Dijkstra',
+    module: 'Caminhos mínimos',
+    body: 'Com pesos não negativos, Dijkstra fixa a cada passo o vértice mais próximo ainda não fixado.',
+  },
+  {
+    target: '08-bellman-ford',
+    title: 'Bellman-Ford',
+    module: 'Caminhos mínimos',
+    body: 'Bellman-Ford aceita pesos negativos e acusa ciclos negativos, em O(V·E).',
+  },
+]
+
+export async function seedCourseReader(fs: VaultFS): Promise<void> {
+  const modules: string[] = []
+  const outline: string[] = []
+  for (const lesson of readerLessons) {
+    if (lesson.module !== null && !modules.includes(lesson.module)) {
+      modules.push(lesson.module)
+      outline.push('', `## ${lesson.module}`, '')
+    }
+    outline.push(`- [[${lesson.target}|${lesson.title}]]`)
+  }
+  await fs.write(
+    `${READER_DIR}/course.md`,
+    [
+      '---',
+      'type: course',
+      `id: ${READER_ID}`,
+      'title: Algoritmos em grafos',
+      'level: intermediário',
+      'language: pt',
+      'category: Algoritmos/Grafos',
+      '---',
+      'Do que é um grafo até caminhos mínimos, com um exemplo que roda em cada aula e perguntas no fim.',
+      '',
+      'Leve umas duas semanas, uma aula por dia.',
+      ...outline,
+      '',
+    ].join('\n'),
+  )
+  for (const lesson of readerLessons) {
+    if (lesson.body === '') continue
+    await fs.write(
+      `${READER_DIR}/${lesson.target}.md`,
+      `---\ntype: lesson\nid: aula-${lesson.target}\ncourse: ${READER_ID}\ntitle: ${lesson.title}\n---\n${lesson.body}\n`,
+    )
+  }
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000)
+  for (const [n, target] of [
+    '00-boas-vindas',
+    '01-o-que-e-um-grafo',
+    '02-representacao',
+  ].entries()) {
+    await appendEvent(
+      fs,
+      DEVICE,
+      newLessonDoneEvent({ lesson: `aula-${target}`, course: READER_ID }, DEVICE, day(5 - n)),
+    )
+  }
+}

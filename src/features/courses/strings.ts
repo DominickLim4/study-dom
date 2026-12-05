@@ -91,6 +91,46 @@ export const coursesStrings = {
     noIds: 'Esta aula ou o curso não tem id: a conclusão não pode ser registrada.',
     notInCourse: 'Esta aula não está no sumário de nenhum curso.',
     endHint: 'Terminou a leitura e as atividades?',
+    read: 'Ler aula',
+  },
+
+  /** The course screen: the topics beside the text, the reading column, its header and foot. */
+  reader: {
+    back: 'Cursos',
+    topics: 'Tópicos',
+    topicsLabel: 'Tópicos do curso',
+    hideTopics: 'Recolher tópicos',
+    showTopics: 'Mostrar tópicos',
+    closeTopics: 'Fechar tópicos',
+    filter: 'Filtrar aulas',
+    filterPlaceholder: 'Filtrar aulas…',
+    noMatch: (filter: string) => `Nenhuma aula com “${filter}”.`,
+    moduleCount: (done: number, total: number) => `${String(done)}/${String(total)}`,
+    moduleCountSpoken: (done: number, total: number) =>
+      `${String(done)} de ${count(total, 'aula concluída', 'aulas concluídas')}`,
+    doneSpoken: 'concluída',
+    path: 'Onde você está',
+    width: 'Largura do texto',
+    comfortable: 'Confortável',
+    wide: 'Ampla',
+    more: 'Mais ações do curso',
+    editLesson: 'Editar aula',
+    editCourse: 'Editar curso',
+    place: (n: number, total: number) => `Aula ${String(n)} de ${String(total)}`,
+    concluded: 'Concluída',
+    previous: 'Anterior',
+    next: 'Próxima',
+    footLabel: 'Aula do curso',
+    nowReading: (n: number, total: number, title: string) =>
+      `Aula ${String(n)} de ${String(total)}: ${title}`,
+    lessonLabel: (title: string) => `Texto da aula ${title}`,
+    notInOutline: 'Esta aula não está no sumário do curso. Ela pode ter sido renomeada ou tirada.',
+    toOverview: 'Ver a apresentação do curso',
+    pendingTitle: 'Esta aula ainda não foi escrita',
+    pendingText:
+      'Ela está no sumário, mas ainda não tem texto. Gere a aula com uma IA ou escreva o arquivo dela.',
+    continue: 'Continuar de onde parou',
+    start: 'Começar o curso',
   },
 
   activity: {
