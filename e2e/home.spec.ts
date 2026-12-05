@@ -25,7 +25,7 @@ test.describe('Início', () => {
       '---\nid: n-grafos\n---\nVértices e arestas.\n\n```card\nid: c-1\nfront: O que é um grafo?\nback: Vértices e arestas.\n```\n',
     )
     await page.waitForTimeout(50)
-    await writeVaultFile(page, 'notes/Heaps.md', '# Heaps\n\nUma árvore quase completa.\n')
+    await writeVaultFile(page, 'notes/Heaps.md', 'Uma árvore quase completa.\n')
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 
