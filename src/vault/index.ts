@@ -607,6 +607,8 @@ export {
   DEFAULT_REVIEW_SETTINGS,
   REVIEW_LIMITS,
   SETTINGS_PATH,
+  SettingsUnreadableError,
+  isSettingsUnreadableError,
   readReviewSettings,
   writeReviewSettings,
   type ReviewSettings,

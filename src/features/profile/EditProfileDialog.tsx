@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
 import { imageUrl, revokeImageUrl } from '@/session/image-urls'
 import { PROFILE_LIMITS, isProfileInputError, type ProfileIdentityState } from '@/session/profile'
 import { Button, Dialog, DialogContent } from '@/ui'
+import { isSettingsUnreadableError } from '@/vault'
 import { deckMediaType, hasDeckMediaSignature } from '@/vault/deck-format'
 import { Avatar } from './Avatar'
 import { profileStrings } from './strings'
@@ -135,6 +136,7 @@ function EditForm({
         } else if (isProfileInputError(error, 'type')) setAvatarError(text.avatarType)
         else if (isProfileInputError(error, 'content')) setAvatarError(text.avatarContent)
         else if (isProfileInputError(error, 'too-large')) setAvatarError(text.avatarSize)
+        else if (isSettingsUnreadableError(error)) setFailure(text.settingsUnreadable)
         else setFailure(text.saveFailed)
       },
     )

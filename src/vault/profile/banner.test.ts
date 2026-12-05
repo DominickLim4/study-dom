@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
-import { SETTINGS_PATH } from '@/vault/settings'
+import { SETTINGS_PATH, isSettingsUnreadableError } from '@/vault/settings'
 import { GIF, JPEG, PNG, SVG, WEBP } from '@/vault/testing/deck-sample'
 import { expectUntouched } from '@/vault/testing/fs-helpers'
 import {
@@ -154,5 +154,33 @@ describe('profile banner: the focal point', () => {
     await writeBannerFocus(fs, { x: 0, y: 0 })
     await removeBanner(fs)
     expect(JSON.parse((await fs.readText(SETTINGS_PATH)).text)).toEqual({ profile: {} })
+  })
+})
+
+describe('profile banner: an unreadable settings file', () => {
+  const BROKEN = '{"themes": {"items": [ cut short by a sync'
+
+  it('is never written over: a new banner or point is refused before anything is written', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(SETTINGS_PATH, BROKEN)
+    await expectUntouched(fs, async () => {
+      for (const attempt of [
+        () => setBanner(fs, PNG, 'capa.png'),
+        () => setBanner(fs, PNG, 'capa.png', { x: 0.2, y: 0.2 }),
+        () => writeBannerFocus(fs, { x: 0.2, y: 0.2 }),
+      ]) {
+        const error = await attempt().catch((caught: unknown) => caught)
+        expect(isSettingsUnreadableError(error)).toBe(true)
+      }
+    })
+  })
+
+  it('still lets the image be removed, leaving the file as it is', async () => {
+    const fs = createMemoryVaultFS()
+    await setBanner(fs, PNG, 'capa.png')
+    await fs.write(SETTINGS_PATH, BROKEN)
+    await removeBanner(fs)
+    expect(await readBanner(fs)).toBeNull()
+    expect((await fs.readText(SETTINGS_PATH)).text).toBe(BROKEN)
   })
 })

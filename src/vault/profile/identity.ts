@@ -1,6 +1,12 @@
 import type { VaultFS, VaultPath } from '@/platform/types'
 import { DECK_LIMITS } from '@/vault/deck-format'
-import { readSettingsFile, sectionOf, updateSettingsFile, type JsonObject } from '@/vault/settings'
+import {
+  SettingsUnreadableError,
+  readSettingsFile,
+  sectionOf,
+  updateSettingsFile,
+  type JsonObject,
+} from '@/vault/settings'
 import { META_DIR } from '@/vault/vault'
 import { ProfileInputError } from './errors'
 import {
@@ -101,7 +107,8 @@ export async function readProfile(fs: VaultFS): Promise<ProfileIdentity> {
  * Changes the name or the bio (cleaned as cleanProfileName and cleanProfileBio say) and returns
  * the profile as written. Over the limits: ProfileInputError, nothing written. The file is written
  * over the version just read (`ifUnchanged`), again over a newer one when another device or tab
- * changed it meanwhile; other keys of `profile` and of the file are kept.
+ * changed it meanwhile; other keys of `profile` and of the file are kept. An unreadable settings
+ * file is never written over: SettingsUnreadableError.
  */
 export async function writeProfile(
   fs: VaultFS,
@@ -128,7 +135,9 @@ export async function writeProfile(
     }
     change.bio = bio
   }
-  return updateSettingsFile(fs, (file) => {
+  return updateSettingsFile(fs, (file, unreadable) => {
+    // The file holds far more than the profile: never replaced by it.
+    if (unreadable) throw new SettingsUnreadableError()
     const result = { ...profileOf(file), ...change }
     return { next: { ...file, profile: { ...sectionOf(file, 'profile'), ...change } }, result }
   })

@@ -15,7 +15,7 @@ describe('the folder icon catalog', () => {
   })
 
   it('holds the icons that come with the first page, drawn the same', () => {
-    for (const [name, icon] of Object.entries(COMMON_FOLDER_ICONS)) {
+    for (const [name, icon] of COMMON_FOLDER_ICONS) {
       expect(ICON_CATALOG.find((entry) => entry.name === name)?.icon).toBe(icon)
     }
   })

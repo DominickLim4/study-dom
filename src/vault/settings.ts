@@ -113,21 +113,43 @@ export async function readReviewSettings(fs: VaultFS): Promise<ReviewSettings> {
 }
 
 /**
+ * The settings file exists but is not a JSON object (a sync cut it short, a hand edit broke it), so
+ * a change was refused: writing it would replace everything the file holds (created themes, the
+ * notes tree, review and music settings) with the one change. Nothing was written.
+ */
+export class SettingsUnreadableError extends Error {
+  constructor() {
+    super(`${SETTINGS_PATH} is not a JSON object; it was not written over`)
+    this.name = 'SettingsUnreadableError'
+  }
+}
+
+export function isSettingsUnreadableError(error: unknown): error is SettingsUnreadableError {
+  return error instanceof SettingsUnreadableError
+}
+
+/**
  * Rewrites the file from the version just read: `apply` gets that version (and whether it was
  * unreadable) and returns the whole next object and a result; `next: null` means nothing changes,
  * and nothing is written. The write is conditional on that version (`ifUnchanged`); when another
  * device or tab changed the file meanwhile, it is read again and `apply` runs on the new version,
- * so neither change is lost. Errors thrown by `apply` stop it.
+ * so neither change is lost. Errors thrown by `apply` stop it. An unreadable file is never written
+ * over (SettingsUnreadableError, unless `apply` threw its own error first) unless the caller asks
+ * for it with `overwriteUnreadable`.
  */
 export async function updateSettingsFile<T>(
   fs: VaultFS,
   apply: (file: JsonObject, unreadable: boolean) => { next: JsonObject | null; result: T },
+  options: { overwriteUnreadable?: boolean } = {},
 ): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const read = await readFile(fs)
     const parsed = read === null ? {} : parseSettings(read.text)
     const { next, result } = apply(parsed ?? {}, parsed === null)
     if (next === null) return result
+    if (parsed === null && options.overwriteUnreadable !== true) {
+      throw new SettingsUnreadableError()
+    }
     try {
       await fs.write(SETTINGS_PATH, `${JSON.stringify(next, null, 2)}\n`, {
         ifUnchanged: read?.stat ?? null,
@@ -144,7 +166,8 @@ export async function updateSettingsFile<T>(
  * Changes some review settings and returns them as written. The file is written only over the
  * version just read (`ifUnchanged`); when another device or tab changed it meanwhile, it is read
  * again and the change applied to that version, so neither write is lost. Keys this app does not
- * know are kept. A value out of bounds is refused (RangeError) before anything is written.
+ * know are kept. A value out of bounds is refused (RangeError) before anything is written; an
+ * unreadable file is never written over (SettingsUnreadableError).
  */
 export async function writeReviewSettings(
   fs: VaultFS,
@@ -159,7 +182,8 @@ export async function writeReviewSettings(
   ) {
     throw new RangeError(`desiredRetention out of bounds: ${String(patch.desiredRetention)}`)
   }
-  return updateSettingsFile(fs, (file) => {
+  return updateSettingsFile(fs, (file, unreadable) => {
+    if (unreadable) throw new SettingsUnreadableError()
     const settings = { ...reviewSettingsOf(file), ...patch }
     return {
       next: { ...file, review: { ...sectionOf(file, 'review'), ...settings } },

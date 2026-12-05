@@ -17,6 +17,7 @@ import {
   type ProfileBannerState,
 } from '@/session/profile'
 import { Button, Dialog, DialogContent } from '@/ui'
+import { isSettingsUnreadableError } from '@/vault'
 import { bannerChoice, focusFromPoint, frameRatio, nudgeFocus } from './banner-model'
 import { BannerPicture } from './ProfileBanner'
 import { profileStrings } from './strings'
@@ -159,6 +160,7 @@ function BannerForm({
         if (isProfileInputError(error, 'type')) setChoiceError(text.type)
         else if (isProfileInputError(error, 'content')) setChoiceError(text.content)
         else if (isProfileInputError(error, 'too-large')) setChoiceError(text.size)
+        else if (isSettingsUnreadableError(error)) setFailure(text.settingsUnreadable)
         else setFailure(text.saveFailed)
       },
     )

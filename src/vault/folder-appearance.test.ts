@@ -69,6 +69,16 @@ describe('folder appearance: the file', () => {
     expect(isFolderIconName('a'.repeat(FOLDER_APPEARANCE_LIMITS.iconLength + 1))).toBe(false)
   })
 
+  it('refuses names of the built-in object properties, which a synced file may carry', () => {
+    for (const name of ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty']) {
+      expect(isFolderIconName(name)).toBe(false)
+    }
+    expect(parseFolderAppearance('{"icon":"constructor","color":"teal"}')).toEqual({
+      icon: null,
+      color: 'teal',
+    })
+  })
+
   it("takes the colour only from the theme's seven hues", () => {
     expect(HUES).toEqual(['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple'])
   })

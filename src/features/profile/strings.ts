@@ -230,6 +230,8 @@ export const profileStrings = {
     save: 'Salvar banner',
     saved: 'Banner salvo.',
     saveFailed: 'Não foi possível salvar o banner. Tente de novo.',
+    settingsUnreadable:
+      'O arquivo de configurações (.studydom/settings.json) está danificado. Para não perder o que há nele, nada foi gravado. Corrija ou restaure o arquivo e tente de novo.',
   },
 
   progress: {
@@ -277,6 +279,8 @@ export const profileStrings = {
     save: 'Salvar perfil',
     saved: 'Perfil salvo.',
     saveFailed: 'Não foi possível salvar o perfil. Tente de novo.',
+    settingsUnreadable:
+      'O arquivo de configurações (.studydom/settings.json) está danificado. Para não perder o que há nele, nada foi gravado. Corrija ou restaure o arquivo e tente de novo.',
   },
 
   celebrate: {

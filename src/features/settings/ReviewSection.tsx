@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { useOpenVault } from '@/session'
 import {
   REVIEW_LIMITS,
+  isSettingsUnreadableError,
   readReviewSettings,
   writeReviewSettings,
   type ReviewSettings,
@@ -40,7 +41,7 @@ function parsed(field: Field, typed: string): number | null {
 export function ReviewSection() {
   const vault = useOpenVault()
   const [settings, setSettings] = useState<ReviewSettings | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'unreadable' | 'other' | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -55,9 +56,9 @@ export function ReviewSection() {
   const save = async (patch: Partial<ReviewSettings>) => {
     try {
       setSettings(await writeReviewSettings(vault.fs, patch))
-      setFailed(false)
-    } catch {
-      setFailed(true)
+      setFailed(null)
+    } catch (error) {
+      setFailed(isSettingsUnreadableError(error) ? 'unreadable' : 'other')
     }
   }
 
@@ -87,11 +88,11 @@ export function ReviewSection() {
         settings={settings}
         onSave={save}
       />
-      {failed ? (
+      {failed === null ? null : (
         <p className="settings-error" role="alert">
-          {text.saveFailed}
+          {failed === 'unreadable' ? text.settingsUnreadable : text.saveFailed}
         </p>
-      ) : null}
+      )}
     </SettingRow>
   )
 }

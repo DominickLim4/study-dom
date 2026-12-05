@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import type { VaultFS } from '@/platform/types'
-import { SETTINGS_PATH } from '@/vault/settings'
+import { SETTINGS_PATH, isSettingsUnreadableError } from '@/vault/settings'
 import { GIF, JPEG, PNG, SVG, WEBP } from '@/vault/testing/deck-sample'
+import { expectUntouched } from '@/vault/testing/fs-helpers'
 import {
   PROFILE_LIMITS,
   affectsAvatar,
@@ -65,6 +66,15 @@ describe('profile name and bio', () => {
     // Exactly at the limit, counted in characters (an emoji is one).
     const name = `${'n'.repeat(PROFILE_LIMITS.name - 1)}🙂`
     expect((await writeProfile(fs, { name })).name).toBe(name)
+  })
+
+  it('refuses to write over an unreadable settings file, which holds far more than the profile', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(SETTINGS_PATH, '{"notesTree": {"sections": [ cut short')
+    const error = await expectUntouched(fs, () =>
+      writeProfile(fs, { name: 'Ana' }).catch((caught: unknown) => caught),
+    )
+    expect(isSettingsUnreadableError(error)).toBe(true)
   })
 
   it('applies a change over another made meanwhile, losing neither', async () => {

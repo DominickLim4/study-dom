@@ -1,6 +1,7 @@
 import type { VaultFS, VaultPath } from '@/platform/types'
 import {
   SETTINGS_PATH,
+  SettingsUnreadableError,
   readSettingsFile,
   sectionOf,
   updateSettingsFile,
@@ -101,8 +102,16 @@ function checkedFocus(focus: BannerFocus): BannerFocus {
   return valid
 }
 
+/**
+ * Writes the point, or takes it out (null). An unreadable settings file is never written over: a
+ * new point is refused (SettingsUnreadableError); taking it out leaves such a file as it is.
+ */
 function writeFocus(fs: VaultFS, focus: BannerFocus | null): Promise<void> {
-  return updateSettingsFile(fs, (file) => {
+  return updateSettingsFile(fs, (file, unreadable) => {
+    if (unreadable) {
+      if (focus === null) return { next: null, result: undefined }
+      throw new SettingsUnreadableError()
+    }
     const profile = { ...sectionOf(file, 'profile') }
     if (focus === null) {
       if (!(FOCUS_KEY in profile)) return { next: null, result: undefined }
@@ -141,6 +150,8 @@ export async function setBanner(
 ): Promise<VaultPath> {
   checkMetaImage(BANNER, bytes, fileName)
   const valid = checkedFocus(focus)
+  // Its point could not be written: refused before the image is, so nothing changes.
+  if ((await readSettingsFile(fs)).unreadable) throw new SettingsUnreadableError()
   const path = await writeMetaImage(fs, BANNER, bytes, fileName)
   await writeFocus(fs, valid)
   return path

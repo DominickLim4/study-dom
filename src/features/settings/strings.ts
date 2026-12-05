@@ -172,6 +172,8 @@ export const settingsStrings = {
     outOfRange: (min: number, max: number) =>
       `Use um número inteiro de ${String(min)} a ${String(max)}.`,
     saveFailed: 'Não foi possível salvar. O valor anterior continua valendo.',
+    settingsUnreadable:
+      'O arquivo de configurações (.studydom/settings.json) está danificado. Para não perder o que há nele, nada foi gravado. Corrija ou restaure o arquivo e tente de novo.',
   },
 
   data: {

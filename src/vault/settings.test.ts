@@ -1,12 +1,54 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import { VaultFsError, type VaultFS, type WriteOptions } from '@/platform/types'
+import { expectUntouched } from '@/vault/testing/fs-helpers'
 import {
   DEFAULT_REVIEW_SETTINGS,
   SETTINGS_PATH,
+  isSettingsUnreadableError,
   readReviewSettings,
+  updateSettingsFile,
   writeReviewSettings,
 } from './settings'
+
+describe('vault settings: an unreadable file', () => {
+  const broken = async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(SETTINGS_PATH, '{"themes": {"items": [ truncated by a sync')
+    return fs
+  }
+
+  it('is never written over by default: the change is refused and the file kept', async () => {
+    const fs = await broken()
+    const error = await expectUntouched(fs, () =>
+      updateSettingsFile(fs, (file) => ({ next: { ...file, review: {} }, result: 1 })).catch(
+        (caught: unknown) => caught,
+      ),
+    )
+    expect(isSettingsUnreadableError(error)).toBe(true)
+  })
+
+  it('is replaced only by a caller that asks for it', async () => {
+    const fs = await broken()
+    await updateSettingsFile(fs, (file) => ({ next: { ...file, fresh: true }, result: 1 }), {
+      overwriteUnreadable: true,
+    })
+    expect(JSON.parse((await fs.readText(SETTINGS_PATH)).text)).toEqual({ fresh: true })
+  })
+
+  it('still answers a change that writes nothing', async () => {
+    const fs = await broken()
+    expect(await updateSettingsFile(fs, () => ({ next: null, result: 'same' }))).toBe('same')
+  })
+
+  it('refuses a change of the review settings, keeping everything else in the file', async () => {
+    const fs = await broken()
+    const error = await expectUntouched(fs, () =>
+      writeReviewSettings(fs, { newPerDay: 3 }).catch((caught: unknown) => caught),
+    )
+    expect(isSettingsUnreadableError(error)).toBe(true)
+  })
+})
 
 describe('vault settings: review', () => {
   it('reads the defaults when the file is absent', async () => {

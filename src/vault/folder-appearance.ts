@@ -46,12 +46,17 @@ export interface FolderAppearancePatch {
 
 const ICON_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
 
-/** Whether `value` is written as a Lucide icon name ('book-open', 'tv-2'). */
+/**
+ * Whether `value` is written as a Lucide icon name ('book-open', 'tv-2'). Names of the built-in
+ * object properties ('constructor') are refused: the file comes from other devices, and such a
+ * name would find the property instead of an icon wherever names index an object.
+ */
 export function isFolderIconName(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.length <= FOLDER_APPEARANCE_LIMITS.iconLength &&
-    ICON_NAME.test(value)
+    ICON_NAME.test(value) &&
+    !(value in Object.prototype)
   )
 }
 
