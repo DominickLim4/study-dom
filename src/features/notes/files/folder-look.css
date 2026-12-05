@@ -1,0 +1,283 @@
+/*
+ * The picker of a folder's icon and colour. A wider dialog whose icon grid scrolls on its own;
+ * the preview shows the folder as the tree and the cards will. The colour is always one of the
+ * theme's hues (`--look-hue`), so it follows the theme.
+ */
+.ui-dialog.look[data-variant='center'] {
+  width: min(640px, calc(100vw - 32px));
+  height: min(720px, calc(100dvh - 32px));
+  overflow: hidden;
+}
+
+.look-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.look-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.look-preview-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--look-hue, var(--muted)) 13%, var(--raised));
+  color: var(--look-hue, var(--muted));
+}
+
+.look-preview-tile svg {
+  width: 26px;
+  height: 26px;
+  animation: look-swap var(--duration-pop) var(--ease-spring);
+}
+
+.look-preview-name {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--type-panel-title, 600 17px / 1.3 var(--font-ui));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.look-colors {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.look-label {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+}
+
+.look-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.look-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--look-hue);
+  cursor: pointer;
+  transition: scale var(--duration-press) var(--ease-out);
+}
+
+/* The default: the plain folder's colour, drawn as a ring with a slash (no colour chosen). */
+.look-swatch[data-default] {
+  border: 1.5px solid var(--control);
+  background: linear-gradient(
+      135deg,
+      transparent calc(50% - 1px),
+      var(--muted) calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    )
+    var(--raised);
+}
+
+.look-swatch[aria-checked='true'] {
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--text);
+}
+
+.look-swatch:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 5px;
+}
+
+.look-swatch:active {
+  scale: 0.92;
+}
+
+.look-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--muted);
+}
+
+.look-search:focus-within {
+  border-color: var(--focus);
+  outline: calc(var(--focus-width) - 1px) solid var(--focus);
+}
+
+.look-search > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.look-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.look-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.look-count {
+  flex: none;
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.look-scroll {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 0 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.look-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 0 8px;
+}
+
+.look-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 4px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 132px;
+}
+
+.look-group-label {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+}
+
+.look-option {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    scale var(--duration-press) var(--ease-out);
+}
+
+.look-option svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .look-option:hover {
+    background: var(--hover);
+  }
+}
+
+.look-option:active {
+  scale: 0.94;
+}
+
+/* Chosen: the hue's tint and a ring in the text colour, so it reads without colour. */
+.look-option[aria-selected='true'] {
+  background: color-mix(in srgb, var(--look-hue, var(--text)) 16%, transparent);
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.look-option:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 1px;
+}
+
+.look-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 0;
+  color: var(--muted);
+}
+
+.look .ui-dialog-footer {
+  margin-top: 0;
+}
+
+.look-reset {
+  margin-right: auto;
+}
+
+@keyframes look-swap {
+  from {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+}
+
+:root[data-motion='reduce'] .look-preview-tile svg {
+  animation: none;
+}
+
+:root[data-motion='reduce'] :is(.look-swatch, .look-option) {
+  scale: none !important;
+}
+
+@media (max-width: 640px) {
+  .ui-dialog.look[data-variant='center'] {
+    padding: 18px 16px;
+  }
+
+  .look-option {
+    height: 44px;
+  }
+
+  .look-group {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+}
+
+/* On a phone the way back to the default takes its own line, over Cancelar and Salvar. */
+@media (max-width: 640px) {
+  .look .ui-dialog-footer {
+    flex-wrap: wrap;
+  }
+
+  .look-reset {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}

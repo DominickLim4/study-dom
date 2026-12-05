@@ -3,6 +3,14 @@ import type { VaultFS, VaultPath } from '@/platform/types'
 import { createDraftStore } from '@/features/notes/buffer/drafts'
 import { openNote } from '@/features/notes/markdown/preserve'
 import type { MemoryRecoveryDevice } from '@/platform/memory/memory'
+import {
+  addTreeSection,
+  orderTreeFolders,
+  writeFolderAppearance,
+  writeNoteMarker,
+  type FolderAppearancePatch,
+  type NoteMarker,
+} from '@/vault'
 
 const frontmatter = (id: string) => `---\nid: ${id}\ncreated: 2026-11-20T14:30:00.000Z\n---\n`
 
@@ -157,4 +165,51 @@ export async function seedTree(fs: VaultFS): Promise<void> {
   }
   for (const [path, text] of Object.entries(extra)) await fs.write(path, text)
   await fs.write('attachments/lista de exercícios.pdf', new Uint8Array(48_213).fill(37))
+}
+
+/**
+ * The notes organized: folders with their own icon and colour, two named separators, notes
+ * marked important or pinned. On top of seedNotes and seedTree.
+ */
+export async function seedPersonalNotes(fs: VaultFS): Promise<void> {
+  const extra: Record<VaultPath, string> = {
+    'notes/Cálculo/Limites.md': `${frontmatter('01JF0000000000000000000031')}Um limite descreve para onde a função vai quando x se aproxima de um ponto, sem precisar chegar nele.\n`,
+    'notes/Cálculo/Derivadas.md': `${frontmatter('01JF0000000000000000000032')}A derivada é a taxa de variação instantânea; a regra da cadeia compõe taxas.\n`,
+    'notes/Cálculo/Integrais.md': `${frontmatter('01JF0000000000000000000033')}Área sob a curva e antiderivada, ligadas pelo teorema fundamental.\n`,
+    'notes/Física/Ondas.md': `${frontmatter('01JF0000000000000000000034')}Frequência, comprimento e velocidade: v = λf.\n`,
+    'notes/Física/Óptica.md': `${frontmatter('01JF0000000000000000000035')}Reflexão, refração e a lei de Snell.\n`,
+    'notes/Química/Ligações.md': `${frontmatter('01JF0000000000000000000036')}Iônica, covalente e metálica, pela diferença de eletronegatividade.\n`,
+    'notes/Trabalho/Reunião de segunda.md': `${frontmatter('01JF0000000000000000000037')}Pauta: prazos do relatório e revisão do painel.\n`,
+    'notes/Trabalho/Relatório trimestral.md': `${frontmatter('01JF0000000000000000000038')}Números do trimestre e o que mudou desde o anterior.\n`,
+    'notes/Receitas/Pão de fermentação natural.md': `${frontmatter('01JF0000000000000000000039')}Levain ativo, 70% de hidratação, dobras a cada 30 minutos.\n`,
+  }
+  for (const [path, text] of Object.entries(extra)) await fs.write(path, text)
+  const looks: [VaultPath, FolderAppearancePatch][] = [
+    ['notes/Cálculo', { icon: 'sigma', color: 'blue' }],
+    ['notes/Física', { icon: 'atom', color: 'purple' }],
+    ['notes/Química', { icon: 'flask-conical', color: 'teal' }],
+    ['notes/Trabalho', { icon: 'briefcase', color: 'orange' }],
+    ['notes/Receitas', { icon: 'chef-hat', color: 'red' }],
+    ['notes/estruturas', { icon: 'network', color: 'green' }],
+    ['notes/algoritmos', { icon: 'code', color: 'yellow' }],
+  ]
+  for (const [folder, look] of looks) await writeFolderAppearance(fs, folder, look)
+  const marks: [VaultPath, NoteMarker][] = [
+    [GRAPHS, { importance: 'alta', pinned: true }],
+    ['notes/Cálculo/Limites.md', { importance: 'alta', pinned: false }],
+    ['notes/Física/Ondas.md', { importance: 'media', pinned: false }],
+    ['notes/Trabalho/Relatório trimestral.md', { importance: null, pinned: true }],
+    [HEAPS, { importance: 'baixa', pinned: false }],
+  ]
+  for (const [path, marker] of marks) await writeNoteMarker(fs, path, marker)
+  const faculdade = await addTreeSection(fs, 'Faculdade')
+  const vida = await addTreeSection(fs, 'Vida')
+  await orderTreeFolders(fs, faculdade.id, [
+    'notes/Cálculo',
+    'notes/Física',
+    'notes/Química',
+    'notes/estruturas',
+    'notes/algoritmos',
+  ])
+  await orderTreeFolders(fs, vida.id, ['notes/Trabalho', 'notes/Receitas'])
 }

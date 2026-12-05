@@ -82,6 +82,39 @@ describe('buildTree', () => {
     expect(findNode(root, 'a.md')?.issue).toBeUndefined()
     expect(findNode(root, 'b.md')?.issue).toEqual(issue)
   })
+
+  it("carries a folder's appearance and a note's marker", () => {
+    const root = buildTree(
+      [
+        { ...dir('notes/Cálculo'), appearance: { icon: 'sigma', color: 'teal' } },
+        file('notes/Cálculo/Limites.md'),
+        file('notes/Cálculo/Derivadas.md'),
+      ],
+      new Map(),
+      new Map([['notes/Cálculo/Limites.md', { importance: 'alta', pinned: true }]]),
+    )
+    expect(findNode(root, 'notes/Cálculo')?.appearance).toEqual({ icon: 'sigma', color: 'teal' })
+    expect(findNode(root, 'notes/Cálculo/Limites.md')?.marker).toEqual({
+      importance: 'alta',
+      pinned: true,
+    })
+    expect(findNode(root, 'notes/Cálculo/Derivadas.md')?.marker).toBeUndefined()
+  })
+
+  it('counts the notes under each folder, at any depth, and their latest change', () => {
+    const root = buildTree([
+      { ...file('notes/a/x.md'), mtime: 5 },
+      { ...file('notes/a/b/y.md'), mtime: 9 },
+      { ...file('notes/a/b/z.png'), mtime: 99 },
+      dir('notes/vazia'),
+    ])
+    expect(findNode(root, 'notes/a')?.notes).toBe(2)
+    expect(findNode(root, 'notes/a')?.latest).toBe(9)
+    expect(findNode(root, 'notes/a/b')?.notes).toBe(1)
+    expect(findNode(root, 'notes/vazia')?.notes).toBe(0)
+    expect(findNode(root, 'notes/vazia')?.latest).toBe(0)
+    expect(findNode(root, 'notes/a/x.md')?.mtime).toBe(5)
+  })
 })
 
 describe('visibleRows', () => {
@@ -167,6 +200,24 @@ describe('treeKeyAction', () => {
     expect(treeKeyAction(key('Home'), rows, 3)).toEqual({ type: 'focus', index: 0 })
     expect(treeKeyAction(key('End'), rows, 0)).toEqual({ type: 'focus', index: 4 })
     expect(treeKeyAction(key('ArrowDown'), rows, -1)).toEqual({ type: 'focus', index: 0 })
+  })
+
+  it('asks to move a row up or down among its siblings with Alt and the arrows', () => {
+    expect(treeKeyAction(key('ArrowUp', { altKey: true }), rows, 1)).toEqual({
+      type: 'reorder',
+      path: 'notes/a',
+      delta: -1,
+    })
+    expect(treeKeyAction(key('ArrowDown', { altKey: true }), rows, 4)).toEqual({
+      type: 'reorder',
+      path: 'vazia',
+      delta: 1,
+    })
+    expect(treeKeyAction(key('ArrowDown', { altKey: true, modKey: true }), rows, 4)).toBeNull()
+  })
+
+  it('indents rows by their depth, folders under a separator as if at the top', () => {
+    expect(rows.map((row) => row.indent)).toEqual([0, 1, 2, 1, 0])
   })
 
   it('opens and closes folders with Right and Left, and goes to the parent', () => {

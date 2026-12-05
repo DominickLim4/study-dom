@@ -1,3 +1,4 @@
+import { Check, ChevronRight } from 'lucide-react'
 import { ContextMenu as RadixContextMenu } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { Kbd } from './Kbd'
@@ -63,4 +64,84 @@ export function ContextMenuItem({
 
 export function ContextMenuSeparator() {
   return <RadixContextMenu.Separator className="ui-menu-separator" />
+}
+
+export const ContextMenuSub = RadixContextMenu.Sub
+
+export function ContextMenuSubTrigger({
+  children,
+  icon,
+}: {
+  children: ReactNode
+  icon?: ReactNode
+}) {
+  return (
+    <RadixContextMenu.SubTrigger className="ui-menu-item ui-menu-sub-trigger">
+      {icon}
+      <span className="ui-menu-label">{children}</span>
+      <ChevronRight className="ui-menu-sub-arrow" aria-hidden="true" />
+    </RadixContextMenu.SubTrigger>
+  )
+}
+
+export function ContextMenuSubContent({ children }: { children: ReactNode }) {
+  return (
+    <RadixContextMenu.Portal>
+      <RadixContextMenu.SubContent className="ui-menu" sideOffset={4} collisionPadding={8}>
+        {children}
+      </RadixContextMenu.SubContent>
+    </RadixContextMenu.Portal>
+  )
+}
+
+/** A set of radio items of which exactly one is chosen (see MenuRadioGroup). */
+export function ContextMenuRadioGroup<Value extends string>({
+  value,
+  values,
+  onValueChange,
+  children,
+}: {
+  value: Value
+  values: readonly Value[]
+  onValueChange: (value: Value) => void
+  children: ReactNode
+}) {
+  return (
+    <RadixContextMenu.RadioGroup
+      value={value}
+      onValueChange={(next) => {
+        const found = values.find((candidate) => candidate === next)
+        if (found !== undefined) onValueChange(found)
+      }}
+    >
+      {children}
+    </RadixContextMenu.RadioGroup>
+  )
+}
+
+export function ContextMenuRadioItem({
+  value,
+  children,
+  icon,
+}: {
+  value: string
+  children: ReactNode
+  /** Drawn after the check, before the label. */
+  icon?: ReactNode
+}) {
+  return (
+    <RadixContextMenu.RadioItem value={value} className="ui-menu-item ui-menu-radio">
+      <span className="ui-menu-check" aria-hidden="true">
+        <RadixContextMenu.ItemIndicator>
+          <Check />
+        </RadixContextMenu.ItemIndicator>
+      </span>
+      {icon}
+      <span className="ui-menu-label">{children}</span>
+    </RadixContextMenu.RadioItem>
+  )
+}
+
+export function ContextMenuLabel({ children }: { children: ReactNode }) {
+  return <RadixContextMenu.Label className="ui-menu-group-label">{children}</RadixContextMenu.Label>
 }

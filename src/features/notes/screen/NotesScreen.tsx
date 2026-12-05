@@ -24,7 +24,7 @@ import { DEFAULT_GROUP } from '@/features/notes/workspace/workspace'
 import { FileView } from './FileView'
 import { NoteTabs, panelId, tabId } from './NoteTabs'
 import { NoteView, noteTitle, type Announce } from './NoteView'
-import { RecentNotes } from './RecentNotes'
+import { NotesEntry } from './NotesEntry'
 import { TrashView } from './TrashView'
 import '@/features/notes/notes.css'
 
@@ -188,10 +188,10 @@ export function NotesScreen({
 
   useEffect(() => runtime.setCloseHandler(group, closeTab), [closeTab, runtime, group])
 
-  const create = () => {
+  const create = (dir?: VaultPath) => {
     setCreating(true)
     workspace
-      .createNote()
+      .createNote(dir)
       .then(async (path) => {
         await workspace.prepare(path)
         return path
@@ -270,11 +270,13 @@ export function NotesScreen({
     )
   } else if (!redirecting) {
     content = (
-      <RecentNotes
+      <NotesEntry
         headingRef={headingRef}
         noteHref={noteHref}
         creating={creating}
         onCreate={create}
+        fs={runtime.fs}
+        files={files}
         onDaily={() => {
           void files.openDaily()
         }}

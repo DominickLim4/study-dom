@@ -119,8 +119,101 @@ export const notesStrings = {
         restore: 'restaurar da lixeira',
         create: 'criar',
         empty: 'esvaziar a lixeira',
+        dress: 'mudar a aparência da pasta',
+      },
+      marked: (name: string, marker: string) => `${name}: ${marker}.`,
+      markRefused: (name: string) =>
+        `Não foi possível marcar ${name}: o cabeçalho dela está escrito de um jeito que o app não muda sozinho. Nada foi alterado.`,
+      markUnsaved: (name: string) =>
+        `${name} tem texto que não pôde ser salvo. Resolva na nota antes de marcá-la.`,
+      markChanged: (name: string) => `${name} mudou enquanto era marcada. Tente de novo.`,
+      dressed: (name: string) => `A pasta ${name} mudou de ícone e cor.`,
+      dressUnreadable: (name: string) =>
+        `A aparência da pasta ${name} está num arquivo que o app não entende. Nada foi alterado.`,
+    },
+    /** A note's importance marker, in words: how a sign is named and how a change is told. */
+    marker: {
+      menu: 'Importância',
+      level: { alta: 'Importância alta', media: 'Importância média', baixa: 'Importância baixa' },
+      choice: { alta: 'Alta', media: 'Média', baixa: 'Baixa', none: 'Sem importância' },
+      pinned: 'Fixada',
+      pin: 'Fixar no topo',
+      unpin: 'Desafixar',
+      none: 'sem importância',
+      describe: (importance: 'alta' | 'media' | 'baixa' | null, pinned: boolean) => {
+        const level =
+          importance === null
+            ? null
+            : { alta: 'importância alta', media: 'importância média', baixa: 'importância baixa' }[
+                importance
+              ]
+        if (pinned) return level === null ? 'fixada' : `fixada, ${level}`
+        return level ?? 'sem importância'
       },
     },
+    look: {
+      menu: 'Ícone e cor…',
+      title: (name: string) => `Ícone e cor de ${name}`,
+      description:
+        'A escolha fica guardada dentro da pasta e vai junto quando ela muda de nome ou de lugar.',
+      search: 'Buscar ícone',
+      searchHint: 'Ex.: livro, química, código…',
+      icons: 'Ícones',
+      none: (query: string) => `Nenhum ícone para “${query}”. Tente outra palavra.`,
+      loading: 'Carregando ícones…',
+      color: 'Cor',
+      defaultColor: 'Padrão',
+      hues: {
+        red: 'Vermelho',
+        orange: 'Laranja',
+        yellow: 'Amarelo',
+        green: 'Verde',
+        teal: 'Verde-azulado',
+        blue: 'Azul',
+        purple: 'Roxo',
+      },
+      defaultIcon: 'Pasta',
+      preview: 'Prévia',
+      save: 'Salvar',
+      cancel: 'Cancelar',
+      reset: 'Voltar ao padrão',
+      found: (count: number) =>
+        count === 1 ? '1 ícone' : `${count.toLocaleString('pt-BR')} ícones`,
+    },
+    sections: {
+      pinned: 'Fixadas',
+      newSection: 'Novo separador',
+      newSectionName: 'Nome do novo separador',
+      renameSection: 'Renomear separador',
+      renameLabel: (name: string) => `Novo nome para o separador ${name}`,
+      remove: 'Remover separador',
+      removed: (name: string) =>
+        `Separador “${name}” removido; as pastas dele ficaram sem separador.`,
+      moveUp: 'Mover para cima',
+      moveDown: 'Mover para baixo',
+      placeIn: 'Separador',
+      noSection: 'Sem separador',
+      emptyHint: 'Arraste pastas para cá',
+      errors: {
+        invalid: 'Escreva um nome de até 60 letras, numa linha só.',
+        duplicate: 'Já existe um separador com esse nome.',
+        'not-found': 'Esse separador não existe mais.',
+        full: 'Não cabem mais separadores ou pastas nesta lista.',
+        unreadable:
+          'As configurações guardadas estão num arquivo que o app não entende; a ordem não foi salva.',
+        failed: 'Não foi possível salvar a ordem agora.',
+      },
+      /** Said after a separator's name, so it is not taken for a folder. */
+      sectionKind: 'separador',
+      reorderHint: 'Alt+setas para mudar a ordem',
+    },
+    filter: {
+      important: 'Só importantes',
+      showing: 'Mostrando só as notas importantes.',
+      showAll: 'Mostrar tudo',
+      nothing: 'Nenhuma nota marcada como importante ou fixada ainda.',
+    },
+    count: (count: number) => (count === 1 ? '1 nota' : `${count.toLocaleString('pt-BR')} notas`),
   },
 
   trash: {
@@ -235,6 +328,34 @@ export const notesStrings = {
     root: 'Fora de pastas',
     changed: (when: string) => `Alterada ${when}`,
     count: (count: number) => (count === 1 ? '1 nota' : `${String(count)} notas`),
+  },
+
+  entry: {
+    search: 'Buscar nas notas',
+    searchHint: 'Buscar nas notas…',
+    searching: 'Buscando…',
+    results: (count: number, query: string) =>
+      count === 0
+        ? `Nada encontrado para “${query}”.`
+        : count === 1
+          ? `1 nota com “${query}”.`
+          : `${String(count)} notas com “${query}”.`,
+    clear: 'Limpar a busca',
+    folders: 'Pastas',
+    marked: 'Fixadas e importantes',
+    recent: 'Notas recentes',
+    noFolders: 'Nenhuma pasta ainda. Crie uma pela árvore, no botão de nova pasta.',
+    emptyFolder: 'Pasta vazia',
+    lastChange: (when: string) => `Alterada ${when}`,
+    open: (name: string) => `Abrir a pasta ${name}`,
+    back: 'Voltar para Notas',
+    trail: 'Caminho da pasta',
+    inFolder: 'Notas desta pasta',
+    subfolders: 'Pastas dentro desta',
+    noNotes: 'Nenhuma nota nesta pasta.',
+    moreNotes: (count: number) =>
+      count === 1 ? 'E mais 1 nota: use a busca.' : `E mais ${String(count)} notas: use a busca.`,
+    dropHint: 'Arraste uma nota para um cartão para movê-la para a pasta.',
   },
 
   tabs: {

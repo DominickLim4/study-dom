@@ -562,6 +562,7 @@ export {
   removeTreeSection,
   renameTreeSection,
   treeFolderMoved,
+  treeFolderPlacement,
   type GroupedSection,
   type NotesTreeErrorCode,
   type NotesTreeLayout,

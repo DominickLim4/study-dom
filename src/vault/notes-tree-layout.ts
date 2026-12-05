@@ -391,6 +391,24 @@ export async function treeFolderMoved(
   })
 }
 
+/**
+ * Where the layout lists `folder`: its separator (null: the loose order) and its index in that
+ * list; null when it is not listed. Kept before a folder goes to the trash, to put it back there.
+ */
+export function treeFolderPlacement(
+  layout: NotesTreeLayout,
+  folder: VaultPath,
+): { section: string | null; index: number } | null {
+  const key = pathKey(folder)
+  const at = (list: VaultPath[]) => list.findIndex((path) => pathKey(path) === key)
+  for (const section of layout.sections) {
+    const index = at(section.folders)
+    if (index !== -1) return { section: section.id, index }
+  }
+  const index = at(layout.loose)
+  return index === -1 ? null : { section: null, index }
+}
+
 /** A separator with the folders under it, as the tree shows it. */
 export interface GroupedSection<T> {
   id: string

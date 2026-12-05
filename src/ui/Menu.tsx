@@ -153,10 +153,12 @@ export interface MenuRadioItemProps {
   /** A second line under the label that says what choosing it means. */
   hint?: ReactNode
   disabled?: boolean
+  /** Drawn after the check, before the label. */
+  icon?: ReactNode
 }
 
 /** A choice in a MenuRadioGroup, marked with a check when chosen. */
-export function MenuRadioItem({ value, children, hint, disabled }: MenuRadioItemProps) {
+export function MenuRadioItem({ value, children, hint, disabled, icon }: MenuRadioItemProps) {
   return (
     <DropdownMenu.RadioItem
       value={value}
@@ -169,6 +171,7 @@ export function MenuRadioItem({ value, children, hint, disabled }: MenuRadioItem
           <Check />
         </DropdownMenu.ItemIndicator>
       </span>
+      {icon}
       <span className="ui-menu-label">
         {children}
         {hint === undefined ? null : <span className="ui-menu-hint">{hint}</span>}

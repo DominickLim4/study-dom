@@ -11,7 +11,15 @@ export {
   type Outcome,
 } from './actions'
 export { EntryMenu, type EntryMenuProps } from './EntryMenu'
-export { DEFAULT_NOTE_DIR, FileTree, type FileTreeProps } from './FileTree'
+export {
+  DEFAULT_NOTE_DIR,
+  DRAG_KIND_TYPE,
+  DRAG_TYPE,
+  FileTree,
+  type FileTreeProps,
+} from './FileTree'
+export { FolderGlyph } from './FolderGlyph'
+export { ImportanceShape, MarkerSign, PinShape, markerLabel } from './MarkerSign'
 export { MoveDialogHost } from './MoveDialog'
 export { NameField } from './NameField'
 export { checkName } from './names'

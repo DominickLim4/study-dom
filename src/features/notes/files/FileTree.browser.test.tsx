@@ -2,13 +2,15 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createMemoryPlatform } from '@/platform/memory/memory'
-import type { LocalStore, VaultPath } from '@/platform/types'
+import type { LocalStore, VaultFS, VaultPath } from '@/platform/types'
 import { SessionProvider, createSession, type Session } from '@/session'
 import { TooltipProvider } from '@/ui'
 import {
+  addTreeSection,
   createIndex,
   createMemoryIndexCache,
   createVault,
+  orderTreeFolders,
   whenIdle,
   type VaultIndexHandle,
 } from '@/vault'
@@ -37,12 +39,14 @@ async function mount(
   expanded: 'all' | 'none' = 'none',
   wrapLocal: (local: LocalStore) => LocalStore = (local) => local,
   view: TreeView = 'all',
+  prepare: (fs: VaultFS) => Promise<void> = () => Promise.resolve(),
 ) {
   const platform = createMemoryPlatform()
   const fs = await platform.restoreVault()
   if (fs === null) throw new Error('memory platform always has a vault')
   const vault = await createVault(fs)
   for (const [path, text] of Object.entries(files)) await fs.write(path, text)
+  await prepare(vault.fs)
   const opened: VaultPath[] = []
   const reports: Feedback[] = []
   const made: { index: VaultIndexHandle | null } = { index: null }
@@ -270,4 +274,71 @@ describe('the file tree in a browser', () => {
     expect(rendered).toBeLessThan(5000)
     expect(median).toBeLessThan(250)
   }, 60_000)
+
+  it('keeps hundreds of folders and thousands of notes smooth in the notes view, with separators and markers (measured)', async () => {
+    const FOLDERS = 400
+    const PER_FOLDER = 10
+    const files: Record<VaultPath, string> = {}
+    for (let folder = 0; folder < FOLDERS; folder++) {
+      for (let note = 0; note < PER_FOLDER; note++) {
+        // Every other folder has a marked note; every tenth, a pinned one.
+        const marker =
+          note !== 0 || folder % 2 !== 0
+            ? ''
+            : [
+                '---',
+                `marker: ${folder % 10 === 0 ? '["fixada","alta"]' : 'media'}`,
+                '---',
+                '',
+              ].join('\n')
+        files[`notes/Pasta ${String(folder)}/Nota ${String(folder)}-${String(note)}.md`] =
+          `${marker}Texto da nota ${String(folder)}-${String(note)}.\n`
+      }
+    }
+    const { started } = await mount(files, 'all', undefined, 'notes', async (fs) => {
+      // Eight separators of 25 folders each; the other 200 stay loose.
+      for (let section = 0; section < 8; section++) {
+        const { id } = await addTreeSection(fs, `Separador ${String(section)}`)
+        const folders = Array.from(
+          { length: 25 },
+          (_, at) => `notes/Pasta ${String(section * 25 + at)}`,
+        )
+        await orderTreeFolders(fs, id, folders)
+      }
+    })
+    const total = FOLDERS * PER_FOLDER
+    await expect.poll(() => rows().length, { timeout: 30_000 }).toBeGreaterThan(total)
+    // The separators and the pinned group are there, and pinned notes show their marker.
+    await expect.poll(() => document.querySelectorAll('[data-group="section"]').length).toBe(8)
+    expect(document.querySelector('[data-group="pinned"]')).not.toBeNull()
+    expect(document.querySelectorAll('.marker-shape').length).toBeGreaterThan(200)
+    const rendered = performance.now() - started
+    const count = rows().length
+
+    rows()[0]?.focus()
+    const keyTimes: number[] = []
+    for (let step = 0; step < 40; step++) {
+      const target = document.activeElement
+      const start = performance.now()
+      target?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      for (let turn = 0; turn < 50 && document.activeElement === target; turn++) {
+        await Promise.resolve()
+      }
+      keyTimes.push(performance.now() - start)
+      expect(document.activeElement).not.toBe(target)
+    }
+    keyTimes.sort((a, b) => a - b)
+    const median = keyTimes[Math.floor(keyTimes.length / 2)] ?? 0
+
+    console.info(
+      `[notes tree bench] ${navigator.userAgent.includes('Firefox') ? 'firefox' : navigator.userAgent.includes('Chrome') ? 'chromium' : 'webkit'}: ` +
+        `${String(FOLDERS)} folders, ${String(total)} notes, 8 separators: ` +
+        `${String(count)} rows rendered in ${rendered.toFixed(0)} ms (from mount, index ready); ` +
+        `ArrowDown median ${median.toFixed(1)} ms, max ${(keyTimes.at(-1) ?? 0).toFixed(1)} ms`,
+    )
+    // Loose limits: an order-of-magnitude regression, not a slow machine.
+    expect(rendered).toBeLessThan(10_000)
+    // Rows render in blocks, so a key press touches one or two blocks: tens of ms, not hundreds.
+    expect(median).toBeLessThan(100)
+  }, 90_000)
 })

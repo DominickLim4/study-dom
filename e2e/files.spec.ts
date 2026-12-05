@@ -124,7 +124,14 @@ test.describe('the file tree', () => {
     // Move: "Mover para…" picks a folder by typing.
     await page.keyboard.press('Shift+F10')
     await expect(page.getByRole('menuitem', { name: 'Abrir Enter' })).toBeFocused()
-    for (const name of ['Abrir em nova aba', 'Abrir ao lado', 'Renomear', 'Mover para…']) {
+    for (const name of [
+      'Abrir em nova aba',
+      'Abrir ao lado',
+      'Importância',
+      'Fixar no topo',
+      'Renomear',
+      'Mover para…',
+    ]) {
       await page.keyboard.press('ArrowDown')
       await expect(page.getByRole('menuitem', { name: new RegExp(`^${name}`) })).toBeFocused()
     }

@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type RefObje
 import type { VaultPath } from '@/platform/types'
 import { Dialog, DialogContent, Kbd } from '@/ui'
 import type { SearchHit, TextRange } from '@/vault'
+import { MarkerSign } from '@/features/notes/files'
 import { strings } from '@/app/strings'
 import {
   createSearchRunner,
@@ -343,6 +344,12 @@ function PaletteRow({ item, apple }: { item: PaletteItem; apple: boolean }) {
           <span className="app-palette-stack">
             <span className="app-palette-title">
               <Highlighted text={item.title} ranges={item.titleHighlights} />
+              {item.marker === undefined ? null : (
+                <>
+                  {' '}
+                  <MarkerSign marker={item.marker} />
+                </>
+              )}
               <span className="app-palette-meta"> · {folderOf(item.path)}</span>
             </span>
             <span className="app-palette-snippet">

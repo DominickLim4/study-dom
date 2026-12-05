@@ -85,6 +85,16 @@ describe('paletteSections', () => {
     ])
   })
 
+  it('keeps the importance marker of a text hit, to show beside its title', () => {
+    const marked = {
+      ...hit('notes/Heaps.md', 'Heaps'),
+      marker: { importance: 'alta', pinned: true },
+    }
+    const sections = paletteSections(input({ query: 'heap', hits: [marked as SearchHit] }))
+    const item = sections.find((section) => section.id === 'hits')?.items[0]
+    expect(item?.kind === 'hit' ? item.marker : null).toEqual({ importance: 'alta', pinned: true })
+  })
+
   it('matches without accents and highlights where the title matched', () => {
     const [titles] = paletteSections(input({ query: 'arvore' }))
     const item = titles?.items[0]

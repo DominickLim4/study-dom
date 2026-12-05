@@ -5,7 +5,7 @@ import { Button, ConfirmDialog, EmptyState, Notice } from '@/ui'
 import { TRASH_DIR, listTrash, pathKey, type TrashItem } from '@/vault'
 import type { FileActions } from '@/features/notes/files/actions'
 import { notesStrings } from '@/features/notes/strings'
-import { changedWhen } from './RecentNotes'
+import { changedWhen } from './changed-when'
 
 const text = notesStrings.trash
 

@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core'
-import { Ellipsis, Link2, Pencil, Type } from 'lucide-react'
+import { Ellipsis, Link2, Pencil, Pin, PinOff, Type } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -10,13 +10,24 @@ import {
   type Ref,
 } from 'react'
 import type { VaultPath } from '@/platform/types'
-import type { FrontmatterValue } from '@/vault'
+import {
+  frontmatterKeyRaw,
+  MARKER_KEY,
+  noteMarkerOf,
+  noteMarkerValue,
+  type FrontmatterValue,
+  type NoteMarker,
+} from '@/vault'
 import {
   Button,
   IconButton,
   loadFace,
   Menu,
   MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
   MenuSub,
   MenuSubContent,
   MenuSubTrigger,
@@ -34,6 +45,7 @@ import {
 import { useBacklinks } from '@/features/notes/backlinks/BacklinksPanel'
 import type { FileActions } from '@/features/notes/files/actions'
 import { EntryMenu } from '@/features/notes/files/EntryMenu'
+import { ImportanceShape, MarkerSign } from '@/features/notes/files/MarkerSign'
 import { NameField } from '@/features/notes/files/NameField'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import type { NoteEditorContext } from '@/features/notes/editor/context'
@@ -93,6 +105,7 @@ function NoteHeader({
   children,
   banner,
   faces,
+  marker,
 }: {
   path: VaultPath
   /** The note's shown name: its typed title, or its file name. */
@@ -110,6 +123,8 @@ function NoteHeader({
   banner?: ReactNode
   /** The note's faces, offered in its "⋯" menu. */
   faces?: NoteFaceControls
+  /** The note's importance marker, shown by the folder and set from its "⋯" menu. */
+  marker?: NoteMarkerControls
 }) {
   const folder = folderOf(path)
   const [renaming, setRenaming] = useState(false)
@@ -124,9 +139,12 @@ function NoteHeader({
   return (
     <header className="note-head">
       <div className="note-head-meta">
-        <p className="note-folder" title={folder === '' ? undefined : folder}>
-          {folderTrail(folder)}
-        </p>
+        <div className="note-place">
+          <p className="note-folder" title={folder === '' ? undefined : folder}>
+            {folderTrail(folder)}
+          </p>
+          {marker === undefined ? null : <MarkerSign marker={marker.marker} labelled />}
+        </div>
         {status}
       </div>
       <div className="note-title-row">
@@ -184,16 +202,26 @@ function NoteHeader({
               onRename={() => {
                 setRenaming(true)
               }}
-              {...(faces === undefined ? {} : { extra: <FaceMenuItems faces={faces} /> })}
+              {...(faces === undefined && marker === undefined
+                ? {}
+                : {
+                    extra: (
+                      <>
+                        {marker === undefined ? null : <MarkerMenuItems controls={marker} />}
+                        {faces === undefined ? null : <FaceMenuItems faces={faces} />}
+                      </>
+                    ),
+                  })}
             />
-          ) : faces !== undefined ? (
+          ) : faces !== undefined || marker !== undefined ? (
             // A typed note is not renamed or moved here; its fonts still are its own.
             <Menu>
               <MenuTrigger asChild>
                 <IconButton label={text.noteMenu.label(title)} icon={<Ellipsis />} />
               </MenuTrigger>
               <MenuContent align="end">
-                <FaceMenuItems faces={faces} />
+                {marker === undefined ? null : <MarkerMenuItems controls={marker} />}
+                {faces === undefined ? null : <FaceMenuItems faces={faces} />}
               </MenuContent>
             </Menu>
           ) : null}
@@ -201,6 +229,55 @@ function NoteHeader({
       </div>
       {banner}
     </header>
+  )
+}
+
+export interface NoteMarkerControls {
+  marker: NoteMarker
+  set: (marker: NoteMarker) => void
+}
+
+const NO_LEVEL = 'none'
+const LEVEL_CHOICES = ['alta', 'media', 'baixa', NO_LEVEL] as const
+type LevelChoice = (typeof LEVEL_CHOICES)[number]
+
+/** "Importância" (alta, média, baixa or none) and "Fixar no topo" of a note's "⋯" menu. */
+function MarkerMenuItems({ controls }: { controls: NoteMarkerControls }) {
+  const { marker, set } = controls
+  const words = text.files.marker
+  return (
+    <>
+      <MenuSub>
+        <MenuSubTrigger icon={<ImportanceShape level={marker.importance ?? 'alta'} />}>
+          {words.menu}
+        </MenuSubTrigger>
+        <MenuSubContent>
+          <MenuRadioGroup<LevelChoice>
+            value={marker.importance ?? NO_LEVEL}
+            values={LEVEL_CHOICES}
+            onValueChange={(choice) => {
+              set({ ...marker, importance: choice === NO_LEVEL ? null : choice })
+            }}
+          >
+            {(['alta', 'media', 'baixa'] as const).map((level) => (
+              <MenuRadioItem key={level} value={level} icon={<ImportanceShape level={level} />}>
+                {words.choice[level]}
+              </MenuRadioItem>
+            ))}
+            <MenuRadioItem value={NO_LEVEL}>{words.choice.none}</MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuSubContent>
+      </MenuSub>
+      <MenuItem
+        icon={marker.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+        onSelect={() => {
+          set({ ...marker, pinned: !marker.pinned })
+        }}
+      >
+        {marker.pinned ? words.unpin : words.pin}
+      </MenuItem>
+      <MenuSeparator />
+    </>
   )
 }
 
@@ -369,6 +446,19 @@ function OpenNote({
     [announce, buffer, chosen, defaults],
   )
   useFacesLoaded(chosen.title, chosen.text)
+  const marker = useMemo<NoteMarkerControls>(() => {
+    const frontmatter = view.frontmatter ?? ''
+    return {
+      marker: noteMarkerOf(frontmatter),
+      set: (next) => {
+        // Only the marker line changes, saved with the rest of the note like any edit.
+        const value = noteMarkerValue(next, frontmatterKeyRaw(frontmatter, MARKER_KEY))
+        if (!buffer.setFrontmatterValue(MARKER_KEY, value).ok) {
+          announce(text.files.status.markRefused(`“${noteTitle(buffer.path)}”`), 'negative')
+        }
+      },
+    }
+  }, [announce, buffer, view.frontmatter])
   const typed = useTypedNote(runtime.types, view.path)
   const title = shownTitle(typed, view.path)
   const Accessory =
@@ -558,6 +648,7 @@ function OpenNote({
         {...(typed === null ? { files } : {})}
         banner={banner}
         faces={faces}
+        marker={marker}
         status={<SaveStatus view={view} />}
       >
         <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />
