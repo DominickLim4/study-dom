@@ -33,7 +33,8 @@ export interface CourseGuideProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   services: CoursesServices
-  onOpenCourse: (dir: VaultPath) => void
+  /** Opens the course made; at `place.lesson` and in write mode when given. */
+  onOpenCourse: (dir: VaultPath, place?: { lesson?: string; write?: boolean }) => void
 }
 
 type Setter = (next: CourseDraft | ((previous: CourseDraft) => CourseDraft)) => void
@@ -103,7 +104,8 @@ function CourseGuideFlow({
   draft: CourseDraft
   setDraft: Setter
   services: CoursesServices
-  onOpenCourse: (dir: VaultPath) => void
+  /** Opens the course made; at `place.lesson` and in write mode when given. */
+  onOpenCourse: (dir: VaultPath, place?: { lesson?: string; write?: boolean }) => void
   clear: () => void
   /** An import finished: the draft goes when the guide closes. */
   finish: () => void
@@ -184,10 +186,11 @@ function CourseGuideFlow({
         <ReviewStep
           course={course}
           onBack={to(2)}
-          onCreated={(dir) => {
+          onCreated={(dir, first) => {
             clear()
             close()
-            onOpenCourse(dir)
+            // Written by hand: the course opens to be written, at its first lesson.
+            onOpenCourse(dir, { write: true, ...(first === null ? {} : { lesson: first }) })
             services.announce(text.created(course.title.trim()))
           }}
         />
@@ -544,7 +547,8 @@ function ReviewStep({
 }: {
   course: WrittenCourse
   onBack: () => void
-  onCreated: (dir: VaultPath) => void
+  /** The course's folder and its first lesson's outline target (null without lessons). */
+  onCreated: (dir: VaultPath, first: string | null) => void
 }) {
   const vault = useOpenVault()
   const planned = useMemo<CoursePlan | null>(() => {
@@ -591,7 +595,8 @@ function ReviewStep({
         createPlannedFolder(vault.fs, planned.plan).then(
           (created) => {
             setBusy(false)
-            onCreated(created.dir)
+            const first = planned.lessons[0]?.file.replace(/\.md$/iu, '') ?? null
+            onCreated(created.dir, first)
           },
           () => {
             setBusy(false)

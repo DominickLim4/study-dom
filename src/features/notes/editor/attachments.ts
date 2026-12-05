@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import type { VaultPath } from '@/platform/types'
 import { notesStrings } from '@/features/notes/strings'
-import type { NoteEditorContext } from './context'
+import { AttachmentRefusal, type NoteEditorContext } from './context'
 
 const text = notesStrings
 
@@ -34,34 +34,45 @@ export function storeAndInsert(
   context: NoteEditorContext,
   files: File[],
   pos: number,
-): void {
+  /** The description of the image (its alias, shown as the image's alt text). */
+  alt?: string,
+): Promise<boolean> {
+  const stored: Promise<boolean>[] = []
   for (const file of files) {
     const id = {}
     view.dispatch(
       view.state.tr.setMeta(uploadsKey, { add: { id, pos } } satisfies PlaceholderAction),
     )
-    context.addAttachment(file).then(
+    const done = context.addAttachment(file).then(
       (path) => {
         context.announce(text.notices.imageStored(baseName(path)))
-        if (view.isDestroyed) return
+        if (view.isDestroyed) return true
         const at = placeholderAt(view.state, id)
         const type = view.state.schema.nodes['wikiLink']
         const tr = view.state.tr.setMeta(uploadsKey, { remove: { id } } satisfies PlaceholderAction)
         if (at !== null && type !== undefined) {
           const target = context.linkTextFor(path, context.path())
-          tr.insert(at, type.create({ target, heading: null, alias: null, embed: true }))
+          tr.insert(at, type.create({ target, heading: null, alias: alt ?? null, embed: true }))
         }
         view.dispatch(tr)
+        return true
       },
-      () => {
-        context.announce(text.notices.imageFailed, 'negative')
-        if (view.isDestroyed) return
-        view.dispatch(
-          view.state.tr.setMeta(uploadsKey, { remove: { id } } satisfies PlaceholderAction),
+      (error: unknown) => {
+        context.announce(
+          error instanceof AttachmentRefusal ? error.message : text.notices.imageFailed,
+          'negative',
         )
+        if (!view.isDestroyed) {
+          view.dispatch(
+            view.state.tr.setMeta(uploadsKey, { remove: { id } } satisfies PlaceholderAction),
+          )
+        }
+        return false
       },
     )
+    stored.push(done)
   }
+  return Promise.all(stored).then((results) => results.every(Boolean))
 }
 
 /**
@@ -105,7 +116,7 @@ export function attachmentDrops(context: NoteEditorContext) {
               const files = imageFiles(event.clipboardData?.files)
               if (files.length === 0 || !view.editable) return false
               event.preventDefault()
-              storeAndInsert(view, context, files, view.state.selection.from)
+              void storeAndInsert(view, context, files, view.state.selection.from)
               return true
             },
             handleDrop(view, event, _slice, moved) {
@@ -114,7 +125,7 @@ export function attachmentDrops(context: NoteEditorContext) {
               if (files.length === 0) return false
               const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
               event.preventDefault()
-              storeAndInsert(view, context, files, at?.pos ?? view.state.selection.from)
+              void storeAndInsert(view, context, files, at?.pos ?? view.state.selection.from)
               return true
             },
           },

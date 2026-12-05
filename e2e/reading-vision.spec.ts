@@ -433,6 +433,16 @@ test.describe('Leitura e visão', () => {
           }),
       },
       {
+        name: 'uma aula no modo Escrever',
+        hash: '#/courses/grafos/01-introducao?escrever',
+        ready: async () => {
+          await expect(page.getByRole('toolbar', { name: 'Formatação do texto' })).toBeVisible()
+          await expect(
+            page.locator('.crs-act[data-kind="quiz"]').getByText('Do que um grafo é feito?'),
+          ).toBeVisible({ timeout: 15_000 })
+        },
+      },
+      {
         name: 'a apresentação de um curso',
         hash: '#/courses/grafos',
         ready: () =>

@@ -1,10 +1,17 @@
 export { NoteReader, type NoteReaderProps } from './reader/NoteReader'
+export {
+  NoteWriter,
+  type NoteWriterProps,
+  type WriterAttachments,
+  type WriterControls,
+} from './writer/NoteWriter'
 export { NotesScreen, type NotesRoute, type NotesScreenProps } from './screen/NotesScreen'
 export {
   createNotesRuntime,
   type NotesRuntime,
   type NotesRuntimeOptions,
 } from './workspace/runtime'
+export { AttachmentRefusal } from './editor/context'
 export type {
   EmbedPreview,
   EmbedPreviews,

@@ -114,8 +114,6 @@ export const coursesStrings = {
     comfortable: 'Confortável',
     wide: 'Ampla',
     more: 'Mais ações do curso',
-    editLesson: 'Editar aula',
-    editCourse: 'Editar curso',
     place: (n: number, total: number) => `Aula ${String(n)} de ${String(total)}`,
     concluded: 'Concluída',
     previous: 'Anterior',

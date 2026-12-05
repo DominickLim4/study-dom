@@ -176,6 +176,8 @@ export const strings = {
     concludeLesson: 'Concluir aula',
     showTopics: 'Mostrar tópicos do curso',
     hideTopics: 'Recolher tópicos do curso',
+    writeCourse: 'Escrever no curso',
+    readCourse: 'Ler o curso',
     goReview: 'Ir para Revisão',
     startReview: 'Começar revisão',
     startFocus: 'Iniciar foco',
@@ -312,6 +314,8 @@ export const strings = {
     noteCreateFailed: 'Não foi possível criar a nota.',
     recovered: (title: string) => `Edição não salva recuperada: ${title}.`,
     recoveryNeedsYou: (title: string) => `Edição recuperada em ${title} pede sua decisão.`,
+    keptOpen: (title: string) =>
+      `${title} tem texto que não pôde ser salvo; ficou aberto numa aba de Notas para você decidir.`,
   },
 
   tasks: {

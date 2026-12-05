@@ -268,7 +268,7 @@ test.describe('courses', () => {
       page.getByRole('heading', { level: 1, name: 'Introdução aos grafos' }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Mais ações do curso' }).click()
-    await page.getByRole('menuitem', { name: 'Editar aula' }).click()
+    await page.getByRole('menuitem', { name: 'Abrir no editor de notas' }).click()
     await expect(
       page.getByRole('textbox', { name: /^Texto da nota Introdução aos grafos/ }),
     ).toBeVisible()

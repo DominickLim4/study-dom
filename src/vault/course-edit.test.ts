@@ -13,6 +13,7 @@ import {
   renameCourseModule,
   undoRemoveCourseLesson,
   updateCourseInfo,
+  writeCourseLessonFile,
 } from './course-edit'
 import { readOutline } from './course-format'
 import { readCourse } from './courses'
@@ -497,5 +498,53 @@ describe('updateCourseInfo', () => {
       kind: 'missing',
       path: 'courses/Nada/course.md',
     })
+  })
+})
+
+describe('writeCourseLessonFile (a pending lesson written from the course screen)', () => {
+  it('creates the file the outline names, from the template, and leaves the outline as it was', async () => {
+    const fs = await seed()
+    const before = await text(fs, COURSE)
+
+    const result = await writeCourseLessonFile(
+      fs,
+      DIR,
+      { target: '03-pendente', title: 'Pendente' },
+      NOW,
+    )
+
+    expect(result).toEqual({ kind: 'saved', path: `${DIR}/03-pendente.md` })
+    expect(await text(fs, COURSE)).toBe(before)
+    const written = await text(fs, `${DIR}/03-pendente.md`)
+    expect(written).toContain('type: lesson\n')
+    expect(written).toContain('course: C1\n')
+    expect(written).toContain('title: "Pendente"\n')
+    expect(written).toContain(strings.lessonTemplate)
+    const read = await readCourse(fs, DIR)
+    expect(read.lessons.find((entry) => entry.target === '03-pendente')?.path).toBe(
+      `${DIR}/03-pendente.md`,
+    )
+  })
+
+  it('refuses a lesson that is written, not in the outline, or not a plain name', async () => {
+    const fs = await seed()
+    for (const target of ['02-heap', 'nao-existe', '../fora', 'sub/03-pendente']) {
+      const result = await writeCourseLessonFile(fs, DIR, { target, title: 'X' }, NOW)
+      expect(result.kind).toBe('refused')
+    }
+    expect(await fs.stat(`${DIR}/nao-existe.md`)).toBeNull()
+  })
+
+  it('never writes over a file that appeared meanwhile', async () => {
+    const fs = await seed()
+    await fs.write(`${DIR}/03-pendente.md`, 'escrito por fora\n')
+    const result = await writeCourseLessonFile(
+      fs,
+      DIR,
+      { target: '03-pendente', title: 'Pendente' },
+      NOW,
+    )
+    expect(result.kind).toBe('refused')
+    expect(await text(fs, `${DIR}/03-pendente.md`)).toBe('escrito por fora\n')
   })
 })

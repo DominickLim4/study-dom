@@ -8,6 +8,7 @@ import {
   moduleKey,
   parseReaderPrefs,
   withModuleOpen,
+  withModuleRenamed,
 } from './prefs'
 
 function lesson(target: string, title: string, module: number, extra: Partial<IndexedLesson> = {}) {
@@ -187,5 +188,27 @@ describe('what the course screen remembers on the device', () => {
     expect(prefs.modules['courses/heaps']).toBeUndefined()
     // Reading back keeps the same limit.
     expect(Object.keys(parseReaderPrefs(prefs).modules)).toHaveLength(MAX_REMEMBERED_COURSES)
+  })
+})
+
+describe('a module renamed in the write mode', () => {
+  it('keeps the open state the person left it in, under its new name', () => {
+    const grafos = courseKey('courses/grafos')
+    let prefs = withModuleOpen(DEFAULT_READER_PREFS, grafos, moduleKey('Buscas'), false)
+    prefs = withModuleOpen(prefs, grafos, moduleKey('Base'), true)
+
+    const renamed = withModuleRenamed(prefs, grafos, 'Buscas', 'Percursos  em grafos')
+
+    expect(renamed.modules[grafos]).toEqual({
+      [moduleKey('Base')]: true,
+      [moduleKey('Percursos em grafos')]: false,
+    })
+  })
+
+  it('changes nothing for a module never opened or closed, or a name that keys the same', () => {
+    const grafos = courseKey('courses/grafos')
+    const prefs = withModuleOpen(DEFAULT_READER_PREFS, grafos, moduleKey('Base'), true)
+    expect(withModuleRenamed(prefs, grafos, 'Outro', 'Novo')).toBe(prefs)
+    expect(withModuleRenamed(prefs, grafos, 'Base', 'base')).toBe(prefs)
   })
 })

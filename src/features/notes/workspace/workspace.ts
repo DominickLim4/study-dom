@@ -81,6 +81,11 @@ export type WorkspaceNotice =
    * `next` is the one of the group used last.
    */
   | { kind: 'closed'; paths: VaultPath[]; next: VaultPath | null }
+  /**
+   * A note written outside the tabs (attach) was left with text that could not be saved (a
+   * conflict, a missing file, a storage error): it stays open, now in a tab, for a decision.
+   */
+  | { kind: 'kept'; path: VaultPath }
 
 export interface NotesWorkspaceOptions {
   vaultId: string
@@ -146,6 +151,8 @@ export class NotesWorkspace {
   private disposed = false
   /** Paths this page is renaming, moving or deleting: their change notices are not checked. */
   private readonly held: VaultPath[] = []
+  /** Views writing a note outside the tabs, by path, in the order they attached. */
+  private readonly writers = new Map<VaultPath, object[]>()
 
   constructor(private readonly options: NotesWorkspaceOptions) {
     this.drafts = options.recovery === null ? null : createDraftStore(options.recovery)
@@ -452,6 +459,62 @@ export class NotesWorkspace {
     const at = target.active === null ? -1 : target.tabs.indexOf(target.active)
     target.tabs.splice(at === -1 ? target.tabs.length : at + 1, 0, path)
     this.changed()
+  }
+
+  // ---- notes written outside the tabs -------------------------------------------------------
+
+  /**
+   * Opens `path`'s buffer for a view that shows an editor for it: a tab's view, or one that writes
+   * the note outside the tabs (a lesson on its course's screen), with the same save pipeline as a
+   * tab: registered for flushPending, saved when the page is hidden, recovered from the device
+   * after a reload. Only the first view attached may show an editor (writerOf): two editors on one
+   * buffer would each keep their own text.
+   *
+   * The returned release saves the note. Afterwards a note no other view writes and no tab shows
+   * closes; one whose text could not be saved stays open, in a tab of the group used last, with a
+   * `kept` notice, so nothing unsaved is ever dropped. Resolves true when the text is on disk.
+   */
+  attach(path: VaultPath, owner: object): () => Promise<boolean> {
+    const writers = this.writers.get(path) ?? []
+    writers.push(owner)
+    this.writers.set(path, writers)
+    void this.ensure(path)
+    this.changed(false)
+    let released = false
+    return async () => {
+      if (released) return true
+      released = true
+      // The note may have been followed to a new path meanwhile: it is found by its owner.
+      const current = [...this.writers].find(([, list]) => list.includes(owner))?.[0] ?? path
+      const list = this.writers.get(current) ?? []
+      list.splice(list.indexOf(owner), 1)
+      if (list.length === 0) this.writers.delete(current)
+      this.changed(false)
+      const saved = await this.flush(current)
+      if (this.isDisposed()) return saved
+      // Read again after the save: a tab or another writer may have taken the note meanwhile.
+      if (this.writers.has(current) || this.groupOf(current) !== null) return saved
+      const open = this.open.get(current)
+      if (open === undefined) {
+        this.entries.delete(current)
+        this.changed(false)
+        return saved
+      }
+      if (saved && isClean(open.buffer)) {
+        this.drop(current)
+        this.changed(false)
+        return true
+      }
+      this.ensureGroup(this.home()).tabs.push(current)
+      this.changed()
+      this.notice({ kind: 'kept', path: current })
+      return false
+    }
+  }
+
+  /** The view that may show an editor for `path` outside the tabs; null when none writes it. */
+  writerOf(path: VaultPath): object | null {
+    return this.writers.get(path)?.[0] ?? null
   }
 
   // ---- this page renaming, moving and deleting files -----------------------------------------
@@ -773,6 +836,11 @@ export class NotesWorkspace {
     if (entry !== undefined) {
       this.entries.delete(from)
       this.entries.set(to, entry)
+    }
+    const writers = this.writers.get(from)
+    if (writers !== undefined) {
+      this.writers.delete(from)
+      this.writers.set(to, writers)
     }
     const owner = this.groupOf(to)
     for (const group of this.groups.values()) {

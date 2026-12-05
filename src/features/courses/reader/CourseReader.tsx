@@ -4,6 +4,7 @@ import {
   Check,
   CircleCheck,
   FilePen,
+  FileText,
   Folder,
   ListTree,
   PanelLeftOpen,
@@ -24,6 +25,7 @@ import {
   type RefObject,
 } from 'react'
 import type { VaultPath } from '@/platform/types'
+import { useSession } from '@/session'
 import { Button, IconButton, MenuItem, MoreMenu, Notice, SegmentedControl, Spinner } from '@/ui'
 import { decorativeMotion, reducedMotion } from '@/ui/motion'
 import type { IndexedCourse, IndexedLesson } from '@/vault'
@@ -42,9 +44,37 @@ import {
   type ReaderWidth,
 } from './prefs'
 import { TopicsSidebar } from './TopicsSidebar'
+import { ActivityTool, type WriterToolControls } from '@/features/courses/writer/ActivityTool'
+import { CourseDetailsDialog } from '@/features/courses/writer/CourseDetailsDialog'
+import { LessonPanel } from '@/features/courses/writer/LessonPanel'
+import { writerStrings } from '@/features/courses/writer/strings'
+import { useCourseStructure, type StructureControls } from '@/features/courses/writer/useStructure'
+import { WriteOverview } from '@/features/courses/writer/WriteOverview'
+import { createCourseImageLoader, useCourseEditor } from '@/session/course-edit'
 import './reader.css'
+import '@/features/courses/writer/writer.css'
 
 const text = coursesStrings.reader
+const write = writerStrings
+
+/** What the course screen hands the app's writer for a lesson (the notes' NoteWriter). */
+export interface LessonWriterSlots {
+  /** The lesson's title, for the editor's name. */
+  title: string
+  /** The lesson panel, above the toolbar, given the text's save state. */
+  head: (parts: { status: ReactNode }) => ReactNode
+  /** "Atividade" in the toolbar. */
+  tools: (controls: WriterToolControls) => ReactNode
+  /** Stores an image in the course's assets/ folder, for the lesson at `from`. */
+  storeImage: (
+    file: File,
+    from: VaultPath,
+  ) => Promise<
+    { kind: 'saved'; path: VaultPath; ref: string } | { kind: 'refused'; message: string }
+  >
+  /** The lesson's images, read with the course's checks (as useCourseImage reads them). */
+  images: { acquire(path: VaultPath): Promise<string>; release(path: VaultPath): void }
+}
 
 /** Below this width of the screen the topics are a drawer over the text instead of beside it. */
 export const SIDE_TOPICS_MIN_WIDTH = 860
@@ -55,6 +85,12 @@ export interface CourseReaderProps {
   lesson?: string
   /** A module of the outline to show on the presentation, by its heading. */
   module?: string
+  /** Write mode: the lesson in the editor, the topics as the course's structure. */
+  write?: boolean
+  /** Switches between reading and writing, at the same place. */
+  onMode: (write: boolean) => void
+  /** The lesson's text in the notes' editor (the app's NoteWriter), for write mode. */
+  renderWriter: (path: VaultPath, slots: LessonWriterSlots) => ReactNode
   headingRef?: Ref<HTMLHeadingElement> | undefined
   services: CoursesServices
   prefs: ReaderPrefsControls
@@ -72,8 +108,8 @@ export interface CourseReaderProps {
   onBack: () => void
   onOpenCategory: (category: string) => void
   onGenerate: (target: string) => void
-  /** "Editar aula" and "Editar curso": the file in the notes editor, as it works today. */
-  onEdit: (path: VaultPath, beside: boolean) => void
+  /** "Abrir no editor de notas": the lesson's (or course.md's) file in the notes area. */
+  onOpenInNotes: (path: VaultPath, beside: boolean) => void
   announce: (message: string, tone?: 'positive' | 'negative') => void
 }
 
@@ -99,6 +135,16 @@ function usePlacement(root: RefObject<HTMLElement | null>): 'side' | 'drawer' | 
     }
   }, [root])
   return placement
+}
+
+/** True for a place where Backspace deletes text: a text field or editable content. */
+function typesText(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true
+  if (!(target instanceof HTMLInputElement)) return false
+  return !['button', 'checkbox', 'radio', 'range', 'color', 'file', 'submit', 'reset'].includes(
+    target.type,
+  )
 }
 
 /** Where the reading column was scrolled, by course and lesson, while the page lives. */
@@ -131,8 +177,10 @@ function useJustDone(course: IndexedCourse | null): ReadonlySet<string> {
  */
 export function CourseReader(props: CourseReaderProps) {
   const { dir, lesson: target, prefs: prefsStore, coursesHref, headingRef, onBack } = props
-  const { data } = useCoursesData()
+  const { data, refresh } = useCoursesData()
   const course = data.status === 'ready' ? courseAt(data.courses, dir) : null
+  const writing = props.write === true
+  const session = useSession()
   const prefs = useSyncExternalStore(prefsStore.subscribe, prefsStore.getSnapshot)
   const root = useRef<HTMLDivElement>(null)
   const placement = usePlacement(root)
@@ -185,6 +233,46 @@ export function CourseReader(props: CourseReaderProps) {
     },
     [key, prefsStore],
   )
+
+  const structure = useCourseStructure(dir, course, {
+    refresh,
+    announce: props.announce,
+    onModuleRenamed: (from, to) => {
+      void prefsStore.renameModule(key, from, to)
+    },
+  })
+  const [detailsOpen, setDetailsOpen] = useState(false)
+
+  /** Reading and writing at the same place; text not saved yet is saved first. */
+  const switchMode = (next: boolean) => {
+    if (next === writing) return
+    const path = place?.lesson.path ?? null
+    if (next || path === null) {
+      props.onMode(next)
+      return
+    }
+    void session.flushPending(path).finally(() => {
+      props.onMode(next)
+    })
+  }
+
+  // WebKit goes back in history on Backspace outside a field (after a click on the lesson read,
+  // the keyboard is on the page itself): on this screen Backspace only deletes typed text.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Backspace' || event.defaultPrevented || typesText(event.target)) return
+      const target = event.target
+      const here =
+        target === document.body ||
+        target === document.documentElement ||
+        (target instanceof Node && root.current?.contains(target) === true)
+      if (here) event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
 
   // ---- the topics: hidden, shown, and the drawer -------------------------------------------
 
@@ -283,7 +371,9 @@ export function CourseReader(props: CourseReaderProps) {
       (root.current !== null && active.contains(root.current))
     if (!inTopics && here) {
       requestAnimationFrame(() => {
-        root.current?.querySelector<HTMLElement>('.crs-read-title')?.focus({ preventScroll: true })
+        root.current
+          ?.querySelector<HTMLElement>('.crs-write-heading, .crs-read-title')
+          ?.focus({ preventScroll: true })
       })
     }
   }, [course, place, placeKey, placement])
@@ -295,31 +385,31 @@ export function CourseReader(props: CourseReaderProps) {
   const moreMenu =
     course === null ? null : (
       <MoreMenu label={text.more}>
-        {lessonPath === null ? null : (
-          <MenuItem
-            icon={<FilePen />}
-            onSelect={() => {
-              props.onEdit(lessonPath, false)
-            }}
-          >
-            {text.editLesson}
-          </MenuItem>
-        )}
         <MenuItem
           icon={<FilePen />}
           onSelect={() => {
-            props.onEdit(course.path, false)
+            setDetailsOpen(true)
           }}
         >
-          {text.editCourse}
+          {write.details}
         </MenuItem>
+        {writing ? null : (
+          <MenuItem
+            icon={<Folder />}
+            onSelect={() => {
+              setCategoryOpen(true)
+            }}
+          >
+            {coursesStrings.category.set}
+          </MenuItem>
+        )}
         <MenuItem
-          icon={<Folder />}
+          icon={<FileText />}
           onSelect={() => {
-            setCategoryOpen(true)
+            props.onOpenInNotes(lessonPath ?? course.path, false)
           }}
         >
-          {coursesStrings.category.set}
+          {write.openInNotes}
         </MenuItem>
       </MoreMenu>
     )
@@ -353,7 +443,26 @@ export function CourseReader(props: CourseReaderProps) {
       <TopicsSidebar
         course={course}
         outline={outline}
-        variant="read"
+        variant={writing ? 'write' : 'read'}
+        structure={{
+          course,
+          current: currentTarget,
+          structure,
+          opened: prefs?.modules[key],
+          onToggleModule: (title, open) => {
+            void prefsStore.setModuleOpen(key, moduleKey(title), open)
+          },
+          lessonHref: (lesson) => props.placeHref(lesson),
+          onOpenLesson: (lesson, beside) => {
+            props.onNavigate(lesson, beside)
+          },
+          onCreated: (lesson) => {
+            props.onNavigate(lesson, false)
+          },
+          onCurrentRemoved: (next) => {
+            props.onNavigate(next, false)
+          },
+        }}
         placement={placement === 'drawer' ? 'drawer' : 'side'}
         atOverview={target === undefined}
         filter={filter}
@@ -419,6 +528,19 @@ export function CourseReader(props: CourseReaderProps) {
             }}
           />
           <div className="crs-reader-actions">
+            <div className="crs-reader-mode" data-tour="course-mode">
+              <SegmentedControl<'read' | 'write'>
+                label={write.mode}
+                value={writing ? 'write' : 'read'}
+                options={[
+                  { value: 'read', label: write.read },
+                  { value: 'write', label: write.write },
+                ]}
+                onValueChange={(next) => {
+                  switchMode(next === 'write')
+                }}
+              />
+            </div>
             <div className="crs-reader-width" data-tour="course-width">
               <SegmentedControl<ReaderWidth>
                 label={text.width}
@@ -445,6 +567,13 @@ export function CourseReader(props: CourseReaderProps) {
           <div ref={column} className="crs-reader-column" data-width={width}>
             <ReaderContent
               {...props}
+              structure={structure}
+              onPreview={() => {
+                switchMode(false)
+              }}
+              onDetails={() => {
+                setDetailsOpen(true)
+              }}
               course={course}
               loading={data.status !== 'ready' && data.status !== 'error'}
               failed={data.status === 'error'}
@@ -458,6 +587,17 @@ export function CourseReader(props: CourseReaderProps) {
       <p className="ui-visually-hidden" aria-live="polite">
         {spoken}
       </p>
+      <CourseDetailsDialog
+        course={detailsOpen ? course : null}
+        onClose={() => {
+          setDetailsOpen(false)
+        }}
+        onSave={structure.updateInfo}
+        onOpenFile={() => {
+          setDetailsOpen(false)
+          if (course !== null) props.onOpenInNotes(course.path, false)
+        }}
+      />
       {categoryOpen && course !== null ? (
         <CategoryDialog
           open
@@ -528,6 +668,9 @@ function ReaderContent({
   failed: boolean
   place: LessonPlace | null
   justDone: ReadonlySet<string>
+  structure: StructureControls
+  onPreview: () => void
+  onDetails: () => void
 }) {
   if (course === null) {
     const folder = props.dir.slice(props.dir.indexOf('/') + 1)
@@ -547,6 +690,19 @@ function ReaderContent({
           </Notice>
         )}
       </div>
+    )
+  }
+  if (props.lesson === undefined && props.write === true) {
+    return (
+      <WriteOverview
+        course={course}
+        structure={props.structure}
+        headingRef={headingRef}
+        onDetails={props.onDetails}
+        onCreated={(lesson) => {
+          props.onNavigate(lesson, false)
+        }}
+      />
     )
   }
   if (props.lesson === undefined) {
@@ -583,6 +739,9 @@ function ReaderContent({
       </div>
     )
   }
+  if (props.write === true) {
+    return <LessonWriting {...props} course={course} place={place} headingRef={headingRef} />
+  }
   return (
     <LessonView
       {...props}
@@ -591,6 +750,98 @@ function ReaderContent({
       headingRef={headingRef}
       justDone={justDone}
     />
+  )
+}
+
+/** A lesson in write mode: its panel, then its text in the editor (or a way to start it). */
+function LessonWriting({
+  course,
+  place,
+  headingRef,
+  structure,
+  renderWriter,
+  onPreview,
+  onGenerate,
+  announce,
+  dir,
+}: CourseReaderProps & {
+  course: IndexedCourse
+  place: LessonPlace
+  structure: StructureControls
+  onPreview: () => void
+}) {
+  const { lesson, index } = place
+  const editor = useCourseEditor(dir)
+  const session = useSession()
+  const images = useMemo(() => createCourseImageLoader(session), [session])
+  useEffect(
+    () => () => {
+      images.dispose()
+    },
+    [images],
+  )
+  const panel = (status: ReactNode) => (
+    <LessonPanel
+      course={course}
+      lesson={lesson}
+      number={index + 1}
+      structure={structure}
+      status={status}
+      headingRef={headingRef}
+      onPreview={onPreview}
+    />
+  )
+  const storeImage = useCallback<LessonWriterSlots['storeImage']>(
+    async (file, from) => {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const stored = await editor.storeImage(bytes, file.name, from)
+      if (stored.kind === 'refused') {
+        return { kind: 'refused', message: write.imageRefused[stored.reason] }
+      }
+      return { kind: 'saved', path: stored.path, ref: stored.ref }
+    },
+    [editor],
+  )
+  if (lesson.path === null) {
+    return (
+      <article className="crs-writing">
+        {panel(null)}
+        <div className="crs-read-pending">
+          <p className="crs-read-pending-title">{write.pendingTitle}</p>
+          <p className="crs-quiet">{write.pendingText}</p>
+          <div className="crs-write-pending-actions">
+            <Button
+              variant="primary"
+              icon={<FilePen />}
+              onClick={() => {
+                void structure.writePending(lesson.target, lesson.title)
+              }}
+            >
+              {write.createEmpty}
+            </Button>
+            <Button
+              icon={<Sparkles />}
+              onClick={() => {
+                onGenerate(lesson.target)
+              }}
+            >
+              {coursesStrings.course.generate}
+            </Button>
+          </div>
+        </div>
+      </article>
+    )
+  }
+  return (
+    <article className="crs-writing">
+      {renderWriter(lesson.path, {
+        title: lesson.title,
+        head: ({ status }) => panel(status),
+        tools: (controls) => <ActivityTool controls={controls} announce={announce} />,
+        storeImage,
+        images,
+      })}
+    </article>
   )
 }
 

@@ -151,9 +151,16 @@ test.describe('creation guides', () => {
     await dialog.getByRole('button', { name: 'Criar curso' }).click()
     await expect(dialog).toBeHidden()
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Grafos do zero' })).toBeVisible()
-    await expect(page.locator('.crs-lesson')).toHaveCount(2)
-    await expect(page.locator('.crs-lesson').nth(0)).toContainText('O que é um grafo')
+    // Written by hand, the course opens to be written, at its first lesson.
+    await expect(page).toHaveURL(/#\/courses\/Grafos%20do%20zero\/01-o-que-e-um-grafo\?escrever$/)
+    await expect(page.getByRole('textbox', { name: 'Título da aula' })).toHaveValue(
+      'O que é um grafo',
+    )
+    const outline = page.getByRole('navigation', { name: 'Estrutura do curso' })
+    await expect(outline.locator('.crs-struct-link')).toHaveText([
+      'O que é um grafo',
+      'Busca em largura',
+    ])
     const files = await vaultTexts(page)
     for (const [name, text] of Object.entries(shown)) {
       expect(files[`courses/Grafos do zero/${name}`]).toBe(text)

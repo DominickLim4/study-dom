@@ -22,14 +22,19 @@ import { decorativeMotion, reducedMotion, useEntrance } from '@/ui/motion'
 import type { IndexedCourse } from '@/vault'
 import { coursesStrings } from '@/features/courses/strings'
 import type { Outline, OutlineLesson, OutlineModule } from './outline'
+import {
+  StructureTopics,
+  type StructureTopicsProps,
+} from '@/features/courses/writer/StructureTopics'
+import { writerStrings } from '@/features/courses/writer/strings'
 
 const text = coursesStrings.reader
 
 /**
- * How the topics are used: to read and move between lessons. (The course's write mode gives them
- * an editing variant: the same rows, with the structure's controls beside them.)
+ * How the topics are used: to read and move between lessons, or (write mode) to edit the
+ * course's structure: the same place, with the structure's controls.
  */
-export type TopicsVariant = 'read'
+export type TopicsVariant = 'read' | 'write'
 
 export interface TopicsSidebarProps {
   course: IndexedCourse
@@ -54,6 +59,8 @@ export interface TopicsSidebarProps {
   hideRef?: RefObject<HTMLButtonElement | null>
   /** Lessons concluded on this page since it opened: their check pops in. */
   justDone: ReadonlySet<string>
+  /** The structure editor, shown instead of the outline in the write variant. */
+  structure?: StructureTopicsProps
 }
 
 function withModifier(event: MouseEvent): boolean {
@@ -152,7 +159,7 @@ export function TopicsSidebar(props: TopicsSidebarProps) {
       </div>
       <nav className="crs-topics-nav" aria-labelledby={titleId}>
         <h2 id={titleId} className="ui-visually-hidden">
-          {text.topicsLabel}
+          {props.variant === 'write' ? writerStrings.structure : text.topicsLabel}
         </h2>
         <a
           className="crs-topics-course"
@@ -165,58 +172,64 @@ export function TopicsSidebar(props: TopicsSidebarProps) {
         >
           {course.title}
         </a>
-        <div className="crs-topics-progress">
-          <Meter
-            label={coursesStrings.progressLabel(course.title)}
-            value={outline.done}
-            max={outline.total}
-            valueText={coursesStrings.progress(outline.done, outline.total)}
-          />
-          <span className="crs-topics-count">
-            {coursesStrings.progress(outline.done, outline.total)}
-          </span>
-        </div>
-        <div className="crs-topics-filter">
-          <Search aria-hidden="true" />
-          <input
-            type="search"
-            className="crs-topics-filter-input"
-            aria-label={text.filter}
-            placeholder={text.filterPlaceholder}
-            autoComplete="off"
-            spellCheck={false}
-            value={filter}
-            onChange={(event) => {
-              onFilter(event.currentTarget.value)
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && filter !== '') {
-                event.preventDefault()
-                event.stopPropagation()
-                onFilter('')
-              }
-            }}
-          />
-        </div>
-        <div ref={scroller} className="crs-topics-scroll">
-          <ul className="crs-topics-list" data-stagger={entering ? '' : undefined}>
-            {outline.loose.map((item) => (
-              <li key={item.lesson.target}>
-                <LessonLink {...props} item={item} />
-              </li>
-            ))}
-            {outline.modules.map((module) => (
-              <ModuleGroup key={module.index} {...props} module={module} />
-            ))}
-          </ul>
-          {outline.empty ? (
-            <p className="crs-topics-empty" role="status">
-              {text.noMatch(filter.trim())}
-            </p>
-          ) : course.lessons.length === 0 && course.modules.length === 0 ? (
-            <p className="crs-topics-empty">{coursesStrings.noLessons}</p>
-          ) : null}
-        </div>
+        {props.variant === 'write' && props.structure !== undefined ? (
+          <StructureTopics {...props.structure} />
+        ) : (
+          <>
+            <div className="crs-topics-progress">
+              <Meter
+                label={coursesStrings.progressLabel(course.title)}
+                value={outline.done}
+                max={outline.total}
+                valueText={coursesStrings.progress(outline.done, outline.total)}
+              />
+              <span className="crs-topics-count">
+                {coursesStrings.progress(outline.done, outline.total)}
+              </span>
+            </div>
+            <div className="crs-topics-filter">
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                className="crs-topics-filter-input"
+                aria-label={text.filter}
+                placeholder={text.filterPlaceholder}
+                autoComplete="off"
+                spellCheck={false}
+                value={filter}
+                onChange={(event) => {
+                  onFilter(event.currentTarget.value)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && filter !== '') {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onFilter('')
+                  }
+                }}
+              />
+            </div>
+            <div ref={scroller} className="crs-topics-scroll">
+              <ul className="crs-topics-list" data-stagger={entering ? '' : undefined}>
+                {outline.loose.map((item) => (
+                  <li key={item.lesson.target}>
+                    <LessonLink {...props} item={item} />
+                  </li>
+                ))}
+                {outline.modules.map((module) => (
+                  <ModuleGroup key={module.index} {...props} module={module} />
+                ))}
+              </ul>
+              {outline.empty ? (
+                <p className="crs-topics-empty" role="status">
+                  {text.noMatch(filter.trim())}
+                </p>
+              ) : course.lessons.length === 0 && course.modules.length === 0 ? (
+                <p className="crs-topics-empty">{coursesStrings.noLessons}</p>
+              ) : null}
+            </div>
+          </>
+        )}
       </nav>
     </div>
   )

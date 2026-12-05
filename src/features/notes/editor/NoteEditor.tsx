@@ -36,6 +36,13 @@ export interface NoteEditorProps {
   onEditor?: (editor: Editor | null) => void
   /** The note's faces, offered in the selection's bar. */
   faces?: NoteFaceControls
+  /**
+   * The formatting bar over a selection. Off where a fixed toolbar does its work (the writer), so
+   * the two never offer the same buttons at once; the table's bar stays (it is only there).
+   */
+  selectionBar?: boolean
+  /** Where Alt+F10 takes the keyboard: a fixed toolbar outside the editor; else the bubble's. */
+  toolbar?: RefObject<HTMLElement | null>
 }
 
 /** Below this width of the text (a narrow pane, a phone) the bar's menus show icons. */
@@ -84,6 +91,8 @@ export function NoteEditor({
   autoFocus = false,
   onEditor,
   faces,
+  selectionBar = true,
+  toolbar,
 }: NoteEditorProps) {
   const view = useSyncExternalStore(buffer.subscribe, buffer.getView)
   // A document the editor could not load, for the revision it came with: a later version of the
@@ -121,9 +130,22 @@ export function NoteEditor({
           'aria-multiline': 'true',
           spellcheck: 'true',
         },
+        // Under a fixed toolbar, the caret is kept in sight below it, not behind it.
+        ...(toolbar === undefined
+          ? {}
+          : {
+              scrollMargin: { top: 80, bottom: 24, left: 5, right: 5 },
+              scrollThreshold: { top: 80, bottom: 24, left: 0, right: 0 },
+            }),
         handleKeyDown: (_view, event) => {
           if (event.altKey && event.key === 'F10') {
             event.preventDefault()
+            if (toolbar !== undefined) {
+              toolbar.current
+                ?.querySelector<HTMLElement>('[role="toolbar"] [tabindex="0"]')
+                ?.focus()
+              return true
+            }
             // The bar appears a moment after the selection changes; wait for it once.
             if (!focusToolbar(root.current)) {
               setTimeout(() => {
@@ -244,26 +266,28 @@ export function NoteEditor({
 
   return (
     <div ref={root} className="note-editor">
-      <BubbleMenu
-        editor={editor}
-        pluginKey="noteFormattingBar"
-        updateDelay={120}
-        options={{ placement: 'top', offset: 8, flip: true, shift: { padding: 8 } }}
-        shouldShow={({ editor: current, state, view: pmView }) => {
-          const { selection: sel } = state
-          if (!current.isEditable || sel.empty || sel instanceof NodeSelection) return false
-          if (current.isActive('codeBlock')) return false
-          const inBar = root.current?.querySelector('.note-bar')?.contains(document.activeElement)
-          return pmView.hasFocus() || inBar === true
-        }}
-      >
-        <FormattingBar
+      {selectionBar ? (
+        <BubbleMenu
           editor={editor}
-          apple={context.apple}
-          compact={compact}
-          {...(faces === undefined ? {} : { faces })}
-        />
-      </BubbleMenu>
+          pluginKey="noteFormattingBar"
+          updateDelay={120}
+          options={{ placement: 'top', offset: 8, flip: true, shift: { padding: 8 } }}
+          shouldShow={({ editor: current, state, view: pmView }) => {
+            const { selection: sel } = state
+            if (!current.isEditable || sel.empty || sel instanceof NodeSelection) return false
+            if (current.isActive('codeBlock')) return false
+            const inBar = root.current?.querySelector('.note-bar')?.contains(document.activeElement)
+            return pmView.hasFocus() || inBar === true
+          }}
+        >
+          <FormattingBar
+            editor={editor}
+            apple={context.apple}
+            compact={compact}
+            {...(faces === undefined ? {} : { faces })}
+          />
+        </BubbleMenu>
+      ) : null}
       <BubbleMenu
         editor={editor}
         pluginKey="noteTableBar"

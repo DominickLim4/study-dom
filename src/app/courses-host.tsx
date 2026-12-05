@@ -290,8 +290,13 @@ export function CoursesHostProvider({
       slots,
     ],
   )
-  const openCourse = (dir: VaultPath) => {
-    navigate({ name: 'course', dir })
+  const openCourse = (dir: VaultPath, place?: { lesson?: string; write?: boolean }) => {
+    navigate({
+      name: 'course',
+      dir,
+      ...(place?.lesson === undefined ? {} : { lesson: place.lesson }),
+      ...(place?.write === true ? { write: true } : {}),
+    })
   }
   return (
     <CoursesHostContext value={host}>
@@ -339,6 +344,7 @@ export function useCoursesHost(): CoursesHost {
 /** The courses commands of the palette, and the pane actions the courses use; in the shell. */
 export function useCoursesCommands(): void {
   const { openNew, openImport, catalog, services, bridgeRef, readerPrefs } = useCoursesHost()
+  const { flushPending } = useSession()
   const panes = usePanes()
   const actions = usePaneActions()
   useEffect(() => {
@@ -420,6 +426,39 @@ export function useCoursesCommands(): void {
         },
       },
       {
+        id: 'courses.write',
+        title: strings.commands.writeCourse,
+        group: strings.commands.groups.courses,
+        keywords: ['escrever', 'editar', 'curso', 'aula', 'modo', 'write'],
+        run: () => {
+          const route = focusedRoute()
+          if (route?.name === 'course') navigate({ ...route, write: true })
+        },
+        when: () => {
+          const route = focusedRoute()
+          return route?.name === 'course' && route.write !== true
+        },
+      },
+      {
+        id: 'courses.read',
+        title: strings.commands.readCourse,
+        group: strings.commands.groups.courses,
+        keywords: ['ler', 'leitura', 'visualizar', 'curso', 'aula', 'modo', 'read'],
+        run: async () => {
+          const route = focusedRoute()
+          if (route?.name !== 'course') return
+          // Text not saved yet is saved before the lesson is read from its file.
+          const lesson =
+            route.lesson === undefined ? null : catalog.lessonIn(route.dir, route.lesson)
+          if (lesson?.lesson.path != null) await flushPending(lesson.lesson.path)
+          navigate({ ...route, write: false })
+        },
+        when: () => {
+          const route = focusedRoute()
+          return route?.name === 'course' && route.write === true
+        },
+      },
+      {
         id: 'courses.topics',
         title: topicsCollapsed() ? strings.commands.showTopics : strings.commands.hideTopics,
         group: strings.commands.groups.courses,
@@ -430,5 +469,5 @@ export function useCoursesCommands(): void {
         when: () => focusedRoute()?.name === 'course',
       },
     ])
-  }, [catalog, openImport, openNew, panes.store, prefs, readerPrefs, services])
+  }, [catalog, flushPending, openImport, openNew, panes.store, prefs, readerPrefs, services])
 }

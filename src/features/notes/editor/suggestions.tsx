@@ -229,7 +229,7 @@ const SLASH_ITEMS: readonly SlashItem[] = [
       input.addEventListener('change', () => {
         const files = Array.from(input.files ?? [])
         if (files.length > 0)
-          storeAndInsert(editor.view, context, files, editor.state.selection.from)
+          void storeAndInsert(editor.view, context, files, editor.state.selection.from)
       })
       input.click()
     },

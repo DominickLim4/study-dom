@@ -40,9 +40,10 @@ export type Route =
    * The course screen: the topics at the side and, in the middle, the course's presentation or,
    * with `lesson`, one of its lessons (the outline's link target, its file name without '.md').
    * `dir` is 'courses/<folder>'. With `module`, the presentation is shown at that module of its
-   * outline (a '## ' heading of course.md).
+   * outline (a '## ' heading of course.md). With `write`, the screen is in its write mode (the
+   * lesson in the editor, the topics as the course's structure); reading is the default.
    */
-  | { name: 'course'; dir: VaultPath; module?: string; lesson?: string }
+  | { name: 'course'; dir: VaultPath; module?: string; lesson?: string; write?: boolean }
   /** Trilhas: the list of tracks. */
   | { name: 'tracks' }
   /** A track: its items; `path` is its note under tracks/. */
@@ -89,6 +90,7 @@ const PAGE_PARAM = 'pagina'
 const CATEGORY_PARAM = 'categoria'
 const NO_CATEGORY_PARAM = 'sem-categoria'
 const MODULE_PARAM = 'modulo'
+const WRITE_PARAM = 'escrever'
 const MAX_MODULE_LENGTH = 300
 const MAX_LESSON_LENGTH = 300
 const TOPIC_PARAM = 'topico'
@@ -256,9 +258,10 @@ export function parseHash(hash: string): Route {
     const route: Route = { name: 'course', dir }
     const lesson = slash === -1 ? '' : (decode(place.slice(slash + 1))?.trim() ?? '')
     if (lesson !== '' && lesson.length <= MAX_LESSON_LENGTH) route.lesson = lesson
-    const module =
-      query === -1 ? '' : (new URLSearchParams(rest.slice(query + 1)).get(MODULE_PARAM) ?? '')
+    const params = new URLSearchParams(query === -1 ? '' : rest.slice(query + 1))
+    const module = params.get(MODULE_PARAM) ?? ''
     if (module.trim() !== '' && module.length <= MAX_MODULE_LENGTH) route.module = module.trim()
+    if (params.has(WRITE_PARAM)) route.write = true
     return route
   }
   if (raw === NOTES_PATH || raw === `${NOTES_PATH}/`) return { name: 'notes', resume: true }
@@ -342,9 +345,13 @@ export function routeHref(route: Route): string {
       const folder = `#${COURSES_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
       const base =
         route.lesson === undefined ? folder : `${folder}/${encodeURIComponent(route.lesson)}`
-      return route.module === undefined
-        ? base
-        : `${base}?${new URLSearchParams({ [MODULE_PARAM]: route.module }).toString()}`
+      const params = new URLSearchParams()
+      if (route.module !== undefined) params.set(MODULE_PARAM, route.module)
+      // A flag without a value: '?escrever', or '?modulo=…&escrever'.
+      const query = [params.toString(), route.write === true ? WRITE_PARAM : '']
+        .filter((part) => part !== '')
+        .join('&')
+      return query === '' ? base : `${base}?${query}`
     }
   }
 }

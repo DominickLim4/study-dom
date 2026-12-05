@@ -211,9 +211,9 @@ test.describe('the course screen', () => {
       page.getByRole('document', { name: 'Texto da aula Busca em largura' }),
     ).toContainText('Uma fila guarda a fronteira.')
 
-    // ---- "Editar aula" opens the notes editor, which stays there ---------------------------------
+    // ---- "Abrir no editor de notas" opens the lesson's file there, which stays there --------------
     await page.getByRole('button', { name: 'Mais ações do curso' }).click()
-    await page.getByRole('menuitem', { name: 'Editar aula' }).click()
+    await page.getByRole('menuitem', { name: 'Abrir no editor de notas' }).click()
     await expect(page).toHaveURL(/#\/notes\/courses\/grafos\/03-largura\.md$/)
     await expect(
       page.getByRole('textbox', { name: /^Texto da nota Busca em largura/ }),

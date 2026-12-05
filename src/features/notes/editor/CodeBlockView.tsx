@@ -206,6 +206,23 @@ function RenderedBlock({
                 path={context.path()}
                 topLevel={topLevel}
                 earlier={earlier}
+                {...(editor.isEditable
+                  ? {
+                      replaceSource: (next: string) => {
+                        const at = getPos()
+                        if (at === undefined || editor.isDestroyed) return
+                        const current = editor.state.doc.nodeAt(at)
+                        if (current?.type.name !== 'codeBlock') return
+                        // The block's text only, as one step of the editor's undo history.
+                        const from = at + 1
+                        const to = at + current.nodeSize - 1
+                        const tr = editor.state.tr
+                        if (next === '') tr.delete(from, to)
+                        else tr.replaceWith(from, to, editor.state.schema.text(next))
+                        editor.view.dispatch(tr)
+                      },
+                    }
+                  : {})}
               />
             </Suspense>
           </RenderBoundary>

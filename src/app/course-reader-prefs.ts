@@ -2,6 +2,7 @@ import {
   DEFAULT_READER_PREFS,
   parseReaderPrefs,
   withModuleOpen,
+  withModuleRenamed,
   type ReaderPrefs,
   type ReaderPrefsControls,
 } from '@/features/courses/reader/prefs'
@@ -61,5 +62,7 @@ export function createReaderPrefs(local: LocalStore): ReaderPrefsStore {
           ? current
           : withModuleOpen(current, course, module, open),
       ),
+    renameModule: (course, from, to) =>
+      change((current) => withModuleRenamed(current, course, from, to)),
   }
 }

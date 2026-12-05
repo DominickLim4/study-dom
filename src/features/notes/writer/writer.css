@@ -1,0 +1,194 @@
+/*
+ * The writer: a note written in a page of its own (a lesson on its course's screen). The page's
+ * panel, then the toolbar, which stays at the top of the scrolling text, then the text.
+ */
+
+.note-writer {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-size);
+}
+
+/* The bar sticks to the top of the page's scroller; the sheet behind it hides the text going by. */
+.note-writer-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 -8px 20px;
+  padding: 8px;
+  background: var(--sheet);
+  font-size: var(--fs-body);
+}
+
+.note-writer-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 42px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  user-select: none;
+}
+
+.note-writer-toolbar .note-tool {
+  flex: none;
+}
+
+.note-writer-toolbar .note-tool:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 1px;
+}
+
+.note-writer-toolbar .note-toolbar-divider {
+  flex: none;
+}
+
+.note-writer-level {
+  min-width: 112px;
+  justify-content: space-between;
+}
+
+.note-writer-toolbar[data-compact] .note-writer-level {
+  min-width: 0;
+}
+
+/* Editing a link: the address takes the bar. */
+.note-writer-toolbar[data-mode='link'] {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+}
+
+.note-writer-link-label {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.note-writer-link-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.note-writer-link-error {
+  flex-basis: 100%;
+  padding: 0 0 4px;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* A refusal beside the toolbar (an image dropped that cannot be kept), until dismissed. */
+.note-writer-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--negative) 40%, var(--border));
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.note-writer-notice p {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-writer-banner {
+  margin-bottom: 16px;
+}
+
+.note-writer-text .note-prose {
+  min-height: 50vh;
+}
+
+.note-writer-elsewhere {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-body);
+}
+
+.note-writer-elsewhere-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.note-writer-problem {
+  color: var(--negative);
+  font-size: var(--fs-small);
+}
+
+/* ---- the image dialog ------------------------------------------------------------------------ */
+
+.note-image-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.note-image-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: var(--fs-body);
+}
+
+.note-image-file {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-image-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* The native picker is reached by the button; it stays in the page for its files. */
+.note-image-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.note-image-chosen {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.note-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.note-image-problem {
+  flex: 1 1 100%;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+@media (max-width: 640px) {
+  .note-writer-bar {
+    margin-inline: -4px;
+    padding-inline: 4px;
+  }
+}

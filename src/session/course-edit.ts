@@ -16,8 +16,10 @@ import {
   storeCourseImage,
   undoRemoveCourseLesson,
   updateCourseInfo,
+  writeCourseLessonFile,
   type AddLessonResult,
   type CourseEditOptions,
+  type CourseEditFailure,
   type CourseEditResult,
   type CourseImageReadProblem,
   type CourseInfoChange,
@@ -73,6 +75,11 @@ export interface CourseEditor {
     options?: CourseEditOptions,
   ): Promise<CourseEditResult<{ into: number; lessons: number }>>
   updateInfo(change: CourseInfoChange, options?: CourseEditOptions): Promise<CourseEditResult>
+  /** Writes the file of a pending lesson (see writeCourseLessonFile); the outline stays. */
+  writeLessonFile(lesson: {
+    target: string
+    title: string
+  }): Promise<{ kind: 'saved'; path: VaultPath } | CourseEditFailure>
   /** Stores an image for the lesson at `from` (see storeCourseImage); nothing to save first. */
   storeImage(bytes: Uint8Array, fileName: string, from?: VaultPath): Promise<StoredCourseImage>
 }
@@ -129,6 +136,9 @@ export function createCourseEditor(
     },
     async updateInfo(change, options) {
       return (await saved()) ? updateCourseInfo(fs(), dir, change, options) : unsaved
+    },
+    writeLessonFile(lesson) {
+      return writeCourseLessonFile(fs(), dir, lesson)
     },
     storeImage(bytes, fileName, from) {
       return storeCourseImage(fs(), dir, bytes, fileName, from)
@@ -188,4 +198,62 @@ export function useCourseImage(path: VaultPath | null, version?: unknown): Cours
 
   if (path === null) return { status: 'loading' }
   return image?.key === key ? image.value : { status: 'loading' }
+}
+
+/**
+ * Object URLs for the images of a course's lessons, shown by the lesson editor: each read with
+ * every check of readCourseImage (as useCourseImage reads them), so an image that is not allowed
+ * is never drawn. Shared between views and revoked once none shows them; a refused image rejects
+ * with its problem.
+ */
+export function createCourseImageLoader(session: Pick<Session, 'vaultFs'>): {
+  acquire(path: VaultPath): Promise<string>
+  release(path: VaultPath): void
+  dispose(): void
+} {
+  const entries = new Map<VaultPath, { count: number; url: Promise<string> }>()
+  const revoke = (url: Promise<string>) => {
+    url.then(
+      (value) => {
+        URL.revokeObjectURL(value)
+      },
+      () => undefined,
+    )
+  }
+  return {
+    acquire(path) {
+      let entry = entries.get(path)
+      if (entry === undefined) {
+        const fs = session.vaultFs()
+        const url =
+          fs === null
+            ? Promise.reject(new Error('no open vault'))
+            : readCourseImage(fs, path).then((read) => {
+                if ('problem' in read) throw new Error(read.problem.code)
+                const bytes = new Uint8Array(read.file.bytes)
+                return URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
+              })
+        entry = { count: 0, url }
+        entries.set(path, entry)
+        // A file that could not be read is tried again by the next view that asks.
+        url.catch(() => {
+          if (entries.get(path)?.url === url) entries.delete(path)
+        })
+      }
+      entry.count++
+      return entry.url
+    },
+    release(path) {
+      const entry = entries.get(path)
+      if (entry === undefined) return
+      entry.count--
+      if (entry.count > 0) return
+      entries.delete(path)
+      revoke(entry.url)
+    },
+    dispose() {
+      for (const entry of entries.values()) revoke(entry.url)
+      entries.clear()
+    },
+  }
 }

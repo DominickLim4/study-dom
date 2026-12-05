@@ -1,0 +1,778 @@
+/*
+ * The course's write mode: the lesson panel over the text (the title set in the reading title's
+ * type, where it will be read), the structure in the topics, and the forms of the activities.
+ */
+
+/* ---- the lesson panel -------------------------------------------------------------------------- */
+
+.crs-write-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: var(--fs-body);
+}
+
+.crs-write-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+  user-select: none;
+}
+
+.crs-write-heading {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.crs-write-heading:focus {
+  outline: none;
+}
+
+.crs-write-heading:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 4px;
+}
+
+.crs-write-states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.crs-write-states .note-status,
+.crs-write-outline {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  white-space: nowrap;
+}
+
+.crs-write-outline[data-state='busy'] {
+  color: var(--text);
+}
+
+.crs-write-title-label {
+  color: var(--muted);
+  font: var(--type-small);
+  user-select: none;
+}
+
+/*
+ * The title is typed in the type it is read in: no box at rest, a rule under it, the focus ring
+ * when the keyboard is there.
+ */
+.crs-write-title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  resize: none;
+  padding: 2px 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: var(--type-reading-title);
+  letter-spacing: -0.015em;
+}
+
+.crs-write-title:hover:not(:disabled) {
+  border-bottom-color: var(--control);
+}
+
+.crs-write-title:focus-visible {
+  border-bottom-color: var(--focus);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.crs-write-title:disabled {
+  color: var(--muted);
+}
+
+.crs-write-hint {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.crs-write-place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 8px;
+}
+
+.crs-write-select {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 260px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.crs-write-select .ui-input {
+  height: var(--control-height-sm);
+  padding: 0 10px;
+  color: var(--text);
+}
+
+.crs-write-pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- the overview in write mode, and the first lesson ------------------------------------------- */
+
+.crs-write-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-size: var(--fs-body);
+}
+
+.crs-write-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 20px;
+}
+
+.crs-write-facts > div {
+  display: contents;
+}
+
+.crs-write-facts dt {
+  color: var(--muted);
+  font: var(--type-small);
+  line-height: var(--lh-body);
+}
+
+.crs-write-facts dd {
+  overflow-wrap: anywhere;
+}
+
+.crs-write-hint-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--text);
+}
+
+.crs-write-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius-panel);
+}
+
+.crs-write-empty-title {
+  font: var(--type-heading);
+}
+
+.crs-write-empty-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.crs-write-empty-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.crs-write-empty-row .ui-input {
+  flex: 1 1 220px;
+}
+
+/* The writer's toolbar sticks to the top of the column: what takes the keyboard is kept below it. */
+.crs-reader-scroll:has(.note-writer-bar) {
+  scroll-padding-top: 80px;
+}
+
+/* ---- the header's mode switch -------------------------------------------------------------------- */
+
+.crs-reader-mode {
+  flex: none;
+}
+
+/* ---- the structure in the topics ---------------------------------------------------------------- */
+
+.crs-struct {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.crs-struct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 12px 4px;
+}
+
+.crs-struct-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 4px 12px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.crs-struct-status:empty {
+  display: none;
+}
+
+.crs-struct-status[data-tone] {
+  padding: 8px 6px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--text);
+}
+
+.crs-struct-status[data-tone='negative'] {
+  border-color: color-mix(in srgb, var(--negative) 45%, var(--border));
+}
+
+.crs-struct-status p {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.crs-struct-status-title {
+  font-weight: 600;
+}
+
+.crs-struct-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.crs-struct-list,
+.crs-struct-lessons {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  list-style: none;
+}
+
+.crs-struct-list {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.crs-struct-module {
+  position: relative;
+  margin-top: 6px;
+}
+
+.crs-struct-module-head,
+.crs-struct-lesson {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-row);
+}
+
+.crs-struct-module-head:hover,
+.crs-struct-lesson:hover {
+  background: var(--hover-sheet);
+}
+
+.crs-struct-lesson[data-current] {
+  background: var(--active);
+}
+
+/* The handle: dragged, or ↑ / ↓ with the keyboard. */
+.crs-struct-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--control);
+  cursor: grab;
+}
+
+.crs-struct-handle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.crs-struct-module-head:hover .crs-struct-handle,
+.crs-struct-lesson:hover .crs-struct-handle,
+.crs-struct-handle:focus-visible {
+  color: var(--muted);
+}
+
+.crs-struct-handle:active {
+  cursor: grabbing;
+}
+
+.crs-struct-handle:focus-visible,
+.crs-struct-link:focus-visible,
+.crs-struct-module-toggle:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+.crs-struct-more {
+  opacity: 0;
+}
+
+.crs-struct-module-head:hover .crs-struct-more,
+.crs-struct-lesson:hover .crs-struct-more,
+.crs-struct-more:focus-visible,
+.crs-struct-more[data-state='open'],
+.crs-struct-lesson[data-current] .crs-struct-more {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .crs-struct-more {
+    opacity: 1;
+  }
+}
+
+.crs-struct-module-toggle {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 8px 6px 2px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  font: var(--type-body);
+  font-weight: 600;
+  text-align: start;
+}
+
+.crs-struct-module-toggle[aria-expanded='true'] .crs-topics-caret {
+  transform: rotate(90deg);
+}
+
+.crs-struct-module-title,
+.crs-struct-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crs-struct-module-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    visibility 0s linear 220ms;
+}
+
+.crs-struct-module-body[data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    visibility 0s linear 0s;
+}
+
+.crs-struct-module-body > .crs-struct-lessons {
+  min-height: 0;
+  margin: 2px 0 4px 17px;
+  padding-left: 7px;
+  border-left: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.crs-struct-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 6px 6px 2px;
+  border-radius: var(--radius-row);
+  color: var(--text);
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.crs-struct-link[aria-current='page'] {
+  font-weight: 500;
+}
+
+.crs-struct-link .crs-topic-bar {
+  left: -33px;
+}
+
+.crs-struct-loose .crs-struct-link .crs-topic-bar {
+  left: -26px;
+}
+
+.crs-struct-pending {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--control);
+}
+
+.crs-struct-link .crs-topic-tag {
+  margin-left: auto;
+}
+
+.crs-struct-input {
+  height: var(--control-height-sm);
+  padding: 0 10px;
+}
+
+.crs-struct-adding {
+  padding: 4px 0 4px 26px;
+}
+
+.crs-struct-adding[data-module] {
+  padding-left: 4px;
+  margin-top: 6px;
+}
+
+.crs-struct-lesson > .crs-struct-input,
+.crs-struct-module-head > .crs-struct-input {
+  margin: 2px 0;
+}
+
+/* ---- dragging: what moves is faded; where it lands is a line in the accent ------------------------ */
+
+.crs-struct[data-dragging] {
+  user-select: none;
+}
+
+.crs-struct-lesson[data-dragging],
+.crs-struct-module[data-dragging] {
+  opacity: 0.4;
+}
+
+.crs-struct-lesson[data-indicator]::before,
+.crs-struct-module[data-indicator-before]::before,
+.crs-struct-module[data-indicator-after]::after,
+.crs-struct-end[data-active]::before {
+  position: absolute;
+  right: 4px;
+  left: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+.crs-struct-lesson[data-indicator]::before,
+.crs-struct-module[data-indicator-before]::before {
+  top: -1px;
+}
+
+.crs-struct-module[data-indicator-after]::after {
+  bottom: -3px;
+}
+
+.crs-struct-end {
+  position: relative;
+  min-height: 8px;
+  border-radius: var(--radius-row);
+}
+
+.crs-struct-end[data-empty] {
+  min-height: 30px;
+}
+
+.crs-struct-end[data-active]::before {
+  top: 3px;
+}
+
+.crs-struct-empty,
+.crs-struct-drop {
+  display: block;
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.crs-struct[data-dragging='lesson'] .crs-struct-end[data-empty] {
+  /* An outline, not a border: the row keeps its height as the drag starts. */
+  outline: 1px dashed var(--control);
+  outline-offset: -1px;
+}
+
+/* ---- activities by form -------------------------------------------------------------------------- */
+
+.crs-activity-dialog {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.crs-details-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.crs-activity-form,
+.crs-details-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: var(--fs-body);
+}
+
+.crs-activity-textarea {
+  height: auto;
+  min-height: 0;
+  padding: 10px 14px;
+  line-height: var(--lh-body);
+  resize: vertical;
+}
+
+.crs-activity-textarea[data-code] {
+  font: 14px / 1.5 var(--font-code);
+}
+
+.crs-activity-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+}
+
+.crs-activity-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  list-style: none;
+}
+
+.crs-activity-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.crs-activity-option .ui-field-error {
+  grid-column: 2 / -1;
+}
+
+/* The box that marks an option right: the whole cell is its target. */
+.crs-activity-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.crs-activity-right input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.crs-activity-row {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.crs-activity-select {
+  padding-right: 8px;
+}
+
+.crs-activity-cases {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.crs-activity-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+}
+
+.crs-activity-table th {
+  padding: 0 4px;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+  text-align: left;
+}
+
+.crs-activity-table td {
+  padding: 0 4px;
+  vertical-align: top;
+}
+
+.crs-activity-table td:first-child {
+  width: 24%;
+}
+
+.crs-activity-table .ui-input {
+  height: var(--control-height-sm);
+  padding: 0 10px;
+}
+
+.crs-activity-table td .ui-field-error {
+  margin-top: 4px;
+}
+
+.crs-activity-call {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.crs-activity-call code {
+  color: var(--muted);
+  font: 13px / 1 var(--font-code);
+  white-space: nowrap;
+}
+
+.crs-activity-case-remove {
+  width: 1%;
+}
+
+.crs-activity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.crs-activity-problem {
+  flex: 1 1 100%;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* An activity in a text being written: "Editar atividade" over it. */
+.crs-act-editable {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.crs-act-edit {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .crs-activity-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .crs-activity-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .crs-activity-table,
+  .crs-activity-table tbody,
+  .crs-activity-table tr,
+  .crs-activity-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .crs-activity-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .crs-activity-table td {
+    padding: 4px 0;
+  }
+
+  .crs-activity-table td:first-child {
+    width: 100%;
+  }
+
+  .crs-activity-table td[data-label]::before {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font: var(--type-small);
+    content: attr(data-label);
+  }
+
+  .crs-struct-handle,
+  .crs-struct-link,
+  .crs-struct-module-toggle {
+    min-height: var(--touch-target);
+  }
+
+  .crs-write-title {
+    font-size: 1.625rem;
+    line-height: 1.2;
+  }
+}
+
+/* ---- Leitura e visão --------------------------------------------------------------------------- */
+
+:root[data-motion='reduce'] .crs-struct-module-body {
+  transition: none;
+}
+
+:root[data-targets='large'] :is(.crs-struct-handle, .crs-struct-link, .crs-struct-module-toggle) {
+  min-height: var(--touch-target);
+}
+
+:root[data-targets='large'] .crs-struct-handle {
+  width: var(--touch-target);
+}
+
+:root[data-targets='large'] :is(.crs-struct-module-head, .crs-struct-lesson) {
+  grid-template-columns: var(--touch-target) minmax(0, 1fr) auto;
+}

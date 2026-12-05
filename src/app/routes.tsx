@@ -21,6 +21,7 @@ import {
 import type { WorkspaceActions } from '@/features/problems'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useOpenVault } from '@/session'
+import type { LessonWriterSlots } from '@/features/courses/reader/CourseReader'
 import type { ReviewInput, VaultIndex } from '@/vault'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable } from './commands/registry'
@@ -119,6 +120,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           dir={route.dir}
           lesson={route.lesson}
           module={route.module}
+          write={route.write === true}
           headingRef={headingRef}
           apple={apple}
         />
@@ -872,12 +874,15 @@ function CourseRoute({
   dir,
   lesson,
   module,
+  write,
   headingRef,
   apple,
 }: {
   dir: VaultPath
   lesson: string | undefined
   module: string | undefined
+  /** The screen's write mode (the lesson in the editor). */
+  write: boolean
   headingRef: Ref<HTMLHeadingElement>
   apple: boolean
 }) {
@@ -890,7 +895,7 @@ function CourseRoute({
   const [notesFailed, setNotesFailed] = useState(false)
   const [notesAttempt, setNotesAttempt] = useState(0)
   const { ensure } = notes
-  const wantsText = lesson !== undefined
+  const wantsText = lesson !== undefined || write
   useEffect(() => {
     if (!wantsText) return
     let current = true
@@ -963,6 +968,49 @@ function CourseRoute({
     },
     [announceCourse, apple, loaded, notesFailed, openFromText],
   )
+  // A course image's link text in its lesson: relative to the lesson ('./assets/x.png').
+  const imageRefs = useMemo(() => new Map<VaultPath, string>(), [])
+  const renderWriter = useCallback(
+    (path: VaultPath, slots: LessonWriterSlots): ReactNode => {
+      if (loaded === null) return renderLesson(path, slots.title)
+      const { NoteWriter, AttachmentRefusal } = loaded.module
+      return (
+        <NoteWriter
+          key={path}
+          runtime={loaded.runtime}
+          path={path}
+          title={slots.title}
+          apple={apple}
+          open={openFromText}
+          announce={announceCourse}
+          head={slots.head}
+          tools={slots.tools}
+          attachments={{
+            store: async (file, from) => {
+              const stored = await slots.storeImage(file, from)
+              if (stored.kind === 'refused') throw new AttachmentRefusal(stored.message)
+              imageRefs.set(stored.path, stored.ref)
+              return stored.path
+            },
+            linkText: (target, from) => {
+              const known = imageRefs.get(target)
+              if (known !== undefined) return known
+              const folder = from.slice(0, from.lastIndexOf('/') + 1)
+              return target.startsWith(folder) ? `./${target.slice(folder.length)}` : target
+            },
+            images: slots.images,
+          }}
+        />
+      )
+    },
+    [announceCourse, apple, imageRefs, loaded, openFromText, renderLesson],
+  )
+  const courseRoute = (target: string | null, writing: boolean): Route => {
+    const route: Route =
+      target === null ? { name: 'course', dir } : { name: 'course', dir, lesson: target }
+    if (writing) route.write = true
+    return route
+  }
 
   if (state.status !== 'ready') {
     return (
@@ -984,18 +1032,16 @@ function CourseRoute({
       services={services}
       prefs={readerPrefs}
       renderLesson={renderLesson}
+      write={write}
+      renderWriter={renderWriter}
+      onMode={(next) => {
+        pane.navigate(courseRoute(lesson ?? null, next))
+      }}
       coursesHref={routeHref({ name: 'courses' })}
       categoryHref={(category) => routeHref({ name: 'courses', category })}
-      placeHref={(target) =>
-        routeHref(
-          target === null ? { name: 'course', dir } : { name: 'course', dir, lesson: target },
-        )
-      }
+      placeHref={(target) => routeHref(courseRoute(target, write))}
       onNavigate={(target, beside) => {
-        open(
-          target === null ? { name: 'course', dir } : { name: 'course', dir, lesson: target },
-          beside,
-        )
+        open(courseRoute(target, write), beside)
       }}
       onBack={() => {
         pane.navigate({ name: 'courses' })
@@ -1006,7 +1052,7 @@ function CourseRoute({
       onGenerate={(target) => {
         generate(dir, target)
       }}
-      onEdit={(path, beside) => {
+      onOpenInNotes={(path, beside) => {
         requestEdit(path)
         open({ name: 'note', path }, beside)
       }}

@@ -108,6 +108,8 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
         if (notice.kind === 'recovery-needs-you') {
           announce(strings.status.recoveryNeedsYou(titleOf(notice.path)), 'negative')
         }
+        if (notice.kind === 'kept')
+          announce(strings.status.keptOpen(titleOf(notice.path)), 'negative')
       })
       const { attention } = await runtime.workspace.start()
       if (attention !== null) navigate({ name: 'note', path: attention })

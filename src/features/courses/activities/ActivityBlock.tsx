@@ -1,8 +1,13 @@
-import { useCallback, useMemo } from 'react'
+import { Pencil } from 'lucide-react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useVaultIndex } from '@/session'
 import type { Activity, ActivityInput } from '@/vault'
 import { coursesStrings } from '@/features/courses/strings'
+import { Button } from '@/ui'
+import { ActivityDialog } from '@/features/courses/writer/ActivityDialog'
+import { formOf, type ActivityForm } from '@/features/courses/writer/activity-form'
+import { writerStrings } from '@/features/courses/writer/strings'
 import type { CoursesServices } from '@/features/courses/services'
 import { CardActivityView } from './Card'
 import { ExerciseActivityView } from './Exercise'
@@ -19,6 +24,8 @@ export interface ActivityBlockProps {
   topLevel: boolean
   earlier: readonly { language: string; source: string }[]
   services: CoursesServices
+  /** Given while the note is being written: the activity can be changed by its form. */
+  replaceSource?: (source: string) => void
 }
 
 /** Records an activity answer for the note at `path`, with the note's id as the lesson. */
@@ -68,6 +75,7 @@ export function ActivityBlock({
   topLevel,
   earlier,
   services,
+  replaceSource,
 }: ActivityBlockProps) {
   const block = useMemo(
     () => readBlock(language, source, { topLevel, earlier }),
@@ -105,7 +113,13 @@ export function ActivityBlock({
   if (block === null) return null
   if (!('activity' in block)) return <BrokenBlock block={block} source={source} />
   const { activity } = block
-  return <ActivityLinks value={openLink}>{activityView(activity)}</ActivityLinks>
+  const view = <ActivityLinks value={openLink}>{activityView(activity)}</ActivityLinks>
+  if (replaceSource === undefined) return view
+  return (
+    <EditableActivity activity={activity} replaceSource={replaceSource} announce={announce}>
+      {view}
+    </EditableActivity>
+  )
 
   function activityView(activity: Activity) {
     switch (activity.kind) {
@@ -124,4 +138,48 @@ export function ActivityBlock({
         )
     }
   }
+}
+
+/** An activity of a text being written: "Editar atividade" reopens its form on its values. */
+function EditableActivity({
+  activity,
+  replaceSource,
+  announce,
+  children,
+}: {
+  activity: Activity
+  replaceSource: (source: string) => void
+  announce: CoursesServices['announce']
+  children: ReactNode
+}) {
+  const [form, setForm] = useState<ActivityForm | null>(null)
+  return (
+    <div className="crs-act-editable">
+      <div className="crs-act-edit">
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<Pencil />}
+          onClick={() => {
+            setForm(formOf(activity))
+          }}
+        >
+          {writerStrings.editActivity}
+        </Button>
+      </div>
+      {children}
+      <ActivityDialog
+        initial={form}
+        mode="edit"
+        onClose={() => {
+          setForm(null)
+        }}
+        onSubmit={(source) => {
+          setForm(null)
+          replaceSource(source)
+          announce(writerStrings.activitySaved, 'positive')
+        }}
+      />
+    </div>
+  )
 }

@@ -245,6 +245,48 @@ export async function addCourseLesson(
 }
 
 /**
+ * Writes the file of a lesson the outline names but that has none yet (a pending lesson):
+ * '<target>.md' in the course folder, from the lesson template, titled `title`. The outline is not
+ * touched: its link now resolves to the new file. Refused ('invalid') for a target that is not a
+ * plain file name, 'not-found' for one the outline does not name, and 'invalid' when the lesson
+ * already has a file (or one appeared meanwhile: never written over).
+ */
+export async function writeCourseLessonFile(
+  fs: VaultFS,
+  dir: VaultPath,
+  lesson: { target: string; title: string },
+  now: Date = new Date(),
+): Promise<{ kind: 'saved'; path: VaultPath } | CourseEditFailure> {
+  const course = await readCourseFile(fs, dir, {})
+  if ('kind' in course) return course
+  const { target } = lesson
+  if (target === '' || /[\\/]/u.test(target) || target.startsWith('.')) {
+    return { kind: 'refused', reason: 'invalid' }
+  }
+  if (outlineEntry(course.text, target) === null) return { kind: 'refused', reason: 'not-found' }
+  if ((await lessonFile(fs, course.path, target)) !== null) {
+    return { kind: 'refused', reason: 'invalid' }
+  }
+  const courseId = frontmatterKeyValue(course.text, 'id')
+  if (courseId === null) return { kind: 'refused', reason: 'course-id' }
+  let path: VaultPath
+  try {
+    path = joinPath(dirname(course.path), `${target}.md`)
+  } catch {
+    return { kind: 'refused', reason: 'invalid' }
+  }
+  const title = lesson.title.replace(/\s+/gu, ' ').trim()
+  try {
+    await fs.write(path, lessonText(ulid(now.getTime()), courseId, title), { ifUnchanged: null })
+  } catch (error) {
+    if (isVaultFsError(error, 'exists')) return { kind: 'refused', reason: 'invalid' }
+    if (isVaultFsError(error, 'invalid-path')) return { kind: 'refused', reason: 'invalid' }
+    throw error
+  }
+  return { kind: 'saved', path }
+}
+
+/**
  * Links a lesson file that is already in the course folder (one addCourseLesson created but could
  * not link) at `position` of `module`, titled `title`. Refused ('invalid') for a file elsewhere.
  */

@@ -79,6 +79,27 @@ export function withModuleOpen(
   return { ...prefs, modules: Object.fromEntries(courses) }
 }
 
+/**
+ * The prefs with a module's remembered state moved from its old name to its new one (a module
+ * renamed in the write mode stays open or closed as the person left it). The same prefs when there
+ * is nothing to move.
+ */
+export function withModuleRenamed(
+  prefs: ReaderPrefs,
+  course: string,
+  from: string,
+  to: string,
+): ReaderPrefs {
+  const before = moduleKey(from)
+  const after = moduleKey(to)
+  const open = prefs.modules[course]?.[before]
+  if (open === undefined || before === after) return prefs
+  const entries = Object.entries(prefs.modules[course] ?? {}).map(
+    ([key, value]) => [key === before ? after : key, value] as const,
+  )
+  return { ...prefs, modules: { ...prefs.modules, [course]: Object.fromEntries(entries) } }
+}
+
 /** The device preferences as the course screen uses them; the app keeps the store. */
 export interface ReaderPrefsControls {
   /** Null until the device answered: the screen waits for it before drawing the topics. */
@@ -87,4 +108,6 @@ export interface ReaderPrefsControls {
   setCollapsed: (collapsed: boolean) => Promise<void>
   setWidth: (width: ReaderWidth) => Promise<void>
   setModuleOpen: (course: string, module: string, open: boolean) => Promise<void>
+  /** Moves a module's remembered state to its new name (see withModuleRenamed). */
+  renameModule: (course: string, from: string, to: string) => Promise<void>
 }

@@ -292,6 +292,22 @@ const screens: {
     },
   },
   {
+    name: 'uma aula no modo Escrever, com o painel da aula e a barra de formatação',
+    open: async (page) => {
+      await go(page, '#/courses/grafos/01-introducao?escrever')
+      await expect(page.getByRole('textbox', { name: 'Título da aula' })).toHaveValue('Introdução')
+      await expect(page.getByRole('toolbar', { name: 'Formatação do texto' })).toBeVisible()
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Estrutura do curso' })
+          .or(page.getByRole('button', { name: 'Tópicos', exact: true })),
+      ).toBeVisible()
+      await expect(
+        page.locator('.crs-act[data-kind="quiz"]').getByText('Do que um grafo é feito?'),
+      ).toBeVisible({ timeout: 15_000 })
+    },
+  },
+  {
     name: 'Revisão e a sessão',
     open: async (page) => {
       await go(page, '#/review')

@@ -277,6 +277,8 @@ export const notesStrings = {
   },
 
   note: {
+    writtenElsewhere:
+      'Este texto está aberto para escrever em outro painel (na tela do curso). Escreva por lá, ou feche aquele painel.',
     folderRoot: 'Pasta principal',
     /** The vault's own folders, by the names the sidebar gives them. */
     areas: {
@@ -378,7 +380,7 @@ export const notesStrings = {
     closedGone: (title: string) => `${title} foi apagada em outro lugar; a aba fechou.`,
     followed: (title: string) => `${title} foi renomeada em outro lugar; a aba acompanhou.`,
     copyOpened: (title: string) => `Cópia salva: ${title}.`,
-    imageStored: (name: string) => `Imagem guardada em attachments/${name}.`,
+    imageStored: (name: string) => `Imagem guardada: ${name}.`,
     imageFailed: 'Não foi possível guardar a imagem.',
     drawingFailed: 'Não foi possível criar o desenho.',
     linkCreated: (title: string) => `Nota criada: ${title}.`,

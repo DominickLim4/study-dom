@@ -831,3 +831,90 @@ describe('groups of tabs', () => {
     expectOneGroupPerNote(next)
   })
 })
+
+describe('a note written outside the tabs (a lesson on its course screen, L7)', () => {
+  it('opens the buffer without a tab, registers it, and saves and closes it on release', async () => {
+    const { fs, workspace, pending } = await setup()
+    await fs.write('courses/c/01.md', 'Aula\n')
+    const owner = {}
+
+    const release = workspace.attach('courses/c/01.md', owner)
+    const buffer = await bufferOf(workspace, 'courses/c/01.md')
+    expect(workspace.getSnapshot().tabs).toEqual([])
+    expect(workspace.writerOf('courses/c/01.md')).toBe(owner)
+    expect(pending.has('courses/c/01.md')).toBe(true)
+    buffer.edit(docOf('Aula escrita\n'))
+
+    expect(await release()).toBe(true)
+
+    expect((await fs.readText('courses/c/01.md')).text).toBe('Aula escrita\n')
+    expect(workspace.getSnapshot().entries.has('courses/c/01.md')).toBe(false)
+    expect(workspace.writerOf('courses/c/01.md')).toBeNull()
+    expect(pending.has('courses/c/01.md')).toBe(false)
+  })
+
+  it('is saved when the page is hidden, like any open note', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('courses/c/01.md', 'Aula\n')
+    workspace.attach('courses/c/01.md', {})
+    const buffer = await bufferOf(workspace, 'courses/c/01.md')
+    buffer.edit(docOf('Antes de esconder\n'))
+
+    expect(await workspace.flushAll()).toBe(true)
+    expect((await fs.readText('courses/c/01.md')).text).toBe('Antes de esconder\n')
+  })
+
+  it('keeps text it could not save: the note stays open in a tab, and says so', async () => {
+    const { fs, workspace, notices } = await setup()
+    await fs.write('courses/c/01.md', 'Aula\n')
+    const release = workspace.attach('courses/c/01.md', {})
+    const buffer = await bufferOf(workspace, 'courses/c/01.md')
+    await fs.write('courses/c/01.md', 'Aula de outra aba\n')
+    buffer.edit(docOf('Aula minha, não perca\n'))
+
+    expect(await release()).toBe(false)
+
+    expect(workspace.getSnapshot().tabs).toEqual(['courses/c/01.md'])
+    expect(await bufferOf(workspace, 'courses/c/01.md')).toBe(buffer)
+    expect(buffer.getView().unsaved).toBe(true)
+    expect(notices).toContainEqual({ kind: 'kept', path: 'courses/c/01.md' })
+    expect((await fs.readText('courses/c/01.md')).text).toBe('Aula de outra aba\n')
+  })
+
+  it('leaves the buffer to a tab opened on it meanwhile, and to a second writer', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('courses/c/01.md', 'Aula\n')
+    const first = {}
+    const second = {}
+    const releaseFirst = workspace.attach('courses/c/01.md', first)
+    const releaseSecond = workspace.attach('courses/c/01.md', second)
+    const buffer = await bufferOf(workspace, 'courses/c/01.md')
+    // One writer at a time: two editors on one buffer would each keep their own text.
+    expect(workspace.writerOf('courses/c/01.md')).toBe(first)
+
+    expect(await releaseFirst()).toBe(true)
+    expect(workspace.writerOf('courses/c/01.md')).toBe(second)
+    expect(await bufferOf(workspace, 'courses/c/01.md')).toBe(buffer)
+
+    // "Abrir no editor de notas": the tab takes the same buffer; releasing does not close it.
+    workspace.show('courses/c/01.md')
+    buffer.edit(docOf('Na aba\n'))
+    expect(await releaseSecond()).toBe(true)
+    expect(await bufferOf(workspace, 'courses/c/01.md')).toBe(buffer)
+    expect(workspace.getSnapshot().tabs).toEqual(['courses/c/01.md'])
+    expect((await fs.readText('courses/c/01.md')).text).toBe('Na aba\n')
+  })
+
+  it('releases once, whatever the caller does twice', async () => {
+    const { fs, workspace } = await setup()
+    await fs.write('courses/c/01.md', 'Aula\n')
+    const release = workspace.attach('courses/c/01.md', {})
+    const other = workspace.attach('courses/c/01.md', {})
+    await bufferOf(workspace, 'courses/c/01.md')
+    await release()
+    await release()
+    expect(workspace.getSnapshot().entries.has('courses/c/01.md')).toBe(true)
+    await other()
+    expect(workspace.getSnapshot().entries.has('courses/c/01.md')).toBe(false)
+  })
+})

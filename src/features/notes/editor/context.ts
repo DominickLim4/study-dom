@@ -30,6 +30,22 @@ export interface FencedBlockProps extends FencedBlockSource {
   topLevel: boolean
   /** The blocks of the note before this one whose language has a component, in order. */
   earlier: readonly FencedBlockSource[]
+  /**
+   * Given while the note is editable: puts `source` in place of the block's text, as an edit of
+   * the note (undone like any other). A component offers it to change the block by a form.
+   */
+  replaceSource?: (source: string) => void
+}
+
+/**
+ * Why a pasted, dropped or chosen file was not stored, in words for the person: the editor shows
+ * the message instead of a generic failure.
+ */
+export class AttachmentRefusal extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AttachmentRefusal'
+  }
 }
 
 /**

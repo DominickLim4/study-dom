@@ -266,6 +266,16 @@ export function NoteView(props: NoteViewProps) {
   const entry = snapshot.entries.get(path)
   const typed = useTypedNote(runtime.types, path)
   const title = shownTitle(typed, path)
+  // One editor per note: a note written elsewhere (a lesson on its course's screen) waits here.
+  const [owner] = useState(() => ({}))
+  const { workspace } = runtime
+  useEffect(() => {
+    const release = workspace.attach(path, owner)
+    return () => {
+      void release()
+    }
+  }, [owner, path, workspace])
+  const writer = workspace.writerOf(path)
 
   if (entry === undefined || entry.kind === 'loading') {
     return (
@@ -305,6 +315,22 @@ export function NoteView(props: NoteViewProps) {
           >
             {text.note.closeTab}
           </Button>
+        </div>
+      </article>
+    )
+  }
+
+  if (writer !== null && writer !== owner) {
+    return (
+      <article className="note">
+        <NoteHeader
+          path={path}
+          title={title}
+          headingRef={headingRef}
+          status={<SaveStatus view={entry.buffer.getView()} />}
+        />
+        <div className="note-problem">
+          <Notice tone="neutral">{text.note.writtenElsewhere}</Notice>
         </div>
       </article>
     )

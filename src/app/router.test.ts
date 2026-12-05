@@ -195,6 +195,29 @@ describe('hash routes', () => {
     })
   })
 
+  it('keeps the course screen’s write mode in the address, and reads old addresses as reading', () => {
+    const lesson = { name: 'course', dir: 'courses/py', lesson: '01-intro', write: true } as const
+    expect(routeHref(lesson)).toBe('#/courses/py/01-intro?escrever')
+    expect(parseHash(routeHref(lesson))).toEqual(lesson)
+    const overview = { name: 'course', dir: 'courses/Py 3', write: true } as const
+    expect(parseHash(routeHref(overview))).toEqual(overview)
+    const atModule = { name: 'course', dir: 'courses/py', module: 'Base', write: true } as const
+    expect(parseHash(routeHref(atModule))).toEqual(atModule)
+    // Reading is the default: no flag in the address, none in the route.
+    expect(parseHash('#/courses/py/01-intro')).toEqual({
+      name: 'course',
+      dir: 'courses/py',
+      lesson: '01-intro',
+    })
+    expect(routeHref({ name: 'course', dir: 'courses/py', write: false })).toBe('#/courses/py')
+    expect(parseHash('#/courses/py?escrever=0&modulo=Base')).toEqual({
+      name: 'course',
+      dir: 'courses/py',
+      module: 'Base',
+      write: true,
+    })
+  })
+
   it('reads a course category, and the courses without one', () => {
     expect(routeHref({ name: 'courses', category: 'Backend/Python' })).toBe(
       '#/courses?categoria=Backend%2FPython',
