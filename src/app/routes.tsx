@@ -50,6 +50,10 @@ import { FirstSteps } from './start/FirstSteps'
 import { strings } from './strings'
 import { useTasksHost } from './tasks-host'
 import { useTheme, useThemeController } from './theme/ThemeContext'
+import { isThemeChoice, isThemeKey, type ThemeSetting } from './theme/theme'
+import { ThemeCreatorSlot } from './theme/creator-host'
+import { fadeThemeChange } from '@/ui/motion'
+import { faceInfo, type FaceId } from '@/ui'
 import { useNoteFaces, useNoteFacesState } from './NoteFacesContext'
 import { useNavMode, useNavModeState } from './NavModeContext'
 
@@ -67,7 +71,7 @@ export interface RouteViewProps {
  */
 export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewProps) {
   const theme = useThemeController()
-  const { setting, theme: shown, systemDark } = useTheme()
+  const { setting, theme: shown, systemDark, custom } = useTheme()
   const offline = useOfflineControls()
   const faces = useNoteFaces()
   const facesState = useNoteFacesState()
@@ -163,13 +167,21 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
             setting,
             shown,
             systemDark,
-            onChoose: (choice) => {
-              void theme.choose(choice)
+            onChoose: (choice, pointer) => {
+              if (!isThemeChoice(choice)) return
+              if (pointer) fadeThemeChange(() => theme.choose(choice))
+              else void theme.choose(choice)
             },
             onChange: (next) => {
-              void theme.setSetting(next)
+              const { choice, light, dark } = next
+              if (!isThemeChoice(choice) || !isThemeKey(light) || !isThemeKey(dark)) return
+              const value: ThemeSetting = { choice, light, dark }
+              void theme.setSetting(value)
             },
+            custom: custom.map(({ key, name, scheme }) => ({ key, name, scheme })),
+            creator: <ThemeCreatorSlot />,
             faces: {
+              override: facesOverride(custom.find((entry) => entry.key === shown)),
               value: faces,
               onChange: (next) => {
                 void facesState.set(next)
@@ -184,6 +196,18 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           }}
         />
       )
+  }
+}
+
+/** What the created theme on screen sets for notes' titles and text, said in Fontes das notas. */
+function facesOverride(
+  entry: { name: string; fonts: { titles: FaceId | null; text: FaceId | null } } | undefined,
+) {
+  if (entry === undefined || (entry.fonts.titles === null && entry.fonts.text === null)) return null
+  return {
+    theme: entry.name,
+    title: entry.fonts.titles === null ? null : faceInfo(entry.fonts.titles).name,
+    text: entry.fonts.text === null ? null : faceInfo(entry.fonts.text).name,
   }
 }
 

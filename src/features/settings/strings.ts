@@ -104,6 +104,9 @@ export const settingsStrings = {
     systemDescription: 'Segue o claro ou o escuro do sistema operacional.',
     lightGroup: 'Claros',
     darkGroup: 'Escuros',
+    groups: { classic: 'Prontos', cozy: 'Aconchegantes', mine: 'Seus temas' },
+    customDescription: (scheme: 'light' | 'dark') =>
+      scheme === 'light' ? 'Claro, criado por você.' : 'Escuro, criado por você.',
     sampleGreeting: 'Boa noite.',
     sampleLine: 'Doze revisões hoje',
     sampleButton: 'Revisar',
@@ -124,6 +127,11 @@ export const settingsStrings = {
       menubarDescription:
         'As áreas numa barra no alto; cada uma abre um menu com o que tem dentro. A barra lateral aparece só em Notas.',
     },
+    creator: {
+      rowTitle: 'Seus temas',
+      rowText:
+        'Crie um tema com suas cores e fontes. Ele fica guardado com seus dados e vai junto para os outros aparelhos; o tema em uso continua sendo escolhido em cada aparelho.',
+    },
     faces: {
       rowTitle: 'Fontes das notas',
       rowText:
@@ -132,6 +140,14 @@ export const settingsStrings = {
       body: 'Texto',
       sampleTitle: 'Grafos',
       sampleText: 'Vértices e arestas.',
+      override: (theme: string, title: string | null, body: string | null) =>
+        `Enquanto o tema ${theme} estiver em uso, ${
+          title !== null && body !== null
+            ? `os títulos usam ${title} e o texto usa ${body}`
+            : title !== null
+              ? `os títulos usam ${title}`
+              : `o texto usa ${body ?? ''}`
+        }, como o tema pede.`,
     },
   },
 

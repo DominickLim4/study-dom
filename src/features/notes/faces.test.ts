@@ -27,7 +27,18 @@ describe('noteFacesOf', () => {
     expect(noteFacesOf('---\n{font-title: jost}\n---\n')).toEqual({ title: null, text: null })
   })
 
-  it('knows the five faces, by the ids the files use', () => {
-    expect(FACE_IDS).toEqual(['bodoni', 'fraunces', 'newsreader', 'jost', 'bricolage'])
+  it('knows the faces, by the ids the files use (the first five as they always were)', () => {
+    expect(FACE_IDS.slice(0, 5)).toEqual(['bodoni', 'fraunces', 'newsreader', 'jost', 'bricolage'])
+  })
+
+  it('reads a title-only face for titles, and not for text', () => {
+    expect(noteFacesOf('---\nfont-title: caveat\nfont-text: caveat\n---\n')).toEqual({
+      title: 'caveat',
+      text: null,
+    })
+    expect(noteFacesOf('---\nfont-text: eb-garamond\n---\n')).toEqual({
+      title: null,
+      text: 'eb-garamond',
+    })
   })
 })

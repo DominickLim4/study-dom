@@ -1,0 +1,540 @@
+/*
+ * "Seus temas": the list of created themes and the dialog that makes one. The dialog is wide on a
+ * computer (the choices on the left, the preview and its contrast on the right, which stay in view
+ * while the choices scroll) and one column on a phone, the preview first under the name.
+ */
+.tc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  align-self: stretch;
+}
+
+.tc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--sheet);
+}
+
+.tc-row .theme-sample {
+  height: 64px;
+}
+
+.tc-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tc-row-name {
+  overflow: hidden;
+  font: var(--type-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tc-row-meta {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.tc-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- the dialog ---- */
+
+/* The title and the buttons stay in view; what is between them scrolls. */
+.ui-dialog.tc-dialog[data-variant='center'] {
+  width: min(1040px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+
+.tc-editor {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  align-items: start;
+  gap: 24px 32px;
+  min-height: 0;
+  margin: 0 -24px;
+  padding: 2px 24px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+}
+
+.tc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.tc-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.tc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tc-field > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 0;
+}
+
+.tc-field > legend + * {
+  clear: both;
+}
+
+.tc-section-title {
+  margin: 0 0 8px;
+  font: var(--type-label);
+}
+
+.tc-select {
+  appearance: auto;
+  padding-right: 10px;
+}
+
+/* ---- colours ---- */
+
+.tc-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tc-swatch {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--tc-swatch);
+  /* Its edge, so a white paper still shows on the white dialog. */
+  box-shadow: inset 0 0 0 1px var(--control);
+  cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.tc-swatch:hover {
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+.tc-swatch:active {
+  transform: scale(0.94);
+}
+
+.tc-swatch:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tc-swatch[data-state='checked'] {
+  box-shadow:
+    inset 0 0 0 1px var(--control),
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--text);
+}
+
+.tc-swatch-check {
+  display: grid;
+  place-items: center;
+}
+
+.tc-swatch-check svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+}
+
+.tc-swatch[data-ink='dark'] .tc-swatch-check {
+  color: #1f201d;
+}
+
+.tc-swatch[data-ink='light'] .tc-swatch-check {
+  color: #ffffff;
+}
+
+.tc-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The native picker, under its chip: the whole chip opens it, its focus shows on the chip. */
+.tc-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-height);
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  font: var(--type-label);
+  cursor: pointer;
+}
+
+.tc-picker:hover {
+  border-color: var(--muted);
+}
+
+.tc-picker:has(:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tc-picker-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tc-picker-chip {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tc-swatch);
+  box-shadow: inset 0 0 0 1px var(--control);
+}
+
+.tc-hex {
+  width: 8.5em;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- faces ---- */
+
+.tc-pairings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tc-pairing {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out);
+}
+
+.tc-pairing:hover {
+  background: var(--hover-sheet);
+}
+
+.tc-pairing:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tc-pairing[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* Drawn as a title in its face: the face's own weight and scale (faces.css). */
+.tc-pairing-title {
+  font: var(--title-weight) calc(1.125rem * var(--title-scale)) / 1.3 var(--title-family);
+}
+
+.tc-pairing-faces {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tc-faces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+/* ---- the preview: a small window drawn with the theme being made ---- */
+
+.tc-preview {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--frame);
+  color: var(--text);
+  font-family: var(--tc-ui);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.tc-preview-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px;
+}
+
+.tc-preview-nav {
+  padding: 5px 8px;
+  border-radius: var(--radius-row);
+  color: var(--text);
+}
+
+.tc-preview-nav[data-active] {
+  background: var(--active);
+  font-weight: 600;
+}
+
+.tc-preview-timer {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding: 8px;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-preview-timer-label {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.tc-preview-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 8px 8px 0;
+  padding: 16px 18px 18px;
+  border-radius: 12px;
+  background: var(--sheet);
+}
+
+.tc-preview-greeting {
+  margin: 0;
+  font: var(--type-greeting);
+  font-size: calc(1.75rem * var(--title-scale));
+}
+
+.tc-preview-heading {
+  margin: 0;
+  font: var(--type-reading-h3);
+}
+
+.tc-preview-prose {
+  margin: 0;
+  font: var(--type-prose);
+  font-size: calc(var(--text-size) * 0.88);
+}
+
+.tc-preview-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tc-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tc-preview-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.tc-preview-tag[data-hue='green'] {
+  color: var(--green);
+}
+
+.tc-preview-tag[data-hue='purple'] {
+  color: var(--purple);
+}
+
+.tc-preview-tag[data-hue='orange'] {
+  color: var(--orange);
+}
+
+.tc-preview-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tc-preview-button {
+  padding: 6px 14px;
+  border: 1px solid var(--control);
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.tc-preview-button[data-variant='primary'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ---- contrast ---- */
+
+.tc-contrast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-contrast-line {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.tc-contrast-check {
+  width: 16px;
+  height: 16px;
+  color: var(--positive);
+}
+
+.tc-contrast-ratio {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- narrower ---- */
+
+@media (max-width: 860px) {
+  .tc-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The preview stays at the top while the choices scroll under it; the contrast follows them. */
+  .tc-side {
+    display: contents;
+  }
+  .tc-preview-wrap {
+    position: sticky;
+    top: -2px;
+    z-index: 1;
+    order: -1;
+    margin: -2px -8px 0;
+    padding: 2px 8px 12px;
+    background: var(--raised);
+  }
+  /* A field reached with the keyboard scrolls into view below the preview, not under it. */
+  .tc-editor {
+    scroll-padding-top: 300px;
+  }
+  .tc-contrast {
+    order: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-dialog.tc-dialog[data-variant='center'] {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 16px;
+  }
+  .tc-row {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .tc-row .theme-sample {
+    height: 52px;
+  }
+  .tc-row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .tc-editor {
+    margin: 0 -16px;
+    padding: 2px 16px 8px;
+    scroll-padding-top: 250px;
+  }
+  .tc-preview-prose,
+  .tc-preview-tags {
+    display: none;
+  }
+  .tc-faces {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tc-pairings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tc-preview {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .tc-swatch {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+:root[data-motion='reduce'] .tc-swatch:hover {
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+.tc-swatch:active {
+  transform: none;
+}

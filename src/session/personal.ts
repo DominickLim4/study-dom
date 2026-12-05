@@ -2,23 +2,17 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { VaultFS, VaultPath } from '@/platform/types'
 import {
   SETTINGS_PATH,
-  addCustomTheme,
   addTreeSection,
   orderTreeFolders,
   orderTreeSections,
   placeTreeFolder,
   readCustomThemes,
   readNotesTreeLayout,
-  removeCustomTheme,
   removeTreeSection,
-  renameCustomTheme,
   renameTreeSection,
   treeFolderMoved,
-  updateCustomTheme,
   writeNoteMarker,
   type CustomTheme,
-  type CustomThemeInput,
-  type CustomThemePatch,
   type MarkerWriteResult,
   type NoteMarker,
   type NotesTreeLayout,
@@ -29,7 +23,7 @@ import { useOpenVault, useSession } from './react'
 import type { Session } from './session'
 
 // What the person arranged and chose that lives in the vault's shared settings (the separators and
-// order of the notes tree, the created themes), read once per vault and shared by every screen
+// order of the notes tree, the created themes, whose actions are in './custom-themes'), read once per vault and shared by every screen
 // that shows it, read again when the settings file changes (this tab, another tab, a sync); and
 // the importance marker of a note, written after the editor saved that note.
 //
@@ -148,7 +142,7 @@ export function useNoteMarkerWriter(): (
   return useCallback((path, marker) => setNoteMarker(session, path, marker), [session])
 }
 
-function useStore<T>(store: SettingsStore<T>): Measured<T> {
+export function useStore<T>(store: SettingsStore<T>): Measured<T> {
   return useSyncExternalStore(store.subscribe, store.get)
 }
 
@@ -193,40 +187,6 @@ export function useNotesTreeLayout(): NotesTreeLayoutState {
       placeFolder: (folder, section, index) => shown(placeTreeFolder(fs, folder, section, index)),
       orderFolders: (section, folders) => shown(orderTreeFolders(fs, section, folders)),
       folderMoved: (from, to) => shown(treeFolderMoved(fs, from, to)),
-    }
-  }, [fs, store, state])
-}
-
-export interface CustomThemesState {
-  state: Measured<{ themes: CustomTheme[]; unreadable: boolean }>
-  /** Each action writes and shows the list as written; CustomThemeError when refused. */
-  add: (input: CustomThemeInput) => Promise<CustomTheme>
-  update: (id: string, patch: CustomThemePatch) => Promise<CustomTheme[]>
-  rename: (id: string, name: string) => Promise<CustomTheme[]>
-  remove: (id: string) => Promise<CustomTheme[]>
-}
-
-/** The themes created in the vault (they follow it to every device), with the actions on them. */
-export function useCustomThemes(): CustomThemesState {
-  const { fs } = useOpenVault()
-  const store = customThemesStore(fs)
-  const state = useStore(store)
-  return useMemo(() => {
-    const shown = async (written: Promise<CustomTheme[]>) => {
-      const themes = await written
-      store.show({ themes, unreadable: false })
-      return themes
-    }
-    return {
-      state,
-      add: async (input) => {
-        const added = await addCustomTheme(fs, input)
-        store.show({ themes: added.themes, unreadable: false })
-        return added.theme
-      },
-      update: (id, patch) => shown(updateCustomTheme(fs, id, patch)),
-      rename: (id, name) => shown(renameCustomTheme(fs, id, name)),
-      remove: (id) => shown(removeCustomTheme(fs, id)),
     }
   }, [fs, store, state])
 }

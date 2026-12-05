@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { RadioGroup } from 'radix-ui'
 import { useEffect, useId } from 'react'
-import { FACES, isFaceId, loadFace, type FaceId } from '@/ui'
+import { FACES, facesFor, isFaceId, loadFace, type FaceId } from '@/ui'
 import { settingsStrings } from './strings'
 
 const text = settingsStrings.appearance.faces
@@ -14,6 +14,11 @@ export interface NoteFacesValue {
 export interface NoteFacesControls {
   value: NoteFacesValue
   onChange: (value: NoteFacesValue) => void
+  /**
+   * The active created theme, when it sets faces of its own for titles or text: they win over
+   * these while it is in use (each a face's name, or null where the theme leaves this choice).
+   */
+  override?: { theme: string; title: string | null; text: string | null } | null
 }
 
 /** One part's choice: each face drawn as that part reads in it, with its name under it. */
@@ -40,7 +45,7 @@ function FacePicker({
           if (isFaceId(next)) onChange(next)
         }}
       >
-        {FACES.map((face) => (
+        {facesFor(part).map((face) => (
           <RadioGroup.Item key={face.id} value={face.id} className="face-option">
             {part === 'title' ? (
               <span className="face-sample-title" data-title-face={face.id} aria-hidden="true">
@@ -64,7 +69,7 @@ function FacePicker({
 
 /** Configurações › Aparência › Fontes das notas: the faces of notes that do not pick their own. */
 export function NoteFacesSetting({ controls }: { controls: NoteFacesControls }) {
-  const { value } = controls
+  const { value, override } = controls
   // Every sample is drawn in its own face.
   useEffect(() => {
     for (const face of FACES) void loadFace(face.id)
@@ -85,6 +90,11 @@ export function NoteFacesSetting({ controls }: { controls: NoteFacesControls }) 
           controls.onChange({ ...value, text: face })
         }}
       />
+      {override === undefined || override === null ? null : (
+        <p className="settings-muted">
+          {text.override(override.theme, override.title, override.text)}
+        </p>
+      )}
     </div>
   )
 }

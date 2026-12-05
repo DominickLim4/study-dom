@@ -38,3 +38,38 @@
   --control: #948975;
   --muted: #cec0a2;
 }
+
+[data-theme='matcha'][data-contrast='more'] {
+  --control: #7c826e;
+  --muted: #4e5245;
+}
+
+[data-theme='matcha-noturno'][data-contrast='more'] {
+  --control: #838d80;
+  --muted: #bcc9ba;
+}
+
+[data-theme='sakura'][data-contrast='more'] {
+  --control: #8b7c7f;
+  --muted: #574e4e;
+}
+
+[data-theme='sakura-noturna'][data-contrast='more'] {
+  --control: #938089;
+  --muted: #cfbac3;
+}
+
+[data-theme='lavanda'][data-contrast='more'] {
+  --control: #827e8a;
+  --muted: #515058;
+}
+
+[data-theme='lavanda-noturna'][data-contrast='more'] {
+  --control: #858299;
+  --muted: #bebbd4;
+}
+
+[data-theme='cafe'][data-contrast='more'] {
+  --control: #857b6e;
+  --muted: #544d43;
+}

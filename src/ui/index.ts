@@ -81,17 +81,23 @@ export {
   themeInfo,
   themesOf,
   type ColorScheme,
+  type ThemeFamily,
   type ThemeId,
   type ThemeInfo,
 } from './themes'
 export {
   FACES,
   FACE_IDS,
+  FACE_MOODS,
   faceFamily,
+  faceFor,
   faceInfo,
+  facesFor,
   isFaceId,
   loadFace,
   type FaceId,
   type FaceInfo,
+  type FaceMood,
+  type FaceRole,
 } from './faces'
 export { Tooltip, TooltipProvider } from './Tooltip'

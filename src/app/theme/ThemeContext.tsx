@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
-import { themeInfo, type ThemeId } from '@/ui/themes'
-import type { ThemeController, ThemeSnapshot } from './theme'
+import { setThemeFaces } from './document-faces'
+import type { ThemeController, ThemeKey, ThemeLook, ThemeSnapshot } from './theme'
 
 const ThemeContext = createContext<ThemeController | null>(null)
 
@@ -27,13 +27,14 @@ export function useTheme(): ThemeSnapshot {
 
 /**
  * Writes the theme on <html>, where the tokens read it, with its scheme beside it for what only
- * knows light and dark; and gives the browser's own chrome (the PWA title bar, a phone's status
- * bar) the frame's colour.
+ * knows light and dark; puts a created theme's faces on it; and gives the browser's own chrome
+ * (the PWA title bar, a phone's status bar) the frame's colour.
  */
-export function applyThemeToDocument(theme: ThemeId): void {
+export function applyThemeToDocument(theme: ThemeKey, look: ThemeLook): void {
   const root = document.documentElement
   root.dataset['theme'] = theme
-  root.dataset['scheme'] = themeInfo(theme).scheme
+  root.dataset['scheme'] = look.scheme
+  setThemeFaces(look.fonts)
   const metas = document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
   let meta = metas[0]
   if (meta === undefined) {
@@ -45,5 +46,22 @@ export function applyThemeToDocument(theme: ThemeId): void {
   // there is one, the active theme's.
   for (const extra of [...metas].slice(1)) extra.remove()
   meta.removeAttribute('media')
-  meta.content = themeInfo(theme).frame
+  meta.content = look.frame
+}
+
+const STYLE_ID = 'study-custom-themes'
+
+/**
+ * The stylesheets of the created themes, in one <style> at the end of <head>: after the app's own
+ * CSS, so a created theme's tokens hold on <html> as the built-in ones do. Text only, never markup.
+ */
+export function installCustomThemeStyles(css: string): void {
+  let style = document.getElementById(STYLE_ID)
+  if (style === null) {
+    if (css === '') return
+    style = document.createElement('style')
+    style.id = STYLE_ID
+    document.head.append(style)
+  }
+  style.textContent = css
 }

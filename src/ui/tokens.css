@@ -468,13 +468,510 @@
   --code-active-line: #27231e;
   --code-bracket: #463d30;
 }
+
+/*
+ * The cozy themes (2026-12-05): softer grounds tinted by a mood, an accent of the same family and
+ * earthier hues. Started from the derivation that created themes use (palette.ts, with more of the
+ * paper's hue in the frame and fills, and calmer hues), then tuned; held to the same pairs as the
+ * others by themes.test.ts.
+ */
+/* ---- Matcha: claro aconchegante. Milky green-tea grounds, moss ink, a whisked-matcha accent. */
+[data-theme='matcha'] {
+  color-scheme: light;
+
+  --frame: #ecf3dd;
+  --sheet: #f7faf0;
+  --surface: #eff6e0;
+  --raised: #f7faf0;
+
+  --active: #e2e8d2;
+  --hover: #e6ecd6;
+  --hover-sheet: #e9f0da;
+  --pressed: #dce3cd;
+  --selected: #f7faf0;
+  --highlight: #e2e8d2;
+
+  --border: #e1e7d1;
+  --rule: #e9f0da;
+  --control: #cfd6c0;
+
+  --text: #25281d;
+  --muted: #616558;
+
+  --accent: #457232;
+  --accent-hover: #386525;
+  --accent-pressed: #2c5817;
+  --on-accent: #ffffff;
+
+  --activity-1: #679654;
+  --activity-2: #4b7938;
+  --activity-3: #325e1d;
+  --activity-4: #194400;
+
+  --red: #9c514a;
+  --orange: #94582a;
+  --yellow: #7e620e;
+  --green: #3b723e;
+  --teal: #00736e;
+  --blue: #356a9e;
+  --purple: #7b5894;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #e2f7e2;
+  --pill-positive-ink: #245427;
+  --pill-negative-bg: #ffebe8;
+  --pill-negative-ink: #70322c;
+  --pill-warning-bg: #ffece0;
+  --pill-warning-ink: #6c380d;
+  --pill-warning-edge: #e9bfa4;
+
+  --focus: #457232;
+  --selection: #cde5c5;
+  --scroll-thumb: #c8ceb8;
+  --scrim: rgb(37 40 29 / 0.32);
+  --shadow-float: 0 12px 32px rgb(45 47 39 / 0.13), 0 2px 6px rgb(45 47 39 / 0.06);
+  --drawing-filter: none;
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #6c7063;
+  --code-selection: #d4e6cd;
+  --code-active-line: #f2f9e3;
+  --code-bracket: #e2ebde;
+}
+
+/* ---- Matcha noturno: escuro. A tea house at night: deep green-black, pale matcha accent. ---- */
+[data-theme='matcha-noturno'] {
+  color-scheme: dark;
+
+  --frame: #121a11;
+  --sheet: #1b211a;
+  --surface: #20291f;
+  --raised: #262e24;
+
+  --active: #2b342a;
+  --hover: #1f281e;
+  --hover-sheet: #232c22;
+  --pressed: #30392e;
+  --selected: #3e473c;
+  --highlight: #384237;
+
+  --border: #2b342a;
+  --rule: #232c22;
+  --control: #3a4338;
+
+  --text: #e0ecdd;
+  --muted: #a2aea0;
+
+  --accent: #a9cf8e;
+  --accent-hover: #b7de9c;
+  --accent-pressed: #9bc080;
+  --on-accent: #121a11;
+
+  --activity-1: #5a7c3f;
+  --activity-2: #75995b;
+  --activity-3: #95ba7a;
+  --activity-4: #b9df9e;
+
+  --red: #e1978f;
+  --orange: #d99d75;
+  --yellow: #c3a866;
+  --green: #84b885;
+  --teal: #5bb9b4;
+  --blue: #7eaee1;
+  --purple: #bf9ed8;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #223223;
+  --pill-positive-ink: #84b885;
+  --pill-negative-bg: #3d2724;
+  --pill-negative-ink: #e1978f;
+  --pill-warning-bg: #3b291c;
+  --pill-warning-ink: #d99d75;
+  --pill-warning-edge: #66442c;
+
+  --focus: #a9cf8e;
+  --selection: #354529;
+  --scroll-thumb: #414b3f;
+  --scrim: rgb(0 0 0 / 0.56);
+  --shadow-float: 0 16px 40px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.34);
+  --drawing-filter: invert(93%) hue-rotate(180deg);
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #96a294;
+  --code-selection: #35422c;
+  --code-active-line: #1d251b;
+  --code-bracket: #343a2f;
+}
+
+/* ---- Sakura: claro aconchegante. Blossom-pink paper, cocoa ink, a cherry accent. ---------- */
+[data-theme='sakura'] {
+  color-scheme: light;
+
+  --frame: #fdecef;
+  --sheet: #fff8f9;
+  --surface: #fff0f2;
+  --raised: #fff8f9;
+
+  --active: #f2e1e4;
+  --hover: #f6e6e8;
+  --hover-sheet: #fae9ec;
+  --pressed: #ecdcdf;
+  --selected: #fff8f9;
+  --highlight: #f2e1e4;
+
+  --border: #f1e0e3;
+  --rule: #fae9ec;
+  --control: #dfcfd2;
+
+  --text: #2c2425;
+  --muted: #6a6161;
+
+  --accent: #b63854;
+  --accent-hover: #a72848;
+  --accent-pressed: #97163c;
+  --on-accent: #ffffff;
+
+  --activity-1: #cc6d7c;
+  --activity-2: #ac5160;
+  --activity-3: #8e3646;
+  --activity-4: #70192e;
+
+  --red: #9c514a;
+  --orange: #94582a;
+  --yellow: #7e620e;
+  --green: #3b723e;
+  --teal: #00736e;
+  --blue: #34699c;
+  --purple: #7b5894;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #e2f7e2;
+  --pill-positive-ink: #245427;
+  --pill-negative-bg: #ffebe8;
+  --pill-negative-ink: #70322c;
+  --pill-warning-bg: #ffece0;
+  --pill-warning-ink: #6c380d;
+  --pill-warning-edge: #e9bfa4;
+
+  --focus: #b63854;
+  --selection: #fdd1d5;
+  --scroll-thumb: #d7c7ca;
+  --scrim: rgb(44 36 37 / 0.32);
+  --shadow-float: 0 12px 32px rgb(49 44 45 / 0.13), 0 2px 6px rgb(49 44 45 / 0.06);
+  --drawing-filter: none;
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #766c6c;
+  --code-selection: #fbd7da;
+  --code-active-line: #fff3f5;
+  --code-bracket: #f7e4e6;
+}
+
+/* ---- Sakura noturna: escuro. Plum-brown night under pale blossom pink. ------------------ */
+[data-theme='sakura-noturna'] {
+  color-scheme: dark;
+
+  --frame: #1f1218;
+  --sheet: #241a1f;
+  --surface: #2e2027;
+  --raised: #34252c;
+
+  --active: #392a32;
+  --hover: #2d1f26;
+  --hover-sheet: #31222a;
+  --pressed: #3e2f36;
+  --selected: #4d3d45;
+  --highlight: #47373f;
+
+  --border: #392a32;
+  --rule: #31222a;
+  --control: #493941;
+
+  --text: #f7e1eb;
+  --muted: #b5a1aa;
+
+  --accent: #f4a9c2;
+  --accent-hover: #ffbad0;
+  --accent-pressed: #e59bb4;
+  --on-accent: #1f1218;
+
+  --activity-1: #9f5b73;
+  --activity-2: #be7790;
+  --activity-3: #e097b0;
+  --activity-4: #ffbed3;
+
+  --red: #db928a;
+  --orange: #d39870;
+  --yellow: #bda362;
+  --green: #7fb380;
+  --teal: #56b4ae;
+  --blue: #79a9db;
+  --purple: #ba99d3;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #213121;
+  --pill-positive-ink: #7fb380;
+  --pill-negative-bg: #3c2522;
+  --pill-negative-ink: #db928a;
+  --pill-warning-bg: #3a271b;
+  --pill-warning-ink: #d39870;
+  --pill-warning-edge: #64422a;
+
+  --focus: #f4a9c2;
+  --selection: #53323e;
+  --scroll-thumb: #504048;
+  --scrim: rgb(0 0 0 / 0.56);
+  --shadow-float: 0 16px 40px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.34);
+  --drawing-filter: invert(93%) hue-rotate(180deg);
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #a8959e;
+  --code-selection: #4c323b;
+  --code-active-line: #2a1c23;
+  --code-bracket: #3f3236;
+}
+
+/* ---- Lavanda: claro aconchegante. Lilac paper, soft violet ink, a lavender accent. -------- */
+[data-theme='lavanda'] {
+  color-scheme: light;
+
+  --frame: #f3effc;
+  --sheet: #fbf9ff;
+  --surface: #f6f2ff;
+  --raised: #fbf9ff;
+
+  --active: #e8e4f1;
+  --hover: #ece8f5;
+  --hover-sheet: #f0ecf9;
+  --pressed: #e3dfeb;
+  --selected: #fbf9ff;
+  --highlight: #e8e4f1;
+
+  --border: #e7e3f0;
+  --rule: #f0ecf9;
+  --control: #d6d1de;
+
+  --text: #26252c;
+  --muted: #64636b;
+
+  --accent: #6c56ab;
+  --accent-hover: #60499d;
+  --accent-pressed: #533c8e;
+  --on-accent: #ffffff;
+
+  --activity-1: #917ecf;
+  --activity-2: #7562b0;
+  --activity-3: #5b4793;
+  --activity-4: #442e77;
+
+  --red: #9c514a;
+  --orange: #94582a;
+  --yellow: #7e620e;
+  --green: #3c733f;
+  --teal: #00746f;
+  --blue: #356a9e;
+  --purple: #7c5995;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #e2f7e2;
+  --pill-positive-ink: #245427;
+  --pill-negative-bg: #ffebe8;
+  --pill-negative-ink: #70322c;
+  --pill-warning-bg: #ffece0;
+  --pill-warning-ink: #6c380d;
+  --pill-warning-edge: #e9bfa4;
+
+  --focus: #6c56ab;
+  --selection: #dfd9fd;
+  --scroll-thumb: #cecad6;
+  --scrim: rgb(38 37 44 / 0.32);
+  --shadow-float: 0 12px 32px rgb(46 45 49 / 0.13), 0 2px 6px rgb(46 45 49 / 0.06);
+  --drawing-filter: none;
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #6f6e77;
+  --code-selection: #e2ddfa;
+  --code-active-line: #f8f5ff;
+  --code-bracket: #eae7f6;
+}
+
+/* ---- Lavanda noturna: escuro. Violet dusk, lilac ink, a pale lavender accent. ----------- */
+[data-theme='lavanda-noturna'] {
+  color-scheme: dark;
+
+  --frame: #151224;
+  --sheet: #1c1a27;
+  --surface: #232033;
+  --raised: #282539;
+
+  --active: #2e2b3f;
+  --hover: #221f32;
+  --hover-sheet: #262336;
+  --pressed: #322f43;
+  --selected: #403d52;
+  --highlight: #3b384c;
+
+  --border: #2e2b3f;
+  --rule: #262336;
+  --control: #3d3a4e;
+
+  --text: #e7e4fe;
+  --muted: #a4a1b9;
+
+  --accent: #bcaaf2;
+  --accent-hover: #cab9ff;
+  --accent-pressed: #ae9ce3;
+  --on-accent: #151224;
+
+  --activity-1: #7664a6;
+  --activity-2: #9280c5;
+  --activity-3: #b2a0e8;
+  --activity-4: #d3c6ff;
+
+  --red: #da9188;
+  --orange: #d2976f;
+  --yellow: #bca260;
+  --green: #7db07e;
+  --teal: #54b3ad;
+  --blue: #77a8da;
+  --purple: #b897d2;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #1f2f20;
+  --pill-positive-ink: #7db07e;
+  --pill-negative-bg: #3a2421;
+  --pill-negative-ink: #da9188;
+  --pill-warning-bg: #382619;
+  --pill-warning-ink: #d2976f;
+  --pill-warning-edge: #634029;
+
+  --focus: #bcaaf2;
+  --selection: #3e3754;
+  --scroll-thumb: #444156;
+  --scrim: rgb(0 0 0 / 0.56);
+  --shadow-float: 0 16px 40px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.34);
+  --drawing-filter: invert(93%) hue-rotate(180deg);
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #9895ac;
+  --code-selection: #3b354c;
+  --code-active-line: #201c2f;
+  --code-bracket: #35333e;
+}
+
+/* ---- Café com leite: claro aconchegante. Milky-coffee paper, espresso ink and accent. ------ */
+[data-theme='cafe'] {
+  color-scheme: light;
+
+  --frame: #f6eadb;
+  --sheet: #faf4ec;
+  --surface: #f9edde;
+  --raised: #faf4ec;
+
+  --active: #ebdfd0;
+  --hover: #efe4d5;
+  --hover-sheet: #f3e7d8;
+  --pressed: #e5dacb;
+  --selected: #faf4ec;
+  --highlight: #ebdfd0;
+
+  --border: #eadecf;
+  --rule: #f3e7d8;
+  --control: #d8cdbe;
+
+  --text: #2c251c;
+  --muted: #676055;
+
+  --accent: #7b5237;
+  --accent-hover: #6e462b;
+  --accent-pressed: #60391f;
+  --on-accent: #ffffff;
+
+  --activity-1: #a97d61;
+  --activity-2: #8b6146;
+  --activity-3: #70482d;
+  --activity-4: #552f14;
+
+  --red: #984e47;
+  --orange: #925528;
+  --yellow: #7c6009;
+  --green: #38703c;
+  --teal: #00706c;
+  --blue: #32669a;
+  --purple: #785591;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #e1f5e0;
+  --pill-positive-ink: #245427;
+  --pill-negative-bg: #ffe8e5;
+  --pill-negative-ink: #70322c;
+  --pill-warning-bg: #ffeadc;
+  --pill-warning-ink: #6c380d;
+  --pill-warning-edge: #e7bea3;
+
+  --focus: #7b5237;
+  --selection: #f4d1bb;
+  --scroll-thumb: #d0c5b7;
+  --scrim: rgb(44 37 28 / 0.32);
+  --shadow-float: 0 12px 32px rgb(50 45 39 / 0.13), 0 2px 6px rgb(50 45 39 / 0.06);
+  --drawing-filter: none;
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #736b60;
+  --code-selection: #f2d6c4;
+  --code-active-line: #fbf0e1;
+  --code-bracket: #f0e1d8;
+}
 :root {
   /*
    * Type: Jost for the interface and, by default, for what is read; Bodoni Moda when a note or the
    * device picks it (loaded on demand); JetBrains Mono only for literal code (code, pre).
    */
   --font-sans: 'Jost Variable', 'Jost', system-ui, sans-serif;
-  --font-serif: 'Study Figures', 'Bodoni Moda Variable', 'Bodoni Moda', Didot, Georgia, serif;
+  --font-serif:
+    'Study Figures', 'Bodoni Moda Variable', 'Bodoni Moda Fallback', Didot, Georgia, serif;
   --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
 
   /*

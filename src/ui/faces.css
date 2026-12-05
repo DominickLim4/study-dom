@@ -1,66 +1,178 @@
 /*
- * The faces of what is read: titles (the greeting, a note's title and its headings) and the text
- * of notes. The device default sits on <html> (data-title-face, data-text-face); a note that picks
- * its own sets the same attributes on its root, and everything inside follows. Without either,
- * :root gives the app's default, Jost for titles and for text.
+ * The faces of what is read and of the interface (the registry is faces.ts).
+ *
+ * Titles (the greeting, a note's title and its headings) and the text of notes: the default sits on
+ * <html> (data-title-face, data-text-face, from the device's choice or the active created theme); a
+ * note that picks its own sets the same attributes on its root, and everything inside follows.
+ * Without either, :root gives the app's default, Jost for titles and for text.
+ *
+ * The interface: a created theme may set data-ui-face on <html>, which swaps --font-sans (and with
+ * it every --type-… of tokens.css) and retunes the body size so a wider face keeps the same line
+ * length.
  *
  * Each face is tuned so every pair looks deliberate: serifs set titles at 500 (the greeting at its
  * display weight, 400), sans faces at 600 so they hold the same rank; text faces are sized to a
- * similar x-height (Newsreader and Bodoni run small, Bricolage runs large) and keep 400.
+ * similar x-height (measured against Jost: Newsreader and Bodoni run small, Bricolage runs large,
+ * the Garamonds and Caveat much smaller, so they are set larger) and keep 400 or more. A face that
+ * ships one weight (DM Serif Display) is never asked for another, so nothing is synthesised.
+ * Faces without tabular figures of their own take Jost's ('Study Figures', fonts.css) first.
  */
 :root {
   --face-bodoni: var(--font-serif);
-  --face-fraunces: 'Fraunces Variable', Georgia, serif;
-  --face-newsreader: 'Newsreader Variable', Georgia, serif;
-  --face-jost: var(--font-sans);
-  --face-bricolage: 'Bricolage Grotesque Variable', var(--font-sans);
+  --face-fraunces: 'Study Figures', 'Fraunces Variable', 'Fraunces Fallback', Georgia, serif;
+  --face-newsreader: 'Newsreader Variable', 'Newsreader Fallback', Georgia, serif;
+  /* Literal, not var(--font-sans): a created theme may swap the interface's face. */
+  --face-jost: 'Jost Variable', 'Jost', system-ui, sans-serif;
+  --face-bricolage:
+    'Bricolage Grotesque Variable', 'Bricolage Grotesque Fallback', system-ui, sans-serif;
+  --face-nunito: 'Nunito Variable', 'Nunito Fallback', system-ui, sans-serif;
+  --face-quicksand:
+    'Study Figures', 'Quicksand Variable', 'Quicksand Fallback', system-ui, sans-serif;
+  --face-fredoka: 'Study Figures', 'Fredoka Variable', 'Fredoka Fallback', system-ui, sans-serif;
+  --face-comfortaa:
+    'Study Figures', 'Comfortaa Variable', 'Comfortaa Fallback', system-ui, sans-serif;
+  --face-cormorant: 'Cormorant Garamond Variable', 'Cormorant Garamond Fallback', Georgia, serif;
+  --face-playfair:
+    'Study Figures', 'Playfair Display Variable', 'Playfair Display Fallback', Georgia, serif;
+  --face-eb-garamond: 'EB Garamond Variable', 'EB Garamond Fallback', Georgia, serif;
+  --face-dm-serif: 'Study Figures', 'DM Serif Display', 'DM Serif Display Fallback', Georgia, serif;
+  --face-caveat: 'Caveat Variable', 'Caveat Fallback', cursive;
 }
 
 /* The roles, one decision each, read from the face set on the same element. */
 :root,
 [data-title-face] {
-  --type-greeting: var(--title-display-weight) var(--fs-greeting) / 1.1 var(--title-family);
-  --type-reading-title: var(--title-weight) 2.125rem / 1.15 var(--title-family); /* 34px */
-  --type-reading-h1: var(--title-weight) 1.75rem / 1.2 var(--title-family); /* 28px */
-  --type-reading-h2: var(--title-weight) 1.375rem / 1.25 var(--title-family); /* 22px */
-  --type-reading-h3: 600 1.125rem / 1.35 var(--title-family); /* 18px */
+  --type-greeting: var(--title-display-weight) calc(var(--fs-greeting) * var(--title-scale)) / 1.1
+    var(--title-family);
+  --type-reading-title: var(--title-weight) calc(2.125rem * var(--title-scale)) / 1.15
+    var(--title-family); /* 34px */
+  --type-reading-h1: var(--title-weight) calc(1.75rem * var(--title-scale)) / 1.2
+    var(--title-family); /* 28px */
+  --type-reading-h2: var(--title-weight) calc(1.375rem * var(--title-scale)) / 1.25
+    var(--title-family); /* 22px */
+  --type-reading-h3: var(--title-h3-weight) calc(1.125rem * var(--title-scale)) / 1.35
+    var(--title-family); /* 18px */
 }
 
 :root,
 [data-text-face] {
-  --type-prose: 400 var(--text-size) / var(--text-leading) var(--text-family);
+  --type-prose: var(--text-weight) var(--text-size) / var(--text-leading) var(--text-family);
 }
 
-/* The default first: :root weighs as much as a face's attribute, so a later rule wins on <html>. */
+/*
+ * Every title face sets all five values, so a note's own face never inherits the scale or a weight
+ * of the face around it. The default first: :root weighs as much as a face's attribute, so a later
+ * rule wins on <html>.
+ */
 :root,
 [data-title-face='jost'] {
   --title-family: var(--face-jost);
   --title-weight: 600;
   --title-display-weight: 500;
+  --title-h3-weight: 600;
+  --title-scale: 1;
+}
+
+[data-title-face='bodoni'],
+[data-title-face='fraunces'],
+[data-title-face='newsreader'],
+[data-title-face='playfair'] {
+  --title-weight: 500;
+  --title-display-weight: 400;
+  --title-h3-weight: 600;
+  --title-scale: 1;
 }
 
 [data-title-face='bodoni'] {
   --title-family: var(--face-bodoni);
-  --title-weight: 500;
-  --title-display-weight: 400;
 }
 
 [data-title-face='fraunces'] {
   --title-family: var(--face-fraunces);
-  --title-weight: 500;
-  --title-display-weight: 400;
 }
 
 [data-title-face='newsreader'] {
   --title-family: var(--face-newsreader);
-  --title-weight: 500;
-  --title-display-weight: 400;
+}
+
+[data-title-face='playfair'] {
+  --title-family: var(--face-playfair);
 }
 
 [data-title-face='bricolage'] {
   --title-family: var(--face-bricolage);
   --title-weight: 600;
   --title-display-weight: 600;
+  --title-h3-weight: 600;
+  --title-scale: 1;
+}
+
+/* Rounded faces carry a little more weight: their strokes are soft and read lighter. */
+[data-title-face='nunito'] {
+  --title-family: var(--face-nunito);
+  --title-weight: 650;
+  --title-display-weight: 550;
+  --title-h3-weight: 650;
+  --title-scale: 1;
+}
+
+[data-title-face='quicksand'] {
+  --title-family: var(--face-quicksand);
+  --title-weight: 650;
+  --title-display-weight: 550;
+  --title-h3-weight: 650;
+  --title-scale: 1;
+}
+
+[data-title-face='fredoka'] {
+  --title-family: var(--face-fredoka);
+  --title-weight: 550;
+  --title-display-weight: 500;
+  --title-h3-weight: 550;
+  --title-scale: 1;
+}
+
+[data-title-face='comfortaa'] {
+  --title-family: var(--face-comfortaa);
+  --title-weight: 700;
+  --title-display-weight: 600;
+  --title-h3-weight: 700;
+  --title-scale: 0.94;
+}
+
+/* The Garamonds have small x-heights: set a step larger to stand level with the others. */
+[data-title-face='cormorant'] {
+  --title-family: var(--face-cormorant);
+  --title-weight: 600;
+  --title-display-weight: 500;
+  --title-h3-weight: 700;
+  --title-scale: 1.12;
+}
+
+[data-title-face='eb-garamond'] {
+  --title-family: var(--face-eb-garamond);
+  --title-weight: 500;
+  --title-display-weight: 400;
+  --title-h3-weight: 600;
+  --title-scale: 1.08;
+}
+
+/* One weight only, upright and italic: every title role stays at 400. */
+[data-title-face='dm-serif'] {
+  --title-family: var(--face-dm-serif);
+  --title-weight: 400;
+  --title-display-weight: 400;
+  --title-h3-weight: 400;
+  --title-scale: 1;
+}
+
+/* Handwriting: small letters on a large body, so larger; 600 keeps the strokes from going thin. */
+[data-title-face='caveat'] {
+  --title-family: var(--face-caveat);
+  --title-weight: 600;
+  --title-display-weight: 600;
+  --title-h3-weight: 700;
+  --title-scale: 1.28;
 }
 
 :root,
@@ -68,28 +180,95 @@
   --text-family: var(--face-jost);
   --text-size: var(--fs-prose); /* 17px */
   --text-leading: var(--lh-prose);
+  --text-weight: 400;
 }
 
 [data-text-face='bricolage'] {
   --text-family: var(--face-bricolage);
   --text-size: 1rem; /* 16px */
   --text-leading: 1.6;
+  --text-weight: 400;
 }
 
 [data-text-face='fraunces'] {
   --text-family: var(--face-fraunces);
   --text-size: var(--fs-prose);
   --text-leading: var(--lh-prose);
+  --text-weight: 400;
 }
 
 [data-text-face='newsreader'] {
   --text-family: var(--face-newsreader);
   --text-size: 1.125rem; /* 18px */
   --text-leading: 1.6;
+  --text-weight: 400;
 }
 
 [data-text-face='bodoni'] {
   --text-family: var(--face-bodoni);
   --text-size: 1.125rem;
   --text-leading: 1.6;
+  --text-weight: 400;
+}
+
+[data-text-face='nunito'] {
+  --text-family: var(--face-nunito);
+  --text-size: 1rem; /* 16px: its x-height is larger than Jost's */
+  --text-leading: 1.65;
+  --text-weight: 400;
+}
+
+/* Quicksand's 400 is a hairline on screens: its text is set at 500. */
+[data-text-face='quicksand'] {
+  --text-family: var(--face-quicksand);
+  --text-size: 1rem;
+  --text-leading: 1.65;
+  --text-weight: 500;
+}
+
+[data-text-face='cormorant'] {
+  --text-family: var(--face-cormorant);
+  --text-size: 1.25rem; /* 20px */
+  --text-leading: 1.55;
+  --text-weight: 500;
+}
+
+[data-text-face='eb-garamond'] {
+  --text-family: var(--face-eb-garamond);
+  --text-size: 1.1875rem; /* 19px */
+  --text-leading: 1.6;
+  --text-weight: 400;
+}
+
+/*
+ * The interface face of a created theme, on <html>. The body is 14.5px instead of 15: these faces
+ * run wider than Jost, and at 14.5 a line of the interface holds about as many characters. The
+ * floor (13px) does not move.
+ */
+:root[data-ui-face='bricolage'],
+:root[data-ui-face='nunito'],
+:root[data-ui-face='fredoka'] {
+  --fs-body: 0.90625rem;
+}
+
+:root[data-ui-face='bricolage'] {
+  --font-sans: var(--face-bricolage);
+}
+
+:root[data-ui-face='nunito'] {
+  --font-sans: var(--face-nunito);
+}
+
+:root[data-ui-face='fredoka'] {
+  --font-sans: var(--face-fredoka);
+}
+
+/* Quicksand runs light: every role of the interface a step heavier. */
+:root[data-ui-face='quicksand'] {
+  --font-sans: var(--face-quicksand);
+  --fs-body: 0.90625rem;
+  --type-body: 500 var(--fs-body) / var(--lh-body) var(--font-sans);
+  --type-small: 500 var(--fs-small) / var(--lh-small) var(--font-sans);
+  --type-label: 600 var(--fs-body) / 1.2 var(--font-sans);
+  --type-kpi: 500 var(--fs-kpi) / 1.15 var(--font-sans);
 }

@@ -33,5 +33,24 @@ export const uiStrings = {
     dark: { name: 'Grafite', description: 'Escuro e neutro, com verde-azulado.' },
     madrugada: { name: 'Madrugada', description: 'Escuro e frio, noite azul-violeta.' },
     cerrado: { name: 'Cerrado', description: 'Escuro e quente, terra seca e ocre.' },
+    matcha: { name: 'Matcha', description: 'Claro, verde de chá com leite e tinta de musgo.' },
+    'matcha-noturno': {
+      name: 'Matcha noturno',
+      description: 'Escuro, verde quase preto e matcha claro.',
+    },
+    sakura: { name: 'Sakura', description: 'Claro, papel de flor de cerejeira e tinta cacau.' },
+    'sakura-noturna': {
+      name: 'Sakura noturna',
+      description: 'Escuro, noite cor de ameixa e rosa pálido.',
+    },
+    lavanda: { name: 'Lavanda', description: 'Claro, papel lilás e violeta suave.' },
+    'lavanda-noturna': {
+      name: 'Lavanda noturna',
+      description: 'Escuro, entardecer violeta e lavanda clara.',
+    },
+    cafe: {
+      name: 'Café com leite',
+      description: 'Claro, papel de leite com café e tinta de expresso.',
+    },
   },
 } as const

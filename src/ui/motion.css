@@ -213,3 +213,11 @@
 :root[data-celebrations='off'] .ui-lift {
   translate: none !important;
 }
+
+/* ---- a theme changing (fadeThemeChange in motion.ts): the old colours fade into the new ------ */
+
+:root[data-theme-fade]::view-transition-old(root),
+:root[data-theme-fade]::view-transition-new(root) {
+  animation-duration: var(--duration-screen);
+  animation-timing-function: var(--ease-out);
+}

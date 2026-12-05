@@ -26,13 +26,14 @@ const STARTUP_MODULES = [
 ]
 
 /**
- * Files loaded on demand without a script of their own (the faces notes may pick: stylesheets
- * and their font files), by the package they come from.
+ * Files loaded on demand without a script of their own (the faces notes and created themes may
+ * use: stylesheets and their font files), by the package they come from.
  */
 const LAZY_PACKAGES: { group: FileGroup; sources: RegExp }[] = [
   {
     group: 'fonts',
-    sources: /@fontsource-variable\/(?:fraunces|newsreader|bricolage-grotesque)\//u,
+    sources:
+      /@fontsource(?:-variable)?\/(?:fraunces|newsreader|bricolage-grotesque|nunito|quicksand|fredoka|comfortaa|cormorant-garamond|playfair-display|eb-garamond|dm-serif-display|caveat)\//u,
   },
 ]
 

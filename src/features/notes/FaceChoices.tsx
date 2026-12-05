@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import {
-  FACES,
   faceFamily,
+  facesFor,
   faceInfo,
   loadFace,
   MenuLabel,
@@ -16,11 +16,15 @@ const text = notesStrings.faces
 
 const DEFAULT = 'default'
 type Choice = FaceId | typeof DEFAULT
-const CHOICES: readonly Choice[] = [DEFAULT, ...FACES.map((face) => face.id)]
+const CHOICES: Record<FacePart, readonly Choice[]> = {
+  title: [DEFAULT, ...facesFor('title').map((face) => face.id)],
+  text: [DEFAULT, ...facesFor('text').map((face) => face.id)],
+}
 
 /**
  * The faces one part of a note can be read in, each drawn in itself, inside a menu: the part's
- * name and that the choice is the whole note's, then "Usar o padrão" and the five faces.
+ * name and that the choice is the whole note's, then "Usar o padrão" and the faces made for that
+ * part (the handwritten and display faces are for titles only).
  * Choosing what is already chosen changes nothing (a value this version does not know stays).
  */
 export function FaceChoices({ part, controls }: { part: FacePart; controls: NoteFaceControls }) {
@@ -29,8 +33,8 @@ export function FaceChoices({ part, controls }: { part: FacePart; controls: Note
 
   // Every option is drawn in its own face.
   useEffect(() => {
-    for (const face of FACES) void loadFace(face.id)
-  }, [])
+    for (const face of facesFor(part)) void loadFace(face.id)
+  }, [part])
 
   return (
     <>
@@ -40,7 +44,7 @@ export function FaceChoices({ part, controls }: { part: FacePart; controls: Note
       </MenuLabel>
       <MenuRadioGroup
         value={current}
-        values={CHOICES}
+        values={CHOICES[part]}
         onValueChange={(next) => {
           if (next === current) return
           controls.pick(part, next === DEFAULT ? null : next)
@@ -59,7 +63,7 @@ export function FaceChoices({ part, controls }: { part: FacePart; controls: Note
         >
           {text.useDefault}
         </MenuRadioItem>
-        {FACES.map((face) => (
+        {facesFor(part).map((face) => (
           <MenuRadioItem key={face.id} value={face.id}>
             <span className="note-face-name" style={{ fontFamily: faceFamily(face.id) }}>
               {face.name}

@@ -1,10 +1,11 @@
 import { frontmatterKeyValue, type FrontmatterRefusal } from '@/vault'
-import { isFaceId, type FaceId } from '@/ui/faces'
+import { faceFor, type FaceId } from '@/ui/faces'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 
 // A note may pick its own faces, one for its titles and one for its text, in its frontmatter
 // (`font-title: fraunces`, `font-text: newsreader`). Without a key, or with a value this version
-// does not know, the device default applies; the value stays in the file as it is.
+// does not know (or a face not made for that part: a handwritten one for text), the device default
+// applies; the value stays in the file as it is.
 
 export type FacePart = 'title' | 'text'
 
@@ -32,8 +33,7 @@ export const FIXED_DEFAULT_FACES: DefaultFaces = {
 }
 
 function faceAt(frontmatter: string, part: FacePart): FaceId | null {
-  const value = frontmatterKeyValue(frontmatter, FACE_KEYS[part])
-  return isFaceId(value) ? value : null
+  return faceFor(part, frontmatterKeyValue(frontmatter, FACE_KEYS[part]))
 }
 
 export function noteFacesOf(frontmatter: string | null): NoteFaceChoice {

@@ -20,6 +20,7 @@ import { navigate, routeHref } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 import { useTheme } from './theme/ThemeContext'
+import { DEFAULT_THEME_FOR, isThemeId } from '@/ui/themes'
 import { createPostCatalog } from './typed-notes'
 
 // The blog for the whole app: the feature and the notes' Markdown codec load on first use;
@@ -68,7 +69,9 @@ export function BlogHostProvider({ children }: { children: ReactNode }) {
   const announce = useAnnounce()
   const vault = useOpenVault()
   const session = useSession()
-  const { theme } = useTheme()
+  // A created theme is not a site's: the site takes the built-in theme of the same scheme.
+  const { theme: shown, resolved } = useTheme()
+  const theme = isThemeId(shown) ? shown : DEFAULT_THEME_FOR[resolved]
   const [loaded, setLoaded] = useState<LoadedBlog | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const focusTitle = useRef<string | null>(null)

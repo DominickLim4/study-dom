@@ -25,7 +25,8 @@ const ORIGINAL = [
 ].join('\r\n')
 const WITH_TITLE_FACE = ORIGINAL.replace('à mão\r\n---', 'à mão\r\nfont-title: fraunces\r\n---')
 
-const FACE_FILES = /bodoni|fraunces|newsreader|bricolage/u
+const FACE_FILES =
+  /bodoni|fraunces|newsreader|bricolage|nunito|quicksand|fredoka|comfortaa|cormorant|playfair|eb-garamond|dm-serif|caveat/u
 
 async function createVault(app: AppFixture, files: Record<string, string>): Promise<void> {
   const { page } = app
