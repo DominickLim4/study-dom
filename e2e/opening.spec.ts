@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './app/fixtures'
 
 // The opening: once, after a vault is created on this device (with the guides on), a safe opens
-// and the areas of the app come out of it as clouds under "Por onde quer começar?". Choosing one
+// and the areas of the app appear as thought balloons under "Por onde quer começar?". Choosing one
 // goes there; "Pular", "Explorar sozinho" and Esc stay on Início. It never plays again.
 
 // A device that never chose anything: the guides are on (the fixture turns them off by default).
@@ -20,7 +20,7 @@ function guide(page: Page, area: string): Locator {
   return page.getByRole('dialog', { name: `Guia de ${area}` })
 }
 
-function cloud(page: Page, name: string): Locator {
+function balloon(page: Page, name: string): Locator {
   return opening(page).getByRole('button', { name: new RegExp(`^${name}\\b`) })
 }
 
@@ -54,28 +54,29 @@ async function openingKey(page: Page): Promise<unknown> {
 }
 
 test.describe('the opening', () => {
-  test('shows once after the vault is created, and a cloud goes to its area', async ({ app }) => {
+  test('shows once after the vault is created, and a balloon goes to its area', async ({ app }) => {
     const { page } = app
     await app.open()
     await createVault(page)
 
-    const clouds = opening(page).getByRole('list', { name: 'Por onde quer começar?' })
-    await expect(clouds.getByRole('button')).toHaveCount(AREAS.length)
+    const balloons = opening(page).getByRole('list', { name: 'Por onde quer começar?' })
+    await expect(balloons.getByRole('button')).toHaveCount(AREAS.length)
     for (const [index, name] of AREAS.entries()) {
-      await expect(clouds.getByRole('button').nth(index)).toHaveAccessibleName(
+      await expect(balloons.getByRole('button').nth(index)).toHaveAccessibleName(
         new RegExp(`^${name}\\b`),
       )
     }
-    // The skip is there from the first frame; once the clouds are out the keyboard is on them.
+    // The skip is there from the first frame; once the balloons are in (about 4.4 s) the keyboard
+    // is on them.
     await expect(opening(page).getByRole('button', { name: 'Pular' })).toBeVisible()
-    await expect(cloud(page, 'Notas')).toBeFocused()
+    await expect(balloon(page, 'Notas')).toBeFocused({ timeout: 10_000 })
     await page.keyboard.press('ArrowRight')
-    await expect(cloud(page, 'Cursos')).toBeFocused()
+    await expect(balloon(page, 'Cursos')).toBeFocused()
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
-    await expect(cloud(page, 'Blog')).toBeFocused()
+    await expect(balloon(page, 'Blog')).toBeFocused()
 
-    await cloud(page, 'Roadmaps').click()
+    await balloon(page, 'Roadmaps').click()
     await expect(opening(page)).toHaveCount(0)
     await expect(page).toHaveURL(/#\/tracks$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
@@ -127,8 +128,8 @@ test.describe('the opening', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await app.open()
     await createVault(page)
-    await expect(cloud(page, 'Flashcards')).toBeVisible()
-    await expect(cloud(page, 'Notas')).toBeFocused()
+    await expect(balloon(page, 'Flashcards')).toBeVisible()
+    await expect(balloon(page, 'Notas')).toBeFocused()
     await opening(page).getByRole('button', { name: 'Explorar sozinho' }).click()
     await expect(opening(page)).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
@@ -142,7 +143,7 @@ test.describe('the opening with the sidebar, on a phone', () => {
     const { page } = app
     await app.open()
     await createVault(page)
-    const flashcards = cloud(page, 'Flashcards')
+    const flashcards = balloon(page, 'Flashcards')
     await expect(flashcards).toBeInViewport()
     const box = await opening(page).boundingBox()
     expect(box?.width).toBe(390)

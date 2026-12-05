@@ -1,22 +1,28 @@
 /*
- * The opening. Only transform and opacity move. The resting styles are the end of the sequence
- * (the safe open, the key turned in the lock, the clouds in place), so whatever does not animate
- * is simply there; the sequence plays only once Opening.tsx has measured the layout and written
- * data-play='full' (or 'still', under reduced motion or with Comemorações off: nothing travels,
- * the clouds fade in).
+ * The opening. Only transform and opacity move, plus stroke-dashoffset for the safe's lines
+ * drawing themselves on (the same exception as the timer ring). The resting styles are the end of
+ * the sequence (the safe open, the key turned in the lock, the balloons in place), so whatever
+ * does not animate is simply there; the sequence plays only once Opening.tsx has measured the
+ * layout and written data-play='full' (or 'still', under reduced motion or with Comemorações off:
+ * nothing travels, the words and the balloons fade in).
  *
- * The sequence, from the first frame (about 2 s until the last cloud is in place):
- *     0 –  420  the safe pops in (spring)
- *   100 –  680  the key flies in on an arc, stretched; squashes on the keyhole; slides in
- *   740 – 1040  the key and the dial turn a quarter (overshoot)
- *  1000 – 1340  the safe crouches (anticipation), then stretches up as the door springs open
- *  1080 – 1520  the door swings open toward the viewer, overshoots and settles; a glow, sparks
- *  1120 – 1560  the safe glides up from the middle of the screen to its place
- *  1220 – 2010  the clouds puff out of the safe, 45 ms apart (words appear as each settles),
- *               then bob gently
+ * Long, soft eases and overlapping moves; about 4.3 s until the last balloon is in:
+ *     0 – 1200  the safe fades up from 0.96 while its lines draw on (body, door, dial, marks)
+ *   800 – 1950  the key glides in on a gentle curve (x and y on their own eases)
+ *  1900 – 2750  it slides into the keyhole, then turns a quarter with a soft settle; the dial too
+ *  2700 – 3900  the door swings open in 3D; a small light shows inside, a faint wash behind
+ *  2850 – 4050  the safe eases up from the middle of the screen to its place, from 1.14 to 1
+ *  3000 – 4300  "Por onde quer começar?" rises word by word from a mask; the hint follows
+ *  3150 – 4400  the balloons: each trail's circles from the safe outward, then the balloon grows
+ *               from its tail, 110 ms apart; afterwards each drifts a few px, slowly
  */
 
 .opening {
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
+  --balloon-edge: color-mix(in srgb, var(--text) 14%, transparent);
+  --balloon-shade: color-mix(in srgb, var(--text) 22%, transparent);
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -24,7 +30,7 @@
   background: var(--frame);
   color: var(--text);
   user-select: none;
-  animation: opening-layer-in 200ms var(--ease-out);
+  animation: opening-layer-in 400ms var(--ease-quint);
 }
 
 .opening:focus {
@@ -32,7 +38,7 @@
 }
 
 .opening[data-state='closed'] {
-  animation: opening-layer-out 220ms var(--ease-out) forwards;
+  animation: opening-layer-out 360ms var(--ease-quint) forwards;
 }
 
 @keyframes opening-layer-in {
@@ -49,146 +55,141 @@
 
 .opening-scene {
   --safe-k: 1;
+  --px: 0;
+  --py: 0;
   position: relative;
+  isolation: isolate;
   min-height: 100%;
   display: flex;
+  flex-direction: column;
 }
 
-.opening-skip.opening-skip {
+/* A faint wash of the accent behind the safe: light in the room, not a decoration. */
+.opening-wash {
   position: absolute;
-  top: 12px;
-  right: 16px;
-  z-index: 1;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 560px at 50% 210px,
+    color-mix(in srgb, var(--accent) 8%, transparent),
+    transparent 72%
+  );
+  translate: calc(var(--px) * 14px) calc(var(--py) * 10px);
+  transition: translate 1600ms var(--ease-expo);
+}
+
+:root[data-scheme='dark'] .opening {
+  /* On dark grounds a shadow is darkness, never a light halo. */
+  --balloon-shade: rgb(0 0 0 / 55%);
+}
+
+:root[data-scheme='dark'] .opening-wash {
+  background: radial-gradient(
+    circle 560px at 50% 210px,
+    color-mix(in srgb, var(--accent) 11%, transparent),
+    transparent 72%
+  );
+}
+
+.opening-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px 0 24px;
+  min-height: 56px;
+}
+
+.opening-brand {
+  font: var(--type-small);
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .opening-stage {
   margin: auto;
   width: 100%;
-  max-width: 920px;
+  max-width: 1080px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding: 64px 16px 32px;
-}
-
-/* Above the clouds as they fly out under it. */
-.opening-question {
-  position: relative;
-  z-index: 1;
-  margin: 4px 0 0;
-  font: var(--type-title);
-  text-align: center;
-  text-wrap: balance;
+  padding: 8px 24px 40px;
 }
 
 /* ---- the safe -------------------------------------------------------------------------------- */
 
 .opening-safe {
-  width: calc(136px * var(--safe-k));
-  height: calc(136px * var(--safe-k));
+  width: calc(112px * var(--safe-k));
+  height: calc(112px * var(--safe-k));
   flex: none;
 }
 
-.opening-safe-shift {
-  width: 136px;
-  height: 136px;
+.opening-safe-lean {
+  width: 112px;
+  height: 112px;
   transform-origin: 0 0;
   scale: var(--safe-k);
+  translate: calc(var(--px) * -10px) calc(var(--py) * -8px);
+  transition: translate 1400ms var(--ease-expo);
 }
 
-.opening-safe-in,
-.opening-safe-squash {
-  position: relative;
-  width: 136px;
-  height: 136px;
-}
-
+.opening-safe-rise,
 .opening-safe-in {
-  transform-origin: 50% 70%;
+  position: relative;
+  transform-origin: 50% 50%;
+  width: 112px;
+  height: 112px;
 }
 
-.opening-safe-squash {
-  transform-origin: 50% 100%;
-}
-
-.opening-safe-body,
-.opening-sparks {
+.opening-safe-body {
   position: absolute;
   inset: 0;
-  width: 136px;
-  height: 136px;
+  width: 112px;
+  height: 112px;
   overflow: visible;
 }
 
-.opening-ink {
-  fill: var(--text);
-}
-
-.opening-safe-shell {
-  fill: var(--raised);
-  stroke: var(--text);
-}
-
-.opening-safe-inside {
-  fill: color-mix(in srgb, var(--accent) 22%, var(--frame));
-}
-
-.opening-glow {
-  position: absolute;
-  left: 16px;
-  top: 16px;
-  width: 104px;
-  height: 94px;
-  fill: var(--accent);
-}
-
-.opening-glow circle {
-  opacity: 0.18;
-}
-
-.opening-sparks path {
+.opening-line {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 4;
+  stroke: var(--text);
+  stroke-width: 1.4;
   stroke-linecap: round;
-  opacity: 0;
+  stroke-linejoin: round;
+}
+
+.opening-draw {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+}
+
+.opening-inside {
+  stroke: var(--muted);
+}
+
+.opening-light {
+  fill: var(--accent);
   transform-box: fill-box;
-  transform-origin: 50% 100%;
+  transform-origin: center;
 }
 
 .opening-door {
   position: absolute;
-  left: 16px;
-  top: 16px;
-  width: 104px;
-  height: 94px;
+  left: 22px;
+  top: 22px;
+  width: 68px;
+  height: 68px;
   transform-origin: 0 50%;
   transform-style: preserve-3d;
-  transform: perspective(420px) rotateY(-112deg);
+  transform: perspective(700px) rotateY(-104deg);
 }
 
-.opening-door-face,
-.opening-door-back {
+.opening-door-art {
   position: absolute;
   inset: 0;
-  width: 104px;
-  height: 94px;
+  width: 68px;
+  height: 68px;
   overflow: visible;
-  backface-visibility: hidden;
-}
-
-.opening-door-back {
-  transform: rotateY(180deg);
-}
-
-.opening-door-panel {
-  fill: var(--raised);
-  stroke: var(--text);
-}
-
-.opening-door-gear {
-  fill: var(--active);
 }
 
 .opening-dial {
@@ -196,252 +197,381 @@
   transform-origin: center;
 }
 
-.opening-dial-ring,
-.opening-dial-tick {
-  fill: none;
-  stroke: var(--muted);
-}
-
-.opening-dial-tick {
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-/* The key's tip rests in the keyhole (52, 45 on the door); it turns about its tip. */
+/* The key's tip rests in the keyhole (34, 33.5 on the door); it turns about its tip. */
 .opening-key {
   position: absolute;
-  left: -42px;
-  top: 27px;
-  width: 96px;
-  height: 36px;
+  left: -8px;
+  top: 26.5px;
+  width: 46px;
+  height: 14px;
   transform: translateZ(1px);
   backface-visibility: hidden;
 }
 
+.opening-key-x,
+.opening-key-y {
+  width: 46px;
+  height: 14px;
+  transform-origin: 42px 7px;
+}
+
 .opening-key svg {
   display: block;
-  width: 96px;
-  height: 36px;
+  width: 46px;
+  height: 14px;
   overflow: visible;
-  transform-origin: 94px 18px;
-  transform: translate(0, 0) rotate(90deg) scale(0.5, 1);
+  transform-origin: 42px 7px;
+  transform: rotate(90deg) scale(0.62, 1);
 }
 
-.opening-key-shape {
-  fill: var(--accent);
+.opening-key-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* ---- the clouds ------------------------------------------------------------------------------ */
+/* ---- the question ---------------------------------------------------------------------------- */
 
-.opening-clouds {
-  list-style: none;
+.opening-heading {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.opening-question {
   margin: 0;
+  font: var(--type-greeting);
+  font-size: clamp(2rem, 1.1rem + 2.8vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Each word rises from behind its own edge. */
+.opening-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.opening-word-in {
+  display: inline-block;
+}
+
+.opening-hint {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+/* ---- the balloons ---------------------------------------------------------------------------- */
+
+.opening-balloons {
+  list-style: none;
+  margin: 60px 0 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px 16px;
-  max-width: calc(4 * 208px + 3 * 16px);
+  gap: 60px 28px;
+  max-width: calc(4 * 232px + 3 * 28px);
+  translate: calc(var(--px) * 6px) calc(var(--py) * 5px);
+  transition: translate 1800ms var(--ease-expo);
 }
 
-.opening-cloud {
+.opening-slot {
+  display: flex;
+}
+
+.opening-balloon {
   position: relative;
   display: block;
-  width: 208px;
-  min-height: 132px;
+  width: 232px;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
 }
 
-.opening-cloud:focus-visible {
+.opening-balloon:focus-visible {
   outline: none;
 }
 
-.opening-cloud-float {
+.opening-drift,
+.opening-lift {
   position: relative;
-  transition: scale 200ms var(--ease-spring);
-  display: flex;
-  flex-direction: column;
-  min-height: inherit;
-}
-
-.opening-cloud-shape {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+  display: block;
   height: 100%;
-  overflow: visible;
 }
 
-.opening-cloud-shape path {
-  fill: var(--raised);
-  stroke: var(--control);
-  stroke-width: 1.5;
-  transition: stroke var(--duration-press) var(--ease-out);
+.opening-lift {
+  transition:
+    translate 700ms var(--ease-expo),
+    scale 700ms var(--ease-expo);
 }
 
-@media (hover: hover) {
-  .opening-cloud:hover .opening-cloud-float {
-    scale: 1.04;
-  }
-
-  .opening-cloud:hover .opening-cloud-shape path {
-    stroke: var(--muted);
-  }
+.opening-dot {
+  position: absolute;
+  left: var(--x, 0);
+  top: var(--y, 0);
+  width: var(--size, 6px);
+  height: var(--size, 6px);
+  margin: calc(var(--size, 6px) / -2) 0 0 calc(var(--size, 6px) / -2);
+  border-radius: 50%;
+  background: var(--raised);
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  transition: border-color 500ms var(--ease-quint);
 }
 
-.opening-cloud:active .opening-cloud-float {
-  scale: 0.97;
-}
-
-.opening-cloud:focus-visible .opening-cloud-shape path {
-  stroke: var(--accent);
-  stroke-width: 3.5;
-}
-
-.opening-cloud-body {
+.opening-bubble {
   position: relative;
-  flex: 1;
+  display: block;
+  height: 100%;
+  min-height: 96px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 40px 20px 16px;
+  padding: 18px 30px;
+  border-radius: 999px;
+  text-align: center;
+  background: var(--raised);
+  border: 1px solid var(--balloon-edge);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--text) 4%, transparent),
+    0 18px 40px -22px var(--balloon-shade);
+  transform-origin: var(--ox, 50%) var(--oy, 0);
+  transition:
+    border-color 500ms var(--ease-quint),
+    box-shadow 700ms var(--ease-expo);
 }
 
-.opening-cloud-name {
+.opening-bubble-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.opening-name {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font: var(--type-label);
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.opening-cloud-name svg {
+.opening-name svg {
   width: 18px;
   height: 18px;
   flex: none;
-  color: var(--accent);
+  stroke-width: 1.75;
 }
 
-.opening-cloud-line {
+.opening-says {
   font: var(--type-small);
   color: var(--muted);
   text-wrap: pretty;
 }
 
+.opening-balloon:is([data-hover], :focus-visible) .opening-lift {
+  translate: 0 -4px;
+  scale: 1.015;
+}
+
+.opening-balloon:is([data-hover], :focus-visible) :is(.opening-bubble, .opening-dot) {
+  border-color: var(--accent);
+}
+
+.opening-balloon[data-hover] .opening-bubble {
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--text) 4%, transparent),
+    0 24px 48px -20px var(--balloon-shade);
+}
+
+.opening-balloon:focus-visible .opening-bubble {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 3px;
+}
+
+.opening-balloon:active .opening-lift {
+  scale: 0.99;
+}
+
 .opening-explore {
-  margin-top: 4px;
+  margin-top: 44px;
 }
 
 /* ---- the phone ------------------------------------------------------------------------------- */
 
 @media (max-width: 640px) {
   .opening-scene {
-    --safe-k: 0.74;
+    --safe-k: 0.78;
+  }
+
+  .opening-bar {
+    padding: 4px 8px 0 16px;
+    min-height: 52px;
   }
 
   .opening-skip.opening-skip {
     min-height: var(--touch-target);
-    top: 4px;
-    right: 8px;
   }
 
   .opening-stage {
-    gap: 16px;
-    padding: 56px 16px 24px;
+    padding: 0 16px 28px;
   }
 
-  .opening-clouds {
+  .opening-heading {
+    margin-top: 20px;
+    gap: 8px;
+  }
+
+  .opening-hint {
+    font: var(--type-small);
+  }
+
+  .opening-balloons {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 10px;
+    gap: 34px 10px;
     width: 100%;
+    margin-top: 40px;
   }
 
-  .opening-cloud-slot:last-child:nth-child(odd) {
+  .opening-slot:last-child:nth-child(odd) {
     grid-column: 1 / -1;
     justify-self: center;
-    width: calc(50% - 5px);
+    width: calc(50% - 6px);
   }
 
-  .opening-cloud {
+  .opening-balloon {
     width: 100%;
-    min-height: 118px;
   }
 
-  .opening-cloud-body {
-    padding: 34px 12px 12px;
+  .opening-bubble {
+    min-height: 84px;
+    padding: 12px 14px;
+    border-radius: 40px;
+  }
+
+  .opening-name {
+    font-size: 0.9375rem;
+    gap: 6px;
+  }
+
+  .opening-name svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .opening-explore {
+    margin-top: 28px;
   }
 }
 
 /* ---- the sequence ---------------------------------------------------------------------------- */
 
+[data-play='full'] .opening-wash {
+  animation: opening-fade 2200ms var(--ease-quint) 2700ms backwards;
+}
+
 [data-play='full'] .opening-safe-in {
-  animation: opening-safe-in 400ms var(--ease-spring) 20ms backwards;
+  animation: opening-safe-in 1200ms var(--ease-expo) backwards;
 }
 
 @keyframes opening-safe-in {
   from {
     opacity: 0;
-    transform: scale(0.3);
+    transform: scale(0.96);
   }
-  55% {
+}
+
+[data-play='full'] .opening-draw {
+  animation: opening-draw 1200ms var(--ease-draw) 100ms backwards;
+}
+
+[data-play='full'] .opening-draw-door {
+  animation-delay: 350ms;
+  animation-duration: 1000ms;
+}
+
+[data-play='full'] .opening-draw-dial {
+  animation-delay: 550ms;
+  animation-duration: 800ms;
+}
+
+[data-play='full'] .opening-draw-mark {
+  animation-delay: 800ms;
+  animation-duration: 550ms;
+}
+
+@keyframes opening-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* The key: x on a long ease-out, y on a softer in-out, so its path bends; then in, then a turn. */
+[data-play='full'] .opening-key-x {
+  animation: opening-key-x 1100ms var(--ease-expo) 800ms backwards;
+}
+
+@keyframes opening-key-x {
+  from {
+    opacity: 0;
+    transform: translateX(-150px);
+  }
+  30% {
     opacity: 1;
+  }
+}
+
+[data-play='full'] .opening-key-y {
+  animation: opening-key-y 1150ms cubic-bezier(0.45, 0, 0.2, 1) 800ms backwards;
+}
+
+@keyframes opening-key-y {
+  from {
+    transform: translateY(64px) rotate(-16deg);
   }
 }
 
 [data-play='full'] .opening-key svg {
-  animation: opening-key 940ms linear 100ms backwards;
+  animation: opening-key-turn 850ms linear 1900ms backwards;
 }
 
-@keyframes opening-key {
+@keyframes opening-key-turn {
   0% {
-    opacity: 0;
-    transform: translate(-170px, 120px) rotate(-40deg) scale(0.55, 0.55);
-    animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+    transform: rotate(0deg) scale(1, 1);
+    animation-timing-function: var(--ease-draw);
   }
-  8% {
-    opacity: 1;
+  35% {
+    transform: rotate(0deg) scale(0.62, 1);
+    animation-timing-function: var(--ease-quint);
   }
-  28% {
-    transform: translate(-80px, -46px) rotate(-14deg) scale(1.14, 0.88);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4);
-  }
-  46% {
-    transform: translate(0, 0) rotate(0deg) scale(0.82, 1.16);
-    animation-timing-function: ease-out;
-  }
-  54% {
-    transform: translate(0, 0) rotate(0deg) scale(1.06, 0.95);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
-  }
-  62%,
-  68% {
-    transform: translate(0, 0) rotate(0deg) scale(0.5, 1);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1);
-  }
-  86% {
-    transform: translate(0, 0) rotate(104deg) scale(0.5, 1);
-    animation-timing-function: ease-in-out;
-  }
-  93% {
-    transform: translate(0, 0) rotate(84deg) scale(0.5, 1);
+  82% {
+    transform: rotate(94deg) scale(0.62, 1);
     animation-timing-function: ease-in-out;
   }
   100% {
-    transform: translate(0, 0) rotate(90deg) scale(0.5, 1);
+    transform: rotate(90deg) scale(0.62, 1);
   }
 }
 
 [data-play='full'] .opening-dial {
-  animation: opening-dial 320ms var(--ease-spring) 740ms backwards;
+  animation: opening-dial 650ms var(--ease-quint) 2200ms backwards;
 }
 
 @keyframes opening-dial {
@@ -450,182 +580,121 @@
   }
 }
 
-[data-play='full'] .opening-safe-squash {
-  animation: opening-squash 800ms linear 540ms backwards;
-}
-
-@keyframes opening-squash {
-  0% {
-    transform: translateY(0) scale(1, 1);
-    animation-timing-function: ease-out;
-  }
-  6% {
-    transform: translateY(0) scale(1.035, 0.965);
-    animation-timing-function: ease-in-out;
-  }
-  14%,
-  57% {
-    transform: translateY(0) scale(1, 1);
-    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
-  }
-  67% {
-    transform: translateY(4px) scale(1.08, 0.9);
-    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
-  }
-  79% {
-    transform: translateY(-10px) scale(0.94, 1.08);
-    animation-timing-function: ease-in-out;
-  }
-  90% {
-    transform: translateY(2px) scale(1.02, 0.98);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-}
-
-[data-play='full'] .opening-safe-shift {
-  animation: opening-shift 440ms var(--ease-out) 1120ms backwards;
-}
-
-@keyframes opening-shift {
-  from {
-    transform: translateY(var(--opening-shift, 0px));
-  }
-}
-
 [data-play='full'] .opening-door {
-  animation: opening-door 440ms linear 1080ms backwards;
+  animation: opening-door 1200ms var(--ease-expo) 2700ms backwards;
 }
 
 @keyframes opening-door {
-  0% {
-    transform: perspective(420px) rotateY(0deg);
-    animation-timing-function: cubic-bezier(0.3, 0.1, 0.4, 1);
-  }
-  55% {
-    transform: perspective(420px) rotateY(-128deg);
-    animation-timing-function: ease-in-out;
-  }
-  78% {
-    transform: perspective(420px) rotateY(-102deg);
-    animation-timing-function: ease-in-out;
-  }
-  100% {
-    transform: perspective(420px) rotateY(-112deg);
+  from {
+    transform: perspective(700px) rotateY(0deg);
   }
 }
 
-[data-play='full'] .opening-glow {
-  animation: opening-glow 420ms var(--ease-spring) 1100ms backwards;
+[data-play='full'] .opening-light {
+  animation: opening-light 800ms var(--ease-expo) 2950ms backwards;
 }
 
-@keyframes opening-glow {
+@keyframes opening-light {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+[data-play='full'] .opening-safe-rise {
+  animation: opening-rise-up 1200ms var(--ease-expo) 2850ms backwards;
+}
+
+@keyframes opening-rise-up {
+  from {
+    transform: translateY(var(--opening-shift, 0px)) scale(1.45);
+  }
+}
+
+[data-play='full'] .opening-word-in {
+  animation: opening-word 1000ms var(--ease-expo) backwards;
+  animation-delay: calc(3000ms + var(--w, 0) * 80ms);
+}
+
+@keyframes opening-word {
+  from {
+    transform: translateY(108%);
+  }
+}
+
+[data-play='full'] .opening-hint {
+  animation: opening-soft-rise 900ms var(--ease-expo) 3450ms backwards;
+}
+
+[data-play='full'] .opening-explore {
+  animation: opening-soft-rise 900ms var(--ease-expo) 4200ms backwards;
+}
+
+@keyframes opening-soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* A balloon: its trail from the safe outward, then the bubble from its tail, then a slow drift. */
+[data-play='full'] .opening-dot {
+  animation: opening-dot 520ms var(--ease-expo) backwards;
+  animation-delay: calc(3150ms + var(--n, 0) * 110ms);
+}
+
+[data-play='full'] .opening-dot:nth-child(2) {
+  animation-delay: calc(3230ms + var(--n, 0) * 110ms);
+}
+
+[data-play='full'] .opening-dot:nth-child(3) {
+  animation-delay: calc(3310ms + var(--n, 0) * 110ms);
+}
+
+@keyframes opening-dot {
   from {
     opacity: 0;
     transform: scale(0.2);
   }
 }
 
-[data-play='full'] .opening-sparks path {
-  animation: opening-spark 480ms var(--ease-out) 1120ms;
+[data-play='full'] .opening-bubble {
+  animation: opening-bubble 1000ms var(--ease-expo) backwards;
+  animation-delay: calc(3350ms + var(--n, 0) * 110ms);
 }
 
-[data-play='full'] .opening-sparks path:nth-child(2) {
-  animation-delay: 1160ms;
-}
-
-[data-play='full'] .opening-sparks path:nth-child(3) {
-  animation-delay: 1190ms;
-}
-
-@keyframes opening-spark {
-  0% {
+@keyframes opening-bubble {
+  from {
     opacity: 0;
-    transform: translateY(6px) scale(0.3);
+    transform: scale(0.5);
   }
   35% {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
+}
+
+[data-play='full'] .opening-bubble-in {
+  animation: opening-fade 700ms var(--ease-quint) backwards;
+  animation-delay: calc(3500ms + var(--n, 0) * 110ms);
+}
+
+[data-play='full'] .opening-drift {
+  animation: opening-drift ease-in-out infinite;
+  animation-duration: calc(5400ms + var(--n, 0) * 380ms);
+  animation-delay: calc(4800ms + var(--n, 0) * 140ms);
+}
+
+@keyframes opening-drift {
+  0%,
   100% {
-    opacity: 0;
-    transform: translateY(-8px) scale(1.1);
+    transform: translate(0, 0);
   }
-}
-
-[data-play='full'] .opening-question {
-  animation: opening-rise 360ms var(--ease-out) 1200ms backwards;
-}
-
-[data-play='full'] .opening-explore {
-  animation: opening-rise 360ms var(--ease-out) 1600ms backwards;
-}
-
-@keyframes opening-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+  35% {
+    transform: translate(1.5px, -3px);
   }
-}
-
-[data-play='full'] .opening-cloud {
-  animation: opening-cloud 520ms linear backwards;
-  animation-delay: calc(1220ms + var(--n, 0) * 45ms);
-}
-
-/* In flight a cloud is only a puff; its words appear as it settles. */
-[data-play='full'] .opening-cloud-body {
-  animation: opening-fade 220ms var(--ease-out) backwards;
-  animation-delay: calc(1520ms + var(--n, 0) * 45ms);
-}
-
-@keyframes opening-cloud {
-  0% {
-    opacity: 0;
-    transform: translate(var(--from-x, 0px), var(--from-y, 0px)) scale(0.15);
-    animation-timing-function: cubic-bezier(0.35, 0.25, 0.3, 1);
+  70% {
+    transform: translate(-1.5px, -1px);
   }
-  25% {
-    opacity: 1;
-  }
-  68% {
-    transform: translate(0, -6px) scale(1.06);
-    animation-timing-function: ease-in-out;
-  }
-  86% {
-    transform: translate(0, 2px) scale(0.98);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-}
-
-[data-play='full'] .opening-cloud-float {
-  animation: opening-bob 3200ms ease-in-out infinite alternate;
-  animation-delay: calc(1800ms + var(--n, 0) * 170ms);
-}
-
-@keyframes opening-bob {
-  to {
-    transform: translateY(-5px);
-  }
-}
-
-/* Still: the safe is open from the first frame; the words and the clouds fade in. */
-[data-play='still'] :is(.opening-question, .opening-explore) {
-  animation: opening-fade 320ms var(--ease-out) backwards;
-}
-
-[data-play='still'] .opening-cloud {
-  animation: opening-fade 320ms var(--ease-out) backwards;
-  animation-delay: calc(80ms + var(--n, 0) * 50ms);
-}
-
-[data-play='still'] .opening-explore {
-  animation-delay: 420ms;
 }
 
 @keyframes opening-fade {
@@ -634,7 +703,29 @@
   }
 }
 
-:root[data-motion='reduce'] .opening-cloud-float {
+/* Still: everything in place from the first frame; the words and the balloons fade in. */
+[data-play='still'] :is(.opening-question, .opening-hint, .opening-explore) {
+  animation: opening-fade 500ms var(--ease-quint) backwards;
+}
+
+[data-play='still'] .opening-balloon {
+  animation: opening-fade 500ms var(--ease-quint) backwards;
+  animation-delay: calc(100ms + var(--n, 0) * 60ms);
+}
+
+[data-play='still'] .opening-explore {
+  animation-delay: 450ms;
+}
+
+[data-play='still'] :is(.opening-safe-lean, .opening-balloons, .opening-wash) {
+  translate: none;
+}
+
+:root[data-motion='reduce'] :is(.opening-lift, .opening-safe-lean, .opening-balloons) {
   transition: none;
+  translate: none !important;
+}
+
+:root[data-motion='reduce'] .opening-lift {
   scale: none !important;
 }

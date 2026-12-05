@@ -343,6 +343,7 @@ export const strings = {
 
   opening: {
     question: 'Por onde quer começar?',
+    hint: 'Escolha uma área. As outras continuam no menu, quando quiser.',
     skip: 'Pular',
     explore: 'Explorar sozinho',
     areas: {

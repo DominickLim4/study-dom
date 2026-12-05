@@ -2,7 +2,7 @@ import type { LocalStore } from '@/platform/types'
 import { loadGuidesOn } from '@/app/guides/guides'
 
 /**
- * The opening (the safe, its key and the areas coming out as clouds) plays once, after a vault is
+ * The opening (the safe, its key and the areas as thought balloons) plays once, after a vault is
  * created on this device: FirstRunScreen writes 'pending' under this key before the vault exists,
  * and the opening writes 'done' when it ends, whichever way it ends.
  */

@@ -6,6 +6,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
 } from 'react'
 import type { LocalStore } from '@/platform/types'
 import { Button } from '@/ui'
@@ -18,15 +19,16 @@ import { destinationLabel, destinationRoute, type Destination } from '@/app/shel
 import { finishOpening, loadOpening } from './opening-state'
 import './opening.css'
 
-// The opening, once, after a vault is created on this device: a small safe in the middle of the
-// screen, a key flies in, turns, the door springs open, and the areas of the app float out of it
-// as clouds under "Por onde quer começar?". Choosing a cloud goes to that area (whose own guide
-// then starts); "Explorar sozinho", "Pular" and Esc stay on Início. Início is already there behind
-// it. The timings live in opening.css; SEQUENCE_MS is when the last cloud has settled.
+// The opening, once, after a vault is created on this device: a safe drawn in a few fine lines
+// in the middle of the screen, a key glides in and turns, the door swings open, the safe eases
+// up, and the areas of the app appear as thought balloons whose trails lead back to it, under
+// "Por onde quer começar?". Choosing a balloon goes to that area (whose own guide then starts);
+// "Explorar sozinho", "Pular" and Esc stay on Início. Início is already there behind it. The
+// timings live in opening.css; SEQUENCE_MS is when the last balloon has arrived.
 
 const text = strings.opening
 
-/** The areas, in the order the clouds come out. */
+/** The areas, in the order the balloons appear. */
 export const OPENING_AREAS = [
   'notes',
   'courses',
@@ -39,9 +41,18 @@ export const OPENING_AREAS = [
 
 export type OpeningArea = (typeof OPENING_AREAS)[number]
 
-/** When the last cloud is in place, in full motion and in the still version. */
-const SEQUENCE_MS = 2000
-const STILL_SEQUENCE_MS = 700
+/** When the last balloon is in place, in full motion and in the still version. */
+const SEQUENCE_MS = 4400
+const STILL_SEQUENCE_MS = 800
+
+const PHONE = '(max-width: 640px)'
+
+/** A balloon's trail, from the balloon toward the safe: distance from its edge and size, in px. */
+const TRAIL = [
+  { at: 40, size: 6 },
+  { at: 25, size: 9.5 },
+  { at: 8, size: 14 },
+] as const
 
 type Phase = 'waiting' | 'open' | 'closed'
 
@@ -120,12 +131,50 @@ function focusScreen(): void {
   requestAnimationFrame(attempt)
 }
 
+/**
+ * Points each balloon's trail at the safe: the trail leaves the balloon on the line between their
+ * centres, and the balloon grows from that point. Measured on the resting layout (and again
+ * when the window changes size).
+ */
+function placeTrails(safe: HTMLElement, list: HTMLElement): void {
+  const box = safe.getBoundingClientRect()
+  const safeX = box.left + box.width / 2
+  const safeY = box.top + box.height / 2
+  const k = matchMedia(PHONE).matches ? 0.75 : 1
+  for (const balloon of list.querySelectorAll<HTMLElement>('.opening-balloon')) {
+    const rect = balloon.getBoundingClientRect()
+    const halfW = rect.width / 2
+    const halfH = rect.height / 2
+    const dx = safeX - (rect.left + halfW)
+    const dy = safeY - (rect.top + halfH)
+    const length = Math.hypot(dx, dy) || 1
+    const ux = dx / length
+    const uy = dy / length
+    // Where the line leaves the balloon, on the ellipse that fits inside its pill.
+    const reach = 1 / Math.hypot(ux / halfW, uy / halfH)
+    const ax = halfW + ux * reach
+    const ay = halfH + uy * reach
+    balloon.style.setProperty('--ox', `${ax.toFixed(1)}px`)
+    balloon.style.setProperty('--oy', `${ay.toFixed(1)}px`)
+    balloon.querySelectorAll<HTMLElement>('.opening-dot').forEach((dot, index) => {
+      const step = TRAIL[index]
+      if (step === undefined) return
+      const size = step.size * k
+      const at = step.at * k
+      dot.style.setProperty('--size', `${size.toFixed(1)}px`)
+      dot.style.setProperty('--x', `${(ax + ux * at).toFixed(1)}px`)
+      dot.style.setProperty('--y', `${(ay + uy * at).toFixed(1)}px`)
+    })
+  }
+}
+
 function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => void }) {
   const root = useRef<HTMLDivElement>(null)
   const safe = useRef<HTMLDivElement>(null)
   const skip = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const touched = useRef(false)
+  const frame = useRef(0)
   const [still] = useState(() => !decorativeMotion())
 
   // Gone (after its fade): guides may start now.
@@ -136,35 +185,41 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
     [],
   )
 
-  // Before the first paint: where the safe starts (the middle of the screen) and where each cloud
-  // comes from (the safe), measured on the resting layout; then the sequence plays.
+  // Before the first paint: the trails, where the safe starts (the middle of the screen), then the
+  // sequence plays.
   useLayoutEffect(() => {
     const scene = root.current
     const box = safe.current
-    const clouds = list.current
-    if (scene === null || box === null || clouds === null) return
+    const balloons = list.current
+    if (scene === null || box === null || balloons === null) return
+    placeTrails(box, balloons)
     if (!still) {
       const area = scene.getBoundingClientRect()
       const rect = box.getBoundingClientRect()
-      const safeX = rect.left + rect.width / 2
-      const safeY = rect.top + rect.height / 2
       const middle = area.top + Math.min(area.height, window.innerHeight) / 2
-      scene.style.setProperty('--opening-shift', `${String(Math.max(0, middle - safeY))}px`)
-      for (const item of clouds.querySelectorAll<HTMLElement>('.opening-cloud')) {
-        const at = item.getBoundingClientRect()
-        item.style.setProperty('--from-x', `${String(safeX - (at.left + at.width / 2))}px`)
-        item.style.setProperty('--from-y', `${String(safeY - (at.top + at.height / 2))}px`)
-      }
+      const shift = Math.max(0, middle - (rect.top + rect.height / 2))
+      scene.style.setProperty('--opening-shift', `${shift.toFixed(1)}px`)
     }
     scene.dataset['play'] = still ? 'still' : 'full'
+    const onResize = () => {
+      cancelAnimationFrame(frame.current)
+      frame.current = requestAnimationFrame(() => {
+        placeTrails(box, balloons)
+      })
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      cancelAnimationFrame(frame.current)
+    }
   }, [still])
 
-  // Once the clouds are out, the keyboard goes to the first one, unless the person already moved.
+  // Once the balloons are in, the keyboard goes to the first one, unless the person already moved.
   useEffect(() => {
     const timer = setTimeout(
       () => {
         if (touched.current || document.activeElement !== skip.current) return
-        list.current?.querySelector<HTMLButtonElement>('.opening-cloud')?.focus()
+        list.current?.querySelector<HTMLButtonElement>('.opening-balloon')?.focus()
       },
       still ? STILL_SEQUENCE_MS : SEQUENCE_MS,
     )
@@ -173,8 +228,21 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
     }
   }, [still])
 
+  // A hint of depth: the safe and the balloons lean a few px away from the pointer.
+  function onPointerMove(event: MouseEvent<HTMLDivElement>) {
+    const scene = root.current
+    if (still || scene === null) return
+    const x = event.clientX / window.innerWidth - 0.5
+    const y = event.clientY / window.innerHeight - 0.5
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      scene.style.setProperty('--px', x.toFixed(3))
+      scene.style.setProperty('--py', y.toFixed(3))
+    })
+  }
+
   function onArrows(event: KeyboardEvent<HTMLUListElement>) {
-    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('.opening-cloud')]
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('.opening-balloon')]
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
     if (at < 0) return
     const last = buttons.length - 1
@@ -197,6 +265,8 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
     buttons[next]?.focus()
   }
 
+  const words = text.question.split(' ')
+
   return (
     <div
       ref={root}
@@ -207,47 +277,82 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
       onPointerDown={() => {
         touched.current = true
       }}
+      onMouseMove={onPointerMove}
     >
-      <Button
-        ref={skip}
-        variant="ghost"
-        size="sm"
-        className="opening-skip"
-        onClick={() => {
-          onEnd('explore')
-        }}
-      >
-        {text.skip}
-      </Button>
+      <div className="opening-wash" aria-hidden="true" />
+      <div className="opening-bar">
+        <span className="opening-brand" aria-hidden="true">
+          {strings.appName}
+        </span>
+        <Button
+          ref={skip}
+          variant="ghost"
+          size="sm"
+          className="opening-skip"
+          onClick={() => {
+            onEnd('explore')
+          }}
+        >
+          {text.skip}
+        </Button>
+      </div>
 
       <div className="opening-stage">
         <div ref={safe} className="opening-safe" aria-hidden="true">
           <SafeArt />
         </div>
 
-        <RadixDialog.Title className="opening-question">{text.question}</RadixDialog.Title>
+        <div className="opening-heading">
+          <RadixDialog.Title className="opening-question">
+            {words.map((word, index) => (
+              <span key={word}>
+                <span className="opening-word">
+                  <span className="opening-word-in" style={{ '--w': index } as CSSProperties}>
+                    {word}
+                  </span>
+                </span>
+                {index < words.length - 1 ? ' ' : null}
+              </span>
+            ))}
+          </RadixDialog.Title>
+          <p className="opening-hint">{text.hint}</p>
+        </div>
 
-        <ul ref={list} className="opening-clouds" aria-label={text.question} onKeyDown={onArrows}>
+        <ul ref={list} className="opening-balloons" aria-label={text.question} onKeyDown={onArrows}>
           {OPENING_AREAS.map((area, index) => {
             const Icon = navIcons[area]
             return (
-              <li key={area} className="opening-cloud-slot">
+              <li key={area} className="opening-slot">
                 <button
                   type="button"
-                  className="opening-cloud"
+                  className="opening-balloon"
                   style={{ '--n': index } as CSSProperties}
+                  // Hover follows the pointer moving, not entering: Firefox sends mouseenter
+                  // when a balloon appears under a still pointer.
+                  onMouseMove={(event) => {
+                    event.currentTarget.dataset['hover'] = ''
+                  }}
+                  onMouseLeave={(event) => {
+                    delete event.currentTarget.dataset['hover']
+                  }}
                   onClick={() => {
                     onEnd(area)
                   }}
                 >
-                  <span className="opening-cloud-float">
-                    <CloudShape />
-                    <span className="opening-cloud-body">
-                      <span className="opening-cloud-name">
-                        <Icon aria-hidden="true" />
-                        {destinationLabel(area)}
+                  <span className="opening-drift">
+                    <span className="opening-lift">
+                      <span className="opening-dot" aria-hidden="true" />
+                      <span className="opening-dot" aria-hidden="true" />
+                      <span className="opening-dot" aria-hidden="true" />
+                      <span className="opening-bubble">
+                        <span className="opening-bubble-in">
+                          <span className="opening-name">
+                            <Icon aria-hidden="true" />
+                            {destinationLabel(area)}
+                          </span>
+                          <span className="opening-says">{text.areas[area]}</span>
+                        </span>
                       </span>
-                      <span className="opening-cloud-line">{text.areas[area]}</span>
                     </span>
                   </span>
                 </button>
@@ -272,100 +377,79 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
 }
 
 /**
- * The safe: a body with feet and a dark inside, a door with a dial and a keyhole that swings
- * open toward the viewer, the key that flies into the keyhole and turns, a glow inside and three
- * sparks as it opens. All in the theme's own colours.
+ * The safe as a line drawing: a rounded square, the door's seam with a dial, a keyhole and a
+ * handle, and a slim key. One stroke weight, round caps; the accent only on the key and on the
+ * small light inside. The lines draw themselves on (stroke-dashoffset over a pathLength of 1).
  */
 function SafeArt() {
   return (
-    <div className="opening-safe-shift">
-      <div className="opening-safe-in">
-        <div className="opening-safe-squash">
-          <svg className="opening-safe-body" viewBox="0 0 136 136" aria-hidden="true">
-            <rect className="opening-ink" x="22" y="118" width="18" height="12" rx="4" />
-            <rect className="opening-ink" x="96" y="118" width="18" height="12" rx="4" />
+    <div className="opening-safe-lean">
+      <div className="opening-safe-rise">
+        <div className="opening-safe-in">
+          <svg className="opening-safe-body" viewBox="0 0 112 112" aria-hidden="true">
             <rect
-              className="opening-safe-shell"
-              x="5"
-              y="5"
-              width="126"
-              height="116"
-              rx="22"
-              strokeWidth="4"
+              className="opening-line opening-draw opening-draw-body"
+              x="7"
+              y="7"
+              width="98"
+              height="98"
+              rx="27"
+              pathLength={1}
             />
-            <rect className="opening-safe-inside" x="16" y="16" width="104" height="94" rx="12" />
-          </svg>
-          <svg className="opening-glow" viewBox="0 0 104 94" aria-hidden="true">
-            <circle cx="52" cy="47" r="26" />
-          </svg>
-          <svg className="opening-sparks" viewBox="0 0 136 136" aria-hidden="true">
-            <path className="opening-spark" d="M68 -14 V-30" />
-            <path className="opening-spark" d="M28 -6 L18 -18" />
-            <path className="opening-spark" d="M108 -6 L118 -18" />
+            <rect
+              className="opening-line opening-inside"
+              x="22"
+              y="22"
+              width="68"
+              height="68"
+              rx="16"
+            />
+            <circle className="opening-light" cx="56" cy="56" r="3.5" />
           </svg>
           <div className="opening-door">
-            <svg className="opening-door-face" viewBox="0 0 104 94" aria-hidden="true">
+            <svg className="opening-door-art" viewBox="0 0 68 68" aria-hidden="true">
               <rect
-                className="opening-door-panel"
-                x="2"
-                y="2"
-                width="100"
-                height="90"
-                rx="11"
-                strokeWidth="4"
+                className="opening-line opening-draw opening-draw-door"
+                x="0"
+                y="0"
+                width="68"
+                height="68"
+                rx="16"
+                pathLength={1}
               />
               <g className="opening-dial">
-                <circle className="opening-dial-ring" cx="52" cy="47" r="23" strokeWidth="3" />
-                <path
-                  className="opening-dial-tick"
-                  d="M52 18 V24 M52 70 V76 M23 47 H29 M75 47 H81"
+                <circle
+                  className="opening-line opening-draw opening-draw-dial"
+                  cx="34"
+                  cy="34"
+                  r="12"
+                  pathLength={1}
                 />
               </g>
-              <circle className="opening-ink" cx="52" cy="43" r="6" />
-              <path className="opening-ink" d="M48.5 45 H55.5 L57.5 56 H46.5 Z" />
-              <rect className="opening-ink" x="88" y="34" width="6" height="26" rx="3" />
-            </svg>
-            <svg className="opening-door-back" viewBox="0 0 104 94" aria-hidden="true">
-              <rect
-                className="opening-door-panel"
-                x="2"
-                y="2"
-                width="100"
-                height="90"
-                rx="11"
-                strokeWidth="4"
+              <path
+                className="opening-line opening-draw opening-draw-mark"
+                d="M34 30.5v6"
+                pathLength={1}
               />
-              <rect className="opening-door-gear" x="14" y="14" width="76" height="66" rx="8" />
+              <path
+                className="opening-line opening-draw opening-draw-mark"
+                d="M58 28v12"
+                pathLength={1}
+              />
             </svg>
             <div className="opening-key">
-              <svg viewBox="0 0 64 24" aria-hidden="true">
-                <path
-                  className="opening-key-shape"
-                  fillRule="evenodd"
-                  d="M12 2a10 10 0 1 1 0 20a10 10 0 0 1 0-20zm0 6a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM20 9.5h40.5a2.5 2.5 0 0 1 0 5H58v7.5h-5v-7.5h-3v5.5h-5v-5.5H20z"
-                />
-              </svg>
+              <div className="opening-key-x">
+                <div className="opening-key-y">
+                  <svg viewBox="0 0 46 14" aria-hidden="true">
+                    <circle className="opening-key-line" cx="7" cy="7" r="5" />
+                    <path className="opening-key-line" d="M12 7H42M35 7v4M39 7v3" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
-  )
-}
-
-/** A puffy cloud, stretched to the button; its outline is the button's edge and focus ring. */
-function CloudShape() {
-  return (
-    <svg
-      className="opening-cloud-shape"
-      viewBox="0 0 220 140"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <path
-        vectorEffect="non-scaling-stroke"
-        d="M30 132C14 132 6 121 6 106V84C6 68 17 58 32 58C33 40 49 29 68 33C76 14 99 5 120 11C137 3 162 10 169 30C188 28 206 41 208 58C213 64 214 72 214 84V106C214 121 206 132 190 132Z"
-      />
-    </svg>
   )
 }
