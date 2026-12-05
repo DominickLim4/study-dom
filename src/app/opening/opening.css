@@ -1,20 +1,25 @@
 /*
- * The opening. Only transform and opacity move, plus stroke-dashoffset for the safe's lines
+ * The opening. Only transform and opacity move, plus stroke-dashoffset for the vault's lines
  * drawing themselves on (the same exception as the timer ring). The resting styles are the end of
- * the sequence (the safe open, the key turned in the lock, the balloons in place), so whatever
- * does not animate is simply there; the sequence plays only once Opening.tsx has measured the
- * layout and written data-play='full' (or 'still', under reduced motion or with Comemorações off:
- * nothing travels, the words and the balloons fade in).
+ * the sequence (the door open, the handle turned, the balloons in place), so whatever does not
+ * animate is simply there; the sequence plays only once Opening.tsx has measured the layout and
+ * written data-play='full' (or 'still', under reduced motion or with Comemorações off: nothing
+ * travels, the words and the balloons fade in).
  *
- * Long, soft eases and overlapping moves; about 4.3 s until the last balloon is in:
- *     0 – 1200  the safe fades up from 0.96 while its lines draw on (body, door, dial, marks)
- *   800 – 1950  the key glides in on a gentle curve (x and y on their own eases)
- *  1900 – 2750  it slides into the keyhole, then turns a quarter with a soft settle; the dial too
- *  2700 – 3900  the door swings open in 3D; a small light shows inside, a faint wash behind
- *  2850 – 4050  the safe eases up from the middle of the screen to its place, from 1.14 to 1
- *  3000 – 4300  "Por onde quer começar?" rises word by word from a mask; the hint follows
- *  3150 – 4400  the balloons: each trail's circles from the safe outward, then the balloon grows
- *               from its tail, 110 ms apart; afterwards each drifts a few px, slowly
+ * The vault and the key are Lucide's `vault` and `key-round`, drawn part by part. Long, soft,
+ * overlapping moves (expo and quint out, an in-out for the turn); no bounce. The timeline:
+ *     80 –  950  the vault draws on: the frame, then the spokes, then the wheel; the bolts appear
+ *    550 – 1500  the key glides in on a gentle curve (across and down on their own eases), its bit
+ *                pointing at the wheel
+ *   1350 – 1700  it slides into the centre, shrinking and fading as it goes in
+ *   1650 – 2350  the wheel answers with one small pulse and an accent ring
+ *   1750 – 2950  the wheel and spokes turn 270 degrees around the centre (in-out); the bolts
+ *                draw back a hair, unlocked
+ *   2750 – 3850  the door swings open on its left edge; a soft accent glow behind it
+ *   3050 – 4150  the vault eases up from the middle of the screen to its place
+ *   3100 – 4400  "Por onde quer começar?" rises word by word from a mask; the hint follows
+ *   3250 – 4500  the balloons: each trail's circles from the vault outward, then the balloon grows
+ *                from its tail, 95 ms apart; afterwards each drifts a few px, slowly
  */
 
 .opening {
@@ -27,6 +32,10 @@
   inset: 0;
   z-index: 60;
   overflow: auto;
+  /* Nothing a balloon does under the pointer may scroll the layer or toggle its scrollbars. */
+  overflow-x: clip;
+  scrollbar-gutter: stable both-edges;
+  overscroll-behavior: contain;
   background: var(--frame);
   color: var(--text);
   user-select: none;
@@ -55,8 +64,6 @@
 
 .opening-scene {
   --safe-k: 1;
-  --px: 0;
-  --py: 0;
   position: relative;
   isolation: isolate;
   min-height: 100%;
@@ -71,12 +78,10 @@
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(
-    circle 560px at 50% 210px,
-    color-mix(in srgb, var(--accent) 8%, transparent),
-    transparent 72%
+    circle 440px at 50% 200px,
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent
   );
-  translate: calc(var(--px) * 14px) calc(var(--py) * 10px);
-  transition: translate 1600ms var(--ease-expo);
 }
 
 :root[data-scheme='dark'] .opening {
@@ -86,9 +91,9 @@
 
 :root[data-scheme='dark'] .opening-wash {
   background: radial-gradient(
-    circle 560px at 50% 210px,
-    color-mix(in srgb, var(--accent) 11%, transparent),
-    transparent 72%
+    circle 440px at 50% 200px,
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    transparent
   );
 }
 
@@ -117,119 +122,150 @@
   padding: 8px 24px 40px;
 }
 
-/* ---- the safe -------------------------------------------------------------------------------- */
+/* ---- the vault ------------------------------------------------------------------------------- */
 
+/*
+ * The art is 128 px (24 units, so a stroke of 0.45 is about 2.4 px) while it plays in the middle
+ * of the screen, and rests at 0.75 of that (about 1.8 px) above the question.
+ */
 .opening-safe {
-  width: calc(112px * var(--safe-k));
-  height: calc(112px * var(--safe-k));
+  width: calc(96px * var(--safe-k));
+  height: calc(96px * var(--safe-k));
   flex: none;
 }
 
-.opening-safe-lean {
-  width: 112px;
-  height: 112px;
+.opening-safe-scale {
+  width: 128px;
+  height: 128px;
   transform-origin: 0 0;
-  scale: var(--safe-k);
-  translate: calc(var(--px) * -10px) calc(var(--py) * -8px);
-  transition: translate 1400ms var(--ease-expo);
+  scale: calc(0.75 * var(--safe-k));
 }
 
-.opening-safe-rise,
-.opening-safe-in {
+.opening-safe-rise {
   position: relative;
+  width: 128px;
+  height: 128px;
   transform-origin: 50% 50%;
-  width: 112px;
-  height: 112px;
 }
 
-.opening-safe-body {
+.opening-vault-back,
+.opening-vault-door,
+.opening-glow {
   position: absolute;
   inset: 0;
-  width: 112px;
-  height: 112px;
+  width: 128px;
+  height: 128px;
   overflow: visible;
 }
 
-.opening-line {
+.opening-vault-back,
+.opening-vault-door,
+.opening-key {
   fill: none;
-  stroke: var(--text);
-  stroke-width: 1.4;
+  stroke: currentColor;
+  stroke-width: 0.45;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+.opening-vault-back {
+  color: var(--muted);
+}
+
+/* The light inside, seen as the door opens: the doorway's own shape, softly lit. */
+.opening-glow {
+  left: 16px;
+  top: 16px;
+  width: 96px;
+  height: 96px;
+  border-radius: 10.7px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--accent) 34%, transparent),
+    color-mix(in srgb, var(--accent) 10%, transparent) 70%
+  );
+}
+
+/* The door: the whole Lucide vault, opaque so the glow stays hidden until it opens. */
+.opening-vault-door {
+  transform-origin: 16px 50%;
+  transform: perspective(520px) rotateY(-68deg);
+}
+
+.opening-door-face {
+  fill: var(--frame);
+}
+
+/* The gap is a little longer than the line, so an undrawn line shows not even its round cap. */
 .opening-draw {
-  stroke-dasharray: 1 1;
+  stroke-dasharray: 1 1.1;
   stroke-dashoffset: 0;
 }
 
-.opening-inside {
-  stroke: var(--muted);
-}
-
-.opening-light {
-  fill: var(--accent);
+.opening-bolt {
+  fill: currentColor;
   transform-box: fill-box;
   transform-origin: center;
 }
 
-.opening-door {
-  position: absolute;
-  left: 22px;
-  top: 22px;
-  width: 68px;
-  height: 68px;
-  transform-origin: 0 50%;
-  transform-style: preserve-3d;
-  transform: perspective(700px) rotateY(-104deg);
+/* Unlocked: each bolt rests a hair further out than drawn. */
+.opening-bolt-tl {
+  transform: translate(-0.35px, -0.35px);
 }
 
-.opening-door-art {
-  position: absolute;
-  inset: 0;
-  width: 68px;
-  height: 68px;
-  overflow: visible;
+.opening-bolt-tr {
+  transform: translate(0.35px, -0.35px);
 }
 
-.opening-dial {
-  transform-box: fill-box;
-  transform-origin: center;
+.opening-bolt-bl {
+  transform: translate(-0.35px, 0.35px);
 }
 
-/* The key's tip rests in the keyhole (34, 33.5 on the door); it turns about its tip. */
+.opening-bolt-br {
+  transform: translate(0.35px, 0.35px);
+}
+
+/* The handle (spokes and wheel) turns about the centre of the door, (12, 12). */
+.opening-handle {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transform: rotate(270deg);
+}
+
+.opening-wheel {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+
+.opening-ring {
+  stroke: var(--accent);
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+
+/*
+ * The key: Lucide's key-round on a 42 px square (24 units, so a stroke of 1.37 is the vault's 2.4
+ * px). Its bit's end (3.5, 20.5) rests on the wheel's centre (64, 64), the point it turns about and
+ * shrinks into; turned 45 degrees, it lies level, coming from the right, clear of the spokes.
+ */
 .opening-key {
   position: absolute;
-  left: -8px;
-  top: 26.5px;
-  width: 46px;
-  height: 14px;
-  transform: translateZ(1px);
-  backface-visibility: hidden;
-}
-
-.opening-key-x,
-.opening-key-y {
-  width: 46px;
-  height: 14px;
-  transform-origin: 42px 7px;
-}
-
-.opening-key svg {
-  display: block;
-  width: 46px;
-  height: 14px;
+  left: 57.9px;
+  top: 28.1px;
+  width: 42px;
+  height: 42px;
   overflow: visible;
-  transform-origin: 42px 7px;
-  transform: rotate(90deg) scale(0.62, 1);
+  color: var(--accent);
+  stroke-width: 1.37;
+  transform-origin: 6.1px 35.9px;
+  transform: rotate(45deg);
+  opacity: 0;
 }
 
-.opening-key-line {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.opening-key-dot {
+  fill: currentColor;
+  stroke: none;
 }
 
 /* ---- the question ---------------------------------------------------------------------------- */
@@ -283,8 +319,6 @@
   justify-content: center;
   gap: 60px 28px;
   max-width: calc(4 * 232px + 3 * 28px);
-  translate: calc(var(--px) * 6px) calc(var(--py) * 5px);
-  transition: translate 1800ms var(--ease-expo);
 }
 
 .opening-slot {
@@ -430,7 +464,7 @@
   }
 
   .opening-stage {
-    padding: 0 16px 28px;
+    padding: 0 16px 16px;
   }
 
   .opening-heading {
@@ -445,9 +479,9 @@
   .opening-balloons {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 34px 10px;
+    gap: 28px 10px;
     width: 100%;
-    margin-top: 40px;
+    margin-top: 34px;
   }
 
   .opening-slot:last-child:nth-child(odd) {
@@ -461,8 +495,8 @@
   }
 
   .opening-bubble {
-    min-height: 84px;
-    padding: 12px 14px;
+    min-height: 80px;
+    padding: 10px 12px;
     border-radius: 40px;
   }
 
@@ -477,143 +511,185 @@
   }
 
   .opening-explore {
-    margin-top: 28px;
+    margin-top: 22px;
   }
 }
 
 /* ---- the sequence ---------------------------------------------------------------------------- */
 
 [data-play='full'] .opening-wash {
-  animation: opening-fade 2200ms var(--ease-quint) 2700ms backwards;
+  animation: opening-fade 2200ms var(--ease-quint) 2750ms backwards;
 }
 
-[data-play='full'] .opening-safe-in {
-  animation: opening-safe-in 1200ms var(--ease-expo) backwards;
+[data-play='full'] .opening-safe-rise {
+  animation: opening-appear 900ms var(--ease-expo) backwards;
 }
 
-@keyframes opening-safe-in {
+@keyframes opening-appear {
   from {
     opacity: 0;
-    transform: scale(0.96);
   }
 }
 
 [data-play='full'] .opening-draw {
-  animation: opening-draw 1200ms var(--ease-draw) 100ms backwards;
+  animation: opening-draw 720ms var(--ease-draw) 80ms backwards;
 }
 
-[data-play='full'] .opening-draw-door {
+[data-play='full'] .opening-draw-spoke {
   animation-delay: 350ms;
-  animation-duration: 1000ms;
+  animation-duration: 500ms;
 }
 
-[data-play='full'] .opening-draw-dial {
-  animation-delay: 550ms;
-  animation-duration: 800ms;
+[data-play='full'] .opening-draw-wheel {
+  animation-delay: 500ms;
+  animation-duration: 450ms;
 }
 
-[data-play='full'] .opening-draw-mark {
-  animation-delay: 800ms;
-  animation-duration: 550ms;
+/* The doorway shows only once the door starts to move away from it. */
+[data-play='full'] .opening-vault-back {
+  animation: opening-fade 500ms var(--ease-quint) 2800ms backwards;
 }
 
 @keyframes opening-draw {
   from {
-    stroke-dashoffset: 1;
-  }
-}
-
-/* The key: x on a long ease-out, y on a softer in-out, so its path bends; then in, then a turn. */
-[data-play='full'] .opening-key-x {
-  animation: opening-key-x 1100ms var(--ease-expo) 800ms backwards;
-}
-
-@keyframes opening-key-x {
-  from {
+    stroke-dashoffset: 1.05;
     opacity: 0;
-    transform: translateX(-150px);
   }
-  30% {
+  10% {
     opacity: 1;
   }
 }
 
-[data-play='full'] .opening-key-y {
-  animation: opening-key-y 1150ms cubic-bezier(0.45, 0, 0.2, 1) 800ms backwards;
+[data-play='full'] .opening-bolt {
+  animation: opening-bolt-in 420ms var(--ease-expo) 650ms backwards;
 }
 
-@keyframes opening-key-y {
+@keyframes opening-bolt-in {
   from {
-    transform: translateY(64px) rotate(-16deg);
+    opacity: 0;
+    transform: scale(0.2);
   }
 }
 
-[data-play='full'] .opening-key svg {
-  animation: opening-key-turn 850ms linear 1900ms backwards;
+[data-play='full'] :is(.opening-bolt-tl, .opening-bolt-tr, .opening-bolt-bl, .opening-bolt-br) {
+  animation: opening-bolt-out 900ms var(--ease-quint) 1900ms backwards;
 }
 
-@keyframes opening-key-turn {
-  0% {
-    transform: rotate(0deg) scale(1, 1);
-    animation-timing-function: var(--ease-draw);
-  }
-  35% {
-    transform: rotate(0deg) scale(0.62, 1);
-    animation-timing-function: var(--ease-quint);
-  }
-  82% {
-    transform: rotate(94deg) scale(0.62, 1);
-    animation-timing-function: ease-in-out;
-  }
-  100% {
-    transform: rotate(90deg) scale(0.62, 1);
-  }
-}
-
-[data-play='full'] .opening-dial {
-  animation: opening-dial 650ms var(--ease-quint) 2200ms backwards;
-}
-
-@keyframes opening-dial {
+@keyframes opening-bolt-out {
   from {
-    transform: rotate(-90deg);
+    transform: translate(0, 0);
   }
 }
 
-[data-play='full'] .opening-door {
-  animation: opening-door 1200ms var(--ease-expo) 2700ms backwards;
+/* The key: across on a long ease-out, down on an in-out, so its path bends; then in. */
+[data-play='full'] .opening-key {
+  animation:
+    opening-key-glide 950ms var(--ease-expo) 550ms backwards,
+    opening-key-lift 950ms cubic-bezier(0.45, 0, 0.2, 1) 550ms backwards,
+    opening-key-enter 350ms var(--ease-draw) 1350ms forwards;
+}
+
+/* The rise on its own, softer ease: with the glide's, the key's path bends. */
+@keyframes opening-key-lift {
+  from {
+    translate: 0 -40px;
+  }
+}
+
+@keyframes opening-key-glide {
+  from {
+    opacity: 0;
+    transform: translate(84px, 0) rotate(30deg) scale(1);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) rotate(45deg) scale(1);
+  }
+}
+
+@keyframes opening-key-enter {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) rotate(45deg) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(0, 0) rotate(45deg) scale(0.3);
+  }
+}
+
+[data-play='full'] .opening-wheel {
+  animation: opening-pulse 600ms var(--ease-draw) 1650ms;
+}
+
+@keyframes opening-pulse {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+[data-play='full'] .opening-ring {
+  animation: opening-ring 700ms var(--ease-quint) 1650ms;
+}
+
+@keyframes opening-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+[data-play='full'] .opening-handle {
+  animation: opening-turn 1200ms var(--ease-draw) 1750ms backwards;
+}
+
+@keyframes opening-turn {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+[data-play='full'] .opening-vault-door {
+  animation: opening-door 1100ms var(--ease-expo) 2750ms backwards;
 }
 
 @keyframes opening-door {
   from {
-    transform: perspective(700px) rotateY(0deg);
+    transform: perspective(520px) rotateY(0deg);
   }
 }
 
-[data-play='full'] .opening-light {
-  animation: opening-light 800ms var(--ease-expo) 2950ms backwards;
+[data-play='full'] .opening-glow {
+  animation: opening-glow 900ms var(--ease-quint) 2850ms backwards;
 }
 
-@keyframes opening-light {
+@keyframes opening-glow {
   from {
     opacity: 0;
-    transform: scale(0.3);
+    transform: scale(0.85);
   }
 }
 
-[data-play='full'] .opening-safe-rise {
-  animation: opening-rise-up 1200ms var(--ease-expo) 2850ms backwards;
+[data-play='full'] .opening-safe-scale {
+  animation: opening-rise-up 1100ms var(--ease-expo) 3050ms backwards;
 }
 
 @keyframes opening-rise-up {
   from {
-    transform: translateY(var(--opening-shift, 0px)) scale(1.45);
+    transform: translateY(var(--opening-shift, 0px)) scale(1.333);
   }
 }
 
 [data-play='full'] .opening-word-in {
   animation: opening-word 1000ms var(--ease-expo) backwards;
-  animation-delay: calc(3000ms + var(--w, 0) * 80ms);
+  animation-delay: calc(3100ms + var(--w, 0) * 80ms);
 }
 
 @keyframes opening-word {
@@ -623,11 +699,11 @@
 }
 
 [data-play='full'] .opening-hint {
-  animation: opening-soft-rise 900ms var(--ease-expo) 3450ms backwards;
+  animation: opening-soft-rise 900ms var(--ease-expo) 3550ms backwards;
 }
 
 [data-play='full'] .opening-explore {
-  animation: opening-soft-rise 900ms var(--ease-expo) 4200ms backwards;
+  animation: opening-soft-rise 900ms var(--ease-expo) 4000ms backwards;
 }
 
 @keyframes opening-soft-rise {
@@ -637,18 +713,18 @@
   }
 }
 
-/* A balloon: its trail from the safe outward, then the bubble from its tail, then a slow drift. */
+/* A balloon: its trail from the vault outward, then the bubble from its tail, then a slow drift. */
 [data-play='full'] .opening-dot {
-  animation: opening-dot 520ms var(--ease-expo) backwards;
-  animation-delay: calc(3150ms + var(--n, 0) * 110ms);
+  animation: opening-dot 480ms var(--ease-expo) backwards;
+  animation-delay: calc(3250ms + var(--n, 0) * 95ms);
 }
 
 [data-play='full'] .opening-dot:nth-child(2) {
-  animation-delay: calc(3230ms + var(--n, 0) * 110ms);
+  animation-delay: calc(3320ms + var(--n, 0) * 95ms);
 }
 
 [data-play='full'] .opening-dot:nth-child(3) {
-  animation-delay: calc(3310ms + var(--n, 0) * 110ms);
+  animation-delay: calc(3390ms + var(--n, 0) * 95ms);
 }
 
 @keyframes opening-dot {
@@ -659,8 +735,8 @@
 }
 
 [data-play='full'] .opening-bubble {
-  animation: opening-bubble 1000ms var(--ease-expo) backwards;
-  animation-delay: calc(3350ms + var(--n, 0) * 110ms);
+  animation: opening-bubble 900ms var(--ease-expo) backwards;
+  animation-delay: calc(3430ms + var(--n, 0) * 95ms);
 }
 
 @keyframes opening-bubble {
@@ -675,13 +751,13 @@
 
 [data-play='full'] .opening-bubble-in {
   animation: opening-fade 700ms var(--ease-quint) backwards;
-  animation-delay: calc(3500ms + var(--n, 0) * 110ms);
+  animation-delay: calc(3580ms + var(--n, 0) * 95ms);
 }
 
 [data-play='full'] .opening-drift {
   animation: opening-drift ease-in-out infinite;
   animation-duration: calc(5400ms + var(--n, 0) * 380ms);
-  animation-delay: calc(4800ms + var(--n, 0) * 140ms);
+  animation-delay: calc(4900ms + var(--n, 0) * 140ms);
 }
 
 @keyframes opening-drift {
@@ -717,11 +793,7 @@
   animation-delay: 450ms;
 }
 
-[data-play='still'] :is(.opening-safe-lean, .opening-balloons, .opening-wash) {
-  translate: none;
-}
-
-:root[data-motion='reduce'] :is(.opening-lift, .opening-safe-lean, .opening-balloons) {
+:root[data-motion='reduce'] .opening-lift {
   transition: none;
   translate: none !important;
 }

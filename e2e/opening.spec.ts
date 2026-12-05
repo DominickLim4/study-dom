@@ -53,6 +53,21 @@ async function openingKey(page: Page): Promise<unknown> {
   )
 }
 
+/** What must stay put while the pointer moves over the balloons. */
+async function layout(page: Page) {
+  return page.evaluate(() => {
+    const layer = document.querySelector<HTMLElement>('.opening')
+    const safe = document.querySelector<HTMLElement>('.opening-safe')?.getBoundingClientRect()
+    return {
+      top: layer?.scrollTop,
+      left: layer?.scrollLeft,
+      width: layer?.clientWidth,
+      height: layer?.clientHeight,
+      safe: safe === undefined ? null : [safe.x, safe.y, safe.width, safe.height].map(Math.round),
+    }
+  })
+}
+
 test.describe('the opening', () => {
   test('shows once after the vault is created, and a balloon goes to its area', async ({ app }) => {
     const { page } = app
@@ -123,6 +138,24 @@ test.describe('the opening', () => {
     await expect.poll(() => openingKey(page)).toBe('done')
   })
 
+  test('hovering the balloons moves nothing else', async ({ app }) => {
+    const { page } = app
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await app.open()
+    await createVault(page)
+    // Once the balloons are in, the keyboard is on the first one.
+    await expect(balloon(page, 'Notas')).toBeFocused({ timeout: 10_000 })
+    await page.waitForTimeout(600)
+    const before = await layout(page)
+    for (const name of AREAS) {
+      await balloon(page, name).hover()
+      await page.mouse.move(0, 0, { steps: 1 })
+      await balloon(page, name).hover({ position: { x: 8, y: 30 } })
+      await page.waitForTimeout(250)
+      expect(await layout(page)).toEqual(before)
+    }
+  })
+
   test('under reduced motion it still works', async ({ app }) => {
     const { page } = app
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -145,6 +178,7 @@ test.describe('the opening with the sidebar, on a phone', () => {
     await createVault(page)
     const flashcards = balloon(page, 'Flashcards')
     await expect(flashcards).toBeInViewport()
+    await expect(opening(page).getByRole('button', { name: 'Explorar sozinho' })).toBeInViewport()
     const box = await opening(page).boundingBox()
     expect(box?.width).toBe(390)
     await flashcards.click()

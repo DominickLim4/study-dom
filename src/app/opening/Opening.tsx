@@ -6,7 +6,6 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type MouseEvent,
 } from 'react'
 import type { LocalStore } from '@/platform/types'
 import { Button } from '@/ui'
@@ -19,9 +18,9 @@ import { destinationLabel, destinationRoute, type Destination } from '@/app/shel
 import { finishOpening, loadOpening } from './opening-state'
 import './opening.css'
 
-// The opening, once, after a vault is created on this device: a safe drawn in a few fine lines
-// in the middle of the screen, a key glides in and turns, the door swings open, the safe eases
-// up, and the areas of the app appear as thought balloons whose trails lead back to it, under
+// The opening, once, after a vault is created on this device: a vault door draws itself in the
+// middle of the screen, a key glides into it, the handle turns, the door swings open, the vault
+// eases up, and the areas of the app appear as thought balloons whose trails lead back to it, under
 // "Por onde quer começar?". Choosing a balloon goes to that area (whose own guide then starts);
 // "Explorar sozinho", "Pular" and Esc stay on Início. Início is already there behind it. The
 // timings live in opening.css; SEQUENCE_MS is when the last balloon has arrived.
@@ -42,7 +41,7 @@ export const OPENING_AREAS = [
 export type OpeningArea = (typeof OPENING_AREAS)[number]
 
 /** When the last balloon is in place, in full motion and in the still version. */
-const SEQUENCE_MS = 4400
+const SEQUENCE_MS = 4500
 const STILL_SEQUENCE_MS = 800
 
 const PHONE = '(max-width: 640px)'
@@ -228,19 +227,6 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
     }
   }, [still])
 
-  // A hint of depth: the safe and the balloons lean a few px away from the pointer.
-  function onPointerMove(event: MouseEvent<HTMLDivElement>) {
-    const scene = root.current
-    if (still || scene === null) return
-    const x = event.clientX / window.innerWidth - 0.5
-    const y = event.clientY / window.innerHeight - 0.5
-    cancelAnimationFrame(frame.current)
-    frame.current = requestAnimationFrame(() => {
-      scene.style.setProperty('--px', x.toFixed(3))
-      scene.style.setProperty('--py', y.toFixed(3))
-    })
-  }
-
   function onArrows(event: KeyboardEvent<HTMLUListElement>) {
     const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('.opening-balloon')]
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
@@ -277,7 +263,6 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
       onPointerDown={() => {
         touched.current = true
       }}
-      onMouseMove={onPointerMove}
     >
       <div className="opening-wash" aria-hidden="true" />
       <div className="opening-bar">
@@ -377,78 +362,74 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
 }
 
 /**
- * The safe as a line drawing: a rounded square, the door's seam with a dial, a keyhole and a
- * handle, and a slim key. One stroke weight, round caps; the accent only on the key and on the
- * small light inside. The lines draw themselves on (stroke-dashoffset over a pathLength of 1).
+ * The vault and its key: Lucide's `vault` and `key-round` (the same path data, ISC), drawn as
+ * parts so each can move on its own. Behind the door, the doorway and a soft light; the door is the
+ * whole vault face. One stroke weight, round caps and joins; the accent only on the key, the
+ * wheel's pulse and the light.
  */
 function SafeArt() {
   return (
-    <div className="opening-safe-lean">
+    <div className="opening-safe-scale">
       <div className="opening-safe-rise">
-        <div className="opening-safe-in">
-          <svg className="opening-safe-body" viewBox="0 0 112 112" aria-hidden="true">
-            <rect
-              className="opening-line opening-draw opening-draw-body"
-              x="7"
-              y="7"
-              width="98"
-              height="98"
-              rx="27"
+        <svg className="opening-vault-back" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+        </svg>
+        <div className="opening-glow" aria-hidden="true" />
+        <svg className="opening-vault-door" viewBox="0 0 24 24" aria-hidden="true">
+          <rect
+            className="opening-door-face opening-draw"
+            x="3"
+            y="3"
+            width="18"
+            height="18"
+            rx="2"
+            pathLength={1}
+          />
+          <g className="opening-bolt-tl">
+            <circle className="opening-bolt" cx="7.5" cy="7.5" r=".5" />
+          </g>
+          <g className="opening-bolt-tr">
+            <circle className="opening-bolt" cx="16.5" cy="7.5" r=".5" />
+          </g>
+          <g className="opening-bolt-bl">
+            <circle className="opening-bolt" cx="7.5" cy="16.5" r=".5" />
+          </g>
+          <g className="opening-bolt-br">
+            <circle className="opening-bolt" cx="16.5" cy="16.5" r=".5" />
+          </g>
+          <g className="opening-handle">
+            <path className="opening-draw opening-draw-spoke" d="m7.9 7.9 2.7 2.7" pathLength={1} />
+            <path
+              className="opening-draw opening-draw-spoke"
+              d="m13.4 10.6 2.7-2.7"
               pathLength={1}
             />
-            <rect
-              className="opening-line opening-inside"
-              x="22"
-              y="22"
-              width="68"
-              height="68"
-              rx="16"
+            <path
+              className="opening-draw opening-draw-spoke"
+              d="m7.9 16.1 2.7-2.7"
+              pathLength={1}
             />
-            <circle className="opening-light" cx="56" cy="56" r="3.5" />
-          </svg>
-          <div className="opening-door">
-            <svg className="opening-door-art" viewBox="0 0 68 68" aria-hidden="true">
-              <rect
-                className="opening-line opening-draw opening-draw-door"
-                x="0"
-                y="0"
-                width="68"
-                height="68"
-                rx="16"
+            <path
+              className="opening-draw opening-draw-spoke"
+              d="m13.4 13.4 2.7 2.7"
+              pathLength={1}
+            />
+            <g className="opening-wheel">
+              <circle
+                className="opening-draw opening-draw-wheel"
+                cx="12"
+                cy="12"
+                r="2"
                 pathLength={1}
               />
-              <g className="opening-dial">
-                <circle
-                  className="opening-line opening-draw opening-draw-dial"
-                  cx="34"
-                  cy="34"
-                  r="12"
-                  pathLength={1}
-                />
-              </g>
-              <path
-                className="opening-line opening-draw opening-draw-mark"
-                d="M34 30.5v6"
-                pathLength={1}
-              />
-              <path
-                className="opening-line opening-draw opening-draw-mark"
-                d="M58 28v12"
-                pathLength={1}
-              />
-            </svg>
-            <div className="opening-key">
-              <div className="opening-key-x">
-                <div className="opening-key-y">
-                  <svg viewBox="0 0 46 14" aria-hidden="true">
-                    <circle className="opening-key-line" cx="7" cy="7" r="5" />
-                    <path className="opening-key-line" d="M12 7H42M35 7v4M39 7v3" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+            </g>
+            <circle className="opening-ring" cx="12" cy="12" r="2" />
+          </g>
+        </svg>
+        <svg className="opening-key" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+          <circle className="opening-key-dot" cx="16.5" cy="7.5" r=".5" />
+        </svg>
       </div>
     </div>
   )
