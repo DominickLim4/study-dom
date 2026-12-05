@@ -1,14 +1,19 @@
-import { isVaultFsError, type VaultFS, type VaultPath } from '@/platform/types'
-import {
-  DECK_LIMITS,
-  deckMediaType,
-  hasDeckMediaSignature,
-  type DeckMediaType,
-} from '@/vault/deck-format'
-import { splitExtension } from '@/vault/names'
-import { joinPath, pathKey } from '@/vault/paths'
+import type { VaultFS, VaultPath } from '@/platform/types'
+import { DECK_LIMITS } from '@/vault/deck-format'
 import { readSettingsFile, sectionOf, updateSettingsFile, type JsonObject } from '@/vault/settings'
 import { META_DIR } from '@/vault/vault'
+import { ProfileInputError } from './errors'
+import {
+  isMetaImagePath,
+  readMetaImage,
+  removeMetaImage,
+  writeMetaImage,
+  type MetaImage,
+  type MetaImageFile,
+  type MetaImageProblem,
+} from './meta-image'
+
+export { ProfileInputError, isProfileInputError, type ProfileInputCode } from './errors'
 
 // Who the profile is: a display name and a short bio in the vault's shared settings
 // (`.studydom/settings.json`, key `profile`, so they follow the vault to every device), and an
@@ -24,6 +29,8 @@ export const PROFILE_LIMITS = {
   /** Lines of the bio. */
   bioLines: 6,
   avatarBytes: DECK_LIMITS.maxMediaBytes,
+  /** The banner follows the avatar's rules, its size limit included. */
+  bannerBytes: DECK_LIMITS.maxMediaBytes,
 } as const
 
 export interface ProfileIdentity {
@@ -31,26 +38,6 @@ export interface ProfileIdentity {
   name: string
   /** '' when not set; may hold line breaks. */
   bio: string
-}
-
-export type ProfileInputCode = 'name' | 'bio' | 'type' | 'content' | 'too-large'
-
-/** A value the profile refuses; nothing was written. */
-export class ProfileInputError extends Error {
-  constructor(
-    readonly code: ProfileInputCode,
-    message: string,
-  ) {
-    super(message)
-    this.name = 'ProfileInputError'
-  }
-}
-
-export function isProfileInputError(
-  error: unknown,
-  code?: ProfileInputCode,
-): error is ProfileInputError {
-  return error instanceof ProfileInputError && (code === undefined || error.code === code)
 }
 
 /** The name as stored: one line, control characters and runs of spaces as one space, trimmed. */
@@ -149,78 +136,30 @@ export async function writeProfile(
 
 // ---- avatar -----------------------------------------------------------------------------------
 
-const AVATAR_STEM = 'avatar'
-
-/** The avatar file's extension, lowercase with its dot, when `path` is one. */
-function avatarExtension(path: VaultPath): string | null {
-  const name = path.slice(META_DIR.length + 1)
-  if (!path.startsWith(`${META_DIR}/`) || name.includes('/')) return null
-  const { stem, ext } = splitExtension(name)
-  if (stem.toLowerCase() !== AVATAR_STEM) return null
-  return deckMediaType(name) === null ? null : ext.toLowerCase()
-}
+const AVATAR: MetaImage = { stem: 'avatar', maxBytes: PROFILE_LIMITS.avatarBytes }
 
 /** True for a path the avatar may be stored at ('.studydom/avatar.png' and the like). */
 export function isAvatarPath(path: VaultPath): boolean {
-  return avatarExtension(path) !== null
+  return isMetaImagePath(AVATAR.stem, path)
 }
 
-/** Every avatar file there is, the newest first (by mtime, then path). */
-async function avatarFiles(
-  fs: VaultFS,
-): Promise<{ path: VaultPath; size: number; mtime: number }[]> {
-  let entries
-  try {
-    entries = await fs.list(META_DIR)
-  } catch (error) {
-    if (isVaultFsError(error, 'not-found')) return []
-    throw error
-  }
-  return entries
-    .filter((entry) => entry.kind === 'file' && isAvatarPath(entry.path))
-    .map(({ path, size, mtime }) => ({ path, size, mtime }))
-    .sort((a, b) => b.mtime - a.mtime || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-}
-
-export interface AvatarFile {
-  path: VaultPath
-  bytes: Uint8Array
-  type: DeckMediaType
-}
+export type AvatarFile = MetaImageFile
 
 /**
  * Why the avatar cannot be shown: `too-large` (above PROFILE_LIMITS.avatarBytes) or `content`
  * (the first bytes are not those of the type its name says). The profile still works.
  */
-export interface AvatarProblem {
-  code: 'too-large' | 'content'
-  path: VaultPath
-}
+export type AvatarProblem = MetaImageProblem
 
 /**
  * The avatar, read and checked: null when there is none. When there are several (a copy made by
  * a sync), the newest is the avatar. Anything wrong with it is a problem, never an exception;
  * storage failures other than a missing file are passed on.
  */
-export async function readAvatar(
+export function readAvatar(
   fs: VaultFS,
 ): Promise<{ file: AvatarFile } | { problem: AvatarProblem } | null> {
-  const [found] = await avatarFiles(fs)
-  if (found === undefined) return null
-  const { path } = found
-  const type = deckMediaType(path)
-  if (type === null) return null
-  if (found.size > PROFILE_LIMITS.avatarBytes) return { problem: { code: 'too-large', path } }
-  let bytes: Uint8Array
-  try {
-    ;({ bytes } = await fs.readBytes(path))
-  } catch (error) {
-    if (isVaultFsError(error, 'not-found')) return null
-    throw error
-  }
-  if (bytes.length > PROFILE_LIMITS.avatarBytes) return { problem: { code: 'too-large', path } }
-  if (!hasDeckMediaSignature(path, bytes)) return { problem: { code: 'content', path } }
-  return { file: { path, bytes, type } }
+  return readMetaImage(fs, AVATAR)
 }
 
 /**
@@ -230,42 +169,13 @@ export async function readAvatar(
  * PROFILE_LIMITS.avatarBytes (`too-large`, `content`). The new file is written first, then any
  * avatar of another type removed. Returns its path.
  */
-export async function setAvatar(
-  fs: VaultFS,
-  bytes: Uint8Array,
-  fileName: string,
-): Promise<VaultPath> {
-  if (deckMediaType(fileName) === null) {
-    throw new ProfileInputError('type', 'only PNG, JPEG, WebP, GIF and SVG images are accepted')
-  }
-  if (bytes.length > PROFILE_LIMITS.avatarBytes) {
-    throw new ProfileInputError('too-large', 'the image is larger than 8 MB')
-  }
-  if (!hasDeckMediaSignature(fileName, bytes)) {
-    throw new ProfileInputError('content', 'the file is not the image its name says')
-  }
-  const ext = splitExtension(fileName.slice(fileName.lastIndexOf('/') + 1)).ext.toLowerCase()
-  const path = joinPath(META_DIR, `${AVATAR_STEM}${ext}`)
-  const before = await fs.stat(path)
-  await fs.write(path, bytes, { ifUnchanged: before })
-  for (const other of await avatarFiles(fs)) {
-    // On a store that ignores case, 'AVATAR.PNG' is the file just written.
-    if (pathKey(other.path) !== pathKey(path)) await removeIfPresent(fs, other.path)
-  }
-  return path
-}
-
-async function removeIfPresent(fs: VaultFS, path: VaultPath): Promise<void> {
-  try {
-    await fs.remove(path)
-  } catch (error) {
-    if (!isVaultFsError(error, 'not-found')) throw error
-  }
+export function setAvatar(fs: VaultFS, bytes: Uint8Array, fileName: string): Promise<VaultPath> {
+  return writeMetaImage(fs, AVATAR, bytes, fileName)
 }
 
 /** Removes the avatar (every avatar file); the profile then shows its monogram. */
-export async function removeAvatar(fs: VaultFS): Promise<void> {
-  for (const file of await avatarFiles(fs)) await removeIfPresent(fs, file.path)
+export function removeAvatar(fs: VaultFS): Promise<void> {
+  return removeMetaImage(fs, AVATAR.stem)
 }
 
 /** True when a change to `paths` (as the vault's watcher reports them) may change the avatar. */

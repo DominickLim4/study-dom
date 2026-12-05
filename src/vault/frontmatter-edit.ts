@@ -426,6 +426,18 @@ export function frontmatterKeyValue(text: string, key: string): string | null {
 }
 
 /**
+ * The value of `key` exactly as written on its line (quotes and brackets included, the comment
+ * after it left out), when the key holds a value on one line of its own; null when the key is
+ * missing, empty, written twice, spans lines, or is in a frontmatter this does not read line by
+ * line. For values that are not plain strings (a one-line list), which frontmatterKeyValue skips.
+ */
+export function frontmatterKeyRaw(text: string, key: string): string | null {
+  const located = locate(text, key)
+  if (located?.kind !== 'present' || located.part.value === '') return null
+  return located.part.value
+}
+
+/**
  * Edits to apply to a frontmatter: a value to set, written as one-line YAML (a word, or what
  * frontmatterYamlOf gives), or null to remove the key.
  */

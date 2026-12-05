@@ -5,6 +5,7 @@ import type { ReviewKey } from '@/vault/review-format'
 import type { CourseProgress } from '@/vault/log/course-progress'
 import type { ProblemProgress } from '@/vault/log/progress'
 import { basename } from '@/vault/paths'
+import { isDefaultFolderAppearance, type FolderAppearance } from '@/vault/folder-appearance'
 import type { AnalyzedLink } from './markdown'
 import type { NoteRecord } from './record'
 import { NoteSearch, type Searchable } from './search'
@@ -123,9 +124,20 @@ export class LinkTable {
   }
 }
 
+/** A folder's appearance file as last read (see folder-appearance.ts). */
+export interface FolderLook {
+  /** The file: '<folder>/.folder.json'. */
+  path: VaultPath
+  size: number
+  mtime: number
+  appearance: FolderAppearance
+}
+
 /** Everything the index knows about the vault at one moment. */
 export class Picture {
   readonly entries = new Map<VaultPath, TreeEntry>()
+  /** The appearance of each folder that has an appearance file, by the folder's path. */
+  readonly looks = new Map<VaultPath, FolderLook>()
   readonly notes = new Map<VaultPath, NoteEntry>()
   search = new NoteSearch()
   readonly links = new LinkTable()
@@ -164,8 +176,19 @@ export class Picture {
   }
 
   tree(): TreeEntry[] {
-    this.sortedTree ??= [...this.entries.values()].sort((a, b) => byPath(a.path, b.path))
-    return this.sortedTree.map((entry) => ({ ...entry }))
+    this.sortedTree ??= [...this.entries.values()]
+      .map((entry) => {
+        const look = entry.kind === 'dir' ? this.looks.get(entry.path) : undefined
+        return look === undefined || isDefaultFolderAppearance(look.appearance)
+          ? entry
+          : { ...entry, appearance: look.appearance }
+      })
+      .sort((a, b) => byPath(a.path, b.path))
+    return this.sortedTree.map((entry) =>
+      entry.appearance === undefined
+        ? { ...entry }
+        : { ...entry, appearance: { ...entry.appearance } },
+    )
   }
 
   meta(path: VaultPath): NoteMeta | null {
@@ -193,6 +216,7 @@ export class Picture {
       }),
     }
     if (record?.id !== undefined) meta.id = record.id
+    if (record?.marker !== undefined) meta.marker = { ...record.marker }
     if (record?.created !== undefined) meta.created = record.created
     const issue = note.issue ?? record?.issue
     if (issue !== undefined) meta.issue = { ...issue }

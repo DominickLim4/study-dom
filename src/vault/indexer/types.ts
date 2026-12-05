@@ -2,6 +2,8 @@ import type { HistoryPage, ProfileSummary } from '@/vault/profile/summary'
 import type { Stat, VaultFsErrorCode, VaultPath } from '@/platform/types'
 import type { ActivityKind } from '@/vault/activity-format'
 import type { DeckColor, DeckIssue, DeckMedia } from '@/vault/deck-format'
+import type { FolderAppearance } from '@/vault/folder-appearance'
+import type { NoteMarker } from '@/vault/note-marker'
 import type { ReviewRating } from '@/vault/log/events'
 import type { CourseIssue, LessonIssue } from '@/vault/course-format'
 import type { CourseMediaProblem } from '@/vault/course-media'
@@ -12,12 +14,20 @@ import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
 import type { RoadmapNodeStatus } from '@/vault/roadmap-progress'
 
-/** A file or folder of the vault as listed; `.studydom/` and folder placeholders are left out. */
+/**
+ * A file or folder of the vault as listed; `.studydom/`, folder placeholders and folder appearance
+ * files are left out.
+ */
 export interface TreeEntry {
   path: VaultPath
   kind: 'file' | 'dir'
   size: number
   mtime: number
+  /**
+   * A folder's icon and colour, from its `.folder.json` (see folder-appearance.ts); absent when it
+   * has none, it cannot be read, or it says nothing this version knows.
+   */
+  appearance?: FolderAppearance
 }
 
 /** A span of a string: `text.slice(start, end)`. */
@@ -59,6 +69,8 @@ export interface NoteMeta {
   title: string
   id?: string
   created?: string
+  /** Its importance marker (`marker: alta`; see note-marker.ts); absent when it has none. */
+  marker?: NoteMarker
   mtime: number
   size: number
   /** Frontmatter tags, then inline #tags, without '#', first spelling of each kept. */
@@ -88,6 +100,8 @@ export interface SearchHit {
   highlights: TextRange[]
   /** The matched words in `title`. */
   titleHighlights: TextRange[]
+  /** The note's importance marker; absent when it has none. */
+  marker?: NoteMarker
 }
 
 /** A storage error code, or a failure of the index itself or of the worker it runs in. */

@@ -1,5 +1,6 @@
 import { parseDocument } from 'yaml'
 import { frontmatterYaml } from '@/vault/notes'
+import { MARKER_KEY, isImportant, markerOfValue, type NoteMarker } from '@/vault/note-marker'
 import { addTags, isValidTag } from './markdown'
 
 /** Frontmatter longer than this (in characters) is not parsed; the note's body is still indexed. */
@@ -20,6 +21,8 @@ export interface FrontmatterFacts {
   /** A `title` to show instead of the file name (typed notes: tracks, lessons…). */
   title?: string
   tags: string[]
+  /** The importance marker (`marker: alta`), when it says anything this version knows. */
+  marker?: NoteMarker
   /** Why the frontmatter could not be read; nothing was taken from it then. */
   problem?: string
 }
@@ -98,6 +101,8 @@ export function readFrontmatter(raw: string | null): FrontmatterFacts {
   if (type !== undefined) facts.type = type
   const title = shortString(ownField(data, 'title'), MAX_TITLE_LENGTH)
   if (title !== undefined) facts.title = title.replace(/\s+/gu, ' ')
+  const marker = markerOfValue(ownField(data, MARKER_KEY))
+  if (isImportant(marker)) facts.marker = marker
   addTags(facts.tags, new Set(), [
     ...tagValues(ownField(data, 'tags')),
     ...tagValues(ownField(data, 'tag')),

@@ -27,6 +27,7 @@ import { CATEGORY_LIMITS } from '@/vault/course-category'
 import { COURSE_DESCRIPTION_MAX, coursePresentation } from '@/vault/course-outline-edit'
 import { isCalendarDate, localDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
+import { IMPORTANCE_LEVELS, type NoteMarker } from '@/vault/note-marker'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
 import { TASK_PRIORITIES, parseTasks, type ParsedTask } from '@/vault/tasks'
 import { frontmatterFields, ownField, readFrontmatter } from './frontmatter'
@@ -61,8 +62,9 @@ import type { NoteHeading, NoteIssue } from './types'
  *     item of its own (a course's section, with its state), and each block lists its items; a
  *     roadmap's category (`category: Linguagens`).
  * 12: a course's description (its presentation paragraph, as plain text).
+ * 13: a note's importance marker (`marker: alta`, `marker: ["fixada","media"]`).
  */
-export const INDEX_VERSION = 12
+export const INDEX_VERSION = 13
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
 export const MAX_ROADMAP_ISSUES = 50
 /** A block's title is cut to this length in the index. */
@@ -99,6 +101,8 @@ export interface NoteRecord {
   mtime: number
   id?: string
   created?: string
+  /** The importance marker of its frontmatter, when it has one (see note-marker.ts). */
+  marker?: NoteMarker
   tags: string[]
   headings: NoteHeading[]
   links: AnalyzedLink[]
@@ -204,6 +208,7 @@ export function analyzeNote(
   }
   if (front.id !== undefined) record.id = front.id
   if (front.created !== undefined) record.created = front.created
+  if (front.marker !== undefined) record.marker = front.marker
   if (front.problem !== undefined) record.issue = { code: 'frontmatter', message: front.problem }
   if (options.problem === true) record.problem = readProblemFrontmatter(frontmatterRaw)
   if (options.course === true) {
@@ -449,6 +454,9 @@ const recordSchema = z.object({
   mtime: z.number(),
   id: z.string().min(1).max(128).optional(),
   created: z.string().min(1).max(64).optional(),
+  marker: z
+    .object({ importance: z.enum(IMPORTANCE_LEVELS).nullable(), pinned: z.boolean() })
+    .optional(),
   tags: z.array(z.string().min(1).max(100)).max(MAX_TAGS),
   headings: z
     .array(z.object({ level: z.number().int().min(1).max(6), text: z.string().min(1) }))
@@ -562,6 +570,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
   const {
     id,
     created,
+    marker,
     issue,
     links,
     tasks,
@@ -590,6 +599,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
   }
   if (id !== undefined) record.id = id
   if (created !== undefined) record.created = created
+  if (marker !== undefined) record.marker = marker
   if (issue !== undefined) record.issue = issue
   if (problem !== undefined) record.problem = toProblemFacts(problem)
   if (course !== undefined) record.course = toCourseRecord(course)

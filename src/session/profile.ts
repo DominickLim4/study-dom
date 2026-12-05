@@ -10,6 +10,17 @@ import {
   type AvatarProblem,
   type ProfileIdentity,
 } from '@/vault/profile/identity'
+import {
+  affectsBanner,
+  affectsBannerFocus,
+  readBanner,
+  readBannerFocus,
+  removeBanner,
+  setBanner,
+  writeBannerFocus,
+  type BannerFocus,
+  type BannerProblem,
+} from '@/vault/profile/banner'
 import { SETTINGS_PATH } from '@/vault/settings'
 import { useIndexData, useOpenVault, useVaultIndex, type Measured } from './react'
 
@@ -28,6 +39,7 @@ export {
   cleanProfileName,
   isProfileInputError,
 } from '@/vault/profile/identity'
+export { BANNER_CENTER, bannerFocusOf, type BannerFocus } from '@/vault/profile/banner'
 export { BADGES, MORNING_HOURS, NIGHT_HOURS } from '@/vault/profile/badges'
 export { POINTS_RULES_V1, levelOf, levelThreshold } from '@/vault/profile/points'
 export { GRID_WEEKS, GRID_WEEK_START, HISTORY_PAGE } from '@/vault/profile/summary'
@@ -269,4 +281,116 @@ export function useProfile(): ProfileIdentityState {
   }, [vault])
 
   return { identity, avatar, save, setAvatar: set, removeAvatar: remove }
+}
+
+/** The banner ready for an <img>: an object URL of its checked bytes, none, or its problem. */
+export type BannerImage =
+  | { status: 'loading' }
+  | { status: 'none' }
+  | { status: 'ready'; url: string; type: string }
+  | { status: 'problem'; problem: BannerProblem }
+  | { status: 'error' }
+
+export interface ProfileBannerState {
+  image: BannerImage
+  /** The point of the image the screen keeps in view when cropping it. */
+  focus: Measured<BannerFocus>
+  /**
+   * Sets or replaces the banner and its focal point (the centre when not given). ProfileInputError
+   * (`type`, `content`, `too-large`, `focus`) for a file that is not an allowed image, before
+   * anything is written.
+   */
+  setBanner: (bytes: Uint8Array, fileName: string, focus?: BannerFocus) => Promise<void>
+  /** ProfileInputError `focus` for a point outside 0…1. */
+  setFocus: (focus: BannerFocus) => Promise<void>
+  removeBanner: () => Promise<void>
+}
+
+/**
+ * The profile's banner of the open vault, read again when its files or the settings change (on
+ * this device or synced from another). Like the avatar, it is handed over as an object URL for an
+ * <img> element, never as markup, so an SVG banner runs no script; the URL is revoked when it
+ * changes or the screen leaves. A broken or oversized file is a `problem`, never an exception.
+ */
+export function useProfileBanner(): ProfileBannerState {
+  const vault = useOpenVault()
+  const [image, setImage] = useState<BannerImage>({ status: 'loading' })
+  const [focus, setFocusState] = useState<Measured<BannerFocus>>({ status: 'loading' })
+  const [versions, setVersions] = useState({ image: 0, focus: 0 })
+
+  useEffect(
+    () =>
+      vault.fs.watch((paths) => {
+        const image = affectsBanner(paths)
+        const focus = affectsBannerFocus(paths)
+        if (image || focus) {
+          setVersions((before) => ({
+            image: before.image + (image ? 1 : 0),
+            focus: before.focus + (focus ? 1 : 0),
+          }))
+        }
+      }),
+    [vault],
+  )
+
+  useEffect(() => {
+    let current = true
+    let url: string | null = null
+    readBanner(vault.fs).then(
+      (read) => {
+        if (!current) return
+        if (read === null) setImage({ status: 'none' })
+        else if ('problem' in read) setImage({ status: 'problem', problem: read.problem })
+        else {
+          // A copy into a fresh buffer: Blob wants an ArrayBuffer, not a view of a shared one.
+          const bytes = new Uint8Array(read.file.bytes)
+          url = URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
+          setImage({ status: 'ready', url, type: read.file.type })
+        }
+      },
+      () => {
+        if (current) setImage({ status: 'error' })
+      },
+    )
+    return () => {
+      current = false
+      if (url !== null) URL.revokeObjectURL(url)
+    }
+  }, [vault, versions.image])
+
+  useEffect(() => {
+    let current = true
+    readBannerFocus(vault.fs).then(
+      (value) => {
+        if (current) setFocusState({ status: 'ready', value })
+      },
+      (error: unknown) => {
+        if (current) setFocusState({ status: 'error', detail: String(error) })
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [vault, versions.focus])
+
+  const set = useCallback(
+    async (bytes: Uint8Array, fileName: string, at?: BannerFocus) => {
+      await setBanner(vault.fs, bytes, fileName, at)
+      setVersions((before) => ({ image: before.image + 1, focus: before.focus + 1 }))
+    },
+    [vault],
+  )
+  const setFocus = useCallback(
+    async (at: BannerFocus) => {
+      const value = await writeBannerFocus(vault.fs, at)
+      setFocusState({ status: 'ready', value })
+    },
+    [vault],
+  )
+  const remove = useCallback(async () => {
+    await removeBanner(vault.fs)
+    setVersions((before) => ({ image: before.image + 1, focus: before.focus + 1 }))
+  }, [vault])
+
+  return { image, focus, setBanner: set, setFocus, removeBanner: remove }
 }
