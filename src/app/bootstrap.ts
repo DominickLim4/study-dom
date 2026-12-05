@@ -14,7 +14,7 @@ import { loadMenuBar } from './shell/menubar-loader'
 import { createNavModeState } from './shell/nav-mode'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
-import { createThemeController } from './theme/theme'
+import { DEFAULT_THEME_SETTING, createThemeController, resolveTheme } from './theme/theme'
 import type { AppProps } from './App'
 
 export interface BootstrapOptions {
@@ -30,8 +30,8 @@ export async function bootstrap(
   options: BootstrapOptions = {},
 ): Promise<AppProps> {
   const systemQuery = matchMedia('(prefers-color-scheme: dark)')
-  // Follow the system until the saved preference is read, so the first paint is close to right.
-  applyThemeToDocument(systemQuery.matches ? 'dark' : 'light')
+  // The default (light) until the saved preference is read, so the first paint is close to right.
+  applyThemeToDocument(resolveTheme(DEFAULT_THEME_SETTING, systemQuery.matches))
   const preferences = await loadDevicePreferences(platform.local)
   const theme = createThemeController(
     { local: platform.local, systemQuery, apply: applyThemeToDocument },

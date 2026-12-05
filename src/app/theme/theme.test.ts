@@ -47,7 +47,6 @@ function setup(systemDark: boolean, local: LocalStore = createMemoryPlatform().l
   return { systemQuery, applied, local, environment }
 }
 
-const SYSTEM = DEFAULT_THEME_SETTING
 const pair = (
   choice: ThemeSetting['choice'],
   light: ThemeId = 'light',
@@ -57,8 +56,14 @@ const pair = (
   light,
   dark,
 })
+const SYSTEM = pair('system')
 
 describe('theme rules', () => {
+  it('opens in the light theme on a device that never chose', () => {
+    expect(DEFAULT_THEME_SETTING).toEqual(pair('light'))
+    expect(resolveTheme(DEFAULT_THEME_SETTING, true)).toBe('light')
+  })
+
   it('follows the operating system through the light/dark pair', () => {
     expect(resolveTheme(SYSTEM, true)).toBe('dark')
     expect(resolveTheme(SYSTEM, false)).toBe('light')
@@ -103,10 +108,12 @@ describe('theme rules', () => {
     expect(parseThemeSetting(pair('aurora', 'aurora', 'cerrado'))).toEqual(
       pair('aurora', 'aurora', 'cerrado'),
     )
-    // A dark theme cannot be the light half, and an unknown choice follows the system.
-    expect(parseThemeSetting({ choice: 'purple', light: 'cerrado', dark: 7 })).toEqual(SYSTEM)
-    expect(parseThemeSetting(null)).toEqual(SYSTEM)
-    expect(parseThemeSetting(42)).toEqual(SYSTEM)
+    // A dark theme cannot be the light half, and an unknown choice is the default, light.
+    expect(parseThemeSetting({ choice: 'purple', light: 'cerrado', dark: 7 })).toEqual(
+      pair('light'),
+    )
+    expect(parseThemeSetting(null)).toEqual(pair('light'))
+    expect(parseThemeSetting(42)).toEqual(pair('light'))
   })
 })
 
@@ -125,19 +132,19 @@ describe('loadThemeSetting', () => {
     expect(await loadThemeSetting(local)).toEqual(pair('dark'))
   })
 
-  it('falls back to the system for a missing, invalid or unreadable value', async () => {
+  it('falls back to the light theme for a missing, invalid or unreadable value', async () => {
     const { local } = setup(false)
-    expect(await loadThemeSetting(local)).toEqual(SYSTEM)
+    expect(await loadThemeSetting(local)).toEqual(DEFAULT_THEME_SETTING)
 
     await local.set(THEME_KEY, 'purple')
-    expect(await loadThemeSetting(local)).toEqual(SYSTEM)
+    expect(await loadThemeSetting(local)).toEqual(DEFAULT_THEME_SETTING)
 
     const broken: LocalStore = {
       get: () => Promise.reject(new VaultFsError('unavailable')),
       set: () => Promise.resolve(),
       delete: () => Promise.resolve(),
     }
-    expect(await loadThemeSetting(broken)).toEqual(SYSTEM)
+    expect(await loadThemeSetting(broken)).toEqual(DEFAULT_THEME_SETTING)
   })
 })
 

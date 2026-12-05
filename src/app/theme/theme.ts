@@ -22,8 +22,9 @@ export interface ThemeSetting {
 
 export const THEME_KEY = 'theme'
 
+/** A device that never chose opens in the light theme (since 0.20); 'system' is a choice away. */
 export const DEFAULT_THEME_SETTING: ThemeSetting = {
-  choice: 'system',
+  choice: DEFAULT_THEME_FOR.light,
   light: DEFAULT_THEME_FOR.light,
   dark: DEFAULT_THEME_FOR.dark,
 }
@@ -38,14 +39,14 @@ function themeOfScheme(value: unknown, scheme: ColorScheme): ThemeId {
 
 /**
  * Reads a stored setting. Before there were six themes the app stored just 'system', 'light' or
- * 'dark'; those still mean what they meant. Anything unreadable falls back to following the system.
+ * 'dark'; those still mean what they meant. Anything unreadable falls back to the default, the light theme.
  */
 export function parseThemeSetting(stored: unknown): ThemeSetting {
   if (isThemeChoice(stored)) return { ...DEFAULT_THEME_SETTING, choice: stored }
   if (typeof stored !== 'object' || stored === null) return DEFAULT_THEME_SETTING
   const record = stored as Record<string, unknown>
   return {
-    choice: isThemeChoice(record['choice']) ? record['choice'] : 'system',
+    choice: isThemeChoice(record['choice']) ? record['choice'] : DEFAULT_THEME_SETTING.choice,
     light: themeOfScheme(record['light'], 'light'),
     dark: themeOfScheme(record['dark'], 'dark'),
   }

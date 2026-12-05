@@ -68,10 +68,14 @@ export async function writeDeviceValues(
 
 /**
  * What a test's device holds before the app first loads. The specs were written against the
- * sidebar and with no guide over the screen; a spec about the defaults or the guides sets its own
- * (`test.use({ device: {} })`).
+ * sidebar, a theme that follows the system and no guide over the screen; a spec about the
+ * defaults or the guides sets its own (`test.use({ device: {} })`).
  */
-export const DEVICE_DEFAULTS: Record<string, unknown> = { 'nav-mode': 'sidebar', guides: 'off' }
+export const DEVICE_DEFAULTS: Record<string, unknown> = {
+  'nav-mode': 'sidebar',
+  theme: 'system',
+  guides: 'off',
+}
 
 export interface AppFixture {
   server: AppServer

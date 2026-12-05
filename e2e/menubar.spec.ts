@@ -302,9 +302,11 @@ test.describe('the menu bar', () => {
 test.describe('a device that never chose', () => {
   test.use({ device: { guides: 'off' } })
 
-  test('opens with the menu bar, and the sidebar is still a choice away', async ({ app }) => {
+  test('opens with the menu bar and the light theme, each still a choice away', async ({ app }) => {
     const { page } = app
+    await page.emulateMedia({ colorScheme: 'dark' })
     await app.open()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await page.getByRole('button', { name: 'Começar' }).click()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
     await expect(page.getByRole('menubar', { name: 'Áreas' })).toBeVisible()
