@@ -20,6 +20,8 @@ export interface SettingsScreenProps {
    * visão's choices on this device.
    */
   accessibility?: { attention: ReactNode; reading?: ReactNode; guides?: ReactNode }
+  /** Revisão: the device's choices for studying, from the courses feature ("Antes de ler"). */
+  study?: { pretest: ReactNode }
   /** Música: the player's switch, the linked accounts and the saved list, from the music feature. */
   music?: { player: ReactNode; accounts?: ReactNode; library: ReactNode }
   /** The screen's h1, so the shell can move focus to it after navigating. */
@@ -34,6 +36,7 @@ export function SettingsScreen({
   offline = NO_OFFLINE,
   music,
   accessibility,
+  study,
   headingRef,
 }: SettingsScreenProps) {
   return (
@@ -88,7 +91,16 @@ export function SettingsScreen({
           )}
         </>
       ) : null}
-      {section === 'revisao' ? <ReviewSection /> : null}
+      {section === 'revisao' ? (
+        <>
+          <ReviewSection />
+          {study === undefined ? null : (
+            <SettingRow title={settingsStrings.lessons.title} text={settingsStrings.lessons.text}>
+              {study.pretest}
+            </SettingRow>
+          )}
+        </>
+      ) : null}
       {section === 'musica' && music !== undefined ? (
         <>
           <SettingRow

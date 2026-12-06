@@ -81,6 +81,7 @@ import {
 import { INDEX_VERSION, analyzeNote, parseRecord, type NoteRecord } from './record'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, NoteSearch, type Searchable } from './search'
 import type {
+  CatalogEntry,
   DeckCategory,
   DeckDetail,
   DeckLibrary,
@@ -664,6 +665,65 @@ class Index implements VaultIndexHandle, TaskIndex {
       }
     }
     return tasks
+  }
+
+  async catalog(): Promise<CatalogEntry[]> {
+    const picture = await this.ready()
+    const entries: CatalogEntry[] = []
+    const lessonsListed = new Set<string>()
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      const note = picture.notes.get(path)
+      if (note === undefined) continue
+      const record = note.record
+      // One branch per kind; a new kind of findable thing is one more branch here.
+      if (isProblemPath(path)) {
+        const dir = dirname(path)
+        entries.push({ kind: 'problem', path, dir, title: record?.problem?.title ?? basename(dir) })
+      } else if (isCoursePath(path)) {
+        const facts = record?.course
+        const dir = dirname(path)
+        const title = facts?.title ?? basename(dir)
+        entries.push({ kind: 'course', path, dir, title })
+        const resolved = resolveOutline(
+          path,
+          facts?.lessons ?? [],
+          (target, from) => picture.links.resolve(target, from)?.path ?? null,
+        )
+        for (const entry of resolved.lessons) {
+          if (entry.path === null || lessonsListed.has(pathKey(entry.path))) continue
+          lessonsListed.add(pathKey(entry.path))
+          const lesson = picture.notes.get(entry.path)?.record?.lesson
+          const module = facts?.modules[entry.module]
+          entries.push({
+            kind: 'lesson',
+            path: entry.path,
+            dir,
+            target: entry.target,
+            title: lesson?.title ?? entry.title ?? entry.target,
+            context: module === undefined ? title : `${title} › ${module}`,
+          })
+        }
+      } else if (isDeckPath(path)) {
+        const dir = dirname(path)
+        const categories = deckCategories(dir)
+        entries.push({
+          kind: 'deck',
+          path,
+          dir,
+          title: record?.deck?.title ?? basename(dir),
+          ...(categories.length === 0 ? {} : { context: categories.join(' › ') }),
+        })
+      } else if (isTrackPath(path)) {
+        const category = record?.track?.category
+        entries.push({
+          kind: 'roadmap',
+          path,
+          title: record?.track?.title ?? titleOf(path),
+          ...(category === undefined ? {} : { context: category }),
+        })
+      }
+    }
+    return entries
   }
 
   async problems(): Promise<IndexedProblem[]> {

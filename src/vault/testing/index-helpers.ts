@@ -1,5 +1,6 @@
 import type { VaultFS, VaultPath } from '@/platform/types'
 import type {
+  CatalogIndex,
   CourseIndex,
   DeckIndex,
   ProblemIndex,
@@ -95,11 +96,12 @@ export async function indexSnapshot(index: VaultIndex, queries: string[] = QUERI
 export const SNAPSHOT_NOW = '2026-12-03T12:00:00.000Z'
 
 /**
- * indexSnapshot plus every task, problem, course and track, and the review queue and the study
+ * indexSnapshot plus the catalog, every task, problem, course and track, and the review queue and the study
  * activity at SNAPSHOT_NOW.
  */
 export async function fullSnapshot(
   index: VaultIndex &
+    CatalogIndex &
     TaskIndex &
     ProblemIndex &
     CourseIndex &
@@ -113,6 +115,7 @@ export async function fullSnapshot(
   const decks = await index.decks(SNAPSHOT_NOW, 'UTC')
   return {
     ...(await indexSnapshot(index, queries)),
+    catalog: await index.catalog(),
     tasks: await index.tasks(),
     problems: await index.problems(),
     courses: await index.courses(),

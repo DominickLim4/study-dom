@@ -14,6 +14,7 @@ export const INDEX_METHODS = [
   'resolveLink',
   'search',
   'rebuild',
+  'catalog',
   'tasks',
   'problems',
   'courses',
@@ -51,6 +52,7 @@ export const argsSchemas = {
   resolveLink: z.tuple([z.string().max(4096), path]),
   search: z.tuple([z.string().max(10_000), z.number().int().min(0).max(100_000).optional()]),
   rebuild: z.tuple([]),
+  catalog: z.tuple([]),
   tasks: z.tuple([]),
   problems: z.tuple([]),
   courses: z.tuple([]),
@@ -91,6 +93,13 @@ export const resultSchemas = {
   resolveLink: z.string().nullable(),
   search: z.array(z.looseObject({ path: z.string(), snippet: z.string() })),
   rebuild: z.undefined(),
+  catalog: z.array(
+    z.looseObject({
+      kind: z.enum(['problem', 'course', 'lesson', 'deck', 'roadmap']),
+      path: z.string(),
+      title: z.string(),
+    }),
+  ),
   tasks: z.array(
     z.looseObject({ path: z.string(), line: z.number(), raw: z.string(), checked: z.boolean() }),
   ),

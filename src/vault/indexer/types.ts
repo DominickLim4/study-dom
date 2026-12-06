@@ -129,8 +129,64 @@ export interface IndexEvent {
   status: IndexStatus
 }
 
+/**
+ * What can be found by name besides plain notes, one kind per screen that shows it. A new kind
+ * (the reading list's `type: reading` notes, next) is one more member here and one more branch in
+ * the index's `catalog()`; the palette then gives it an icon, a label and a route.
+ */
+export type CatalogEntry =
+  | {
+      kind: 'problem'
+      /** 'problems/<slug>/problem.md' */
+      path: VaultPath
+      dir: VaultPath
+      title: string
+    }
+  | { kind: 'course'; path: VaultPath; dir: VaultPath; title: string }
+  | {
+      kind: 'lesson'
+      /** The lesson's note (only written lessons are listed). */
+      path: VaultPath
+      /** Its course's folder. */
+      dir: VaultPath
+      /** Its link target in the course's outline. */
+      target: string
+      title: string
+      /** Its course, and its module when it has one ('Grafos › Percursos'). */
+      context: string
+    }
+  | {
+      kind: 'deck'
+      /** The pack's deck.md. */
+      path: VaultPath
+      dir: VaultPath
+      title: string
+      /** Its categories, widest first ('Programação › Python'); absent at the top. */
+      context?: string
+    }
+  | {
+      kind: 'roadmap'
+      path: VaultPath
+      title: string
+      /** Its category; absent for none. */
+      context?: string
+    }
+
+export type CatalogKind = CatalogEntry['kind']
+
+/** The catalog query of the index. */
+export interface CatalogIndex {
+  /**
+   * Every problem, course, written lesson of an outline, pack of cards and roadmap, by the path of
+   * its file (a course's lessons right after it, in outline order). From the index's picture only:
+   * nothing is read, and the log is not consulted.
+   */
+  catalog(): Promise<CatalogEntry[]>
+}
+
 export interface VaultIndex
   extends
+    CatalogIndex,
     TaskIndex,
     ProblemIndex,
     CourseIndex,

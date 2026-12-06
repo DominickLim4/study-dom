@@ -729,6 +729,9 @@ export { foldText } from './indexer/search'
 export { matchTitles, type TitleMatch } from './indexer/titles'
 export type {
   Backlink,
+  CatalogEntry,
+  CatalogIndex,
+  CatalogKind,
   CourseIndex,
   DeckCategory,
   DeckDetail,

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { SearchHit } from '@/vault'
+import type { CatalogEntry, SearchHit } from '@/vault'
 import {
   createSearchRunner,
   highlightPieces,
   matchCommands,
+  LIMITS,
   paletteSections,
   parseQuery,
+  staleRecent,
   type PaletteInput,
 } from './palette-results'
 import type { Command } from './registry'
@@ -30,6 +32,34 @@ const notes = [
   { path: 'notes/Grafos.md', title: 'Grafos' },
   { path: 'notes/estruturas/Árvore AVL.md', title: 'Árvore AVL' },
   { path: 'notes/Busca em grafos.md', title: 'Busca em grafos' },
+  // Files of the catalog's entries are notes too; the palette lists them as their entries.
+  { path: 'problems/two-sum/problem.md', title: 'problem' },
+  { path: 'courses/grafos/01-intro.md', title: '01-intro' },
+]
+
+const catalog: CatalogEntry[] = [
+  {
+    kind: 'course',
+    path: 'courses/grafos/course.md',
+    dir: 'courses/grafos',
+    title: 'Grafos do zero',
+  },
+  {
+    kind: 'lesson',
+    path: 'courses/grafos/01-intro.md',
+    dir: 'courses/grafos',
+    target: '01-intro',
+    title: 'Introdução',
+    context: 'Grafos do zero',
+  },
+  {
+    kind: 'problem',
+    path: 'problems/two-sum/problem.md',
+    dir: 'problems/two-sum',
+    title: 'Soma de dois',
+  },
+  { kind: 'deck', path: 'flashcards/Grafos/deck.md', dir: 'flashcards/Grafos', title: 'Grafos' },
+  { kind: 'roadmap', path: 'tracks/backend.md', title: 'Backend' },
 ]
 
 const headings = {
@@ -45,7 +75,7 @@ function hit(path: string, title: string): SearchHit {
 }
 
 function input(patch: Partial<PaletteInput>): PaletteInput {
-  return { query: '', notes, recent: [], commands, hits: null, headings, ...patch }
+  return { query: '', notes, catalog, recent: [], commands, hits: null, headings, ...patch }
 }
 
 function ids(sections: ReturnType<typeof paletteSections>) {
@@ -53,15 +83,104 @@ function ids(sections: ReturnType<typeof paletteSections>) {
 }
 
 describe('paletteSections', () => {
-  it('opens with the notes opened last, then the commands by group', () => {
+  it('opens with what was opened last, of any kind, then the commands by group', () => {
     const sections = paletteSections(
-      input({ recent: ['notes/Grafos.md', 'notes/apagada.md', 'notes/Busca em grafos.md'] }),
+      input({
+        recent: [
+          'note:notes/grafos.md',
+          'problem:problems/two-sum',
+          // Gone from the vault: left out.
+          'note:notes/apagada.md',
+          'deck:flashcards/sumiu',
+          'lesson:courses/grafos#01-intro',
+          // The same lesson, once opened by its note's address: listed once, as the lesson.
+          'note:courses/grafos/01-intro.md',
+          'roadmap:tracks/backend.md',
+          'note:notes/busca em grafos.md',
+        ],
+      }),
     )
     expect(ids(sections)).toEqual([
-      ['recent', ['note:notes/Grafos.md', 'note:notes/Busca em grafos.md']],
+      [
+        'recent',
+        [
+          'note:notes/Grafos.md',
+          'entry:problems/two-sum/problem.md',
+          'entry:courses/grafos/01-intro.md',
+          'entry:tracks/backend.md',
+          'note:notes/Busca em grafos.md',
+        ],
+      ],
       ['group:Navegação', ['command:nav.home', 'command:nav.settings']],
       ['group:Notas', ['command:notes.new', 'command:notes.daily']],
       ['group:Aparência', ['command:theme']],
+    ])
+  })
+
+  it('lists at most LIMITS.recent of them', () => {
+    const many = Array.from({ length: 12 }, (_, n) => ({
+      path: `notes/n${String(n)}.md`,
+      title: `n${String(n)}`,
+    }))
+    const [recent] = paletteSections(
+      input({ notes: many, recent: many.map((note) => `note:${note.path}`) }),
+    )
+    expect(recent?.items).toHaveLength(LIMITS.recent)
+    expect(LIMITS.recent).toBe(8)
+  })
+
+  it('lists no recent ones before the vault’s lists are read', () => {
+    const [first] = paletteSections(
+      input({ notes: [], catalog: [], recent: ['note:notes/grafos.md'] }),
+    )
+    expect(first?.id).toBe('group:Navegação')
+  })
+
+  it('finds problems, courses, lessons, packs and roadmaps by name, ranked with the notes', () => {
+    const sections = paletteSections(input({ query: 'grafos', hits: [] }))
+    // Equal scores go by kind and place: the pack called exactly that comes before the note.
+    expect(ids(sections)).toEqual([
+      [
+        'titles',
+        [
+          'entry:flashcards/Grafos/deck.md',
+          'note:notes/Grafos.md',
+          'entry:courses/grafos/course.md',
+          'note:notes/Busca em grafos.md',
+        ],
+      ],
+    ])
+    const entry = sections[0]?.items[0]
+    expect(entry?.kind === 'entry' ? entry.entry.kind : null).toBe('deck')
+    expect(entry?.kind === 'entry' ? entry.highlights : null).toEqual([{ start: 0, end: 6 }])
+  })
+
+  it('lists the file of an entry as the entry, never as a note', () => {
+    expect(ids(paletteSections(input({ query: 'soma', hits: [] })))).toEqual([
+      ['titles', ['entry:problems/two-sum/problem.md']],
+      ['create', ['create']],
+    ])
+    // 'problem' is only the file's name: no note called that is offered.
+    const sections = paletteSections(input({ query: 'problem', hits: [] }))
+    expect(sections.map((section) => section.id)).toEqual(['create'])
+  })
+
+  it('opens a text hit in an entry’s file on the entry’s screen, and lists it once', () => {
+    const sections = paletteSections(
+      input({
+        query: 'soma',
+        hits: [hit('problems/two-sum/problem.md', 'problem'), hit('tracks/backend.md', 'backend')],
+      }),
+    )
+    expect(ids(sections)).toEqual([
+      ['titles', ['entry:problems/two-sum/problem.md']],
+      ['hits', ['hit:tracks/backend.md']],
+      ['create', ['create']],
+    ])
+    const found = sections[1]?.items[0]
+    expect(found?.kind === 'hit' ? [found.title, found.entry?.kind] : null).toEqual([
+      'Backend',
+      'roadmap',
     ])
   })
 
@@ -74,6 +193,7 @@ describe('paletteSections', () => {
     const sections = paletteSections(
       input({
         query: 'grafo',
+        catalog: [],
         hits: [hit('notes/Grafos.md', 'Grafos'), hit('notes/Heaps.md', 'Heaps')],
       }),
     )
@@ -127,6 +247,24 @@ describe('paletteSections', () => {
     expect(matchCommands('escuro', commands).map((found) => found.id)).toEqual(['theme'])
     expect(matchCommands('configura', commands).map((found) => found.id)).toEqual(['nav.settings'])
     expect(matchCommands('nova nota', commands).map((found) => found.id)).toEqual(['notes.new'])
+  })
+})
+
+describe('staleRecent', () => {
+  it('names the recent keys that stand for nothing in the vault any more', () => {
+    expect(
+      staleRecent(
+        [
+          'note:notes/grafos.md',
+          'note:notes/apagada.md',
+          'deck:flashcards/sumiu',
+          'note:courses/grafos/01-intro.md',
+          'lesson:courses/grafos#01-intro',
+        ],
+        notes,
+        catalog,
+      ),
+    ).toEqual(['note:notes/apagada.md', 'deck:flashcards/sumiu'])
   })
 })
 

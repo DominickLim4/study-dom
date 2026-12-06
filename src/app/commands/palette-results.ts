@@ -3,21 +3,27 @@ import {
   foldText,
   matchTitles,
   noteFileName,
+  pathKey,
+  type CatalogEntry,
   type NoteMarker,
   type SearchHit,
   type TextRange,
 } from '@/vault'
+import { recentKeyOf } from './findables'
 import type { Command } from './registry'
 
 // What the palette lists for a query, in the order it lists it:
-// - nothing typed: the notes opened last, then every command by group;
+// - nothing typed: what was opened last on this device (notes, problems, courses, lessons, packs,
+//   roadmaps), then every command by group;
 // - '>' first: commands only;
-// - otherwise: notes whose title matches (cheap, every keystroke), then matching commands, then
-//   notes whose text matches (from the index, arriving later and never replacing what is above),
-//   then the offer to create a note with that title when no note is called exactly that.
+// - otherwise: notes and catalog entries whose name matches, ranked together (cheap, every
+//   keystroke), then matching commands, then notes whose text matches (from the index, arriving
+//   later and never replacing what is above), then the offer to create a note with that title
+//   when no note is called exactly that.
+// A catalog entry's own file (a problem.md, a lesson) is listed as the entry, never as a note.
 
 export const COMMAND_PREFIX = '>'
-export const LIMITS = { recent: 6, titles: 8, commands: 4, hits: 8 } as const
+export const LIMITS = { recent: 8, titles: 10, commands: 4, hits: 8 } as const
 
 export interface NoteRef {
   path: VaultPath
@@ -26,6 +32,7 @@ export interface NoteRef {
 
 export type PaletteItem =
   | { kind: 'note'; id: string; path: VaultPath; title: string; highlights: TextRange[] }
+  | { kind: 'entry'; id: string; entry: CatalogEntry; highlights: TextRange[] }
   | { kind: 'command'; id: string; command: Command }
   | {
       kind: 'hit'
@@ -37,6 +44,8 @@ export type PaletteItem =
       titleHighlights: TextRange[]
       /** The note's importance marker, when it has one. */
       marker?: NoteMarker
+      /** The catalog entry whose file this is: the hit opens on its screen. */
+      entry?: CatalogEntry
     }
   | { kind: 'create'; id: string; title: string }
 
@@ -53,8 +62,10 @@ export interface PaletteInput {
   query: string
   /** Every note (title is the file name without .md). Empty while the index is not ready. */
   notes: readonly NoteRef[]
-  /** Paths opened last, newest first. */
-  recent: readonly VaultPath[]
+  /** The index's catalog (problems, courses, lessons, packs, roadmaps); empty until read. */
+  catalog: readonly CatalogEntry[]
+  /** The recent keys (see recentKeyOf) of what was opened last, newest first. */
+  recent: readonly string[]
   /** Available, visible commands in registration order. */
   commands: readonly Command[]
   /** Full-text hits for `query`; null while none have arrived for it. */
@@ -111,26 +122,97 @@ function groupCommands(commands: readonly Command[]): PaletteSection[] {
   }))
 }
 
-function titleOf(path: VaultPath): string {
-  return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
+const noteItem = (note: NoteRef, highlights: TextRange[] = []): PaletteItem => ({
+  kind: 'note',
+  id: `note:${note.path}`,
+  path: note.path,
+  title: note.title,
+  highlights,
+})
+
+const entryItem = (entry: CatalogEntry, highlights: TextRange[] = []): PaletteItem => ({
+  kind: 'entry',
+  id: `entry:${entry.path}`,
+  entry,
+  highlights,
+})
+
+/**
+ * Everything findable by name, once: the catalog's entries, and the notes that are not an entry's
+ * file. Kept for a pair of lists, so typing does not rebuild it on every keystroke.
+ */
+interface Findables {
+  /** By item id, for matching titles. */
+  items: Map<string, PaletteItem>
+  titles: { path: string; title: string }[]
+  /** Catalog entries by the key of their file. */
+  byFile: Map<string, CatalogEntry>
+  /** What a recent key stands for. */
+  byRecent: Map<string, PaletteItem>
+}
+
+let lastFindables: {
+  notes: readonly NoteRef[]
+  catalog: readonly CatalogEntry[]
+  value: Findables
+} | null = null
+
+function findablesOf(notes: readonly NoteRef[], catalog: readonly CatalogEntry[]): Findables {
+  if (lastFindables?.notes === notes && lastFindables.catalog === catalog) {
+    return lastFindables.value
+  }
+  const items = new Map<string, PaletteItem>()
+  const titles: { path: string; title: string }[] = []
+  const byFile = new Map<string, CatalogEntry>()
+  const byRecent = new Map<string, PaletteItem>()
+  for (const entry of catalog) {
+    const key = pathKey(entry.path)
+    if (byFile.has(key)) continue
+    byFile.set(key, entry)
+    const item = entryItem(entry)
+    items.set(item.id, item)
+    titles.push({ path: item.id, title: entry.title })
+    byRecent.set(recentKeyOf(entry), item)
+    // The entry's file opened at its note address counts as the entry.
+    byRecent.set(`note:${key}`, item)
+  }
+  for (const note of notes) {
+    if (byFile.has(pathKey(note.path))) continue
+    const item = noteItem(note)
+    items.set(item.id, item)
+    titles.push({ path: item.id, title: note.title })
+    byRecent.set(recentKeyOf({ kind: 'note', ...note }), item)
+  }
+  const value = { items, titles, byFile, byRecent }
+  lastFindables = { notes, catalog, value }
+  return value
+}
+
+/** The recent keys that stand for nothing in the vault any more (to forget them). */
+export function staleRecent(
+  recent: readonly string[],
+  notes: readonly NoteRef[],
+  catalog: readonly CatalogEntry[],
+): string[] {
+  const { byRecent } = findablesOf(notes, catalog)
+  return recent.filter((key) => !byRecent.has(key))
 }
 
 export function paletteSections(input: PaletteInput): PaletteSection[] {
   const { commandsOnly, text } = parseQuery(input.query)
   if (commandsOnly) return groupCommands(matchCommands(text, input.commands))
+  const findables = findablesOf(input.notes, input.catalog)
 
   if (text === '') {
-    const known = new Set(input.notes.map((note) => note.path))
-    const recent = input.recent
-      .filter((path) => input.notes.length === 0 || known.has(path))
-      .slice(0, LIMITS.recent)
-      .map((path): PaletteItem => ({
-        kind: 'note',
-        id: `note:${path}`,
-        path,
-        title: titleOf(path),
-        highlights: [],
-      }))
+    const seen = new Set<string>()
+    const recent: PaletteItem[] = []
+    for (const key of input.recent) {
+      const item = findables.byRecent.get(key)
+      if (item === undefined || seen.has(item.id)) continue
+      seen.add(item.id)
+      recent.push(item)
+      if (recent.length === LIMITS.recent) break
+    }
     const sections = groupCommands(input.commands)
     return recent.length === 0
       ? sections
@@ -138,19 +220,15 @@ export function paletteSections(input: PaletteInput): PaletteSection[] {
   }
 
   const sections: PaletteSection[] = []
-  const titles = matchTitles(text, input.notes, LIMITS.titles)
+  const titles = matchTitles(text, findables.titles, LIMITS.titles).flatMap((match) => {
+    const item = findables.items.get(match.path)
+    if (item === undefined) return []
+    if (item.kind === 'note') return [noteItem(item, match.highlights)]
+    if (item.kind === 'entry') return [entryItem(item.entry, match.highlights)]
+    return []
+  })
   if (titles.length > 0) {
-    sections.push({
-      id: 'titles',
-      heading: input.headings.titles,
-      items: titles.map((match) => ({
-        kind: 'note',
-        id: `note:${match.path}`,
-        path: match.path,
-        title: match.title,
-        highlights: match.highlights,
-      })),
-    })
+    sections.push({ id: 'titles', heading: input.headings.titles, items: titles })
   }
   const commands = matchCommands(text, input.commands).slice(0, LIMITS.commands)
   if (commands.length > 0) {
@@ -160,26 +238,39 @@ export function paletteSections(input: PaletteInput): PaletteSection[] {
       items: commands.map((command) => ({ kind: 'command', id: `command:${command.id}`, command })),
     })
   }
-  const shown = new Set(titles.map((match) => match.path))
-  const hits = (input.hits ?? []).filter((hit) => !shown.has(hit.path)).slice(0, LIMITS.hits)
+  const shown = new Set(
+    titles.map((item) =>
+      pathKey(item.kind === 'entry' ? item.entry.path : item.kind === 'note' ? item.path : ''),
+    ),
+  )
+  const hits = (input.hits ?? [])
+    .filter((hit) => !shown.has(pathKey(hit.path)))
+    .slice(0, LIMITS.hits)
   if (hits.length > 0) {
     sections.push({
       id: 'hits',
       heading: input.headings.hits,
-      items: hits.map((hit) => ({
-        kind: 'hit',
-        id: `hit:${hit.path}`,
-        path: hit.path,
-        title: hit.title,
-        snippet: hit.snippet,
-        highlights: hit.highlights,
-        titleHighlights: hit.titleHighlights,
-        ...(hit.marker === undefined ? {} : { marker: hit.marker }),
-      })),
+      items: hits.map((hit) => {
+        const entry = findables.byFile.get(pathKey(hit.path))
+        return {
+          kind: 'hit',
+          id: `hit:${hit.path}`,
+          path: hit.path,
+          // An entry's file is named by the entry ('Backend', not 'backend').
+          title: entry?.title ?? hit.title,
+          snippet: hit.snippet,
+          highlights: hit.highlights,
+          titleHighlights: entry === undefined ? hit.titleHighlights : [],
+          ...(hit.marker === undefined ? {} : { marker: hit.marker }),
+          ...(entry === undefined ? {} : { entry }),
+        }
+      }),
     })
   }
   const folded = foldText(text)
-  const exists = input.notes.some((note) => foldText(note.title) === folded)
+  const exists = input.notes.some(
+    (note) => foldText(note.title) === folded && !findables.byFile.has(pathKey(note.path)),
+  )
   if (!exists && noteFileName(text) !== null) {
     sections.push({
       id: 'create',

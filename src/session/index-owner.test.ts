@@ -39,6 +39,7 @@ function fakeIndexes() {
       resolveLink: () => Promise.resolve(null),
       search: () => Promise.resolve([]),
       rebuild: () => Promise.resolve(),
+      catalog: () => Promise.resolve([]),
       tasks: () => Promise.resolve([]),
       problems: () => Promise.resolve([]),
       courses: () => Promise.resolve([]),

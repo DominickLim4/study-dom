@@ -30,6 +30,10 @@ import { navigate, routeForFile, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 import { createReaderPrefs, type ReaderPrefsStore } from './course-reader-prefs'
+import { createPretestStore } from './lesson-pretest'
+import type { PretestControls } from '@/features/courses/reader/pretest'
+import { settingsStrings } from '@/features/settings'
+import { Switch } from '@/ui/Switch'
 import { createCourseCatalog, type CourseCatalog } from './typed-notes'
 
 // Courses for the whole app. The feature (screens, activities, import flows) loads on first use:
@@ -78,6 +82,8 @@ interface CoursesHost {
   bridgeRef: { current: { openBeside: (route: Route) => Promise<void> } | null }
   /** What the course screen remembers on this device. */
   readerPrefs: ReaderPrefsStore
+  /** "Antes de ler" on this device: on or off, and the lessons whose step is behind. */
+  pretest: PretestControls
   /**
    * Where a file opens: a lesson of an outline on its course's screen, any other file as before.
    * A lesson the catalog does not know yet opens as a note (and redirects once it is known).
@@ -123,6 +129,7 @@ export function CoursesHostProvider({
   const catalog = useMemo(() => createCourseCatalog(session), [session])
   useEffect(() => catalog.start(), [catalog])
   const readerPrefs = useMemo(() => createReaderPrefs(local), [local])
+  const pretest = useMemo(() => createPretestStore(local, vaultId), [local, vaultId])
   const [edits] = useState(() => new Set<string>())
   const requestEdit = useCallback(
     (path: VaultPath) => {
@@ -267,6 +274,7 @@ export function CoursesHostProvider({
       generate,
       bridgeRef,
       readerPrefs,
+      pretest,
       routeFor,
       lessonRoute,
       requestEdit,
@@ -283,6 +291,7 @@ export function CoursesHostProvider({
       loaded,
       openImport,
       openNew,
+      pretest,
       readerPrefs,
       requestEdit,
       routeFor,
@@ -470,4 +479,21 @@ export function useCoursesCommands(): void {
       },
     ])
   }, [catalog, flushPending, openImport, openNew, panes.store, prefs, readerPrefs, services])
+}
+
+/** Configurações › Revisão › Aulas: "Perguntar antes da aula", on this device. */
+export function PretestSettingSlot() {
+  const { pretest } = useCoursesHost()
+  const state = useSyncExternalStore(pretest.subscribe, pretest.getSnapshot)
+  return (
+    <Switch
+      checked={state?.enabled ?? true}
+      disabled={state === null}
+      label={settingsStrings.lessons.pretest}
+      description={settingsStrings.lessons.pretestText}
+      onCheckedChange={(enabled) => {
+        void pretest.setEnabled(enabled)
+      }}
+    />
+  )
 }
