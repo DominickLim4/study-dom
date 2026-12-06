@@ -1,0 +1,142 @@
+/*
+ * "Explicar de memória": a working screen, so nothing moves. The blank field is set like the note's
+ * own text (its face, size, leading and measure), on a tonal panel: writing from memory reads like
+ * rewriting the note. "Comparar" puts the note beside it on the sheet, bordered and read-only, so
+ * the two never look alike; where the note is narrow they stack, the text first.
+ */
+.note-explain {
+  container: note-explain / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* Side by side wants about two measures; the note widens only while comparing. */
+.note:has(.note-explain-panes[data-comparing]) {
+  max-width: calc(2 * var(--measure-prose) + 2 * 40px + 32px);
+}
+
+.note-explain-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: var(--measure-prose);
+  font-size: var(--fs-body);
+}
+
+.note-explain-title {
+  font: var(--type-heading);
+  text-wrap: balance;
+}
+
+.note-explain-lede {
+  color: var(--muted);
+  font: var(--type-body);
+  text-wrap: pretty;
+}
+
+.note-explain-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+
+.note-explain-panes[data-comparing] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.note-explain-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.note-explain-panes:not([data-comparing]) .note-explain-pane {
+  max-width: var(--measure-prose);
+}
+
+.note-explain-label {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.note-explain-field {
+  display: block;
+  width: 100%;
+  /* About ten lines of the note's text before it grows (where the browser can size to content). */
+  min-height: calc(10lh + 40px);
+  field-sizing: content;
+  padding: 20px;
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--type-prose);
+  resize: vertical;
+  overflow-wrap: break-word;
+  caret-color: var(--text);
+}
+
+.note-explain-field::placeholder {
+  color: var(--muted);
+}
+
+.note-explain-field:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.note-explain-field[readonly] {
+  color: var(--muted);
+}
+
+/* The note, read-only: on the sheet, inside a hairline, its own faces kept by the reader. */
+.note-explain-note .note-reader {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.note-explain-note .note-prose {
+  min-height: 0;
+}
+
+.note-explain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px var(--gap);
+}
+
+.note-explain-actions-start,
+.note-explain-actions-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.note-explain-actions-end {
+  margin-left: auto;
+}
+
+/* "Comparar" on: the toggle keeps the active tone, the way the bar's pressed tools do. */
+.note-explain-actions .ui-button[aria-pressed='true'] {
+  background: var(--active);
+  border-color: var(--control);
+}
+
+@container note-explain (max-width: 760px) {
+  .note-explain-panes[data-comparing] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+  }
+
+  /* One under the other, each keeps the reading measure. */
+  .note-explain-panes[data-comparing] .note-explain-pane {
+    max-width: var(--measure-prose);
+  }
+}

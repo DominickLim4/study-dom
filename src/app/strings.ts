@@ -150,6 +150,7 @@ export const strings = {
     nextTab: 'Próxima aba',
     previousTab: 'Aba anterior',
     saveNow: 'Salvar agora',
+    explainNote: 'Explicar de memória',
     noteFace: (part: 'title' | 'text', name: string) =>
       part === 'title' ? `Títulos desta nota em ${name}` : `Texto desta nota em ${name}`,
     noteFaceDefault: (part: 'title' | 'text') =>

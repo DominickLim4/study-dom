@@ -17,6 +17,7 @@ import { PostAccessory, useBlogHost } from './blog-host'
 import { combineTypedNotes } from './typed-notes'
 import { registerCommands } from './commands/registry'
 import { useCoursesHost } from './courses-host'
+import { useEventsHost } from './events-host'
 import { useTracksHost } from './tracks-host'
 import { useDrawingsHost } from './drawings-host'
 import { usePanes } from './panes/panes-host'
@@ -74,6 +75,12 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const { slots, catalog } = useCoursesHost()
   const { accessory: trackAccessory } = useTracksHost()
   const { postTitles } = useBlogHost()
+  const events = useEventsHost()
+  // Read when "Guardar" runs, so a new events host never makes a new runtime.
+  const latestEvents = useRef(events)
+  useLayoutEffect(() => {
+    latestEvents.current = events
+  })
   const types = useMemo(() => combineTypedNotes(catalog, postTitles), [catalog, postTitles])
   const deviceFaces = useNoteFacesState()
   const themeController = useThemeController()
@@ -108,6 +115,13 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
         },
         types,
         defaultFaces,
+        flushPending: (path) => session.flushPending(path),
+        recordStudied: async (noteId) => {
+          const result = await latestEvents.current.record((module, device) =>
+            module.newStudiedEvent({ note: noteId }, device),
+          )
+          return result.status === 'written' ? 'saved' : result.status
+        },
       })
       runtime.workspace.onNotice((notice) => {
         if (notice.kind === 'recovered')
@@ -317,6 +331,16 @@ export function useNotesCommands(): void {
           if (clean) announce(strings.status.savedAll, 'positive')
           else announce(strings.status.notSaved, 'negative')
         },
+      },
+      {
+        id: 'notes.explain',
+        title: strings.commands.explainNote,
+        group: strings.commands.groups.notes,
+        keywords: ['explicar', 'memória', 'lembrar', 'recordar', 'estudar', 'feynman', 'nota'],
+        run: () => {
+          if (notePath !== null && openBuffer() !== null) runtime?.requestExplain(notePath)
+        },
+        when: () => openBuffer() !== null,
       },
       ...faceCommands,
     ])
