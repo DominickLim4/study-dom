@@ -13,6 +13,7 @@ import {
   Link2,
   Link2Off,
   Pilcrow,
+  SquareStack,
   Strikethrough,
 } from 'lucide-react'
 import { useId, useRef, useState, type ReactNode } from 'react'
@@ -28,6 +29,7 @@ import {
 import { FaceChoices } from '@/features/notes/FaceChoices'
 import type { FacePart, NoteFaceControls } from '@/features/notes/faces'
 import { notesStrings } from '@/features/notes/strings'
+import { cardFromSelection, turnIntoCard, type CardRefusal } from './card-from-selection'
 import { Toolbar, ToolButton } from './Toolbar'
 
 const text = notesStrings.editor.bar
@@ -160,6 +162,22 @@ export interface FormattingBarProps {
   faces?: NoteFaceControls
   /** Narrow pane or phone: the menu buttons show an icon instead of their current value. */
   compact?: boolean
+  /** Says what "Virar cartão" did, or why it could not. */
+  announce?: (message: string, tone?: 'positive' | 'negative') => void
+}
+
+/**
+ * Turns the selection into a review card (see card-from-selection.ts) in one transaction, so one
+ * undo takes it back; the keys stay in the text. Returns why it could not, or null.
+ */
+export function turnSelectionIntoCard(editor: Editor): CardRefusal | null {
+  const card = cardFromSelection(editor.state)
+  if (!card.ok) return card.reason
+  const tr = turnIntoCard(editor.state)
+  if (tr === null) return 'long'
+  editor.view.dispatch(tr.scrollIntoView())
+  editor.view.focus()
+  return null
 }
 
 /**
@@ -168,7 +186,13 @@ export interface FormattingBarProps {
  * text, for the whole note). Editing a link's address forgets how it was written (reference or bare
  * address), so it is saved as an ordinary link to the new address.
  */
-export function FormattingBar({ editor, apple, faces, compact = false }: FormattingBarProps) {
+export function FormattingBar({
+  editor,
+  apple,
+  faces,
+  compact = false,
+  announce,
+}: FormattingBarProps) {
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
   // After a choice in one of the bar's menus the keys go back to the text; after Escape, to the
   // menu's button.
@@ -190,11 +214,16 @@ export function FormattingBar({ editor, apple, faces, compact = false }: Formatt
       code: current.isActive('code'),
       link: current.isActive('link'),
       href: current.getAttributes('link')['href'] as string | undefined,
+      // Only while the bar is shown, so typing never pays for it.
+      cardRefusal: current.state.selection.empty
+        ? ('empty' as const)
+        : ((result) => (result.ok ? null : result.reason))(cardFromSelection(current.state)),
     }),
   })
   const [editingLink, setEditingLink] = useState(false)
   const [address, setAddress] = useState('')
   const inputId = useId()
+  const cardReasonId = useId()
 
   const applyLink = () => {
     setLinkAddress(editor, address)
@@ -353,6 +382,30 @@ export function FormattingBar({ editor, apple, faces, compact = false }: Formatt
             }}
           />
         </BarMenu>
+      )}
+      <span className="note-toolbar-divider" aria-hidden="true" />
+      <button
+        type="button"
+        className="note-tool note-tool-card"
+        data-compact={compact || undefined}
+        aria-label={text.card}
+        // Refused, the button stays reachable (by the arrows, by a screen reader) and says why.
+        aria-disabled={state.cardRefusal === null ? undefined : true}
+        aria-describedby={state.cardRefusal === null ? undefined : cardReasonId}
+        title={state.cardRefusal === null ? text.card : text.cardRefused[state.cardRefusal]}
+        onClick={() => {
+          const refusal = turnSelectionIntoCard(editor)
+          if (refusal === null) announce?.(text.cardMade, 'positive')
+          else announce?.(text.cardRefused[refusal], 'negative')
+        }}
+      >
+        <SquareStack aria-hidden="true" />
+        {compact ? null : <span className="note-tool-value">{text.card}</span>}
+      </button>
+      {state.cardRefusal === null ? null : (
+        <span id={cardReasonId} className="ui-visually-hidden">
+          {text.cardRefused[state.cardRefusal]}
+        </span>
       )}
     </Toolbar>
   )

@@ -147,6 +147,12 @@ describe('fences', () => {
       { block: '> ```py\n> y\n', content: '> y\n', depth: 1, indent: 0, info: 'py', closed: false },
       { block: '````md\nz', content: 'z', depth: 0, indent: 0, info: 'md', closed: false },
     ])
+    // A fence at the margin after a list (past a blank line, which keeps the item open) closes the
+    // list: it is at the top level, not inside the item.
+    expect(scanBody('- a\n- b\n\n```card\nx\n```\n').fences.map((fence) => fence.depth)).toEqual([
+      0,
+    ])
+    expect(scanBody('- a\n\n> ```\n> x\n').fences.map((fence) => fence.depth)).toEqual([1])
     expect(scanBody('```').fences).toEqual([
       {
         start: 0,

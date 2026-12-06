@@ -53,6 +53,12 @@ export {
   type FrontmatterEdits,
   type FrontmatterRefusal,
 } from './frontmatter-edit'
+export {
+  DailyAppendError,
+  EXPLANATION_HEADING,
+  appendExplanation,
+  explanationSection,
+} from './explanations'
 export { isCalendarDate, localDate } from './dates'
 export {
   TASK_PRIORITIES,

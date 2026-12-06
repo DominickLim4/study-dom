@@ -63,8 +63,10 @@ import type { NoteHeading, NoteIssue } from './types'
  *     roadmap's category (`category: Linguagens`).
  * 12: a course's description (its presentation paragraph, as plain text).
  * 13: a note's importance marker (`marker: alta`, `marker: ["fixada","media"]`).
+ * 14: a fenced block at the margin right after a list (past a blank line) is at the top level, so
+ *     a card there is read, no longer reported as inside the list.
  */
-export const INDEX_VERSION = 13
+export const INDEX_VERSION = 14
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
 export const MAX_ROADMAP_ISSUES = 50
 /** A block's title is cut to this length in the index. */

@@ -449,7 +449,9 @@ class Scanner {
     const openLeaf = (leaf: Leaf) => {
       closeUnmatched()
       this.closeLeaf()
-      this.leaf = leaf
+      // The containers left open hold the leaf: an item kept open by a blank line and not matched
+      // by this line (a fence at the margin after a list) is closed by now.
+      this.leaf = leaf.kind === 'none' ? leaf : { ...leaf, depth: stack.length }
     }
 
     for (;;) {

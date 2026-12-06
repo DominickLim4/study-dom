@@ -1159,6 +1159,30 @@
   color: color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
+/* "Virar cartão": the bar's one action that is not formatting, so it says what it does. Refused,
+   it stays focusable and only fades (its title and description say why). */
+.note-tool.note-tool-card {
+  gap: 6px;
+  width: auto;
+  min-width: 32px;
+  padding: 0 10px 0 8px;
+  color: var(--text);
+}
+
+.note-tool.note-tool-card[data-compact] {
+  padding: 0;
+}
+
+.note-tool.note-tool-card[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.note-tool.note-tool-card[aria-disabled='true']:hover {
+  background: transparent;
+  color: var(--muted);
+}
+
 /* A menu button of the bar: its current value (or an icon where the bar is narrow), a chevron. */
 .note-tool.note-tool-menu {
   gap: 2px;

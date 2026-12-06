@@ -1,9 +1,10 @@
 import type { Editor } from '@tiptap/core'
-import { Ellipsis, Link2, Pencil, Pin, PinOff, Type } from 'lucide-react'
+import { Brain, Ellipsis, Link2, Pencil, Pin, PinOff, Type } from 'lucide-react'
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -44,12 +45,15 @@ import {
 } from '@/features/notes/faces'
 import { useBacklinks } from '@/features/notes/backlinks/BacklinksPanel'
 import type { FileActions } from '@/features/notes/files/actions'
-import { EntryMenu } from '@/features/notes/files/EntryMenu'
+import { EntryMenu, type EntryAction } from '@/features/notes/files/EntryMenu'
 import { ImportanceShape, MarkerSign } from '@/features/notes/files/MarkerSign'
 import { NameField } from '@/features/notes/files/NameField'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import type { NoteEditorContext } from '@/features/notes/editor/context'
 import { NoteEditor } from '@/features/notes/editor/NoteEditor'
+import type { ExplainDraft } from '@/features/notes/explain/drafts'
+import { ExplainView } from '@/features/notes/explain/ExplainView'
+import { NoteReader } from '@/features/notes/reader/NoteReader'
 import { notesStrings } from '@/features/notes/strings'
 import { shownTitle, useTypedNote } from '@/features/notes/slots'
 import type { NotesRuntime } from '@/features/notes/workspace/runtime'
@@ -106,6 +110,7 @@ function NoteHeader({
   banner,
   faces,
   marker,
+  onExplain,
 }: {
   path: VaultPath
   /** The note's shown name: its typed title, or its file name. */
@@ -125,7 +130,16 @@ function NoteHeader({
   faces?: NoteFaceControls
   /** The note's importance marker, shown by the folder and set from its "⋯" menu. */
   marker?: NoteMarkerControls
+  /** "Explicar de memória", first in the "⋯" menu. */
+  onExplain?: () => void
 }) {
+  // The field takes the focus once the menu has given it back.
+  const actions: EntryAction[] =
+    onExplain === undefined
+      ? []
+      : [{ label: text.noteMenu.explain, icon: <Brain aria-hidden="true" />, run: onExplain }]
+  // The typed note's own menu (no rename, no move) runs its actions the same way.
+  const typedAfter = useRef<(() => void) | null>(null)
   const folder = folderOf(path)
   const [renaming, setRenaming] = useState(false)
 
@@ -202,6 +216,7 @@ function NoteHeader({
               onRename={() => {
                 setRenaming(true)
               }}
+              actions={actions}
               {...(faces === undefined && marker === undefined
                 ? {}
                 : {
@@ -213,13 +228,34 @@ function NoteHeader({
                     ),
                   })}
             />
-          ) : faces !== undefined || marker !== undefined ? (
+          ) : faces !== undefined || marker !== undefined || actions.length > 0 ? (
             // A typed note is not renamed or moved here; its fonts still are its own.
             <Menu>
               <MenuTrigger asChild>
                 <IconButton label={text.noteMenu.label(title)} icon={<Ellipsis />} />
               </MenuTrigger>
-              <MenuContent align="end">
+              <MenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  const run = typedAfter.current
+                  typedAfter.current = null
+                  if (run === null) return
+                  event.preventDefault()
+                  run()
+                }}
+              >
+                {actions.map((action) => (
+                  <MenuItem
+                    key={action.label}
+                    icon={action.icon}
+                    onSelect={() => {
+                      typedAfter.current = action.run
+                    }}
+                  >
+                    {action.label}
+                  </MenuItem>
+                ))}
+                {actions.length === 0 ? null : <MenuSeparator />}
                 {marker === undefined ? null : <MarkerMenuItems controls={marker} />}
                 {faces === undefined ? null : <FaceMenuItems faces={faces} />}
               </MenuContent>
@@ -548,6 +584,54 @@ function OpenNote({
   const mine = useCallback(() => buffer.mine(), [buffer])
   const [comparingWanted, setComparing] = useState(false)
 
+  // "Explicar de memória": the note hidden behind a blank field. Its draft stays on the device, so
+  // one left open (a reload, another screen) opens again with the note.
+  const [explaining, setExplaining] = useState<{ initial: ExplainDraft | null } | null>(null)
+  const article = useRef<HTMLElement>(null)
+  const wasExplaining = useRef(false)
+  const notePath = buffer.path
+  const startExplain = useCallback(() => {
+    // The note is saved first, so "Comparar" reads what was written.
+    void buffer.flush()
+    runtime.explainDrafts.load(notePath).then(
+      (draft) => {
+        setExplaining({ initial: draft })
+      },
+      () => {
+        setExplaining({ initial: null })
+      },
+    )
+  }, [buffer, notePath, runtime])
+  useEffect(() => {
+    let alive = true
+    runtime.explainDrafts.load(notePath).then(
+      (draft) => {
+        if (alive && draft?.open === true) setExplaining({ initial: draft })
+      },
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [notePath, runtime])
+  useEffect(() => {
+    const check = () => {
+      if (runtime.takeExplain(notePath)) startExplain()
+    }
+    check()
+    return runtime.subscribeExplain(check)
+  }, [notePath, runtime, startExplain])
+  // Back from the explanation, the keys go to the note's title, where the note starts again.
+  useEffect(() => {
+    if (explaining !== null) {
+      wasExplaining.current = true
+      return
+    }
+    if (!wasExplaining.current) return
+    wasExplaining.current = false
+    article.current?.querySelector<HTMLElement>('.note-title')?.focus()
+  }, [explaining])
+
   // A conflict or a missing file is announced in the header; the editor stays where it is and
   // keeps taking the keys. Only saving waits for the choice.
   const status = view.status
@@ -634,8 +718,10 @@ function OpenNote({
 
   return (
     <article
+      ref={article}
       className="note"
       data-type={typed?.type}
+      data-explaining={explaining === null ? undefined : ''}
       // The note's own faces; without them the device default on the page applies.
       data-title-face={chosen.title ?? undefined}
       data-text-face={chosen.text ?? undefined}
@@ -650,28 +736,55 @@ function OpenNote({
         faces={faces}
         marker={marker}
         status={<SaveStatus view={view} />}
+        {...(explaining === null ? { onExplain: startExplain } : {})}
       >
         <BacklinksToggle path={view.path} open={backlinksOpen} onToggle={onToggleBacklinks} />
       </NoteHeader>
-      {Accessory === undefined ? null : (
-        <Accessory
+      {explaining === null ? null : (
+        <ExplainView
           path={view.path}
-          placement="top"
-          open={open}
-          frontmatter={view.frontmatter}
-          setFrontmatter={setFrontmatter}
+          title={title}
+          drafts={runtime.explainDrafts}
+          initial={explaining.initial}
+          keep={(written) => runtime.keepExplanation(view.path, written)}
+          note={
+            <NoteReader
+              runtime={runtime}
+              path={view.path}
+              label={text.explain.noteLabel(title)}
+              open={open}
+              announce={announce}
+              apple={apple}
+            />
+          }
+          announce={announce}
+          onClose={() => {
+            setExplaining(null)
+          }}
         />
       )}
-      <div className="note-body">{body}</div>
-      {Accessory === undefined ? null : (
-        <Accessory
-          path={view.path}
-          placement="end"
-          open={open}
-          frontmatter={view.frontmatter}
-          setFrontmatter={setFrontmatter}
-        />
-      )}
+      {/* Hidden, not taken away, while explaining: the editor keeps its place and its undo. */}
+      <div className="note-content" hidden={explaining !== null}>
+        {Accessory === undefined ? null : (
+          <Accessory
+            path={view.path}
+            placement="top"
+            open={open}
+            frontmatter={view.frontmatter}
+            setFrontmatter={setFrontmatter}
+          />
+        )}
+        <div className="note-body">{body}</div>
+        {Accessory === undefined ? null : (
+          <Accessory
+            path={view.path}
+            placement="end"
+            open={open}
+            frontmatter={view.frontmatter}
+            setFrontmatter={setFrontmatter}
+          />
+        )}
+      </div>
     </article>
   )
 }
