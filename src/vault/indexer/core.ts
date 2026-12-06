@@ -46,6 +46,7 @@ import { LOG_DIR, listLogFiles, mergeEvents, parseLog } from '@/vault/log/log'
 import { UNTRIED, problemProgress, type ProblemProgress } from '@/vault/log/progress'
 import { isFolderPlaceholder, isInMetaDir } from '@/vault/names'
 import { patternReport, type PatternReport } from '@/vault/patterns'
+import { noteRole, vaultHealth, type HealthNote, type HealthReport } from '@/vault/health'
 import {
   FOLDER_APPEARANCE_LIMITS,
   isFolderAppearanceName,
@@ -94,6 +95,7 @@ import type {
   IndexedCourse,
   IndexedLesson,
   IndexedProblem,
+  IndexedReading,
   IndexedTask,
   IndexedRoadmapNode,
   IndexedTrack,
@@ -724,6 +726,70 @@ class Index implements VaultIndexHandle, TaskIndex {
     const problems = await this.problems()
     const picture = await this.ready()
     return patternReport(problems, picture.events, time, timeZone === undefined ? {} : { timeZone })
+  }
+
+  async readings(): Promise<IndexedReading[]> {
+    const picture = await this.ready()
+    const readings: IndexedReading[] = []
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      const note = picture.notes.get(path)
+      const facts = note?.record?.reading
+      if (note === undefined || facts === undefined) continue
+      const { title, issues, ...rest } = facts
+      readings.push({
+        ...rest,
+        path,
+        title: title ?? titleOf(path),
+        issues: issues.map((issue) => ({ ...issue })),
+        size: note.size,
+        mtime: note.mtime,
+      })
+    }
+    return readings
+  }
+
+  async health(): Promise<HealthReport> {
+    const [problems, tracks, readings] = await Promise.all([
+      this.problems(),
+      this.tracks(),
+      this.readings(),
+    ])
+    const picture = await this.ready()
+    const notes: HealthNote[] = []
+    for (const [path, note] of picture.notes) {
+      const record = note.record
+      const resolutions = picture.links.resolutions(path)
+      notes.push({
+        path,
+        role: noteRole(path, {
+          lesson: record?.lesson !== undefined,
+          reading: record?.reading !== undefined,
+        }),
+        readable: record !== undefined,
+        size: note.size,
+        links: (record?.links ?? []).map((link, index) => {
+          const kept: HealthNote['links'][number] = {
+            target: link.target,
+            embed: link.embed,
+            line: link.line,
+            resolved: resolutions[index]?.path ?? null,
+            context: link.context,
+          }
+          if (link.heading !== undefined) kept.heading = link.heading
+          return kept
+        }),
+        incoming: picture.links.sources(path).filter((source) => source !== path).length,
+        cards: (record?.cards ?? []).map(({ id, line }) => ({ id, line })),
+        brokenCards: (record?.cardIssues ?? []).map((issue) => ({ ...issue })),
+      })
+    }
+    return vaultHealth({
+      notes,
+      files: picture.tree().map(({ path, kind, size }) => ({ path, kind, size })),
+      problems,
+      tracks: tracks.map(({ path, title, items }) => ({ path, title, items })),
+      readings,
+    })
   }
 
   async courses(): Promise<IndexedCourse[]> {

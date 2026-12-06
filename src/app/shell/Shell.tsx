@@ -28,6 +28,8 @@ import { StudyStripSlot, useStudyCommands } from '@/app/study-host'
 import { useDecksCommands } from '@/app/decks-host'
 import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
+import { useReadingsCommands } from '@/app/readings-host'
+import { useHealthCommands } from '@/app/health-host'
 import { usePaneCommands, usePaneNotes } from '@/app/panes/commands'
 import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
 import { navigate, useRoute } from '@/app/router'
@@ -229,6 +231,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useStudyCommands()
   useTracksCommands()
   useDecksCommands()
+  useReadingsCommands()
+  useHealthCommands()
   useBlogCommands()
   const paletteNotes = usePaletteNotes()
   const { actions } = useFilesHost()

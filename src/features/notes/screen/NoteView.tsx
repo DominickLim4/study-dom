@@ -511,6 +511,7 @@ function OpenNote({
   const [focus] = useState(() => {
     const request = runtime.takeFocus(buffer.path)
     if (request === null) return false
+    if (request.reveal !== null) return { reveal: request.reveal }
     return request.taskLine === null ? true : { taskLine: request.taskLine }
   })
 

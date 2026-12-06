@@ -117,6 +117,8 @@ export class WikiLinkView implements NodeView {
   private preview: { path: VaultPath; view: EmbedPreview } | null = null
   private readonly stopLinks: () => void
   private destroyed = false
+  /** Whether the editor has this node selected (render rewrites the class list). */
+  private selected = false
 
   constructor(
     node: ProseMirrorNode,
@@ -146,10 +148,12 @@ export class WikiLinkView implements NodeView {
   }
 
   selectNode(): void {
+    this.selected = true
     this.dom.classList.add('is-selected')
   }
 
   deselectNode(): void {
+    this.selected = false
     this.dom.classList.remove('is-selected')
   }
 
@@ -179,6 +183,8 @@ export class WikiLinkView implements NodeView {
       this.releaseImage()
       this.releasePreview()
       this.dom.className = 'note-wikilink'
+      // A link selected before its target resolved stays marked as selected.
+      this.dom.classList.toggle('is-selected', this.selected)
       this.dom.dataset['state'] =
         resolved === null ? 'unresolved' : resolved.ambiguous ? 'ambiguous' : 'resolved'
       this.dom.setAttribute('role', 'link')
@@ -190,6 +196,7 @@ export class WikiLinkView implements NodeView {
     }
     const kind = embedKind(parts.target, resolved?.path ?? null)
     this.dom.className = 'note-embed'
+    this.dom.classList.toggle('is-selected', this.selected)
     this.dom.dataset['kind'] = kind
     this.dom.dataset['state'] = resolved === null ? 'unresolved' : 'resolved'
     this.dom.removeAttribute('role')

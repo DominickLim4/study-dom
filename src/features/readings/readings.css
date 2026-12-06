@@ -1,0 +1,212 @@
+/*
+ * Leituras. A work screen in the column of the other lists: the title and how many, the one main
+ * action, then the shelves in the order a person reads (Lendo, Quero ler, Lidos). Rows are plain
+ * lines on the sheet, ruled between them, with no tray around them; the kind is a quiet outline
+ * icon, never a coloured square. What was read recedes a little; nothing else takes colour.
+ */
+
+.rd {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+  max-width: calc(860px + 48px);
+  margin: 0 auto;
+  padding: 40px 24px 48px;
+}
+
+.rd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 0 12px;
+  user-select: none;
+}
+
+.rd-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rd-heading h1 {
+  font: var(--type-title);
+  letter-spacing: -0.01em;
+}
+
+.rd-heading h1:focus {
+  outline: none;
+}
+
+.rd-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0 12px;
+  color: var(--muted);
+}
+
+/* What the guide points at: the shelves, or the empty state before there are any. */
+.rd-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.rd-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.rd-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rd-shelf-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 12px;
+  font: var(--type-heading);
+  user-select: none;
+}
+
+.rd-shelf-count {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-shelf-empty {
+  padding: 4px 12px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.rd-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rd-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: var(--row-height, 63px);
+  padding: 10px 12px;
+  border-radius: var(--radius-row);
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.rd-row + .rd-row {
+  border-top: 1px solid var(--rule);
+}
+
+.rd-row:hover {
+  background: var(--hover-sheet);
+}
+
+.rd-kind {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.rd-kind svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rd-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rd-title {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: 4px;
+}
+
+.rd-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rd-title:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.rd-host {
+  overflow-wrap: anywhere;
+}
+
+.rd-bad {
+  color: var(--warning);
+}
+
+.rd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* What was read stays findable, a step quieter. */
+.rd-row[data-status='lido'] .rd-title {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.rd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A narrow pane or a phone: the actions go under the title. */
+@media (max-width: 640px) {
+  .rd {
+    padding: 24px 12px 40px;
+  }
+
+  .rd-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .rd-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

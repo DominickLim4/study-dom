@@ -57,6 +57,10 @@ const files: Record<string, string> = {
     '```',
     '',
   ].join('\n'),
+  'reading/Grafos para iniciantes.md':
+    '---\ntype: reading\nid: 01JQ00000000000000000000R1\ntitle: "Grafos para iniciantes"\nurl: "https://example.org/grafos"\nkind: artigo\nstatus: lendo\nadded: 2026-12-01\n---\n',
+  'reading/Palestra.md':
+    '---\ntype: reading\ntitle: "Palestra"\nurl: "javascript:alert(1)"\nkind: video\nstatus: quero\n---\nVeja [[Nota que falta]].\n',
   'tracks/Grafos do zero.md':
     '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\ncategory: Estruturas\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
   '.studydom/log/web-aaaaaaaaaaaa/2026-12-01T10-00.jsonl': `${JSON.stringify({
@@ -198,6 +202,26 @@ const screens: {
     open: async (page) => {
       await go(page, '#/')
       await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    },
+  },
+  {
+    name: 'Leituras e o formulário de uma nova',
+    open: async (page) => {
+      await go(page, '#/leituras')
+      await expect(page.getByRole('heading', { level: 1, name: 'Leituras' })).toBeVisible()
+      await expect(page.getByText('Link ignorado: não é http nem https')).toBeVisible()
+      await page.getByRole('button', { name: 'Nova leitura' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Nova leitura' })
+      await dialog.getByRole('button', { name: 'Criar leitura' }).click()
+      await expect(dialog.getByText('Escreva um título.')).toBeVisible()
+    },
+  },
+  {
+    name: 'Saúde dos dados',
+    open: async (page) => {
+      await go(page, '#/saude')
+      await expect(page.getByRole('heading', { level: 1, name: 'Saúde dos dados' })).toBeVisible()
+      await expect(page.getByRole('button', { name: /^Criar a nota/ })).toBeVisible()
     },
   },
   {

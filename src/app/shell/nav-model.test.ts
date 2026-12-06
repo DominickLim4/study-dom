@@ -13,7 +13,7 @@ describe('the sidebar groups', () => {
   it('go in the order of a study day, each destination once, Configurações apart', () => {
     expect(NAV_GROUPS.map((group) => [group.label, group.items.map(destinationLabel)])).toEqual([
       ['Hoje', ['Início', 'Tarefas', 'Revisão']],
-      ['Biblioteca', ['Notas', 'Cursos', 'Roadmaps', 'Flashcards']],
+      ['Biblioteca', ['Notas', 'Cursos', 'Roadmaps', 'Flashcards', 'Leituras']],
       ['Prática', ['Problemas']],
       ['Escrita', ['Blog']],
     ])
@@ -34,6 +34,7 @@ describe('the sidebar groups', () => {
       '#/courses',
       '#/tracks',
       '#/flashcards',
+      '#/leituras',
       '#/problems',
       '#/blog',
     ])
@@ -47,6 +48,9 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'file', path: 'attachments/bfs.png' })).toBe('notes')
     // Estudar agora starts from Início and belongs to it.
     expect(areaOf({ name: 'study' })).toBe('home')
+    expect(areaOf({ name: 'readings' })).toBe('readings')
+    // Saúde dos dados is reached from Configurações › Dados.
+    expect(areaOf({ name: 'health' })).toBe('settings')
     expect(areaOf({ name: 'trash' })).toBe('notes')
     expect(areaOf({ name: 'note', path: 'courses/grafos/01-introducao.md' })).toBe('courses')
     expect(areaOf({ name: 'course', dir: 'courses/grafos' })).toBe('courses')

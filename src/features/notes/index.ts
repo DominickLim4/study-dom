@@ -30,3 +30,4 @@ export {
 } from './faces'
 export type { NoteAccessories, NoteAccessoryProps, TypedNote, TypedNotes } from './slots'
 export type { NotesWorkspaceOptions, WorkspaceNotice } from './workspace/workspace'
+export type { RevealTarget } from './editor/reveal-position'

@@ -177,6 +177,10 @@ export const settingsStrings = {
   },
 
   data: {
+    healthTitle: 'Saúde dos dados',
+    healthText:
+      'Links quebrados, notas soltas, cartões com defeito e o que mais houver para arrumar.',
+    healthOpen: 'Ver a saúde dos dados',
     whereTitle: 'Onde ficam',
     whereText: 'Dentro deste navegador, só neste computador.',
     whereBody:

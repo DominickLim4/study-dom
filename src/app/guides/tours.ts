@@ -56,6 +56,7 @@ const TARGETS: Record<TourId, Targets> = {
   ],
   tracks: ['tracks-list', 'tracks-new', 'tracks-more', null],
   decks: ['decks-library', 'decks-new', 'decks-search', 'decks-more', null],
+  readings: ['readings-shelves', 'readings-new', null],
   problems: [
     'problems-list',
     'problems-new',
@@ -113,6 +114,7 @@ export function startingArea(route: Route): TourId | null {
     case 'courses':
     case 'tracks':
     case 'decks':
+    case 'readings':
     case 'problems':
     case 'settings':
     case 'profile':

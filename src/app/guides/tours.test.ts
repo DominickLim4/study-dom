@@ -44,6 +44,8 @@ describe('the guides of the areas', () => {
     expect(tourIdFor({ name: 'note', path: 'courses/python/01.md' })).toBe('courses')
     expect(tourIdFor({ name: 'note', path: 'notes/a.md' })).toBe('notes')
     expect(startingArea({ name: 'tracks' })).toBe('tracks')
+    expect(startingArea({ name: 'readings' })).toBe('readings')
+    expect(startingArea({ name: 'health' })).toBeNull()
     expect(startingArea({ name: 'home' })).toBe('home')
     expect(startingArea({ name: 'settings', section: 'dados' })).toBe('settings')
     expect(startingArea({ name: 'blog', label: null, month: null, page: 1 })).toBe('blog')

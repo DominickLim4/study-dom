@@ -304,6 +304,10 @@ function tracksEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
   )
 }
 
+function readingsEntries(context: MenuContext): MenuBarEntry[] {
+  return [placeItem(context, 'readings', text.readingQueue, { name: 'readings' })]
+}
+
 function deckFolderEntries(context: MenuContext, folder: DeckFolderSummary): MenuBarEntry[] {
   const route: Route = { name: 'decks', category: folder.path }
   const folders = folder.children
@@ -472,6 +476,7 @@ const ENTRIES: Record<
   courses: coursesEntries,
   tracks: tracksEntries,
   decks: decksEntries,
+  readings: readingsEntries,
   problems: problemsEntries,
   blog: blogEntries,
   settings: settingsEntries,

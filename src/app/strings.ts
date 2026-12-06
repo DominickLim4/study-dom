@@ -11,6 +11,7 @@ export const strings = {
     review: 'Revisão',
     tracks: 'Roadmaps',
     decks: 'Flashcards',
+    readings: 'Leituras',
     blog: 'Blog',
     settings: 'Configurações',
     profile: 'Perfil',
@@ -107,6 +108,7 @@ export const strings = {
       focus: 'Foco',
       tracks: 'Roadmaps',
       decks: 'Flashcards',
+      readings: 'Leituras',
       blog: 'Blog',
       attention: 'Atenção',
       help: 'Ajuda',
@@ -199,6 +201,33 @@ export const strings = {
     goDecks: 'Ir para Flashcards',
     newDeck: 'Novo pacote de flashcards',
     newDeckCategory: 'Nova categoria de flashcards',
+    goReadings: 'Abrir fila de leitura',
+    newReading: 'Nova leitura',
+    health: 'Saúde dos dados',
+  },
+
+  readings: {
+    loading: 'Carregando as leituras…',
+    loadFailed: 'Não foi possível carregar as leituras.',
+    created: (title: string) => `Leitura “${title}” criada.`,
+    openCreated: 'Abrir a anotação',
+    moved: (title: string, shelf: string) => `“${title}” agora está em ${shelf}.`,
+    studiedQueued:
+      'Leitura marcada como lida. O registro do estudo será gravado assim que possível.',
+    recordFailed: 'Leitura marcada como lida, mas o registro do estudo não pôde ser gravado.',
+    unsaved: 'A anotação tem alterações que ainda não foram salvas. Tente de novo em instantes.',
+    missing: 'Essa leitura não existe mais: ela foi movida ou apagada.',
+    refused:
+      'O cabeçalho dessa nota não pode ser mudado por aqui. Abra a anotação e mude o estado nela.',
+    changed: 'A nota mudou enquanto o estado era gravado. Nada foi mudado; tente de novo.',
+    failed: 'Não foi possível mudar o estado da leitura.',
+  },
+
+  health: {
+    loading: 'Carregando a saúde dos dados…',
+    loadFailed: 'Não foi possível abrir a saúde dos dados.',
+    created: (title: string) => `Nota criada: ${title}.`,
+    createFailed: 'Não foi possível criar a nota do link.',
   },
 
   problems: {

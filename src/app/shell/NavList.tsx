@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   Braces,
   GalleryVerticalEnd,
   GraduationCap,
@@ -33,6 +34,7 @@ export const navIcons: Readonly<Record<Destination | 'settings', LucideIcon>> = 
   courses: GraduationCap,
   tracks: RouteIcon,
   decks: GalleryVerticalEnd,
+  readings: BookMarked,
   problems: Braces,
   blog: Newspaper,
   settings: Settings,

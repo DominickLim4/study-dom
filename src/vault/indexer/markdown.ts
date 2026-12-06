@@ -15,6 +15,8 @@ export interface AnalyzedLink {
   embed: boolean
   context: string
   mention: TextRange
+  /** 0-based line of the body the link starts on. */
+  line: number
 }
 
 export interface BodyAnalysis {
@@ -416,6 +418,27 @@ function splitLines(body: string): LineInfo[] {
   }
 }
 
+/** Where each line of `text` starts. */
+function lineStartsOf(text: string): number[] {
+  const starts = [0]
+  for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) {
+    starts.push(at + 1)
+  }
+  return starts
+}
+
+/** The 0-based line holding `offset`, by binary search over `starts`. */
+function lineAt(starts: readonly number[], offset: number): number {
+  let low = 0
+  let high = starts.length - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if ((starts[middle] ?? 0) <= offset) low = middle
+    else high = middle - 1
+  }
+  return low
+}
+
 /** Removes quote, list, task and callout markers; returns how many characters went. */
 function blockPrefixLength(line: string): number {
   let rest = line
@@ -515,6 +538,7 @@ export function analyzeBody(input: string): BodyAnalysis {
 
   const tags: string[] = []
   addTags(tags, new Set(), foundTags)
+  const lineStarts = lineStartsOf(body)
   const links = allLinks.map((wikiLink, index): AnalyzedLink => {
     const display = linkDisplay(wikiLink)
     const found = contexts.get(index) ?? boundContext(display, { start: 0, end: display.length })
@@ -523,6 +547,7 @@ export function analyzeBody(input: string): BodyAnalysis {
       embed: wikiLink.embed,
       context: found.context,
       mention: found.mention,
+      line: lineAt(lineStarts, wikiLink.start),
     }
     if (wikiLink.heading !== undefined) result.heading = wikiLink.heading
     return result

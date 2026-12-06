@@ -24,6 +24,8 @@ export interface SettingsScreenProps {
   music?: { player: ReactNode; accounts?: ReactNode; library: ReactNode }
   /** The screen's h1, so the shell can move focus to it after navigating. */
   headingRef?: Ref<HTMLHeadingElement>
+  /** Dados: the address of Saúde dos dados (the vault's housekeeping screen). */
+  healthHref?: string
 }
 
 /** One view per area, each with its own name as the h1; the tabs are links to the other areas. */
@@ -35,6 +37,7 @@ export function SettingsScreen({
   music,
   accessibility,
   headingRef,
+  healthHref,
 }: SettingsScreenProps) {
   return (
     <div className="settings">
@@ -113,7 +116,9 @@ export function SettingsScreen({
           )}
         </>
       ) : null}
-      {section === 'dados' ? <DataSection offline={offline} /> : null}
+      {section === 'dados' ? (
+        <DataSection offline={offline} {...(healthHref === undefined ? {} : { healthHref })} />
+      ) : null}
       {section === 'sobre' ? <AboutSection offline={offline} /> : null}
     </div>
   )

@@ -52,6 +52,10 @@ export type Route =
   | { name: 'review'; start: boolean }
   /** Estudar agora: the guided session (reviews, a problem, the next lesson) and its summary. */
   | { name: 'study' }
+  /** Leituras: the reading queue (notes with `type: reading`), by state. */
+  | { name: 'readings' }
+  /** Saúde dos dados: what to tidy in the vault (broken links, orphan notes, broken cards…). */
+  | { name: 'health' }
   /** Flashcards: the packs of a category; `category` is 'flashcards' or 'flashcards/<folders>'. */
   | { name: 'decks'; category: VaultPath }
   /** A flashcard pack; `dir` is 'flashcards/<categories>/<pack>'. */
@@ -78,6 +82,8 @@ const TRACKS_PATH = '/tracks'
 const TRACKS_DIR = 'tracks'
 const REVIEW_PATH = '/review'
 const STUDY_PATH = '/estudar'
+const READINGS_PATH = '/leituras'
+const HEALTH_PATH = '/saude'
 const PROFILE_PATH = '/perfil'
 const DECKS_PATH = '/flashcards'
 const DECKS_DIR = 'flashcards'
@@ -247,6 +253,8 @@ export function parseHash(hash: string): Route {
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
   if (raw === STUDY_PATH || raw === `${STUDY_PATH}/`) return { name: 'study' }
+  if (raw === READINGS_PATH || raw === `${READINGS_PATH}/`) return { name: 'readings' }
+  if (raw === HEALTH_PATH || raw === `${HEALTH_PATH}/`) return { name: 'health' }
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
   if (raw.startsWith(`${COURSES_PATH}?`)) return coursesRoute(raw.slice(COURSES_PATH.length + 1))
   if (raw.startsWith(`${COURSES_PATH}/`)) {
@@ -323,6 +331,10 @@ export function routeHref(route: Route): string {
       return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
     case 'study':
       return `#${STUDY_PATH}`
+    case 'readings':
+      return `#${READINGS_PATH}`
+    case 'health':
+      return `#${HEALTH_PATH}`
     case 'decks': {
       const below = route.category.split('/').slice(1)
       return below.length === 0
