@@ -431,6 +431,8 @@ export const notesStrings = {
         'A nota de hoje tem alterações que não puderam ser salvas. Resolva por lá e tente de novo; sua explicação continua aqui.',
       blocked:
         'A nota de hoje termina num bloco de código aberto, que engoliria a explicação. Feche o bloco e tente de novo.',
+      blockedText:
+        'Sua explicação deixa um bloco de código ou comentário aberto (falta fechar um ```, ~~~, %% ou -->), que engoliria o que viesse depois na nota de hoje. Feche-o aqui e guarde de novo; nada foi gravado.',
       error: 'Não foi possível guardar a explicação. Ela continua aqui; tente de novo.',
     },
   },

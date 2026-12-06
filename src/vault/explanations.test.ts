@@ -9,6 +9,7 @@ import {
 } from '@/platform/types'
 import { extractWikiLinks } from './links'
 import { DailyAppendError, appendExplanation, explanationSection } from './explanations'
+import { captureTask } from './tasks'
 
 // "Explicar de memória" › "Guardar": what the person wrote is added to today's daily note, under a
 // heading that links to the note explained. Nothing else of the daily note changes.
@@ -104,6 +105,84 @@ describe('appendExplanation', () => {
       DailyAppendError,
     )
     expect(await text(fs)).toBe('Antes.\n\n```js\nconst a = 1\n')
+  })
+
+  it('says the daily note is what blocks the section when it ends open', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(DAILY, '<!--\nnota escondida\n')
+    const refused = await appendExplanation(fs, 'Grafos', 'Fila.', NOW).catch(
+      (error: unknown) => error,
+    )
+    expect(refused).toBeInstanceOf(DailyAppendError)
+    expect((refused as DailyAppendError).where).toBe('daily')
+  })
+
+  // Text that leaves a code block or a comment open would leave the daily note ending inside it:
+  // every later section and task of the day would be swallowed. It is refused, and the person
+  // closes it in the draft, which stays as written.
+  it.each([
+    ['a code block', 'Exemplo:\n\n```js\nconst a = 1'],
+    ['a code block of tildes', '~~~~\nfila\n~~~'],
+    // Read as text until a later '%%' closes it, swallowing what lies between.
+    ['a comment', 'Visível.\n\n%%\nescondido'],
+    ['an HTML comment', '<!--\nrascunho'],
+  ])('refuses text that leaves %s open, writing nothing', async (_kind, open) => {
+    const fs = createMemoryVaultFS()
+    await fs.write(DAILY, 'Manhã.\n')
+    const refused = await appendExplanation(fs, 'Grafos', open, NOW).catch(
+      (error: unknown) => error,
+    )
+    expect(refused).toBeInstanceOf(DailyAppendError)
+    expect((refused as DailyAppendError).where).toBe('text')
+    expect(await text(fs)).toBe('Manhã.\n')
+  })
+
+  it.each([
+    ['a closed comment', 'Antes.\n\n%%\noculto\n%%\n\nDepois.'],
+    ["a '%%' inside a line", 'Resto: a %% b.'],
+    ['a code block a list item ends', '- passo:\n\n  ```py\n  fila = []'],
+  ])('keeps text with %s', async (_kind, closed) => {
+    const fs = createMemoryVaultFS()
+    await appendExplanation(fs, 'Grafos', closed, NOW)
+    expect(await text(fs)).toContain(`[[Grafos]]\n\n${closed}\n`)
+  })
+
+  it('creates no daily note for text it refuses', async () => {
+    const fs = createMemoryVaultFS()
+    await expect(appendExplanation(fs, 'Grafos', '```\naberto', NOW)).rejects.toBeInstanceOf(
+      DailyAppendError,
+    )
+    expect(await fs.stat(DAILY)).toBeNull()
+  })
+
+  it('keeps a closed code block as written, and the day goes on after it', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(DAILY, 'Manhã.\n')
+    await expect(appendExplanation(fs, 'Grafos', '```\naberto', NOW)).rejects.toBeInstanceOf(
+      DailyAppendError,
+    )
+    await appendExplanation(fs, 'Grafos', '```\nfechado\n```', NOW)
+    await appendExplanation(fs, 'Pilha', 'LIFO.', NOW)
+    const task = await captureTask(fs, 'revisar grafos', {}, NOW)
+    expect(await text(fs)).toBe(
+      [
+        'Manhã.',
+        '',
+        '## Explicado de memória: [[Grafos]]',
+        '',
+        '```',
+        'fechado',
+        '```',
+        '',
+        '## Explicado de memória: [[Pilha]]',
+        '',
+        'LIFO.',
+        '- [ ] revisar grafos',
+        '',
+      ].join('\n'),
+    )
+    expect(task.raw).toBe('- [ ] revisar grafos')
+    expect(extractWikiLinks(await text(fs)).map((link) => link.target)).toEqual(['Grafos', 'Pilha'])
   })
 
   it('reads back the link to the note in the section', async () => {

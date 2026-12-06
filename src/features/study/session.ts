@@ -35,8 +35,11 @@ export interface StudyState {
   steps: StepState[]
   /** Reviews already done today when the session began (the queue's count). */
   reviewsBefore: number
-  /** The session started the focus timer: it stops it at its end. */
-  focus: boolean
+  /**
+   * The id of the focus session this session started, which it stops at its end if that one is
+   * still running; null when it started none (one was already running, or starting failed).
+   */
+  focusId: string | null
 }
 
 export interface StepDetail {
@@ -47,7 +50,7 @@ export interface StepDetail {
 export function startStudy(
   steps: readonly StudyStep[],
   now: number,
-  options: { reviewsBefore: number; focus: boolean },
+  options: { reviewsBefore: number; focusId: string | null },
 ): StudyState {
   const state: StudyState = {
     v: 1,
@@ -55,7 +58,7 @@ export function startStudy(
     endedAt: null,
     steps: steps.map((step) => ({ step, status: step.kind === 'empty' ? 'empty' : 'pending' })),
     reviewsBefore: options.reviewsBefore,
-    focus: options.focus,
+    focusId: options.focusId,
   }
   return activateNext(state, now)
 }
@@ -122,6 +125,14 @@ export function advance(
 export function endStudy(state: StudyState, now: number, detail: StepDetail = {}): StudyState {
   if (state.endedAt !== null) return state
   return { ...closeActive(state, now, 'left', detail), endedAt: now }
+}
+
+/**
+ * Whether the focus session running now (its id, or null for none) is the one this session started:
+ * the only one its end stops. One the person started after stopping it goes on.
+ */
+export function ownsFocus(state: StudyState, running: string | null): boolean {
+  return state.focusId !== null && state.focusId === running
 }
 
 export interface StudyFacts {
@@ -236,7 +247,11 @@ function isStepState(value: unknown): value is StepState {
   )
 }
 
-/** A stored session, checked; null for anything that is not one (another version, damage). */
+/**
+ * A stored session, checked; null for anything that is not one (another version, damage). A session
+ * stored before the focus id was kept (`focus: boolean`) is read as owning no focus: which one it
+ * started is not known, so its end stops none.
+ */
 export function parseStudyState(value: unknown): StudyState | null {
   if (!isBag(value) || value['v'] !== 1) return null
   const steps = value['steps']
@@ -246,10 +261,14 @@ export function parseStudyState(value: unknown): StudyState | null {
     !Array.isArray(steps) ||
     steps.length > 10 ||
     !steps.every(isStepState) ||
-    !isTime(value['reviewsBefore']) ||
-    typeof value['focus'] !== 'boolean'
+    !isTime(value['reviewsBefore'])
   ) {
     return null
   }
-  return value as unknown as StudyState
+  const focusId = value['focusId']
+  if (focusId === null || isText(focusId)) return value as unknown as StudyState
+  if (focusId !== undefined || typeof value['focus'] !== 'boolean') return null
+  const read: Bag = { ...value, focusId: null }
+  delete read['focus']
+  return read as unknown as StudyState
 }

@@ -184,7 +184,7 @@ describe('ExplainView', () => {
     const { closed } = mount(
       { initial: { text: 'Sem ciclos', open: true } },
       createMemoryPlatform().local,
-      { kept: false, reason: 'blocked' },
+      { kept: false, reason: 'blocked', where: 'daily' },
     )
     button('Guardar na nota de hoje').click()
     const alert = await vi.waitFor(() => {
@@ -192,9 +192,28 @@ describe('ExplainView', () => {
       if (found === null) throw new Error('no alert')
       return found
     })
-    expect(alert.textContent).toContain('bloco de código aberto')
+    expect(alert.textContent).toContain('A nota de hoje termina num bloco de código aberto')
     expect(closed()).toBe(0)
     expect(field().value).toBe('Sem ciclos')
+  })
+
+  it('says it is the text that leaves a block open, and keeps it to be closed', async () => {
+    const { closed } = mount(
+      { initial: { text: 'Assim:\n```py\nfila = []', open: true } },
+      createMemoryPlatform().local,
+      { kept: false, reason: 'blocked', where: 'text' },
+    )
+    button('Guardar na nota de hoje').click()
+    const alert = await vi.waitFor(() => {
+      const found = document.querySelector('[role="alert"]')
+      if (found === null) throw new Error('no alert')
+      return found
+    })
+    expect(alert.textContent).toContain(
+      'Sua explicação deixa um bloco de código ou comentário aberto',
+    )
+    expect(closed()).toBe(0)
+    expect(field().value).toBe('Assim:\n```py\nfila = []')
   })
 
   it('says a note without an id was not marked as studied', async () => {

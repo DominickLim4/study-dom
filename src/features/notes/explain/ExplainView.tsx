@@ -107,7 +107,11 @@ export function ExplainView({
       async (outcome) => {
         if (!outcome.kept) {
           setBusy(false)
-          setFailure(text.failed[outcome.reason])
+          setFailure(
+            outcome.reason === 'blocked' && outcome.where === 'text'
+              ? text.failed.blockedText
+              : text.failed[outcome.reason],
+          )
           persist.current()
           return
         }

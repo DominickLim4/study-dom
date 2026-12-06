@@ -251,7 +251,11 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
           fs: options.fs,
           flushPending: options.flushPending ?? (() => workspace.flushAll()),
           linkTextFor: (target, from) => links.linkTextFor(target, from),
-          noteId: async (target) => (await options.index()?.note(target))?.id ?? null,
+          // undefined, "cannot tell", while the index is not open or does not hold the note yet.
+          noteId: async (target) => {
+            const meta = await options.index()?.note(target)
+            return meta === null || meta === undefined ? undefined : (meta.id ?? null)
+          },
           recordStudied: options.recordStudied ?? (() => Promise.resolve('failed')),
           now,
         },

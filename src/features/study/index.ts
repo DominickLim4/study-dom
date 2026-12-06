@@ -9,6 +9,7 @@ export {
   activeStep,
   advance,
   endStudy,
+  ownsFocus,
   parseStudyState,
   progressOf,
   startStudy,

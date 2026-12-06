@@ -175,6 +175,31 @@ test.describe('estudar agora', () => {
     expect(outside).toEqual([])
   })
 
+  test('ending the session leaves running a focus it did not start', async ({ app }) => {
+    const { page } = app
+    await createVault(app)
+    await writeContent(page)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await page.getByRole('link', { name: 'Estudar agora' }).click()
+    await page.getByRole('button', { name: 'Começar' }).click()
+    await expect(strip(page)).toBeVisible()
+    const trigger = page.locator('.focus-trigger')
+    await expect(trigger).not.toHaveAttribute('aria-label', 'Foco: iniciar uma sessão')
+
+    // The session's own focus is stopped by hand, and another one, of 25 minutes, started.
+    await trigger.click()
+    const panel = page.getByRole('dialog', { name: 'Sessão de foco' })
+    await panel.getByRole('button', { name: 'Encerrar' }).click()
+    await expect(trigger).toHaveAttribute('aria-label', 'Foco: iniciar uma sessão')
+    await panel.getByRole('button', { name: '25 min' }).click()
+    await expect(trigger).toHaveAttribute('aria-label', /Foco: faltam/u)
+
+    await strip(page).getByRole('button', { name: 'Encerrar estudo' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Sessão encerrada' })).toBeVisible()
+    await expect(trigger).toHaveAttribute('aria-label', /Foco: faltam/u)
+  })
+
   test('the palette opens it, and an empty vault says why each step has nothing', async ({
     app,
   }) => {

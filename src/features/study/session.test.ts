@@ -5,6 +5,7 @@ import {
   activeStep,
   advance,
   endStudy,
+  ownsFocus,
   parseStudyState,
   progressOf,
   startStudy,
@@ -40,7 +41,9 @@ const lesson: StudyStep = {
 const noCourse: StudyStep = { kind: 'empty', of: 'lesson', reason: 'no-course' }
 const nothingDue: StudyStep = { kind: 'empty', of: 'review', reason: 'nothing-due' }
 
-const start = (steps: StudyStep[]) => startStudy(steps, NOW, { reviewsBefore: 3, focus: true })
+const FOCUS_ID = '01JE3333333333333333333333'
+const start = (steps: StudyStep[]) =>
+  startStudy(steps, NOW, { reviewsBefore: 3, focusId: FOCUS_ID })
 
 describe('a study session', () => {
   it('starts at the first step with something to do, passing the empty ones by', () => {
@@ -105,6 +108,28 @@ describe('a study session', () => {
   })
 })
 
+// The session stops at its end only the focus session it started itself: one the person started
+// later, after stopping that one, goes on.
+describe('ownsFocus', () => {
+  it('is the focus session the study session started, while it runs', () => {
+    const state = start([review])
+    expect(state.focusId).toBe(FOCUS_ID)
+    expect(ownsFocus(state, FOCUS_ID)).toBe(true)
+  })
+
+  it('is not another focus session, nor none', () => {
+    const state = start([review])
+    expect(ownsFocus(state, '01JE4444444444444444444444')).toBe(false)
+    expect(ownsFocus(state, null)).toBe(false)
+  })
+
+  it('is nothing when the session started no focus', () => {
+    const state = startStudy([review], NOW, { reviewsBefore: 0, focusId: null })
+    expect(ownsFocus(state, FOCUS_ID)).toBe(false)
+    expect(ownsFocus(state, null)).toBe(false)
+  })
+})
+
 describe('stepComplete', () => {
   const facts = { reviewReady: true, attemptAt: null, lessonDoneAt: null }
 
@@ -143,5 +168,20 @@ describe('parseStudyState', () => {
     ).toBeNull()
     expect(parseStudyState({ ...state, startedAt: 'ontem' })).toBeNull()
     expect(parseStudyState({ ...state, steps: [{ status: 'mystery', step: review }] })).toBeNull()
+    expect(parseStudyState({ ...state, focusId: 7 })).toBeNull()
+    expect(parseStudyState({ ...state, focusId: '' })).toBeNull()
+  })
+
+  it('reads a session stored before it kept the focus id, owning no focus', () => {
+    const state = start([review, problem])
+    const old = JSON.parse(JSON.stringify(state)) as Record<string, unknown>
+    delete old['focusId']
+    for (const focus of [true, false]) {
+      const parsed = parseStudyState({ ...old, focus })
+      expect(parsed).toEqual({ ...state, focusId: null })
+      expect(parsed !== null && ownsFocus(parsed, FOCUS_ID)).toBe(false)
+    }
+    expect(parseStudyState({ ...old, focus: 'sim' })).toBeNull()
+    expect(parseStudyState(old)).toBeNull()
   })
 })

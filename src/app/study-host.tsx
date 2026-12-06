@@ -173,8 +173,10 @@ function useStudy(): { loaded: Loaded | null; state: StudyState | null; actions:
       const today = await reviewsToday(index)
       return today === null ? {} : { reviews: Math.max(0, today - state.reviewsBefore) }
     }
+    /** Stops the focus session this session started, if it still runs; never another one. */
     const finishFocus = async (state: StudyState) => {
-      if (state.focus && focus?.getState().session != null)
+      if (focus === null || loaded === null) return
+      if (loaded.module.ownsFocus(state, focus.getState().session?.id ?? null))
         await focus.stop().catch(() => undefined)
     }
     const afterChange = async (next: StudyState) => {
@@ -194,19 +196,17 @@ function useStudy(): { loaded: Loaded | null; state: StudyState | null; actions:
         if (loaded === null || store === null) return
         const now = Date.now()
         const before = (await reviewsToday(index)) ?? 0
-        let ownsFocus = false
+        // The id of the focus session started here: the end stops that one only.
+        let focusId: string | null = null
         if (focus !== null && focus.getState().session === null) {
           try {
             await focus.start(0, subjectOf(steps), { countUp: true })
-            ownsFocus = true
+            focusId = focus.getState().session?.id ?? null
           } catch {
-            ownsFocus = false
+            focusId = null
           }
         }
-        const state = loaded.module.startStudy(steps, now, {
-          reviewsBefore: before,
-          focus: ownsFocus,
-        })
+        const state = loaded.module.startStudy(steps, now, { reviewsBefore: before, focusId })
         await afterChange(state)
       },
       async next(complete) {

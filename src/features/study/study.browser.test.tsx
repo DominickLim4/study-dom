@@ -45,7 +45,7 @@ function mount(node: ReactNode): void {
 describe('StudyStrip', () => {
   it('marks the current step, says it, and leaves an empty step out', async () => {
     const calls: string[] = []
-    const state = startStudy(steps, NOW, { reviewsBefore: 0, focus: true })
+    const state = startStudy(steps, NOW, { reviewsBefore: 0, focusId: null })
     mount(
       <StudyStrip
         state={state}
@@ -76,7 +76,7 @@ describe('StudyStrip', () => {
 
   it('offers the next step once the work is over, and says what closed it', async () => {
     const state = advance(
-      startStudy(steps, NOW, { reviewsBefore: 0, focus: true }),
+      startStudy(steps, NOW, { reviewsBefore: 0, focusId: null }),
       NOW + 1,
       'done',
     )
@@ -139,7 +139,7 @@ describe('StudyScreen', () => {
   })
 
   it('sums up a session that ended', async () => {
-    let state: StudyState = startStudy(steps, NOW, { reviewsBefore: 0, focus: true })
+    let state: StudyState = startStudy(steps, NOW, { reviewsBefore: 0, focusId: null })
     state = advance(state, NOW + 8 * 60_000, 'done', { reviews: 3 })
     state = advance(state, NOW + 20 * 60_000, 'skipped')
     mount(<StudyScreen {...props} state={state} onStart={() => undefined} />)
