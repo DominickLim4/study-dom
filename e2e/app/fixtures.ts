@@ -174,27 +174,44 @@ export const test = base.extend<{ app: AppFixture; device: Record<string, unknow
 
 export { expect } from '@playwright/test'
 
-/** Every file of the open vault, read straight from the browser's storage: path → text. */
+/**
+ * Every file of the open vault, read straight from the browser's storage: path → text. The app may
+ * be writing while this reads: a file replaced between its handle and its text (NotReadableError)
+ * or gone once listed (NotFoundError) starts the whole read over, so what comes back is one moment.
+ */
 export async function vaultFiles(page: Page): Promise<Record<string, string>> {
   return page.evaluate(async (folder) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder)
     const id = (await (await (await root.getFileHandle('current')).getFile()).text()).trim()
     const vault = await (await root.getDirectoryHandle('vaults')).getDirectoryHandle(id)
-    const files: Record<string, string> = {}
-    async function walk(dir: FileSystemDirectoryHandle, prefix: string): Promise<void> {
+    async function walk(
+      dir: FileSystemDirectoryHandle,
+      prefix: string,
+      files: Record<string, string>,
+    ): Promise<void> {
       for await (const [name, handle] of (
         dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }
       ).entries()) {
         const path = prefix === '' ? name : `${prefix}/${name}`
-        if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, path)
+        if (handle.kind === 'directory')
+          await walk(handle as FileSystemDirectoryHandle, path, files)
         else {
           const file = await (handle as FileSystemFileHandle).getFile()
           files[path] = `${String(file.lastModified)} ${await file.text()}`
         }
       }
     }
-    await walk(vault, '')
-    return files
+    for (let attempt = 1; ; attempt++) {
+      const files: Record<string, string> = {}
+      try {
+        await walk(vault, '', files)
+        return files
+      } catch (error) {
+        const name = error instanceof DOMException ? error.name : ''
+        if (attempt >= 20 || (name !== 'NotReadableError' && name !== 'NotFoundError')) throw error
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+    }
   }, STORAGE_FOLDER)
 }
 

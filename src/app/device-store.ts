@@ -1,7 +1,7 @@
 import type { LocalStore } from '@/platform/types'
 
 // Values kept on this device (`platform.local`), never in the vault: read once, checked, then
-// changed in place (the screen answers at once) and saved.
+// saved and only then changed, so what the screen shows is what a reload brings back.
 
 /** "Misturar assuntos" in Revisão: true or absent; for every vault of this device. */
 export const REVIEW_MIX_KEY = 'review-mix'
@@ -21,7 +21,11 @@ export interface DeviceValue<T> {
   /** Resolves once the stored value was read (or could not be). */
   ready: Promise<void>
   subscribe: (listener: () => void) => () => void
-  /** Applies at once; resolves once saved (null deletes it). Never rejects. */
+  /**
+   * Saves (null deletes it), then applies: a reload while the save is in flight would lose a
+   * value already shown. A failed save still applies, for this page. Overlapping calls end at the
+   * last one. Never rejects.
+   */
   set: (next: T | null) => Promise<void>
 }
 
@@ -37,6 +41,8 @@ export function createDeviceValue<T>(
   let value: T | null = null
   let loaded = false
   let changed = false
+  /** The change asked for last; only it applies once saved. */
+  let wanted: { next: T | null } | null = null
   const listeners = new Set<() => void>()
   const apply = (next: T | null) => {
     value = next
@@ -62,9 +68,12 @@ export function createDeviceValue<T>(
     },
     async set(next) {
       changed = true
+      const asked = { next }
+      wanted = asked
+      await (next === null ? local.delete(key) : local.set(key, next)).catch(() => undefined)
+      if (wanted !== asked) return
       loaded = true
       apply(next)
-      await (next === null ? local.delete(key) : local.set(key, next)).catch(() => undefined)
     },
   }
 }

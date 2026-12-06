@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LocalStore } from '@/platform/types'
 import { REVIEW_MIX_KEY, createDeviceValue, studySessionKey } from './device-store'
 
-// A value kept on this device (never in the vault): read once, then changed in place and saved.
+// A value kept on this device (never in the vault): read once, then saved and only then changed.
 
 function local(initial: Record<string, unknown> = {}, failing = false): LocalStore {
   const values = new Map(Object.entries(initial))
@@ -52,6 +52,75 @@ describe('createDeviceValue', () => {
     expect(store.getSnapshot()).toBe(true)
     expect(heard).toBe(1)
     expect(await device.get(REVIEW_MIX_KEY)).toBe(true)
+  })
+
+  it('shows a change only once it is saved, so a reload brings back what the screen showed', async () => {
+    const device = local()
+    const saves: (() => void)[] = []
+    const slow: LocalStore = {
+      ...device,
+      set: (key, value) =>
+        new Promise<void>((resolve) => {
+          saves.push(() => {
+            void device.set(key, value).then(resolve)
+          })
+        }),
+    }
+    const store = createDeviceValue(slow, REVIEW_MIX_KEY, asFlag)
+    await store.ready
+    let heard = 0
+    store.subscribe(() => {
+      heard++
+    })
+    const saving = store.set(true)
+    // Still saving: a reload now would read "off", and so does the screen.
+    expect(store.getSnapshot()).toBe(false)
+    expect(heard).toBe(0)
+    for (const save of saves) save()
+    await saving
+    expect(store.getSnapshot()).toBe(true)
+    expect(heard).toBe(1)
+  })
+
+  it('ends overlapping changes at the last one asked for', async () => {
+    const device = local()
+    const saves: (() => void)[] = []
+    const slow: LocalStore = {
+      ...device,
+      set: (key, value) =>
+        new Promise<void>((resolve) => {
+          saves.push(() => {
+            void device.set(key, value).then(resolve)
+          })
+        }),
+    }
+    const store = createDeviceValue(slow, REVIEW_MIX_KEY, asFlag)
+    await store.ready
+    const first = store.set(true)
+    const second = store.set(false)
+    for (const save of saves) save()
+    await Promise.all([first, second])
+    expect(store.getSnapshot()).toBe(false)
+    expect(await device.get(REVIEW_MIX_KEY)).toBe(false)
+  })
+
+  it('keeps a change asked for before the stored value was read', async () => {
+    const reads: ((stored: unknown) => void)[] = []
+    const device = local()
+    const late: LocalStore = {
+      ...device,
+      get: <T>() =>
+        new Promise<T>((resolve) => {
+          reads.push((stored) => {
+            resolve(stored as T)
+          })
+        }),
+    }
+    const store = createDeviceValue(late, REVIEW_MIX_KEY, asFlag)
+    await store.set(true)
+    for (const read of reads) read(false)
+    await store.ready
+    expect(store.getSnapshot()).toBe(true)
   })
 
   it('forgets the stored value when set to null', async () => {

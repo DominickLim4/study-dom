@@ -77,7 +77,11 @@ test.describe('the palette finds everything', () => {
     const took: number[] = []
     took.push(await find(page, 'soma', /^Soma de dois, Problema$/))
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('heading', { level: 1, name: 'Soma de dois' })).toBeVisible()
+    // The statement opens by itself in the pane beside, a moment later, under the same title:
+    // the problem's own heading is the workspace's.
+    await expect(
+      page.locator('.prob-ws').getByRole('heading', { level: 1, name: 'Soma de dois' }),
+    ).toBeVisible()
     await expect(page).toHaveURL(/#\/problems\/two-sum$/)
 
     took.push(await find(page, 'largura', /^Busca em largura, Aula, Grafos do zero › Percursos$/))
