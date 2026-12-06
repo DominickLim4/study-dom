@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   Braces,
   GalleryVerticalEnd,
   GraduationCap,
@@ -30,6 +31,7 @@ const icons: Readonly<Record<Destination | 'settings', ReactNode>> = {
   courses: <GraduationCap aria-hidden="true" />,
   tracks: <RouteIcon aria-hidden="true" />,
   decks: <GalleryVerticalEnd aria-hidden="true" />,
+  readings: <BookMarked aria-hidden="true" />,
   problems: <Braces aria-hidden="true" />,
   blog: <Newspaper aria-hidden="true" />,
   settings: <Settings aria-hidden="true" />,

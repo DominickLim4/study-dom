@@ -6,7 +6,16 @@ import { strings } from '@/app/strings'
 // (Escrita); Configurações apart, at the bottom.
 
 export type Destination =
-  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems' | 'blog'
+  | 'home'
+  | 'tasks'
+  | 'review'
+  | 'notes'
+  | 'courses'
+  | 'tracks'
+  | 'decks'
+  | 'readings'
+  | 'problems'
+  | 'blog'
 
 /** The destinations that can carry a count: a queue that asks for action today. */
 export type Counted = 'tasks' | 'review'
@@ -22,7 +31,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: 'library',
     label: strings.nav.groups.library,
-    items: ['notes', 'courses', 'tracks', 'decks'],
+    items: ['notes', 'courses', 'tracks', 'decks', 'readings'],
   },
   { id: 'practice', label: strings.nav.groups.practice, items: ['problems'] },
   { id: 'writing', label: strings.nav.groups.writing, items: ['blog'] },
@@ -45,6 +54,8 @@ export function destinationRoute(name: Destination | 'settings'): Route {
       return { name: 'tracks' }
     case 'decks':
       return { name: 'decks', category: 'flashcards' }
+    case 'readings':
+      return { name: 'readings' }
     case 'problems':
       return { name: 'problems' }
     case 'blog':
@@ -89,6 +100,9 @@ export function areaOf(route: Route): Destination | 'settings' | 'profile' {
       return 'notes'
     case 'study':
       return 'home'
+    // Saúde dos dados is reached from Configurações › Dados.
+    case 'health':
+      return 'settings'
     default:
       return route.name
   }

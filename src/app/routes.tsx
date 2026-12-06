@@ -37,6 +37,8 @@ import { loadReviewModule, useReviewMix, type ReviewModule } from './review-host
 import { loadLooseQuizzes, type LooseQuiz } from './loose-practice'
 import { useTracksHost } from './tracks-host'
 import { StudyRoute } from './study-host'
+import { ReadingsRoute } from './readings-host'
+import { HealthRoute } from './health-host'
 import { musicSettingsSlots } from './music-host'
 import { AttentionSettingsSlot } from './attention-host'
 import { ReadingSettingsSlot } from './reading-host'
@@ -144,6 +146,10 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <DecksRoute category={route.category} headingRef={headingRef} />
     case 'deck':
       return <DeckRoute dir={route.dir} headingRef={headingRef} />
+    case 'readings':
+      return <ReadingsRoute headingRef={headingRef} />
+    case 'health':
+      return <HealthRoute headingRef={headingRef} />
     case 'blog':
       return (
         <BlogRoute
@@ -160,6 +166,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
         <SettingsScreen
           section={route.section}
           sectionHref={(section) => routeHref({ name: 'settings', section })}
+          healthHref={routeHref({ name: 'health' })}
           headingRef={headingRef}
           offline={offline}
           music={musicSettingsSlots()}

@@ -620,6 +620,32 @@ export {
   type PracticePick,
 } from './patterns'
 export {
+  HEALTH_KINDS,
+  type HealthFinding,
+  type HealthGroup,
+  type HealthKind,
+  type HealthReport,
+} from './health'
+export {
+  READING_DIR,
+  READING_KINDS,
+  READING_LIMITS,
+  READING_STATUSES,
+  READING_TYPE,
+  ReadingInputError,
+  createReading,
+  readingHost,
+  readingInputProblems,
+  safeReadingUrl,
+  writeReadingStatus,
+  type ReadingInput,
+  type ReadingInputProblem,
+  type ReadingIssue,
+  type ReadingKind,
+  type ReadingStatus,
+  type ReadingStatusWriteResult,
+} from './readings'
+export {
   DEFAULT_REVIEW_SETTINGS,
   REVIEW_LIMITS,
   SETTINGS_PATH,
@@ -757,7 +783,10 @@ export type {
   IndexedCourse,
   IndexedLesson,
   IndexedProblem,
+  IndexedReading,
   IndexedTask,
+  HealthIndex,
+  ReadingIndex,
   NoteHeading,
   NoteIssue,
   NoteLink,

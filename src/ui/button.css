@@ -30,6 +30,11 @@
     transform var(--duration-press) var(--ease-out);
 }
 
+/* A link drawn as a button (a place to go, or a page of the web opened in another tab). */
+a.ui-button {
+  text-decoration: none;
+}
+
 .ui-button-label {
   min-width: 0;
   overflow: hidden;

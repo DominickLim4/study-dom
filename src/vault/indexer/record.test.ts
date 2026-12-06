@@ -45,6 +45,41 @@ describe('note records', () => {
     expect(analyzeNote(posts[0]?.[0] ?? '', stat).post).toBeUndefined()
   })
 
+  it('reads the facts of a reading anywhere, and reads them back', () => {
+    const text =
+      '---\ntype: reading\nid: 01JEREADING00000000000000A\ntitle: "Um artigo"\nurl: "https://exemplo.com/a"\nkind: artigo\nstatus: lendo\nadded: 2026-12-01\n---\nAnotação [[Grafos]].\n'
+    const record = analyzeNote(text, stat)
+    expect(record.reading).toEqual({
+      id: '01JEREADING00000000000000A',
+      title: 'Um artigo',
+      url: 'https://exemplo.com/a',
+      kind: 'artigo',
+      status: 'lendo',
+      added: '2026-12-01',
+      issues: [],
+    })
+    expect(parseRecord(structuredClone(record))).toEqual(record)
+  })
+
+  it('keeps a reading with a bad link as a reading, without the link', () => {
+    const record = analyzeNote('---\ntype: reading\nurl: "javascript:alert(1)"\n---\n', stat)
+    expect(record.reading).toEqual({
+      status: 'quero',
+      issues: [{ field: 'url', message: 'not an http(s) link' }],
+    })
+    expect(parseRecord(structuredClone(record))).toEqual(record)
+    expect(analyzeNote('---\ntype: post\nurl: "https://x.com"\n---\n', stat)).not.toHaveProperty(
+      'reading',
+    )
+  })
+
+  it('refuses a cached reading whose link is not a safe one', () => {
+    const record = analyzeNote('---\ntype: reading\nurl: "https://x.com"\n---\n', stat)
+    const tampered = structuredClone(record) as { reading: { url: string } }
+    tampered.reading.url = 'javascript:alert(1)'
+    expect(parseRecord(tampered)).toBeNull()
+  })
+
   it('refuses values that are not records', () => {
     for (const value of [null, 'x', [], { size: -1 }, { ...analyzeNote('a', stat), tags: [7] }]) {
       expect(parseRecord(value)).toBeNull()

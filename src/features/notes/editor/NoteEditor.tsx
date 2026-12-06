@@ -17,6 +17,7 @@ import type { NoteFaceControls } from '@/features/notes/faces'
 import type { NoteEditorContext } from './context'
 import { noteEditorExtensions } from './extensions'
 import { taskPosition } from './task-position'
+import { revealPosition, type RevealTarget } from './reveal-position'
 import { FormattingBar } from './FormattingBar'
 import { TableBar } from './TableBar'
 import { focusToolbar } from './Toolbar'
@@ -31,7 +32,7 @@ export interface NoteEditorProps {
    * Takes the keyboard focus once made: at the end of the note, or on the task written at a line
    * of the body (scrolled into view).
    */
-  autoFocus?: boolean | { taskLine: number }
+  autoFocus?: boolean | { taskLine: number } | { reveal: RevealTarget }
   /** The editor instance, whenever a new one is made (for tests and focus). */
   onEditor?: (editor: Editor | null) => void
   /** The note's faces, offered in the selection's bar. */
@@ -227,6 +228,19 @@ export function NoteEditor({
 
   useEffect(() => {
     if (autoFocus === false || !editable) return
+    if (typeof autoFocus === 'object' && 'reveal' in autoFocus) {
+      // A place the vault's health pointed at: the link or the card block, selected and centred.
+      const found = revealPosition(editor.state.doc, buffer.mine(), autoFocus.reveal)
+      if (found === null) {
+        editor.commands.focus('start', { scrollIntoView: false })
+        return
+      }
+      editor.chain().setNodeSelection(found).focus(null, { scrollIntoView: false }).run()
+      const dom = editor.view.nodeDOM(found)
+      const element = dom instanceof Element ? dom : (dom?.parentElement ?? null)
+      element?.scrollIntoView({ block: 'center' })
+      return
+    }
     const at =
       autoFocus === true ? null : taskPosition(editor.state.doc, buffer.mine(), autoFocus.taskLine)
     if (at === null) {

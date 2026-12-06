@@ -61,6 +61,12 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
     case 'courses':
       argsSchemas.courses.parse(args)
       return index.courses()
+    case 'readings':
+      argsSchemas.readings.parse(args)
+      return index.readings()
+    case 'health':
+      argsSchemas.health.parse(args)
+      return index.health()
     case 'tracks':
       argsSchemas.tracks.parse(args)
       return index.tracks()

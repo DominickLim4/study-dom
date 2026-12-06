@@ -199,6 +199,8 @@ describe('index client and worker host', () => {
       deck: (dir, now, timeZone) => base.deck(dir, now, timeZone),
       profile: (now, timeZone) => base.profile(now, timeZone),
       profileHistory: (cursor, limit, timeZone) => base.profileHistory(cursor, limit, timeZone),
+      readings: () => base.readings(),
+      health: () => base.health(),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

@@ -16,12 +16,28 @@ import { exportFailureMessage, settingsStrings } from './strings'
 
 const text = settingsStrings.data
 
-export function DataSection({ offline }: { offline: OfflineControls }) {
+export function DataSection({
+  offline,
+  healthHref,
+}: {
+  offline: OfflineControls
+  /** The address of Saúde dos dados; without it the row is left out. */
+  healthHref?: string
+}) {
   return (
     <>
       <SettingRow title={text.exportTitle} text={text.exportText}>
         <ExportVault />
       </SettingRow>
+      {healthHref === undefined ? null : (
+        <SettingRow title={text.healthTitle} text={text.healthText}>
+          <div>
+            <a className="ui-button" data-variant="secondary" href={healthHref}>
+              <span className="ui-button-label">{text.healthOpen}</span>
+            </a>
+          </div>
+        </SettingRow>
+      )}
       <SettingRow title={text.whereTitle} text={text.whereText}>
         <p>{text.whereBody}</p>
         <Notice tone="warning" role="none">

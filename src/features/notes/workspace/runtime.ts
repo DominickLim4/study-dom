@@ -2,6 +2,7 @@ import type { LocalStore, VaultFS, VaultPath } from '@/platform/types'
 import { createSharedImageUrls } from '@/session/image-urls'
 import { addAttachment } from '@/vault'
 import type { EmbedPreviews, FencedBlockRenderers } from '@/features/notes/editor/context'
+import type { RevealTarget } from '@/features/notes/editor/reveal-position'
 import type { NoteAccessories, TypedNotes } from '@/features/notes/slots'
 import { FIXED_DEFAULT_FACES, type DefaultFaces } from '@/features/notes/faces'
 import { createExplainDrafts, type ExplainDrafts } from '@/features/notes/explain/drafts'
@@ -126,6 +127,8 @@ export function createNotesPanels(local: LocalStore): NotesPanels {
 
 export interface FocusRequest {
   taskLine: number | null
+  /** A link or a card block to show (a finding of the vault's health); null for none. */
+  reveal: RevealTarget | null
 }
 
 /** Everything the notes area keeps for one open vault, made when it is first needed. */
@@ -144,6 +147,8 @@ export interface NotesRuntime {
    * the task written at `taskLine` of the body when given (a task opened from a list).
    */
   requestFocus(path: VaultPath, taskLine?: number): void
+  /** Like requestFocus, on a link or a card block of the note (see RevealTarget). */
+  requestReveal(path: VaultPath, target: RevealTarget): void
   /** The request, once, for a note whose focus was requested; null otherwise. */
   takeFocus(path: VaultPath): FocusRequest | null
   /** Where each note's pane was scrolled, kept while the page lives. */
@@ -202,7 +207,11 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
   })
   const images = createImageLoader(options.fs)
   const now = options.now ?? (() => new Date())
-  let focusNext: { path: VaultPath; taskLine: number | null } | null = null
+  let focusNext: {
+    path: VaultPath
+    taskLine: number | null
+    reveal: RevealTarget | null
+  } | null = null
   const closeHandlers = new Map<string, (path: VaultPath) => void>()
   let explainNext: VaultPath | null = null
   const explainListeners = new Set<() => void>()
@@ -220,11 +229,14 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
     images,
     scroll: new Map(),
     requestFocus(path, taskLine) {
-      focusNext = { path, taskLine: taskLine ?? null }
+      focusNext = { path, taskLine: taskLine ?? null, reveal: null }
+    },
+    requestReveal(path, target) {
+      focusNext = { path, taskLine: null, reveal: target }
     },
     takeFocus(path) {
       if (focusNext?.path !== path) return null
-      const request = { taskLine: focusNext.taskLine }
+      const request = { taskLine: focusNext.taskLine, reveal: focusNext.reveal }
       focusNext = null
       return request
     },

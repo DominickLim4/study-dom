@@ -162,20 +162,38 @@ describe('analyzeBody: links', () => {
         embed: false,
         context: 'Sobre Grafos',
         mention: { start: 6, end: 12 },
+        line: 0,
       },
       {
         target: 'Árvores',
         embed: false,
         context: 'Ver árvores e mapa.png.',
         mention: { start: 4, end: 11 },
+        line: 1,
       },
       {
         target: 'mapa.png',
         embed: true,
         context: 'Ver árvores e mapa.png.',
         mention: { start: 14, end: 22 },
+        line: 1,
       },
-      { target: 'Tabela', embed: false, context: 't x', mention: { start: 0, end: 1 } },
+      {
+        target: 'Tabela',
+        embed: false,
+        context: 't x',
+        mention: { start: 0, end: 1 },
+        line: 5,
+      },
+    ])
+  })
+
+  it('gives each link its 0-based line in the body, past CRLF and a byte order mark', () => {
+    const body = '\uFEFFPrimeira [[A]]\r\n\r\nTerceira\r\nquarta [[B]] e [[C]]\r\n'
+    expect(analyzeBody(body).links.map((link) => [link.target, link.line])).toEqual([
+      ['A', 0],
+      ['B', 3],
+      ['C', 3],
     ])
   })
 

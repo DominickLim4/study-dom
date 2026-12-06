@@ -29,6 +29,15 @@ import { isCalendarDate, localDate } from '@/vault/dates'
 import { splitFrontmatter } from '@/vault/notes'
 import { IMPORTANCE_LEVELS, type NoteMarker } from '@/vault/note-marker'
 import { DIFFICULTIES, readProblemFrontmatter, type ProblemFacts } from '@/vault/problems'
+import {
+  READING_KINDS,
+  READING_LIMITS,
+  READING_STATUSES,
+  READING_TYPE,
+  readingFacts,
+  safeReadingUrl,
+  type ReadingFacts,
+} from '@/vault/readings'
 import { TASK_PRIORITIES, parseTasks, type ParsedTask } from '@/vault/tasks'
 import { frontmatterFields, ownField, readFrontmatter } from './frontmatter'
 import {
@@ -65,8 +74,10 @@ import type { NoteHeading, NoteIssue } from './types'
  * 13: a note's importance marker (`marker: alta`, `marker: ["fixada","media"]`).
  * 14: a fenced block at the margin right after a list (past a blank line) is at the top level, so
  *     a card there is read, no longer reported as inside the list.
+ * 15: each link's line in the body (the vault's health shows where a broken link is); the reading
+ *     facts of a note with `type: reading` (link, kind, state, day added).
  */
-export const INDEX_VERSION = 14
+export const INDEX_VERSION = 15
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
 export const MAX_ROADMAP_ISSUES = 50
 /** A block's title is cut to this length in the index. */
@@ -129,6 +140,8 @@ export interface NoteRecord {
   deck?: DeckFacts
   /** For a note under blog/ whose frontmatter says `type: post`. */
   post?: PostRecord
+  /** For a note whose frontmatter says `type: reading`, wherever it is (see readings.ts). */
+  reading?: ReadingFacts
 }
 
 /** What a post says, as the blog reads it (see parsePost). */
@@ -282,6 +295,10 @@ export function analyzeNote(
       if (created !== undefined && /^\d{4}-/u.test(created)) post.created = created
       record.post = post
     }
+  }
+  if (front.type === READING_TYPE) {
+    const fields = frontmatterFields(frontmatterRaw)
+    if ('data' in fields) record.reading = readingFacts(fields.data)
   }
   const isLesson = front.type === LESSON_TYPE
   // Only a body that names a card or is a lesson can hold blocks worth reading.
@@ -472,6 +489,7 @@ const recordSchema = z.object({
           embed: z.boolean(),
           context: z.string().max(CONTEXT_MAX_LENGTH),
           mention: range,
+          line: z.number().int().min(0),
         })
         .refine((link) => link.mention.end <= link.context.length),
     )
@@ -563,6 +581,21 @@ const recordSchema = z.object({
       created: z.iso.datetime().optional(),
     })
     .optional(),
+  reading: z
+    .object({
+      id: shortText(READING_LIMITS.maxIdLength).optional(),
+      title: shortText(READING_LIMITS.maxTitleLength).optional(),
+      // A cached link is checked again: only a safe one may ever reach a page as a link.
+      url: z
+        .string()
+        .refine((url) => safeReadingUrl(url) === url)
+        .optional(),
+      kind: z.enum(READING_KINDS).optional(),
+      status: z.enum(READING_STATUSES),
+      added: calendarDate.optional(),
+      issues: issueList(['id', 'title', 'url', 'kind', 'status', 'added']).max(10),
+    })
+    .optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
@@ -584,6 +617,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
     track,
     deck,
     post,
+    reading,
     ...rest
   } = parsed.data
   const record: NoteRecord = {
@@ -609,6 +643,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (cards !== undefined) record.cards = cards.map((card) => defined(card) as CardRecord)
   if (deck !== undefined) record.deck = defined(deck) as DeckFacts
   if (post !== undefined) record.post = defined(post) as PostRecord
+  if (reading !== undefined) record.reading = defined(reading) as ReadingFacts
   if (cardIssues !== undefined) record.cardIssues = cardIssues
   if (track !== undefined) {
     // The schema checked every field; only undefined values are dropped here.

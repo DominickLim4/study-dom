@@ -34,6 +34,7 @@ function context(route: Route = { name: 'home' }) {
       courses: null,
       tracks: null,
       decks: null,
+      readings: null,
       problems: null,
       blog: null,
       settings: null,
@@ -94,6 +95,7 @@ describe('menu bar: the top items', () => {
       'Cursos',
       'Roadmaps',
       'Flashcards',
+      'Leituras',
       'Problemas',
       'Blog',
       'Configurações',
@@ -122,6 +124,18 @@ describe('menu bar: the top items', () => {
         items(menu(menus, id).entries()).map((entry) => [entry.label, entry.disabled]),
       ).toEqual([['Lendo…', true]])
     }
+  })
+})
+
+describe('menu bar: Leituras', () => {
+  it('leads to the reading queue, the current place while it is shown', () => {
+    const { ctx, went } = context({ name: 'readings' })
+    const menus = buildMenus(NO_MENU_DATA, ctx)
+    expect(menu(menus, 'readings').current).toBe(true)
+    const queue = item(menu(menus, 'readings').entries(), 'Fila de leitura')
+    expect(queue.current).toBe(true)
+    queue.onActivate?.()
+    expect(went).toEqual([{ name: 'readings' }])
   })
 })
 

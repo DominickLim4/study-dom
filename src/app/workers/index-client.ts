@@ -13,6 +13,8 @@ import type {
   IndexedTrack,
   StudyActivity,
   IndexedProblem,
+  IndexedReading,
+  HealthReport,
   IndexedTask,
   NoteMeta,
   PatternReport,
@@ -163,6 +165,14 @@ class IndexClient implements VaultIndexHandle {
     return timeZone === undefined
       ? this.call('patterns', now)
       : this.call('patterns', now, timeZone)
+  }
+
+  readings(): Promise<IndexedReading[]> {
+    return this.call('readings')
+  }
+
+  health(): Promise<HealthReport> {
+    return this.call('health')
   }
 
   courses(): Promise<IndexedCourse[]> {

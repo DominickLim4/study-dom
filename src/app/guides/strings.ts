@@ -53,7 +53,7 @@ export const guidesStrings = {
       },
       {
         title: 'Todas as partes do app',
-        text: 'Por aqui você chega a Tarefas, Revisão, Notas, Cursos, Roadmaps, Flashcards, Problemas e Blog. Na primeira visita a cada uma, um guia como este mostra o caminho.',
+        text: 'Por aqui você chega a Tarefas, Revisão, Notas, Cursos, Roadmaps, Flashcards, Leituras, Problemas e Blog. Na primeira visita a cada uma, um guia como este mostra o caminho.',
       },
       {
         title: 'Criar qualquer coisa',
@@ -200,6 +200,20 @@ export const guidesStrings = {
       {
         title: 'Estudar',
         text: 'Abra um pacote e clique em Estudar. Espaço vira o cartão; depois diga se acertou ou errou (teclas 1 e 2). Os cartões também entram na Revisão do dia.',
+      },
+    ],
+    readings: [
+      {
+        title: 'O que ler e assistir',
+        text: 'Artigos, vídeos, livros e cursos que você quer ver, separados em Lendo, Quero ler e Lidos. O botão ao lado de cada um passa para o próximo estado.',
+      },
+      {
+        title: 'Nova leitura',
+        text: 'Guarde um título e, se tiver, o link. O app não abre nem baixa nada do link: ele só aparece aqui para você abrir numa outra aba.',
+      },
+      {
+        title: 'Anotar',
+        text: 'Cada leitura é uma nota. Clique no título para escrever o que achou; ela entra na busca e nos links como qualquer outra nota.',
       },
     ],
     problems: [

@@ -124,6 +124,8 @@ describe('hash routes', () => {
       { name: 'track', path: 'tracks/sub/Árvores.md' },
       { name: 'review', start: true },
       { name: 'study' },
+      { name: 'readings' },
+      { name: 'health' },
       { name: 'decks', category: 'flashcards' },
       { name: 'decks', category: 'flashcards/Programação/Python' },
       { name: 'deck', dir: 'flashcards/Programação/Python/Flashcards de Python' },
@@ -133,6 +135,10 @@ describe('hash routes', () => {
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')
     expect(routeHref({ name: 'study' })).toBe('#/estudar')
     expect(parseHash('#/estudar/')).toEqual({ name: 'study' })
+    expect(routeHref({ name: 'readings' })).toBe('#/leituras')
+    expect(parseHash('#/leituras/')).toEqual({ name: 'readings' })
+    expect(routeHref({ name: 'health' })).toBe('#/saude')
+    expect(parseHash('#/saude/')).toEqual({ name: 'health' })
     expect(routeHref({ name: 'note', path: 'notes/Árvore AVL.md' })).toBe(
       '#/notes/notes/%C3%81rvore%20AVL.md',
     )

@@ -26,6 +26,8 @@ export const INDEX_METHODS = [
   'deck',
   'profile',
   'profileHistory',
+  'readings',
+  'health',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -69,6 +71,8 @@ export const argsSchemas = {
     z.number().int().min(1).max(1000),
     z.string().min(1).max(100).optional(),
   ]),
+  readings: z.tuple([]),
+  health: z.tuple([]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -253,6 +257,20 @@ export const resultSchemas = {
   profileHistory: z.looseObject({
     days: z.array(z.looseObject({ date: z.string(), entries: z.array(z.looseObject({})) })),
     next: z.string().nullable(),
+  }),
+  readings: z.array(
+    z.looseObject({
+      path: z.string(),
+      title: z.string(),
+      status: z.enum(['quero', 'lendo', 'lido']),
+      issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
+    }),
+  ),
+  health: z.looseObject({
+    groups: z.array(
+      z.looseObject({ kind: z.string(), count: z.number(), findings: z.array(z.looseObject({})) }),
+    ),
+    total: z.number(),
   }),
 } satisfies Record<IndexMethod, z.ZodType>
 

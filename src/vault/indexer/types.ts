@@ -14,6 +14,8 @@ import type { PatternReport } from '@/vault/patterns'
 import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
 import type { RoadmapNodeStatus } from '@/vault/roadmap-progress'
+import type { HealthReport } from '@/vault/health'
+import type { ReadingFacts } from '@/vault/readings'
 
 /**
  * A file or folder of the vault as listed; `.studydom/`, folder placeholders and folder appearance
@@ -195,7 +197,9 @@ export interface VaultIndex
     TrackIndex,
     ActivityIndex,
     DeckIndex,
-    ProfileIndex {
+    ProfileIndex,
+    ReadingIndex,
+    HealthIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -576,6 +580,31 @@ export interface DeckIndex {
   decks(now: string, timeZone?: string): Promise<DeckLibrary>
   /** One pack, by its folder, with every card; null when there is no pack there. */
   deck(dir: VaultPath, now: string, timeZone?: string): Promise<DeckDetail | null>
+}
+
+/**
+ * A reading of the reading queue: a note whose frontmatter says `type: reading`, wherever it is.
+ * `url` is only ever a safe http(s) link (see safeReadingUrl); a bad one is left out and reported
+ * in `issues`.
+ */
+export interface IndexedReading extends Omit<ReadingFacts, 'title'> {
+  path: VaultPath
+  /** The frontmatter `title`, or the file name. */
+  title: string
+  size: number
+  mtime: number
+}
+
+/** Reading queue queries of the index. */
+export interface ReadingIndex {
+  /** Every note with `type: reading`, by path. */
+  readings(): Promise<IndexedReading[]>
+}
+
+/** Vault health queries of the index. */
+export interface HealthIndex {
+  /** What to tidy in the vault, from what the index knows (see vaultHealth); nothing is read for it. */
+  health(): Promise<HealthReport>
 }
 
 /** An index someone owns: `dispose` stops it and rejects whatever is still waiting. */
