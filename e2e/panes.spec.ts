@@ -208,6 +208,37 @@ test.describe('panes side by side', () => {
     await expect(editorIn(pane(page, 2, 2))).toContainText('Árvore.')
   })
 
+  test('a pane change made before the address change is heard keeps that address', async ({
+    app,
+  }) => {
+    const { page } = app
+    await app.open()
+    await vaultWith(page, {
+      'notes/Grafos.md': 'Vértices.\n',
+      'notes/Heaps.md': 'Árvore.\n',
+    })
+    await go(page, noteHash('notes/Grafos.md'))
+    await expect(editorIn(page)).toBeVisible()
+    await openBeside(page, 'Heaps')
+    const left = pane(page, 1, 2)
+    const right = pane(page, 2, 2)
+    await expect(right).toHaveAttribute('data-focused', '')
+
+    // The right pane goes to Tarefas and, in the same task (before the browser announces the new
+    // address), the left pane takes the focus, as a screen that finishes loading may do.
+    await page.evaluate(() => {
+      location.hash = '#/tasks'
+      document
+        .querySelector('section[data-pane-id]')
+        ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    })
+
+    await expect(left).toHaveAttribute('data-focused', '')
+    await expect(right.getByRole('heading', { level: 1, name: 'Tarefas' })).toBeVisible()
+    await expect(editorIn(left)).toContainText('Vértices.')
+    await expect(page).toHaveURL(/#\/notes\/notes\/Grafos\.md$/)
+  })
+
   test('a phone shows one pane and a switcher; widening brings the others back (P4)', async ({
     app,
   }) => {

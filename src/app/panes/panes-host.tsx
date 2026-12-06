@@ -86,6 +86,53 @@ function syncAddress(layout: PaneLayout): void {
   if (!same) window.dispatchEvent(new HashChangeEvent('hashchange'))
 }
 
+type OwnerSlot = ReturnType<typeof createOwnerSlot>
+
+/** Shows the address's route in the panes: in the focused pane, or in the one that already has it. */
+function followAddress(store: PaneStore, owner: OwnerSlot): void {
+  const route = parseHash(location.hash)
+  const tagged = taggedPane(history.state)
+  store.update((layout) => {
+    let next = layout
+    if (tagged !== null && tagged !== next.focused && paneById(next, tagged) !== undefined) {
+      next = focusPane(next, tagged)
+    }
+    // A note another pane has open is shown there, which takes the focus (one tab per note);
+    // so is a drawing or a problem another pane shows (one editor for each).
+    const holder =
+      route.name === 'note'
+        ? owner.find(route.path)
+        : route.name === 'drawing' || route.name === 'problem'
+          ? (next.panes.find((pane) => pane.id !== next.focused && sameRoute(pane.route, route))
+              ?.id ?? null)
+          : null
+    if (holder !== null && holder !== next.focused && paneById(next, holder) !== undefined) {
+      return setRoute(focusPane(next, holder), holder, route)
+    }
+    return navigate(next, route)
+  })
+  syncAddress(store.getSnapshot())
+}
+
+/**
+ * The store the screens change. A navigation sets the address at once, but the browser announces
+ * it (hashchange) only in a later task; a change made in between (a screen that finishes loading
+ * and opens or focuses a pane) would put the focused pane's old route back in the address, and the
+ * navigation would be lost. So an address not heard yet is followed before any change.
+ */
+function addressFirst(store: PaneStore, owner: OwnerSlot): PaneStore {
+  return {
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
+    update(change) {
+      if (!sameRoute(parseHash(location.hash), focusedPane(store.getSnapshot()).route)) {
+        followAddress(store, owner)
+      }
+      store.update(change)
+    },
+  }
+}
+
 /** Adds a history entry for the change about to be made (it then replaces this copy). */
 export function addHistoryEntry(): void {
   history.pushState(history.state, '', location.href)
@@ -124,7 +171,12 @@ function currentCapacity(): number {
 export function PanesProvider({ local, children }: { local: LocalStore; children: ReactNode }) {
   const vault = useOpenVault()
   const vaultId = vault.info.vaultId
-  const [loaded, setLoaded] = useState<{ vaultId: string; store: PaneStore } | null>(null)
+  const [loaded, setLoaded] = useState<{
+    vaultId: string
+    /** The layout as stored; `store` is the same, but follows the address before any change. */
+    raw: PaneStore
+    store: PaneStore
+  } | null>(null)
   // Read only when the address changes; set by the notes area when it loads.
   const [owner] = useState(createOwnerSlot)
   const capacity = useSyncExternalStore(subscribeWidth, currentCapacity, () => 1)
@@ -146,52 +198,34 @@ export function PanesProvider({ local, children }: { local: LocalStore; children
       })
       .then((stored) => {
         if (alive) {
-          setLoaded({ vaultId, store: createPaneStore(local, vaultId, startLayout(stored)) })
+          const raw = createPaneStore(local, vaultId, startLayout(stored))
+          setLoaded({ vaultId, raw, store: addressFirst(raw, owner) })
         }
       })
     return () => {
       alive = false
     }
-  }, [local, vault, vaultId])
+  }, [local, owner, vault, vaultId])
 
-  const store = loaded?.vaultId === vaultId ? loaded.store : null
+  const current = loaded?.vaultId === vaultId ? loaded : null
+  const store = current?.store ?? null
 
   useEffect(() => {
-    if (store === null) return
+    if (current === null) return
+    const { raw } = current
     const onAddress = () => {
-      const route = parseHash(location.hash)
-      const tagged = taggedPane(history.state)
-      store.update((layout) => {
-        let next = layout
-        if (tagged !== null && tagged !== next.focused && paneById(next, tagged) !== undefined) {
-          next = focusPane(next, tagged)
-        }
-        // A note another pane has open is shown there, which takes the focus (one tab per note);
-        // so is a drawing or a problem another pane shows (one editor for each).
-        const holder =
-          route.name === 'note'
-            ? owner.find(route.path)
-            : route.name === 'drawing' || route.name === 'problem'
-              ? (next.panes.find((pane) => pane.id !== next.focused && sameRoute(pane.route, route))
-                  ?.id ?? null)
-              : null
-        if (holder !== null && holder !== next.focused && paneById(next, holder) !== undefined) {
-          return setRoute(focusPane(next, holder), holder, route)
-        }
-        return navigate(next, route)
-      })
-      syncAddress(store.getSnapshot())
+      followAddress(raw, owner)
     }
-    const stop = store.subscribe(() => {
-      syncAddress(store.getSnapshot())
+    const stop = raw.subscribe(() => {
+      syncAddress(raw.getSnapshot())
     })
     window.addEventListener('hashchange', onAddress)
-    syncAddress(store.getSnapshot())
+    syncAddress(raw.getSnapshot())
     return () => {
       stop()
       window.removeEventListener('hashchange', onAddress)
     }
-  }, [owner, store])
+  }, [current, owner])
 
   const setNoteOwner = useCallback(
     (next: NoteOwner | null) => {
