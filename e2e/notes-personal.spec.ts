@@ -160,6 +160,8 @@ test.describe('a folder’s icon and colour', () => {
     await page.keyboard.press('Shift+F10')
     await page.getByRole('menuitem', { name: /^Mover para…/ }).click()
     const move = page.getByRole('dialog', { name: 'Mover Cálculo I' })
+    // The dialog loads on demand: typed before it opens, the name would go to the tree.
+    await expect(move.getByRole('combobox', { name: 'Mover Cálculo I' })).toBeFocused()
     await page.keyboard.type('Exatas')
     await page.keyboard.press('Enter')
     await expect(move).toBeHidden()

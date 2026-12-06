@@ -80,6 +80,14 @@ export function isFolderAppearancePath(path: VaultPath): boolean {
   return folder !== '' && !isInMetaDir(folder)
 }
 
+/**
+ * True for a file named like a folder's appearance file, wherever it is: the index never lists
+ * one, not even at the root (which has no appearance, so such a file there is only read as nothing).
+ */
+export function isFolderAppearanceName(path: VaultPath): boolean {
+  return basename(path) === FOLDER_APPEARANCE_FILE
+}
+
 type JsonObject = Record<string, unknown>
 
 function isPlainObject(value: unknown): value is JsonObject {

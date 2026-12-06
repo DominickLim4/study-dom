@@ -3,7 +3,7 @@ import { splitFrontmatter } from '@/vault'
 // A short excerpt of a note to show under its title in the notes area: its first prose, as plain
 // words. Light rules, enough for a glance; the search's own excerpts come from the index.
 
-/** How much of a note is read for its excerpt: the start is enough. */
+/** How much of a note's body (after its frontmatter) is read for its excerpt: the start is enough. */
 export const SNIPPET_READ_LIMIT = 4000
 
 const FENCE = /^\s*(```|~~~)/u
@@ -31,14 +31,17 @@ function plain(line: string): string {
   )
 }
 
-/** The note's first words, at most about `max` characters, cut at a word with '…'. */
+/**
+ * The note's first words, at most about `max` characters, cut at a word with '…'. `text` is the
+ * whole note: the frontmatter, however long, is told apart before the body is cut.
+ */
 export function noteSnippet(text: string, max = 160): string {
-  const { body } = splitFrontmatter(text.slice(0, SNIPPET_READ_LIMIT))
+  const { body } = splitFrontmatter(text)
   const words: string[] = []
   let inFence = false
   let length = 0
   let first = true
-  for (const line of body.split(/\r?\n/u)) {
+  for (const line of body.slice(0, SNIPPET_READ_LIMIT).split(/\r?\n/u)) {
     if (FENCE.test(line)) {
       inFence = !inFence
       continue

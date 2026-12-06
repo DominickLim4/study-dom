@@ -229,7 +229,8 @@ export class FileActions {
       let trashed: Trashed
       const placement = kind === 'dir' ? await this.placementOf(path) : null
       try {
-        const item = await moveToTrash(this.deps.fs, path, this.now())
+        // The place goes with the item too, for a restore from the Trash screen later.
+        const item = await moveToTrash(this.deps.fs, path, this.now(), { placement })
         const { closed } = workspace?.closeWithin(path) ?? { closed: [] }
         trashed = { item, kind, closed, shown, placement }
         if (kind === 'dir') await this.followLayout(path, null)
@@ -259,12 +260,7 @@ export class FileActions {
       const outcome = await this.restoreItem(trashed.item, trashed.kind)
       if (!outcome.ok) return outcome
       const { restored } = outcome
-      const place = trashed.placement
-      if (place !== undefined && place !== null && isTopFolder(restored)) {
-        await placeTreeFolder(this.deps.fs, restored, place.section, place.index)
-          .catch(() => placeTreeFolder(this.deps.fs, restored, null, place.index))
-          .catch(() => undefined)
-      }
+      await this.placeBack(restored, trashed.placement ?? trashed.item.placement)
       const original = trashed.item.originalPath
       const moved = (path: VaultPath) =>
         pathKey(path) === pathKey(original) ? restored : `${restored}${path.slice(original.length)}`
@@ -275,9 +271,13 @@ export class FileActions {
     })
   }
 
-  /** Restores an item from the Trash screen. */
+  /** Restores an item from the Trash screen; a folder goes back to its place in the tree. */
   restore(item: TrashItem): Promise<Outcome<{ restored: VaultPath }>> {
-    return this.serial(() => this.restoreItem(item, item.kind === 'dir' ? 'dir' : kindOf(item)))
+    return this.serial(async () => {
+      const outcome = await this.restoreItem(item, item.kind === 'dir' ? 'dir' : kindOf(item))
+      if (outcome.ok && item.kind === 'dir') await this.placeBack(outcome.restored, item.placement)
+      return outcome
+    })
   }
 
   emptyTrash(): Promise<Outcome> {
@@ -464,6 +464,20 @@ export class FileActions {
     } catch {
       return null
     }
+  }
+
+  /**
+   * Puts a restored top-level folder back in its separator, at its place (loose at that place when
+   * the separator is gone). It only arranges the tree: a failure leaves the folder loose.
+   */
+  private async placeBack(
+    restored: VaultPath,
+    place: { section: string | null; index: number } | null | undefined,
+  ): Promise<void> {
+    if (place === undefined || place === null || !isTopFolder(restored)) return
+    await placeTreeFolder(this.deps.fs, restored, place.section, place.index)
+      .catch(() => placeTreeFolder(this.deps.fs, restored, null, place.index))
+      .catch(() => undefined)
   }
 
   private async restoreItem(

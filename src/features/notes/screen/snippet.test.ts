@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noteSnippet } from './snippet'
+import { noteSnippet, SNIPPET_READ_LIMIT } from './snippet'
 
 const lines = (...parts: string[]) => parts.join('\n')
 
@@ -40,6 +40,20 @@ describe('noteSnippet', () => {
     expect(snippet.length).toBeLessThanOrEqual(31)
     expect(snippet.endsWith('…')).toBe(true)
     expect(snippet).not.toMatch(/\s…$/u)
+  })
+
+  it('leaves out a frontmatter longer than what is read for the excerpt', () => {
+    const text = lines(
+      '---',
+      ...Array.from(
+        { length: 200 },
+        (_, at) => `campo${String(at)}: valor de exemplo ${String(at)}`,
+      ),
+      '---',
+      'A prosa da nota.',
+    )
+    expect(text.indexOf('A prosa')).toBeGreaterThan(SNIPPET_READ_LIMIT)
+    expect(noteSnippet(text)).toBe('A prosa da nota.')
   })
 
   it('is empty for a note with nothing written', () => {

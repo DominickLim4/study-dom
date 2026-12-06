@@ -423,6 +423,26 @@ describe('the separators of the tree follow top-level folders', () => {
       'notes/Cálculo',
     ])
   })
+
+  it('puts a folder restored from the Trash screen in its separator again, at its place', async () => {
+    const { fs, actions } = await setup()
+    await seedTwo(fs)
+    const { id } = await addTreeSection(fs, 'Faculdade')
+    await placeTreeFolder(fs, 'notes/Física', id)
+    await placeTreeFolder(fs, 'notes/Cálculo', id)
+
+    const outcome = await actions.trash('notes/Física', 'dir')
+    if (!outcome.ok) throw new Error('trash failed')
+    // Later, from the Trash screen: what it lists is all it has.
+    const [item] = await listTrash(fs)
+    if (item === undefined) throw new Error('nothing in the trash')
+    await actions.restore(item)
+
+    expect((await readNotesTreeLayout(fs)).sections[0]?.folders).toEqual([
+      'notes/Física',
+      'notes/Cálculo',
+    ])
+  })
 })
 
 describe('marking notes and dressing folders', () => {

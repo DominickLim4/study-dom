@@ -47,6 +47,7 @@ import { UNTRIED, problemProgress, type ProblemProgress } from '@/vault/log/prog
 import { isFolderPlaceholder, isInMetaDir } from '@/vault/names'
 import {
   FOLDER_APPEARANCE_LIMITS,
+  isFolderAppearanceName,
   isFolderAppearancePath,
   parseFolderAppearance,
 } from '@/vault/folder-appearance'
@@ -162,7 +163,11 @@ function toError(error: unknown): Error {
 
 function isListed(entry: Entry): boolean {
   if (isInMetaDir(entry.path)) return false
-  return !(entry.kind === 'file' && (isFolderPlaceholder(entry.path) || isLook(entry)))
+  // A folder's appearance file is read into its folder, never listed (at the root: ignored).
+  return !(
+    entry.kind === 'file' &&
+    (isFolderPlaceholder(entry.path) || isFolderAppearanceName(entry.path))
+  )
 }
 
 /** A folder's appearance file: read into the folder's tree entry, never listed itself. */
