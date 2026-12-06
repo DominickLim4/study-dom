@@ -333,5 +333,73 @@ export const problemsStrings = {
     written: 'Tentativa registrada.',
     queued: 'Tentativa guardada neste aparelho; vai para seus dados assim que der.',
     failed: 'Não foi possível guardar a tentativa. Ela continua aqui; tente de novo.',
+    /** For a solved attempt: the quiet way to the same lesson form. */
+    addLesson: 'Anotar uma lição em seguida',
+  },
+
+  lesson: {
+    title: 'O que você errou?',
+    intro: 'A lição vira um cartão de revisão no enunciado deste problema.',
+    front: (title: string) => `O que não posso esquecer em “${title}”?`,
+    frontLabel: 'Pergunta do cartão',
+    backLabel: 'A lição',
+    backHint: 'O que faltou, em uma ou duas frases: é a resposta que a revisão vai pedir.',
+    save: 'Guardar lição',
+    skip: 'Agora não',
+    saved: 'Lição guardada: já está na revisão.',
+    unsaved:
+      'O enunciado está aberto com alterações que não puderam ser salvas. Resolva no editor e tente de novo.',
+    missing: 'O enunciado deste problema não foi encontrado.',
+    empty: 'Escreva a pergunta e a lição (até 4.000 caracteres cada).',
+    blocked:
+      'O fim do enunciado está dentro de um bloco de código sem fechamento; feche o bloco e tente de novo.',
+    error: 'Não foi possível guardar a lição. O texto continua aqui; tente de novo.',
+  },
+
+  weak: {
+    title: 'Pontos fracos',
+    intro: 'Do padrão mais fraco ao mais forte, pelas suas tentativas.',
+    loading: 'Lendo as tentativas…',
+    loadError: 'Não foi possível ler as tentativas.',
+    noPatterns:
+      'Dê um padrão aos problemas (como “dois ponteiros”) para ver aqui onde você mais erra.',
+    notReady: (tried: number, needed: number) =>
+      `Ainda é pouco para comparar: tente ${plural(needed, 'problema', 'problemas')} com padrão. Até agora, ${String(tried)}.`,
+    list: 'Padrões, do mais fraco ao mais forte',
+    filterBy: (label: string) => `Mostrar só os problemas de ${label}`,
+    solved: (solved: number, problems: number) =>
+      `${String(solved)} de ${String(problems)} ${problems === 1 ? 'resolvido' : 'resolvidos'}`,
+    solvedMeter: (label: string) => `Resolvidos em ${label}`,
+    noneTried: 'nenhum tentado',
+    firstTry: (solved: number, tried: number) =>
+      `${String(solved)} de ${String(tried)} de primeira`,
+    median: (time: string) => `mediana ${time}`,
+    days: (days: number | null) =>
+      days === null
+        ? 'nunca praticado'
+        : days === 0
+          ? 'praticado hoje'
+          : days === 1
+            ? 'praticado ontem'
+            : `praticado há ${String(days)} dias`,
+    minutes: (ms: number) => {
+      const minutes = Math.round(ms / 60_000)
+      if (minutes < 1) return 'menos de 1 min'
+      if (minutes < 60) return `${String(minutes)} min`
+      const hours = Math.floor(minutes / 60)
+      const rest = minutes % 60
+      return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`
+    },
+    more: (count: number) => `Ver todos os ${String(count)} padrões`,
+    less: 'Ver menos',
+    practice: 'Praticar',
+    practiceTitle: (title: string) => `Abrir “${title}” para praticar`,
+    suggestion: 'Para praticar:',
+    reason: {
+      unsolved: 'tentado e ainda não resolvido',
+      untried: 'ainda não tentado',
+      review: 'resolvido, para não esquecer',
+    },
+    of: (label: string) => `de ${label}`,
   },
 }

@@ -41,6 +41,7 @@ function fakeIndexes() {
       rebuild: () => Promise.resolve(),
       tasks: () => Promise.resolve([]),
       problems: () => Promise.resolve([]),
+      patterns: () => Promise.resolve({ patterns: [], tried: 0, ready: false }),
       courses: () => Promise.resolve([]),
       reviewQueue: () => Promise.reject(new Error('not used')),
       tracks: () => Promise.resolve([]),

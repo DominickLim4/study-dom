@@ -14,6 +14,7 @@ import type {
   IndexedProblem,
   IndexedTask,
   NoteMeta,
+  PatternReport,
   SearchHit,
   TreeEntry,
   VaultIndexHandle,
@@ -151,6 +152,12 @@ class IndexClient implements VaultIndexHandle {
 
   problems(): Promise<IndexedProblem[]> {
     return this.call('problems')
+  }
+
+  patterns(now: string, timeZone?: string): Promise<PatternReport> {
+    return timeZone === undefined
+      ? this.call('patterns', now)
+      : this.call('patterns', now, timeZone)
   }
 
   courses(): Promise<IndexedCourse[]> {

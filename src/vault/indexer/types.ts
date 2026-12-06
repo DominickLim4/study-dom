@@ -10,6 +10,7 @@ import type { CourseMediaProblem } from '@/vault/course-media'
 import type { StudySummary } from '@/vault/activity-summary'
 import type { ReviewMemory, ReviewQueue } from '@/vault/review-format'
 import type { ProblemProgress } from '@/vault/log/progress'
+import type { PatternReport } from '@/vault/patterns'
 import type { Difficulty, ProblemIssue, SolutionFile } from '@/vault/problems'
 import type { ParsedTask } from '@/vault/tasks'
 import type { RoadmapNodeStatus } from '@/vault/roadmap-progress'
@@ -203,6 +204,12 @@ export interface ProblemIndex {
    * device. Problems that share an id (a copied folder) share their progress.
    */
   problems(): Promise<IndexedProblem[]>
+  /**
+   * Weak points by pattern (see patternReport): the problems' `patterns` against the merged log,
+   * weakest first, each with the problem to practice. Days are calendar days at `now` (ISO) in
+   * `timeZone` (IANA), or in the local zone.
+   */
+  patterns(now: string, timeZone?: string): Promise<PatternReport>
 }
 
 /** An activity of a lesson with what the log says about it. */

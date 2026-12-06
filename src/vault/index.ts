@@ -604,6 +604,16 @@ export {
   type SkippedReview,
 } from './review-format'
 export {
+  PATTERN_REPORT_MIN_TRIED,
+  compareWeakness,
+  patternReport,
+  practiceProblem,
+  type PatternProblem,
+  type PatternReport,
+  type PatternStats,
+  type PracticePick,
+} from './patterns'
+export {
   DEFAULT_REVIEW_SETTINGS,
   REVIEW_LIMITS,
   SETTINGS_PATH,

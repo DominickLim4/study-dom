@@ -45,6 +45,7 @@ import {
 import { LOG_DIR, listLogFiles, mergeEvents, parseLog } from '@/vault/log/log'
 import { UNTRIED, problemProgress, type ProblemProgress } from '@/vault/log/progress'
 import { isFolderPlaceholder, isInMetaDir } from '@/vault/names'
+import { patternReport, type PatternReport } from '@/vault/patterns'
 import {
   FOLDER_APPEARANCE_LIMITS,
   isFolderAppearanceName,
@@ -715,6 +716,14 @@ class Index implements VaultIndexHandle, TaskIndex {
       problems.push(problem)
     }
     return problems
+  }
+
+  async patterns(now: string, timeZone?: string): Promise<PatternReport> {
+    const time = new Date(now)
+    if (!Number.isFinite(time.getTime())) throw new RangeError(`"${now}" is not a time`)
+    const problems = await this.problems()
+    const picture = await this.ready()
+    return patternReport(problems, picture.events, time, timeZone === undefined ? {} : { timeZone })
   }
 
   async courses(): Promise<IndexedCourse[]> {

@@ -305,3 +305,31 @@ describe('index: problems', () => {
     expect(guarded.attempts).toEqual([])
   })
 })
+
+describe('index: weak points by pattern', () => {
+  it('reports each pattern of the problems from the merged log of every device', async () => {
+    const { fs } = await sample()
+    await fs.write(
+      'problems/Heap/problem.md',
+      problemText(ID_B, 'title: Heap', 'patterns: [Complemento, heap]'),
+    )
+    const index = await start(fs)
+    const report = await index.patterns('2026-12-03T12:00:00.000Z', 'UTC')
+    expect(report.tried).toBe(2)
+    expect(report.ready).toBe(false)
+    expect(
+      report.patterns.map((item) => [item.label, item.problems, item.tried, item.solved]),
+    ).toEqual([
+      ['heap', 1, 1, 0],
+      ['Complemento', 2, 2, 1],
+    ])
+    const complemento = report.patterns[1]
+    // Two Sum: 1 of 3, then 3 of 3 on the other device (one second each); Heap: never solved.
+    expect(complemento).toMatchObject({
+      firstTry: { solved: 0, tried: 2 },
+      medianSolveMs: 2000,
+      daysSincePractice: 2,
+      practice: { title: 'Heap', reason: 'unsolved' },
+    })
+  })
+})

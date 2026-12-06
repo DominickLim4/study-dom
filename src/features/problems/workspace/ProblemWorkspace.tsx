@@ -51,6 +51,7 @@ import { problemsStrings } from '@/features/problems/strings'
 import { ConcludeDialog, StopwatchControl } from './Attempt'
 import { CasesPanel, caseLabel } from './CasesPanel'
 import { FileBanner, SaveState } from './FileState'
+import { LessonDialog } from './Lesson'
 import { useAreaMode, useBufferView, useOpenBuffer } from './hooks'
 import { OutputPanel, type PythonLoad, type RunView } from './OutputPanel'
 
@@ -398,6 +399,8 @@ function OpenWorkspace({
   const [runView, setRunView] = useState<RunView>({ kind: 'idle' })
   const [lastRun, setLastRun] = useState<LastRun | null>(null)
   const [concluding, setConcluding] = useState(false)
+  // "O que você errou?": offered after a failed attempt, and from the status line after any.
+  const [lessonOpen, setLessonOpen] = useState(false)
   const running = useRef<AbortController | null>(null)
 
   const onCodeChange = useCallback(
@@ -492,7 +495,10 @@ function OpenWorkspace({
     setConcluding(true)
   }, [lastRun, problem.id])
 
-  const record = async (rating: AttemptRating | undefined): Promise<boolean> => {
+  const record = async (
+    rating: AttemptRating | undefined,
+    wantsLesson: boolean,
+  ): Promise<boolean> => {
     if (lastRun === null || problem.id === undefined) return false
     const result = await runtime.recordAttempt({
       problem: problem.id,
@@ -504,13 +510,21 @@ function OpenWorkspace({
       ...(rating === undefined ? {} : { rating }),
     })
     if (result.status === 'failed') return false
+    const solved = lastRun.result.total > 0 && lastRun.result.passed === lastRun.result.total
     announce(
       result.status === 'written' ? text.attempt.written : text.attempt.queued,
       result.status === 'written' ? 'positive' : 'negative',
     )
     stopwatch.reset()
     setConcluding(false)
+    // After a failed attempt the lesson form follows; after a solved one, only when asked.
+    if (!solved || wantsLesson) setLessonOpen(true)
     return true
+  }
+
+  const lessonSaved = () => {
+    setLessonOpen(false)
+    announce(text.lesson.saved, 'positive')
   }
 
   // The commands of the palette act on this workspace while its pane has the focus.
@@ -940,6 +954,14 @@ function OpenWorkspace({
           onConfirm={record}
         />
       )}
+      <LessonDialog
+        open={lessonOpen}
+        onOpenChange={setLessonOpen}
+        path={problem.path}
+        title={problem.title}
+        fs={runtime.fs}
+        onSaved={lessonSaved}
+      />
     </div>
   )
 }

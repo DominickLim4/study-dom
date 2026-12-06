@@ -189,6 +189,7 @@ describe('index client and worker host', () => {
       rebuild: () => base.rebuild(),
       tasks: () => base.tasks(),
       problems: () => base.problems(),
+      patterns: (now, timeZone) => base.patterns(now, timeZone),
       courses: () => base.courses(),
       reviewQueue: (now, timeZone) => base.reviewQueue(now, timeZone),
       tracks: () => base.tracks(),

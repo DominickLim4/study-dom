@@ -16,6 +16,7 @@ export const INDEX_METHODS = [
   'rebuild',
   'tasks',
   'problems',
+  'patterns',
   'courses',
   'reviewQueue',
   'tracks',
@@ -53,6 +54,7 @@ export const argsSchemas = {
   rebuild: z.tuple([]),
   tasks: z.tuple([]),
   problems: z.tuple([]),
+  patterns: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
   courses: z.tuple([]),
   reviewQueue: z.tuple([z.iso.datetime(), z.string().min(1).max(100).optional()]),
   tracks: z.tuple([]),
@@ -104,6 +106,19 @@ export const resultSchemas = {
       issues: z.array(z.looseObject({ field: z.string(), message: z.string() })),
     }),
   ),
+  patterns: z.looseObject({
+    patterns: z.array(
+      z.looseObject({
+        label: z.string(),
+        problems: z.number(),
+        tried: z.number(),
+        solved: z.number(),
+        practice: z.looseObject({ dir: z.string(), title: z.string() }).nullable(),
+      }),
+    ),
+    tried: z.number(),
+    ready: z.boolean(),
+  }),
   courses: z.array(
     z.looseObject({
       path: z.string(),

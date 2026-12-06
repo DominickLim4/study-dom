@@ -38,6 +38,14 @@ export {
   type ReviewSources,
 } from './reviews'
 export {
+  LESSONS_HEADING,
+  ProblemLessonError,
+  addProblemLesson,
+  withLessonCard,
+  type NewLesson,
+  type ProblemLessonResult,
+} from './problem-lessons'
+export {
   DeckInputError,
   addDeckCard,
   createDeck,

@@ -14,7 +14,8 @@ import {
 } from '@/features/problems/filters'
 import { problemsStrings } from '@/features/problems/strings'
 import { DifficultyMark, StatusMark } from '@/features/problems/marks'
-import { useProblemsData, type ProblemsData } from './data'
+import { usePatternReport, useProblemsData, type ProblemsData } from './data'
+import { WeakPoints } from './WeakPoints'
 
 const text = problemsStrings
 const STATUSES: readonly ProblemStatus[] = ['untried', 'attempted', 'solved']
@@ -42,6 +43,7 @@ export function ProblemsScreen({
   initialFilters,
 }: ProblemsScreenProps) {
   const { data, refresh } = useProblemsData()
+  const report = usePatternReport()
   const [chosen, setFilters] = useState<ProblemFilters>(() => ({
     ...NO_FILTERS,
     ...initialFilters,
@@ -81,6 +83,24 @@ export function ProblemsScreen({
           )}
         </div>
       </header>
+
+      {problems !== null && problems.length > 0 ? (
+        <WeakPoints
+          data={report}
+          pattern={filters.pattern}
+          onPattern={(pattern) => {
+            // The filter's choices are spelled as the list's facets: the same label, case aside.
+            const key = pattern?.toLocaleLowerCase('pt-BR')
+            const facet = available.patterns.find(
+              (item) => item.label.toLocaleLowerCase('pt-BR') === key,
+            )
+            setFilters({ ...filters, pattern: facet?.label ?? pattern })
+          }}
+          onPractice={(dir) => {
+            onOpen(dir, false)
+          }}
+        />
+      ) : null}
 
       {problems !== null && problems.length > 0 ? (
         <Filters

@@ -51,6 +51,10 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
     case 'problems':
       argsSchemas.problems.parse(args)
       return index.problems()
+    case 'patterns': {
+      const [now, timeZone] = argsSchemas.patterns.parse(args)
+      return timeZone === undefined ? index.patterns(now) : index.patterns(now, timeZone)
+    }
     case 'courses':
       argsSchemas.courses.parse(args)
       return index.courses()

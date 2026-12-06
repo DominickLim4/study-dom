@@ -222,6 +222,149 @@
   color: var(--text);
 }
 
+/* ---- weak points --------------------------------------------------------------------------- */
+/*
+ * One tonal panel above the filters, quiet: no color but the thin "solved" meters (the data), the
+ * pattern names as plain text buttons that set the list's filter, and one secondary "Praticar".
+ * Rows share their columns (name, meter, figure) so the meters line up and compare at a glance.
+ */
+
+.prob-weak {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px var(--pad) 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.prob-weak-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+
+.prob-weak-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.prob-weak-title {
+  font: var(--type-heading);
+}
+
+.prob-weak-intro,
+.prob-weak-note,
+.prob-weak-pick,
+.prob-weak-meta {
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+.prob-weak-note {
+  max-width: 60ch;
+  font: var(--type-body);
+}
+
+.prob-weak-pick-title {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.prob-weak-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(80px, 1fr) auto;
+  column-gap: 16px;
+  list-style: none;
+}
+
+.prob-weak-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 0;
+  padding: 6px 0;
+}
+
+.prob-weak-row + .prob-weak-row {
+  border-top: 1px solid var(--rule);
+}
+
+.prob-weak-name {
+  justify-self: start;
+  max-width: 100%;
+  min-height: var(--control-height-sm);
+  margin-left: -8px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--text);
+  font: var(--type-label);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.prob-weak-name:hover {
+  background: var(--hover-sheet);
+}
+
+.prob-weak-name:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 1px;
+}
+
+.prob-weak-name[aria-pressed='true'] {
+  background: var(--active);
+}
+
+.prob-weak-meter .ui-meter {
+  height: 4px;
+}
+
+.prob-weak-figure {
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.prob-weak-meta {
+  grid-column: 1 / -1;
+  font-variant-numeric: tabular-nums;
+}
+
+.prob-weak-more {
+  align-self: flex-start;
+  margin-left: -8px;
+}
+
+@media (max-width: 640px) {
+  .prob-weak {
+    padding: 14px 16px 12px;
+  }
+  .prob-weak-name {
+    min-height: var(--touch-target);
+  }
+}
+
+@container pane (max-width: 520px) {
+  .prob-weak-rows {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .prob-weak-name {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ---- marks --------------------------------------------------------------------------------- */
 
 .prob-status-mark {
@@ -358,6 +501,26 @@ textarea.prob-input {
   color: var(--negative);
   font-size: var(--fs-small);
   line-height: var(--lh-small);
+}
+
+.prob-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: var(--control-height-sm);
+  color: var(--text);
+}
+
+.prob-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.prob-check input:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
 }
 
 .prob-dialog .ui-dialog-footer {

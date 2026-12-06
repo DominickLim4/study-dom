@@ -62,8 +62,12 @@ export function ConcludeDialog({
   passed: number
   total: number
   stopwatch: Stopwatch
-  /** Records the attempt; resolves false when it could not be kept (the dialog stays open). */
-  onConfirm: (rating: AttemptRating | undefined) => Promise<boolean>
+  /**
+   * Records the attempt; resolves false when it could not be kept (the dialog stays open). `lesson`:
+   * the person asked to write a lesson next (offered here only for a solved attempt; after a failed
+   * one the lesson form always follows).
+   */
+  onConfirm: (rating: AttemptRating | undefined, lesson: boolean) => Promise<boolean>
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -73,6 +77,7 @@ export function ConcludeDialog({
             passed={passed}
             total={total}
             time={formatElapsed(stopwatch.elapsed())}
+            offerLesson={total > 0 && passed === total}
             onConfirm={onConfirm}
           />
         ) : null}
@@ -85,14 +90,17 @@ function ConcludeForm({
   passed,
   total,
   time,
+  offerLesson,
   onConfirm,
 }: {
   passed: number
   total: number
   time: string
-  onConfirm: (rating: AttemptRating | undefined) => Promise<boolean>
+  offerLesson: boolean
+  onConfirm: (rating: AttemptRating | undefined, lesson: boolean) => Promise<boolean>
 }) {
   const [rating, setRating] = useState<Rating>('none')
+  const [lesson, setLesson] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   return (
@@ -103,7 +111,7 @@ function ConcludeForm({
         if (busy) return
         setBusy(true)
         setFailed(false)
-        onConfirm(rating === 'none' ? undefined : rating).then(
+        onConfirm(rating === 'none' ? undefined : rating, offerLesson && lesson).then(
           (kept) => {
             setBusy(false)
             setFailed(!kept)
@@ -125,6 +133,18 @@ function ConcludeForm({
           onValueChange={setRating}
         />
       </div>
+      {offerLesson ? (
+        <label className="prob-check">
+          <input
+            type="checkbox"
+            checked={lesson}
+            onChange={(event) => {
+              setLesson(event.target.checked)
+            }}
+          />
+          <span>{text.addLesson}</span>
+        </label>
+      ) : null}
       {failed ? (
         <p className="prob-field-error" role="alert">
           {text.failed}

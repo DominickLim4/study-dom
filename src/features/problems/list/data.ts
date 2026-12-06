@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useIndexData } from '@/session'
-import type { IndexStatus, IndexedProblem, VaultIndex } from '@/vault'
+import { useIndexData, type Measured } from '@/session'
+import type { IndexStatus, IndexedProblem, PatternReport, VaultIndex } from '@/vault'
 
 export type ProblemsData =
   | { status: 'loading' }
@@ -31,4 +31,14 @@ export function useProblemsData(): { data: ProblemsData; refresh: () => void } {
     data = { status: 'building', indexed: status.value.indexed, total: status.value.total }
   } else data = { status: 'loading' }
   return { data, refresh }
+}
+
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+const readPatterns = (index: VaultIndex): Promise<PatternReport> =>
+  index.patterns(new Date().toISOString(), TIME_ZONE)
+
+/** Weak points by pattern, read again on every change the index reports (attempts included). */
+export function usePatternReport(): Measured<PatternReport> {
+  return useIndexData(readPatterns)
 }
