@@ -8,6 +8,8 @@ const baseURL = `http://localhost:${String(port)}${basePath}`
 
 export default defineConfig({
   testDir: 'e2e',
+  // Performance measurements run on their own: npm run perf (e2e/perf/perf.config.ts).
+  testIgnore: '**/perf/**',
   fullyParallel: true,
   forbidOnly: Boolean(process.env['CI']),
   // The CI runners are slow and shared, so a test can starve under load. Retry (reported as
