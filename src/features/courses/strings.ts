@@ -94,6 +94,16 @@ export const coursesStrings = {
     read: 'Ler aula',
   },
 
+  /** "Antes de ler": a few of the lesson's quizzes before its text. */
+  pretest: {
+    title: 'Antes de ler',
+    why: 'Tente responder antes de ler: errar agora ajuda a fixar a aula.',
+    skip: 'Pular',
+    read: 'Ler a aula',
+    loading: 'Separando as perguntas…',
+    answered: (done: number, total: number) => `${String(done)} de ${String(total)} respondidas`,
+  },
+
   /** The course screen: the topics beside the text, the reading column, its header and foot. */
   reader: {
     back: 'Cursos',

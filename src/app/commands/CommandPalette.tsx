@@ -1,16 +1,27 @@
 import { Command as Cmdk } from 'cmdk'
-import { FilePlus2, FileText, TextSearch } from 'lucide-react'
+import {
+  BookOpenText,
+  Braces,
+  FilePlus2,
+  FileText,
+  GalleryVerticalEnd,
+  GraduationCap,
+  Route as RouteIcon,
+  type LucideIcon,
+} from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Dialog, DialogContent, Kbd } from '@/ui'
-import type { SearchHit, TextRange } from '@/vault'
+import type { CatalogEntry, SearchHit, TextRange } from '@/vault'
 import { MarkerSign } from '@/features/notes/files'
 import { strings } from '@/app/strings'
+import type { FindableKind } from './findables'
 import {
   createSearchRunner,
   highlightPieces,
   paletteSections,
   parseQuery,
+  staleRecent,
   type NoteRef,
   type PaletteItem,
   type SearchRunner,
@@ -22,18 +33,34 @@ import './palette.css'
 const SEARCH_DELAY_MS = 120
 const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp'])
 
-/** Where the palette finds notes; absent when no vault is open. */
-export interface PaletteNotes {
+/** Where the palette finds notes and the rest of the vault; absent when no vault is open. */
+export interface PaletteVault {
   /** Every note, read when the palette opens. */
   list: () => Promise<NoteRef[]>
+  /** The index's catalog (problems, courses, lessons, packs, roadmaps), read when it opens. */
+  catalog: () => Promise<CatalogEntry[]>
   search: (query: string) => Promise<SearchHit[]>
-  /** Notes opened last, newest first. */
-  recent: readonly VaultPath[]
+  /** The recent keys of what was opened last, newest first (see findables). */
+  recent: readonly string[]
+  /** Leaves out of the recent list what no longer exists. */
+  forgetRecent: (keys: readonly string[]) => void
   /** Shows a note; `background` only adds its tab. */
   open: (path: VaultPath, background: boolean) => void
   /** Shows a note in a pane beside the focused one. */
   openBeside?: (path: VaultPath) => void
+  /** Shows a catalog entry on its screen, here or in a pane beside. */
+  openFound: (entry: CatalogEntry, beside: boolean) => void
   create: (title: string) => void
+}
+
+/** The icon of each kind of thing found; the label is strings.palette.kinds. */
+const KIND_ICONS: Readonly<Record<FindableKind, LucideIcon>> = {
+  note: FileText,
+  problem: Braces,
+  course: GraduationCap,
+  lesson: BookOpenText,
+  deck: GalleryVerticalEnd,
+  roadmap: RouteIcon,
 }
 
 export interface CommandPaletteProps {
@@ -45,7 +72,7 @@ export interface CommandPaletteProps {
    * element to return to cannot always be read from the focus.
    */
   openerRef?: RefObject<HTMLElement | null>
-  notes?: PaletteNotes | null
+  vault?: PaletteVault | null
 }
 
 function Highlighted({ text, ranges }: { text: string; ranges: readonly TextRange[] }) {
@@ -64,17 +91,19 @@ function folderOf(path: VaultPath): string {
 }
 
 /**
- * Notes and commands in one list. Opening shows the notes opened last and every command; typing
- * matches note titles first, then commands, then the text of notes (searched after a pause, never
+ * Notes, the rest of the vault and commands in one list. Opening shows what was opened last and
+ * every command; typing matches names first (notes, problems, courses, lessons, packs, roadmaps,
+ * each row with its kind), then commands, then the text of notes (searched after a pause, never
  * blocking typing); '>' keeps only commands. Enter opens or runs; Mod+Enter opens a note in a tab
- * without leaving the one on screen; Shift+Enter opens it in a pane beside; Escape closes.
+ * without leaving the one on screen; Shift+Enter opens a note or anything else in a pane beside;
+ * Escape closes.
  */
 export function CommandPalette({
   open,
   onOpenChange,
   apple,
   openerRef,
-  notes = null,
+  vault = null,
 }: CommandPaletteProps) {
   const chosen = useRef<(() => void) | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -111,7 +140,7 @@ export function CommandPalette({
         <PaletteBody
           opening={openings.count}
           apple={apple}
-          notes={notes}
+          notes={vault}
           onChoose={(run) => {
             chosen.current = run
             onOpenChange(false)
@@ -132,12 +161,13 @@ function PaletteBody({
   /** Counts openings; a new one empties the palette (it may reopen before it finished closing). */
   opening: number
   apple: boolean
-  notes: PaletteNotes | null
+  notes: PaletteVault | null
   onChoose: (run: () => void) => void
 }) {
   const commands = useCommands().filter((command) => command.hidden !== true)
   const [query, setQuery] = useState('')
   const [noteList, setNoteList] = useState<NoteRef[]>([])
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([])
   const [hits, setHits] = useState<{ query: string; hits: SearchHit[] } | null>(null)
   /** The row the person moved to (arrows, pointer) for this query; otherwise the first row. */
   const [choice, setChoice] = useState<{ query: string; id: string } | null>(null)
@@ -154,9 +184,24 @@ function PaletteBody({
   useEffect(() => {
     if (notes === null) return
     let alive = true
-    notes.list().then(
+    const listed = notes.list()
+    const catalogued = notes.catalog()
+    listed.then(
       (list) => {
         if (alive) setNoteList(list)
+      },
+      () => undefined,
+    )
+    catalogued.then(
+      (entries) => {
+        if (alive) setCatalog(entries)
+      },
+      () => undefined,
+    )
+    // The catalog answers once every note is read: then what is gone leaves the recent list.
+    Promise.all([listed, catalogued]).then(
+      ([list, entries]) => {
+        if (alive && list.length > 0) notes.forgetRecent(staleRecent(notes.recent, list, entries))
       },
       () => undefined,
     )
@@ -183,6 +228,7 @@ function PaletteBody({
   const sections = paletteSections({
     query,
     notes: notes === null ? [] : noteList,
+    catalog: notes === null ? [] : catalog,
     recent: notes?.recent ?? [],
     commands: available,
     hits: searchable ? currentHits : [],
@@ -207,9 +253,21 @@ function PaletteBody({
         })
         break
       case 'note':
-      case 'hit':
         onChoose(() => {
           notes?.open(item.path, background)
+        })
+        break
+      case 'hit': {
+        const { entry } = item
+        onChoose(() => {
+          if (entry === undefined) notes?.open(item.path, background)
+          else notes?.openFound(entry, false)
+        })
+        break
+      }
+      case 'entry':
+        onChoose(() => {
+          notes?.openFound(item.entry, false)
         })
         break
       case 'create':
@@ -230,7 +288,17 @@ function PaletteBody({
       '[cmdk-item][data-selected="true"]',
     )
     const item = byId.get(selected?.dataset['value'] ?? '')
-    if (item === undefined || (item.kind !== 'note' && item.kind !== 'hit')) return
+    if (item === undefined) return
+    const entry = item.kind === 'entry' ? item.entry : item.kind === 'hit' ? item.entry : undefined
+    if (entry !== undefined) {
+      // Not a note: Shift+Enter shows it beside; Mod+Enter opens it as Enter does.
+      event.preventDefault()
+      onChoose(() => {
+        notes?.openFound(entry, beside)
+      })
+      return
+    }
+    if (item.kind !== 'note' && item.kind !== 'hit') return
     event.preventDefault()
     const openBeside = notes?.openBeside
     if (beside && openBeside !== undefined) {
@@ -288,6 +356,7 @@ function PaletteBody({
                   value={item.id}
                   className="app-palette-item"
                   data-kind={item.kind}
+                  aria-label={spokenName(item)}
                   onSelect={() => {
                     choose(item, false)
                   }}
@@ -316,6 +385,45 @@ function PaletteBody({
   )
 }
 
+/**
+ * What a screen reader says for a row found by name or text: the name, its kind and where it is
+ * (the row's spans would otherwise run together). Commands and "Criar nota" say their text.
+ */
+function spokenName(item: PaletteItem): string | undefined {
+  const kinds = strings.palette.kinds
+  const parts = (...pieces: (string | undefined)[]) =>
+    pieces.filter((piece) => piece !== undefined && piece !== '').join(', ')
+  switch (item.kind) {
+    case 'note':
+      return parts(item.title, kinds.note, folderOf(item.path))
+    case 'entry':
+      return parts(
+        item.entry.title,
+        kinds[item.entry.kind],
+        'context' in item.entry ? item.entry.context : undefined,
+      )
+    case 'hit':
+      return parts(
+        item.title,
+        kinds[item.entry?.kind ?? 'note'],
+        item.entry === undefined ? folderOf(item.path) : undefined,
+        item.snippet,
+      )
+    case 'command':
+    case 'create':
+      return undefined
+  }
+}
+
+function KindLabel({ kind }: { kind: FindableKind }) {
+  return <span className="app-palette-kind">{strings.palette.kinds[kind]}</span>
+}
+
+function KindIcon({ kind }: { kind: FindableKind }) {
+  const Icon = KIND_ICONS[kind]
+  return <Icon className="app-palette-icon" aria-hidden="true" />
+}
+
 function PaletteRow({ item, apple }: { item: PaletteItem; apple: boolean }) {
   switch (item.kind) {
     case 'command':
@@ -330,17 +438,32 @@ function PaletteRow({ item, apple }: { item: PaletteItem; apple: boolean }) {
     case 'note':
       return (
         <>
-          <FileText className="app-palette-icon" aria-hidden="true" />
+          <KindIcon kind="note" />
           <span className="app-palette-title">
             <Highlighted text={item.title} ranges={item.highlights} />
           </span>
           <span className="app-palette-meta">{folderOf(item.path)}</span>
+          <KindLabel kind="note" />
         </>
       )
+    case 'entry': {
+      const { entry } = item
+      const context: string | undefined = 'context' in entry ? entry.context : undefined
+      return (
+        <>
+          <KindIcon kind={entry.kind} />
+          <span className="app-palette-title">
+            <Highlighted text={entry.title} ranges={item.highlights} />
+          </span>
+          {context === undefined ? null : <span className="app-palette-meta">{context}</span>}
+          <KindLabel kind={entry.kind} />
+        </>
+      )
+    }
     case 'hit':
       return (
         <>
-          <TextSearch className="app-palette-icon" aria-hidden="true" />
+          <KindIcon kind={item.entry?.kind ?? 'note'} />
           <span className="app-palette-stack">
             <span className="app-palette-title">
               <Highlighted text={item.title} ranges={item.titleHighlights} />
@@ -350,12 +473,15 @@ function PaletteRow({ item, apple }: { item: PaletteItem; apple: boolean }) {
                   <MarkerSign marker={item.marker} />
                 </>
               )}
-              <span className="app-palette-meta"> · {folderOf(item.path)}</span>
+              {item.entry === undefined ? (
+                <span className="app-palette-meta"> · {folderOf(item.path)}</span>
+              ) : null}
             </span>
             <span className="app-palette-snippet">
               <Highlighted text={item.snippet} ranges={item.highlights} />
             </span>
           </span>
+          <KindLabel kind={item.entry?.kind ?? 'note'} />
         </>
       )
     case 'create':

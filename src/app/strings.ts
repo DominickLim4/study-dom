@@ -53,13 +53,13 @@ export const strings = {
 
   palette: {
     title: 'Paleta de comandos',
-    placeholder: 'Nota, texto ou comando (> só comandos)…',
+    placeholder: 'Nota, curso, problema ou comando (> só comandos)…',
     empty: 'Nenhum comando com esse nome.',
-    emptyNotes: 'Nada encontrado nos títulos, no texto ou nos comandos.',
+    emptyNotes: 'Nada encontrado nos nomes, no texto ou nos comandos.',
     open: 'Abrir a paleta de comandos',
     headings: {
-      recent: 'Abertas por último',
-      titles: 'Notas',
+      recent: 'Abertos por último',
+      titles: 'Pelo nome',
       commands: 'Comandos',
       hits: 'No texto das notas',
       create: 'Nova nota',
@@ -68,6 +68,15 @@ export const strings = {
     noMatches: 'Nenhuma nota com isso no título ou no texto.',
     indexing: 'Ainda lendo seus dados; a busca no texto vem em seguida.',
     create: (title: string) => `Criar nota “${title}”`,
+    /** The short label of each kind of thing found, beside its name. */
+    kinds: {
+      note: 'Nota',
+      problem: 'Problema',
+      course: 'Curso',
+      lesson: 'Aula',
+      deck: 'Flashcards',
+      roadmap: 'Roadmap',
+    },
     inFolder: (folder: string) => `em ${folder}`,
     root: 'pasta principal',
     backgroundHint: (shortcut: string) => `${shortcut} abre numa aba sem sair desta nota`,
@@ -151,6 +160,7 @@ export const strings = {
     nextTab: 'Próxima aba',
     previousTab: 'Aba anterior',
     saveNow: 'Salvar agora',
+    explainNote: 'Explicar de memória',
     noteFace: (part: 'title' | 'text', name: string) =>
       part === 'title' ? `Títulos desta nota em ${name}` : `Texto desta nota em ${name}`,
     noteFaceDefault: (part: 'title' | 'text') =>

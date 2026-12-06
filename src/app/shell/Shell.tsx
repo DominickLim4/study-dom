@@ -17,7 +17,7 @@ import { CommandPalette } from '@/app/commands/CommandPalette'
 import { registerCommands } from '@/app/commands/registry'
 import { formatShortcut } from '@/app/commands/shortcuts'
 import { useGlobalShortcuts } from '@/app/commands/useShortcuts'
-import { useFileCommands, usePaletteNotes } from '@/app/files-host'
+import { useFileCommands, usePaletteVault } from '@/app/files-host'
 import { useNotesCommands } from '@/app/notes-host'
 import { useDrawingCommands } from '@/app/drawings-host'
 import { useCoursesCommands } from '@/app/courses-host'
@@ -230,7 +230,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useTracksCommands()
   useDecksCommands()
   useBlogCommands()
-  const paletteNotes = usePaletteNotes()
+  const paletteVault = usePaletteVault()
   const { actions } = useFilesHost()
   const { today } = useTasksHost()
   const allCounts = useNavCounts(today, useLogVersion())
@@ -363,7 +363,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         onOpenChange={setPaletteOpen}
         apple={apple}
         openerRef={paletteOpener}
-        notes={paletteNotes}
+        vault={paletteVault}
       />
       {/* Mounted once, here, so no navigation, pane change or theme change ever remounts it. */}
       <MusicDockSlot />

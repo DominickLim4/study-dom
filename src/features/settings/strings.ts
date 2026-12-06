@@ -75,8 +75,7 @@ export const settingsStrings = {
   leads: {
     aparencia: 'Como o study-dom aparece neste dispositivo.',
     acessibilidade: 'Ajustes para estudar do seu jeito. Valem neste dispositivo.',
-    revisao:
-      'Quantos cartões novos entram por dia e quanto lembrar. Vale para todos os dispositivos.',
+    revisao: 'Quantos cartões novos entram por dia, quanto lembrar e como as aulas começam.',
     musica:
       'Um player do Spotify ou do YouTube dentro do app. Desligado até você ligar, em cada aparelho.',
     dados: 'Uma cópia de segurança do que você guardou, onde seus dados ficam e quanto ocupam.',
@@ -159,6 +158,14 @@ export const settingsStrings = {
     accountsTitle: 'Contas',
     accountsText:
       'Spotify ou YouTube vinculados para escolher das suas playlists. O vínculo fica só neste aparelho, nunca junto com seus dados.',
+  },
+
+  lessons: {
+    title: 'Aulas',
+    text: 'Vale neste dispositivo.',
+    pretest: 'Perguntar antes da aula',
+    pretestText:
+      'Ao abrir uma aula ainda não concluída, até três perguntas dela aparecem antes do texto.',
   },
 
   review: {

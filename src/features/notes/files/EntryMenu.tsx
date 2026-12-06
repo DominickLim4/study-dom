@@ -16,15 +16,34 @@ export interface EntryMenuProps {
   files: FileActions
   /** Renames in place, where the entry is shown (its title). */
   onRename: () => void
-  /** Items about the entry's content (a note's fonts), first in the menu. */
+  /**
+   * Actions on the entry's content ("Explicar de memória"), first in the menu. Each runs once the
+   * menu has closed and let go of the focus, so it can move the focus elsewhere.
+   */
+  actions?: readonly EntryAction[]
+  /** Items about the entry's content (a note's fonts), after the actions. */
   extra?: ReactNode
+}
+
+export interface EntryAction {
+  label: string
+  icon: ReactNode
+  run: () => void
 }
 
 /**
  * "Mais ações" of a note or a drawing shown on screen: what the tree's menu does to it (Renomear,
  * Mover para…, Mover para a lixeira), where it is.
  */
-export function EntryMenu({ path, kind, title, files, onRename, extra }: EntryMenuProps) {
+export function EntryMenu({
+  path,
+  kind,
+  title,
+  files,
+  onRename,
+  actions = [],
+  extra,
+}: EntryMenuProps) {
   // A choice runs once the menu has closed and let go of the focus (the name field, the picker).
   const after = useRef<(() => void) | null>(null)
   return (
@@ -42,6 +61,18 @@ export function EntryMenu({ path, kind, title, files, onRename, extra }: EntryMe
           run()
         }}
       >
+        {actions.map((action) => (
+          <MenuItem
+            key={action.label}
+            icon={action.icon}
+            onSelect={() => {
+              after.current = action.run
+            }}
+          >
+            {action.label}
+          </MenuItem>
+        ))}
+        {actions.length === 0 ? null : <MenuSeparator />}
         {extra === undefined ? null : (
           <>
             {extra}

@@ -395,6 +395,44 @@ export const notesStrings = {
     rename: 'Renomear',
     move: 'Mover para…',
     trash: 'Mover para a lixeira',
+    explain: 'Explicar de memória',
+  },
+
+  /** "Explicar de memória": the note hidden, what the person remembers written beside it. */
+  explain: {
+    heading: 'Explicar de memória',
+    lede: 'A nota está escondida. Escreva o que você lembra dela, com as suas palavras; depois compare.',
+    field: (title: string) => `O que você lembra de “${title}”`,
+    placeholder: 'Comece pelo que vier primeiro…',
+    yours: 'O que você escreveu',
+    theNote: 'A nota',
+    noteLabel: (title: string) => `Texto da nota ${title}, só leitura`,
+    compare: 'Comparar',
+    keep: 'Guardar na nota de hoje',
+    keepHint: 'Escreva alguma coisa para guardar.',
+    back: 'Voltar à nota',
+    discard: 'Descartar',
+    discardTitle: 'Descartar a explicação?',
+    discardBody: 'O que você escreveu aqui será apagado deste aparelho. A nota não muda.',
+    discardConfirm: 'Descartar explicação',
+    discarded: 'Explicação descartada.',
+    kept: {
+      saved: (title: string) =>
+        `Explicação guardada na nota de hoje. “${title}” marcada como estudada.`,
+      queued:
+        'Explicação guardada na nota de hoje. O registro de estudo ficou neste aparelho e vai para seus dados em seguida.',
+      failed:
+        'Explicação guardada na nota de hoje, mas não foi possível marcar a nota como estudada.',
+      'no-id':
+        'Explicação guardada na nota de hoje. Esta nota não tem id no cabeçalho, então não foi marcada como estudada.',
+    },
+    failed: {
+      unsaved:
+        'A nota de hoje tem alterações que não puderam ser salvas. Resolva por lá e tente de novo; sua explicação continua aqui.',
+      blocked:
+        'A nota de hoje termina num bloco de código aberto, que engoliria a explicação. Feche o bloco e tente de novo.',
+      error: 'Não foi possível guardar a explicação. Ela continua aqui; tente de novo.',
+    },
   },
 
   note: {
@@ -585,6 +623,16 @@ export const notesStrings = {
       linkAddress: 'Endereço do link',
       linkApply: 'Aplicar',
       linkRemove: 'Remover link',
+      card: 'Virar cartão',
+      cardMade: 'Cartão criado logo abaixo do parágrafo.',
+      /** Why the selection cannot become a card (see CardRefusal). */
+      cardRefused: {
+        empty: 'Selecione as palavras que vão para o verso do cartão.',
+        blocks: 'Selecione palavras de um parágrafo só.',
+        kind: 'Só funciona em parágrafos e itens de lista.',
+        whole: 'Deixe parte do parágrafo fora da seleção: ela vira a pergunta.',
+        long: 'Este parágrafo é longo demais para a frente de um cartão.',
+      },
     },
     table: {
       label: 'Tabela',

@@ -1,6 +1,7 @@
 import { VaultFsError } from '@/platform/types'
 import type {
   Backlink,
+  CatalogEntry,
   DeckDetail,
   DeckLibrary,
   HistoryPage,
@@ -144,6 +145,10 @@ class IndexClient implements VaultIndexHandle {
 
   rebuild(): Promise<void> {
     return this.call('rebuild')
+  }
+
+  catalog(): Promise<CatalogEntry[]> {
+    return this.call('catalog')
   }
 
   tasks(): Promise<IndexedTask[]> {

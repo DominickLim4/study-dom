@@ -100,13 +100,15 @@ export async function readDeviceValue(page: Page, key: string): Promise<unknown>
 
 /**
  * What a test's device holds before the app first loads. The specs were written against the
- * sidebar, a theme that follows the system and no guide over the screen; a spec about the
- * defaults or the guides sets its own (`test.use({ device: {} })`).
+ * sidebar, a theme that follows the system, no guide over the screen and lessons that open on
+ * their text (no "Antes de ler"); a spec about the defaults, the guides or that step sets its own
+ * (`test.use({ device: {} })`).
  */
 export const DEVICE_DEFAULTS: Record<string, unknown> = {
   'nav-mode': 'sidebar',
   theme: 'system',
   guides: 'off',
+  'lesson-pretest': { v: 1, enabled: false },
 }
 
 export interface AppFixture {

@@ -27,7 +27,7 @@ import type { LooseItem } from '@/features/review'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable } from './commands/registry'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
-import { useCoursesHost } from './courses-host'
+import { PretestSettingSlot, useCoursesHost } from './courses-host'
 import { DeckRoute, DecksRoute } from './decks-routes'
 import { BlogRoute } from './blog-routes'
 import { ProfileRoute } from './profile-host'
@@ -168,6 +168,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
             reading: <ReadingSettingsSlot />,
             guides: <GuidesSettingsSlot />,
           }}
+          study={{ pretest: <PretestSettingSlot /> }}
           appearance={{
             setting,
             shown,
@@ -916,7 +917,7 @@ function CourseRoute({
   headingRef: Ref<HTMLHeadingElement>
   apple: boolean
 }) {
-  const { generate, services, readerPrefs, routeFor, requestEdit } = useCoursesHost()
+  const { generate, services, readerPrefs, pretest, routeFor, requestEdit } = useCoursesHost()
   const notes = useNotesHost()
   const announce = useAnnounce()
   const { state, retry } = useCoursesLoaded()
@@ -1062,6 +1063,7 @@ function CourseRoute({
       headingRef={headingRef}
       services={services}
       prefs={readerPrefs}
+      pretest={pretest}
       renderLesson={renderLesson}
       write={write}
       renderWriter={renderWriter}

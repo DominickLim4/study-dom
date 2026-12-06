@@ -35,6 +35,7 @@ import { useConclude } from '@/features/courses/lesson/conclude'
 import type { CoursesServices } from '@/features/courses/services'
 import { coursesStrings } from '@/features/courses/strings'
 import { CourseOverview } from './CourseOverview'
+import { LessonPretest } from './LessonPretest'
 import { buildOutline, lessonPlace, type LessonPlace, type OutlineModule } from './outline'
 import {
   DEFAULT_READER_PREFS,
@@ -43,6 +44,7 @@ import {
   type ReaderPrefsControls,
   type ReaderWidth,
 } from './prefs'
+import { pretestDecision, pretestKey, type PretestControls } from './pretest'
 import { TopicsSidebar } from './TopicsSidebar'
 import { ActivityTool, type WriterToolControls } from '@/features/courses/writer/ActivityTool'
 import { CourseDetailsDialog } from '@/features/courses/writer/CourseDetailsDialog'
@@ -105,6 +107,8 @@ export interface CourseReaderProps {
   headingRef?: Ref<HTMLHeadingElement> | undefined
   services: CoursesServices
   prefs: ReaderPrefsControls
+  /** "Antes de ler" on this device: whether it is on, and the lessons whose step is behind. */
+  pretest: PretestControls
   /**
    * The lesson's text, drawn by the app with the notes' reader (one editor in the app), not
    * editable; the activities in it are the app's blocks, as in any note.
@@ -852,6 +856,7 @@ function LessonView({
   placeHref,
   onNavigate,
   onGenerate,
+  pretest,
 }: CourseReaderProps & {
   course: IndexedCourse
   place: LessonPlace
@@ -864,6 +869,56 @@ function LessonView({
   const popped = (justDone.has(lesson.target) || concluded) && decorativeMotion()
   const titleId = useId()
   const images = useCourseImageLoader()
+  const pretestState = useSyncExternalStore(pretest.subscribe, pretest.getSnapshot)
+  // The lesson whose step gave way on this screen: the text shows at once, before the device
+  // has saved that it was seen (or without saving, when its quizzes could not be read).
+  const [passed, setPassed] = useState<string | null>(null)
+  const decision = passed === lesson.target || done ? 'text' : pretestDecision(lesson, pretestState)
+
+  const goToText = (remember: boolean) => {
+    const key = pretestKey(lesson)
+    if (remember && key !== null) void pretest.markSeen(key)
+    setPassed(lesson.target)
+    // The keyboard goes to the lesson's title, right above its text.
+    requestAnimationFrame(() => {
+      document.getElementById(titleId)?.focus()
+    })
+  }
+
+  let body: ReactNode
+  if (lesson.path === null) {
+    body = (
+      <div className="crs-read-pending">
+        <p className="crs-read-pending-title">{text.pendingTitle}</p>
+        <p className="crs-quiet">{text.pendingText}</p>
+        <Button
+          icon={<Sparkles />}
+          onClick={() => {
+            onGenerate(lesson.target)
+          }}
+        >
+          {coursesStrings.course.generate}
+        </Button>
+      </div>
+    )
+  } else if (decision === 'offer') {
+    body = (
+      <LessonPretest
+        key={lesson.path}
+        path={lesson.path}
+        onDone={() => {
+          goToText(true)
+        }}
+        onUnavailable={() => {
+          setPassed(lesson.target)
+        }}
+      />
+    )
+  } else if (decision === 'wait') {
+    body = null
+  } else {
+    body = renderLesson(lesson.path, text.lessonLabel(lesson.title), images)
+  }
 
   return (
     <article className="crs-reading" aria-labelledby={titleId}>
@@ -881,23 +936,8 @@ function LessonView({
           ) : null}
         </p>
       </header>
-      <div className="crs-read-body">
-        {lesson.path === null ? (
-          <div className="crs-read-pending">
-            <p className="crs-read-pending-title">{text.pendingTitle}</p>
-            <p className="crs-quiet">{text.pendingText}</p>
-            <Button
-              icon={<Sparkles />}
-              onClick={() => {
-                onGenerate(lesson.target)
-              }}
-            >
-              {coursesStrings.course.generate}
-            </Button>
-          </div>
-        ) : (
-          renderLesson(lesson.path, text.lessonLabel(lesson.title), images)
-        )}
+      <div className="crs-read-body" aria-busy={decision === 'wait' || undefined}>
+        {body}
       </div>
       <nav className="crs-read-foot" aria-label={text.footLabel} data-tour="course-steps">
         <StepLink
@@ -914,7 +954,8 @@ function LessonView({
               <CircleCheck aria-hidden="true" data-pop={popped ? '' : undefined} />
               {coursesStrings.lesson.concluded}
             </span>
-          ) : lesson.path === null ? null : (
+          ) : lesson.path === null || decision !== 'text' ? null : (
+            // While the step before the text is on screen, its "Ler a aula" is the one main action.
             <Button
               variant="primary"
               icon={<Check />}
@@ -928,7 +969,7 @@ function LessonView({
               {coursesStrings.lesson.conclude}
             </Button>
           )}
-          {missingIds && lesson.path !== null ? (
+          {missingIds && lesson.path !== null && decision === 'text' ? (
             <p className="crs-quiet">{coursesStrings.lesson.noIds}</p>
           ) : null}
         </div>

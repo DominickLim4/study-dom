@@ -37,7 +37,8 @@ async function start(fs: VaultFS, cache: IndexCache = createMemoryIndexCache()) 
 
 describe('note markers in the index', () => {
   it('bumped the cache version for the new record field', () => {
-    expect(INDEX_VERSION).toBe(13)
+    // 13 brought the marker; later versions keep it.
+    expect(INDEX_VERSION).toBeGreaterThanOrEqual(13)
   })
 
   it('reads the marker line, or an Obsidian-style list, into the record', () => {

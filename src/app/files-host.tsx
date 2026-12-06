@@ -20,7 +20,15 @@ import {
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { pathKey } from '@/vault'
-import type { PaletteNotes } from './commands/CommandPalette'
+import type { PaletteVault } from './commands/CommandPalette'
+import {
+  legacyRecentNotesKey,
+  parseRecent,
+  recentKeyOfRoute,
+  recentStoreKey,
+  routeOf,
+  withRecent,
+} from './commands/findables'
 import { registerCommands } from './commands/registry'
 import { useNotesHost } from './notes-host'
 import { setRoute } from './panes/layout'
@@ -33,10 +41,8 @@ import { strings } from './strings'
 
 // File operations (create, rename, move, delete) for the whole app: the sidebar's tree, the note's
 // title, the palette's commands and the Trash all go through one FileActions per open vault, which
-// reports every result in the status line. Also keeps the notes opened last, for the palette.
-
-const RECENT_LIMIT = 20
-const recentKey = (vaultId: string) => `recent-notes:${vaultId}`
+// reports every result in the status line. Also keeps what was opened last (notes, problems,
+// courses, lessons, packs, roadmaps), for the palette (see commands/findables.ts for the key).
 const PHONE_QUERY = '(max-width: 640px)'
 
 interface FilesHost {
@@ -45,8 +51,10 @@ interface FilesHost {
   vaultId: string
   /** What the sidebar's tree shows (the person's notes, or every file), kept on the device. */
   treeView: TreeViewState
-  /** Notes opened last on this device, newest first. */
-  recent: readonly VaultPath[]
+  /** The recent keys of what was opened last on this device, newest first (see findables). */
+  recent: readonly string[]
+  /** Leaves out of the recent list what no longer exists. */
+  forgetRecent: (keys: readonly string[]) => void
   /**
    * Shows a note or file in the focused pane; `background` only adds a note's tab there, and
    * `beside` opens it in a pane beside.
@@ -80,7 +88,7 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
   const { store } = usePanes()
   const panes = usePaneActions()
   const vaultId = vault.info.vaultId
-  const [recent, setRecent] = useState<{ vaultId: string; paths: VaultPath[] } | null>(null)
+  const [recent, setRecent] = useState<{ vaultId: string; keys: readonly string[] } | null>(null)
   const treeView = useMemo(() => createTreeViewState(local), [local])
 
   const openPath = useCallback(
@@ -149,35 +157,36 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
     [announce, ensure, openPath, session, store, vault],
   )
 
-  // The notes opened last, remembered on the device per vault.
+  // What was opened last, remembered on the device per vault: every screen that shows one thing.
   useEffect(() => {
     let alive = true
-    const remember = (path: VaultPath) => {
+    const remember = (key: string) => {
       setRecent((previous) => {
-        const base = previous?.vaultId === vaultId ? previous.paths : []
-        if (base[0] === path) return previous
-        const paths = [path, ...base.filter((other) => other !== path)].slice(0, RECENT_LIMIT)
-        local.set(recentKey(vaultId), paths).catch(() => undefined)
-        return { vaultId, paths }
+        const base = previous?.vaultId === vaultId ? previous.keys : []
+        const keys = withRecent(base, key)
+        if (keys === base && previous !== null) return previous
+        local.set(recentStoreKey(vaultId), { v: 1, items: keys }).catch(() => undefined)
+        return { vaultId, keys }
       })
     }
     const onRoute = () => {
-      const route = currentRoute()
-      if (route.name === 'note') remember(route.path)
+      const key = recentKeyOfRoute(currentRoute())
+      if (key !== null) remember(key)
     }
-    local.get<unknown>(recentKey(vaultId)).then(
-      (stored) => {
-        if (!alive) return
-        const paths = Array.isArray(stored)
-          ? stored.filter((path): path is string => typeof path === 'string')
-          : []
-        setRecent({ vaultId, paths: paths.slice(0, RECENT_LIMIT) })
-        onRoute()
+    const start = (keys: readonly string[]) => {
+      if (!alive) return
+      setRecent({ vaultId, keys })
+      onRoute()
+    }
+    Promise.all([
+      local.get<unknown>(recentStoreKey(vaultId)),
+      local.get<unknown>(legacyRecentNotesKey(vaultId)),
+    ]).then(
+      ([stored, legacy]) => {
+        start(parseRecent(stored, legacy))
       },
       () => {
-        if (!alive) return
-        setRecent({ vaultId, paths: [] })
-        onRoute()
+        start([])
       },
     )
     window.addEventListener('hashchange', onRoute)
@@ -186,6 +195,20 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
       window.removeEventListener('hashchange', onRoute)
     }
   }, [local, vaultId])
+
+  const forgetRecent = useCallback(
+    (gone: readonly string[]) => {
+      if (gone.length === 0) return
+      setRecent((previous) => {
+        if (previous?.vaultId !== vaultId) return previous
+        const keys = previous.keys.filter((key) => !gone.includes(key))
+        if (keys.length === previous.keys.length) return previous
+        local.set(recentStoreKey(vaultId), { v: 1, items: keys }).catch(() => undefined)
+        return { vaultId, keys }
+      })
+    },
+    [local, vaultId],
+  )
 
   const openEntry = useCallback(
     (
@@ -219,10 +242,11 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
       local,
       vaultId,
       treeView,
-      recent: recent?.vaultId === vaultId ? recent.paths : [],
+      recent: recent?.vaultId === vaultId ? recent.keys : [],
+      forgetRecent,
       openEntry,
     }),
-    [actions, local, openEntry, recent, treeView, vaultId],
+    [actions, forgetRecent, local, openEntry, recent, treeView, vaultId],
   )
   return <FilesHostContext value={host}>{children}</FilesHostContext>
 }
@@ -368,10 +392,14 @@ export function useFileCommands({ showSidebar }: { showSidebar: () => void }): v
   }, [actions, announce, ensure, loaded, notePath, session, showSidebar, treeView, view])
 }
 
-/** The notes side of the palette: titles, full-text search, recent notes, opening and creating. */
-export function usePaletteNotes(): PaletteNotes {
+/**
+ * The vault's side of the palette: notes and the index's catalog, full-text search, what was
+ * opened last, opening and creating.
+ */
+export function usePaletteVault(): PaletteVault {
   const session = useSession()
-  const { recent, actions, openEntry } = useFilesHost()
+  const { recent, forgetRecent, actions, openEntry } = useFilesHost()
+  const panes = usePaneActions()
   return useMemo(
     () => ({
       async list() {
@@ -387,18 +415,25 @@ export function usePaletteNotes(): PaletteNotes {
         }
         return (await index.notes()).map((note) => ({ path: note.path, title: note.title }))
       },
+      catalog: async () => (await session.index()?.catalog()) ?? [],
       search: async (query) => (await session.index()?.search(query, 20)) ?? [],
       recent,
+      forgetRecent,
       open: (path, background) => {
         openEntry(path, 'note', { background })
       },
       openBeside: (path) => {
         openEntry(path, 'note', { background: false, beside: true })
       },
+      openFound: (entry, beside) => {
+        const route = routeOf(entry)
+        if (beside) void panes.openBeside(route)
+        else navigate(route)
+      },
       create: (title) => {
         void actions.createNote(DEFAULT_NOTE_DIR, title)
       },
     }),
-    [actions, openEntry, recent, session],
+    [actions, forgetRecent, openEntry, panes, recent, session],
   )
 }

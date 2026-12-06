@@ -187,6 +187,7 @@ describe('index client and worker host', () => {
       resolveLink: (target, from) => base.resolveLink(target, from),
       search: () => Promise.reject(new TypeError('consulta inválida')),
       rebuild: () => base.rebuild(),
+      catalog: () => base.catalog(),
       tasks: () => base.tasks(),
       problems: () => base.problems(),
       patterns: (now, timeZone) => base.patterns(now, timeZone),

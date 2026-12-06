@@ -4,6 +4,12 @@ import { addAttachment } from '@/vault'
 import type { EmbedPreviews, FencedBlockRenderers } from '@/features/notes/editor/context'
 import type { NoteAccessories, TypedNotes } from '@/features/notes/slots'
 import { FIXED_DEFAULT_FACES, type DefaultFaces } from '@/features/notes/faces'
+import { createExplainDrafts, type ExplainDrafts } from '@/features/notes/explain/drafts'
+import {
+  keepExplanation,
+  type KeepOutcome,
+  type StudiedRecord,
+} from '@/features/notes/explain/keep'
 import { LinkDirectory } from './link-directory'
 import { createNotesWorkspace, type NotesWorkspace, type NotesWorkspaceOptions } from './workspace'
 
@@ -162,6 +168,15 @@ export interface NotesRuntime {
   accessories: NoteAccessories
   /** The faces of notes that pick none, on this device. */
   defaultFaces: DefaultFaces
+  /** "Explicar de memória": the drafts kept on this device. */
+  explainDrafts: ExplainDrafts
+  /** "Guardar": appends the explanation to today's daily note, then records the note as studied. */
+  keepExplanation(path: VaultPath, text: string): Promise<KeepOutcome>
+  /** Opens "Explicar de memória" on the note at `path` where it is shown (the palette's command). */
+  requestExplain(path: VaultPath): void
+  /** True, once, when an explanation of `path` was requested. */
+  takeExplain(path: VaultPath): boolean
+  subscribeExplain(listener: () => void): () => void
   dispose(): void
 }
 
@@ -173,6 +188,10 @@ export interface NotesRuntimeOptions extends NotesWorkspaceOptions {
   types?: TypedNotes
   accessories?: NoteAccessories
   defaultFaces?: DefaultFaces
+  /** Saves what any editor holds of a path (the session's pending writes); all open notes without it. */
+  flushPending?: (path: VaultPath) => Promise<boolean>
+  /** Records `studied {note}` through the device's outbox; without it nothing is recorded. */
+  recordStudied?: (noteId: string) => Promise<StudiedRecord>
 }
 
 export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
@@ -185,6 +204,8 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
   const now = options.now ?? (() => new Date())
   let focusNext: { path: VaultPath; taskLine: number | null } | null = null
   const closeHandlers = new Map<string, (path: VaultPath) => void>()
+  let explainNext: VaultPath | null = null
+  const explainListeners = new Set<() => void>()
   const handlerFor = (path: VaultPath) => {
     const group = workspace.groupOf(path)
     return group === null ? undefined : closeHandlers.get(group)
@@ -223,6 +244,35 @@ export function createNotesRuntime(options: NotesRuntimeOptions): NotesRuntime {
     types: options.types ?? null,
     accessories: options.accessories ?? {},
     defaultFaces: options.defaultFaces ?? FIXED_DEFAULT_FACES,
+    explainDrafts: createExplainDrafts(options.local, options.vaultId),
+    keepExplanation: (path, text) =>
+      keepExplanation(
+        {
+          fs: options.fs,
+          flushPending: options.flushPending ?? (() => workspace.flushAll()),
+          linkTextFor: (target, from) => links.linkTextFor(target, from),
+          noteId: async (target) => (await options.index()?.note(target))?.id ?? null,
+          recordStudied: options.recordStudied ?? (() => Promise.resolve('failed')),
+          now,
+        },
+        path,
+        text,
+      ),
+    requestExplain(path) {
+      explainNext = path
+      for (const listener of [...explainListeners]) listener()
+    },
+    takeExplain(path) {
+      if (explainNext !== path) return false
+      explainNext = null
+      return true
+    },
+    subscribeExplain(listener) {
+      explainListeners.add(listener)
+      return () => {
+        explainListeners.delete(listener)
+      }
+    },
     async storeAttachment(file) {
       const bytes = new Uint8Array(await file.arrayBuffer())
       return addAttachment(options.fs, bytes, attachmentName(file, now()))

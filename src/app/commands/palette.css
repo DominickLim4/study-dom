@@ -154,3 +154,38 @@
     display: none;
   }
 }
+
+/* The kind of what was found, in a column of its own at the end of the row, so the eye can run
+   down it. Quiet like the folder beside it, a step heavier to tell the two apart. */
+.app-palette-kind {
+  flex: none;
+  width: 5.75rem;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: var(--lh-small);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-palette-meta + .app-palette-kind {
+  margin-left: 0;
+}
+
+.app-palette-item[data-kind='hit'] .app-palette-kind {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .app-palette-kind {
+    width: auto;
+  }
+
+  .app-palette-item .app-palette-meta {
+    display: none;
+  }
+}

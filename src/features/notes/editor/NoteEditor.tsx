@@ -284,6 +284,9 @@ export function NoteEditor({
             editor={editor}
             apple={context.apple}
             compact={compact}
+            announce={(message, tone) => {
+              context.announce(message, tone)
+            }}
             {...(faces === undefined ? {} : { faces })}
           />
         </BubbleMenu>
