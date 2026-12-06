@@ -23,11 +23,22 @@ const MANIFEST = 'manifest.json'
 const PAYLOAD = 'files'
 const EPOCH = new Date(0).toISOString()
 
+/** Where a top-level folder sat in the notes tree: its separator (null: none) and place there. */
+export interface TrashPlacement {
+  section: string | null
+  index: number
+}
+
 export interface TrashItem {
   id: string
   originalPath: VaultPath
   deletedAt: string
   kind: 'file' | 'dir'
+  /**
+   * A folder's place in the tree when it was deleted, to put it back there on restore. Optional:
+   * manifests written before it was kept have none, and a place that cannot be read is left out.
+   */
+  placement?: TrashPlacement
 }
 
 const manifestSchema = z.object({
@@ -35,6 +46,12 @@ const manifestSchema = z.object({
   originalPath: z.string(),
   deletedAt: z.iso.datetime({ offset: true }),
   kind: z.enum(['file', 'dir']),
+  placement: z.unknown().optional(),
+})
+
+const placementSchema = z.object({
+  section: z.string().min(1).nullable(),
+  index: z.number().int().nonnegative(),
 })
 
 function itemDir(id: string): VaultPath {
@@ -108,7 +125,12 @@ async function readManifest(
   const { deletedAt, kind } = parsed.data
   const where = joinPath(payloadRoot(id), originalPath)
   const matches = payload.some((entry) => entry.path === where && entry.kind === kind)
-  return matches ? { originalPath, deletedAt, kind } : null
+  if (!matches) return null
+  // A place that cannot be read costs only the place: the item is still the manifest's.
+  const placement = placementSchema.safeParse(parsed.data.placement)
+  return placement.success
+    ? { originalPath, deletedAt, kind, placement: placement.data }
+    : { originalPath, deletedAt, kind }
 }
 
 /**
@@ -155,12 +177,14 @@ async function readTrashItem(fs: VaultFS, id: string): Promise<TrashItem | null>
 /**
  * Moves a file or folder into the trash. The move comes first and the manifest second: a deletion
  * cut in between leaves an item that is still listed and restorable from its payload. A manifest
- * the storage refuses to write is not an error for the same reason.
+ * the storage refuses to write is not an error for the same reason. `placement` (a folder's place
+ * in the notes tree) is kept in the manifest, for whoever restores it.
  */
 export async function moveToTrash(
   fs: VaultFS,
   path: VaultPath,
   now: Date = new Date(),
+  options: { placement?: TrashPlacement | null } = {},
 ): Promise<TrashItem> {
   const target = normalizePath(path)
   if (target === '' || isInMetaDir(target)) {
@@ -172,6 +196,9 @@ export async function moveToTrash(
     originalPath: entry.path,
     deletedAt: now.toISOString(),
     kind: entry.kind,
+    ...(options.placement === undefined || options.placement === null
+      ? {}
+      : { placement: options.placement }),
   }
   await fs.rename(entry.path, joinPath(payloadRoot(item.id), entry.path))
   try {

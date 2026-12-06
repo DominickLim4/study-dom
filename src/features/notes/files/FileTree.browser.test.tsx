@@ -11,6 +11,7 @@ import {
   createMemoryIndexCache,
   createVault,
   orderTreeFolders,
+  readNotesTreeLayout,
   whenIdle,
   type VaultIndexHandle,
 } from '@/vault'
@@ -228,6 +229,74 @@ describe('the file tree in a browser', () => {
     ;(daily.element() as HTMLElement).focus()
     await userEvent.keyboard('{F2}')
     expect(document.querySelector('input')).toBeNull()
+  })
+
+  it('leaves a pinned note alone on F2 and Delete in "Fixadas", and keeps the keyboard', async () => {
+    const pinned = 'notes/estruturas/Grafos.md'
+    const { fs } = await mount(
+      {
+        [pinned]: '---\nmarker: ["fixada","alta"]\n---\nGrafos.\n',
+        'notes/Índice.md': 'Índice.\n',
+      },
+      'none',
+      (local) => local,
+      'notes',
+    )
+    const group = page.getByRole('treeitem', { name: 'Fixadas' })
+    await expect.element(group).toBeVisible()
+    // The folder holding the note is closed: only the row under "Fixadas" shows it.
+    await expect.poll(() => rows().filter((row) => row.dataset['path'] === pinned).length).toBe(1)
+    const alias = rows().find((row) => row.dataset['path'] === pinned)
+    alias?.focus()
+    expect(document.activeElement).toBe(alias)
+
+    await userEvent.keyboard('{F2}')
+    expect(document.querySelector('input')).toBeNull()
+    // The tree still answers: the arrows move the focus.
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(group).toHaveFocus()
+
+    await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard('{Delete}')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(await fs.stat(pinned)).not.toBeNull()
+    expect(rows().some((row) => row.dataset['path'] === pinned)).toBe(true)
+  })
+
+  it('takes a folder dropped on a separator the moment the pointer enters it, as WebKit asks', async () => {
+    const { fs } = await mount(
+      { 'notes/Álgebra/a.md': 'a\n', 'notes/Cozinha/c.md': 'c\n' },
+      'none',
+      (local) => local,
+      'notes',
+      async (vaultFs) => {
+        await addTreeSection(vaultFs, 'Faculdade')
+      },
+    )
+    const separator = page.getByRole('treeitem', { name: /^Faculdade/ })
+    await expect.element(separator).toBeVisible()
+    const algebra = page.getByRole('treeitem', { name: 'Álgebra' })
+    await expect.element(algebra).toBeVisible()
+
+    const data = new DataTransfer()
+    const event = (type: string) =>
+      new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })
+    algebra.element().dispatchEvent(event('dragstart'))
+    // The browser moves the pointer in a later task: the tree has drawn the drag by then.
+    await expect.element(algebra).toHaveAttribute('data-dragging', 'true')
+    // WebKit fires only dragenter when the pointer reaches another element (here the separator's
+    // rule), and that event alone says whether a drop is taken there.
+    const rule = separator.element().querySelector('.files-rule')
+    if (rule === null) throw new Error('the separator has no rule')
+    const enter = event('dragenter')
+    rule.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(true)
+    rule.dispatchEvent(event('drop'))
+    algebra.element().dispatchEvent(event('dragend'))
+
+    await expect
+      .poll(async () => (await readNotesTreeLayout(fs)).sections[0]?.folders)
+      .toEqual(['notes/Álgebra'])
   })
 
   it('renders the 2,000-note vault and answers the keyboard (measured)', async () => {

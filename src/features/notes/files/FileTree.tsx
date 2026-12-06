@@ -70,6 +70,7 @@ import {
 import { NOTES_TREE_LIMITS, isNotesTreeError, type NoteMarker, type NotesTreeLayout } from '@/vault'
 import { notesStrings } from '@/features/notes/strings'
 import type { FileActions } from './actions'
+import { endAppDrag, startAppDrag } from './app-drag'
 import { FolderGlyph } from './FolderGlyph'
 import { ImportanceShape, MarkerSign } from './MarkerSign'
 import { NameField } from './NameField'
@@ -678,7 +679,8 @@ export function FileTree({
       removeSection(node)
       return
     }
-    if (node.fixed !== undefined || node.group !== undefined) return
+    // A note shown again under "Fixadas" is only a shortcut: its menu offers no "Apagar" either.
+    if (node.fixed !== undefined || node.group !== undefined || node.alias === true) return
     const at = indexOf.get(node.path) ?? -1
     const neighbour = rows
       .slice(at + 1)
@@ -752,7 +754,8 @@ export function FileTree({
         break
       }
       case 'rename':
-        if (focusedRow === null) break
+        // A note shown again under "Fixadas" is renamed at its own row (as in its menu).
+        if (focusedRow === null || focusedRow.node.alias === true) break
         if (focusedRow.node.group?.type === 'section') {
           setEditing({ mode: 'section', id: focusedRow.node.group.id, name: focusedRow.node.name })
         } else if (focusedRow.node.fixed === undefined && focusedRow.node.group === undefined) {
@@ -858,6 +861,7 @@ export function FileTree({
   }
 
   const endDrag = () => {
+    endAppDrag()
     clearHover()
     setDrag(null)
     setDropAt(null)
@@ -1062,6 +1066,10 @@ export function FileTree({
               setMenuFor(row?.node ?? null)
               if (row !== null) setFocusKey(row.key)
             }}
+            // Entering a row (or any element in it) answers like moving over it: WebKit fires only
+            // dragenter when the pointer reaches another element, and takes the drop there only
+            // if that event was cancelled.
+            onDragEnter={onDragOver}
             onDragOver={onDragOver}
             onDragLeave={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -1121,6 +1129,7 @@ export function FileTree({
                   event.dataTransfer.setData(DRAG_KIND_TYPE, node.kind)
                   event.dataTransfer.setData('text/plain', node.path)
                   event.dataTransfer.effectAllowed = 'move'
+                  startAppDrag(node.path)
                   setDrag({ path: node.path, kind: node.kind })
                 }}
                 onDragEnd={endDrag}

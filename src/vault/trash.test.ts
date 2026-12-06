@@ -50,6 +50,44 @@ describe('moveToTrash', () => {
     })
   })
 
+  it("keeps a folder's place in the tree with the item, for a restore later", async () => {
+    const fs = await vault({ 'notes/Física/a.md': 'a', 'notes/Cálculo/b.md': 'b' })
+
+    const kept = await moveToTrash(fs, 'notes/Física', first, {
+      placement: { section: 'fac', index: 1 },
+    })
+    const loose = await moveToTrash(fs, 'notes/Cálculo', second, {
+      placement: { section: null, index: 0 },
+    })
+
+    expect(kept.placement).toEqual({ section: 'fac', index: 1 })
+    const listed = await listTrash(fs)
+    expect(listed.find((item) => item.id === kept.id)?.placement).toEqual({
+      section: 'fac',
+      index: 1,
+    })
+    expect(listed.find((item) => item.id === loose.id)?.placement).toEqual({
+      section: null,
+      index: 0,
+    })
+  })
+
+  it('reads a manifest written before places were kept, and one with a place it cannot use', async () => {
+    const fs = await vault({ 'notes/Física/a.md': 'a', 'notes/Cálculo/b.md': 'b' })
+    const old = await moveToTrash(fs, 'notes/Física', first)
+    const odd = await moveToTrash(fs, 'notes/Cálculo', second)
+    const manifest = `.studydom/trash/${odd.id}/manifest.json`
+    const written = JSON.parse((await fs.readText(manifest)).text) as Record<string, unknown>
+    await fs.write(
+      manifest,
+      JSON.stringify({ ...written, placement: { section: 7, index: -2 }, extra: true }),
+    )
+
+    const listed = await listTrash(fs)
+    expect(listed).toEqual([odd, old])
+    expect(listed.every((item) => !('placement' in item))).toBe(true)
+  })
+
   it('moves a folder with everything in it', async () => {
     const fs = await vault({ 'pasta/a.md': 'a', 'pasta/sub/b.md': 'b' })
 

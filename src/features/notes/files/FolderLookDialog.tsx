@@ -280,7 +280,14 @@ export function FolderLookDialog({ name, appearance, onSave, onClose }: FolderLo
               variant="primary"
               busy={saving}
               onClick={() => {
-                save({ icon: icon === DEFAULT_ICON ? null : icon, color })
+                // Only what the person changed: a change to the other field made meanwhile on
+                // another device stays. Nothing changed: nothing is written.
+                const patch: FolderAppearancePatch = {}
+                const chosenIcon = icon === DEFAULT_ICON ? null : icon
+                if (chosenIcon !== (appearance?.icon ?? null)) patch.icon = chosenIcon
+                if (color !== (appearance?.color ?? null)) patch.color = color
+                if (Object.keys(patch).length === 0) onClose()
+                else save(patch)
               }}
             >
               {text.save}

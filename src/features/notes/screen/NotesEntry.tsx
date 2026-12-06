@@ -13,7 +13,7 @@ import {
   type Ref,
 } from 'react'
 import type { VaultFS, VaultPath } from '@/platform/types'
-import { useIndexData, useVaultIndex } from '@/session'
+import { useIndexData, useOpenVault, useVaultIndex } from '@/session'
 import { useNotesTreeLayout } from '@/session/personal'
 import { Button, EmptyState, IconButton, MenuItem, MoreMenu, Notice } from '@/ui'
 import { useEntrance } from '@/ui/motion'
@@ -27,13 +27,14 @@ import type {
   VaultIndex,
 } from '@/vault'
 import type { FileActions } from '@/features/notes/files/actions'
+import { appDragPath, endAppDrag, startAppDrag } from '@/features/notes/files/app-drag'
 import { DRAG_KIND_TYPE, DRAG_TYPE } from '@/features/notes/files/FileTree'
 import { FolderGlyph } from '@/features/notes/files/FolderGlyph'
 import { hueColor } from '@/features/notes/files/folder-icons'
 import { MarkerSign } from '@/features/notes/files/MarkerSign'
 import { arrangeNotesTree } from '@/features/notes/files/tree-arrange'
 import { useTreeData } from '@/features/notes/files/tree-data'
-import { viewTree, type TreeKind, type TreeNode } from '@/features/notes/files/tree-model'
+import { findNode, viewTree, type TreeKind, type TreeNode } from '@/features/notes/files/tree-model'
 import { notesStrings } from '@/features/notes/strings'
 import {
   canDropInto,
@@ -44,8 +45,9 @@ import {
   type Shelf,
 } from './entry-model'
 import { changedWhen } from './changed-when'
+import { ExcerptCache } from './excerpts'
 import { folderTrail } from './NoteView'
-import { noteSnippet, SNIPPET_READ_LIMIT } from './snippet'
+import { noteSnippet } from './snippet'
 import './notes-entry.css'
 
 const text = notesStrings.recent
@@ -69,18 +71,18 @@ interface Listing {
 
 // ---- excerpts ----------------------------------------------------------------------------------
 
-/** Excerpts read this session, by path and change time: a note read once is not read again. */
-const excerpts = new Map<string, string>()
-const excerptKey = (path: VaultPath, mtime: number) => `${path}\u0000${String(mtime)}`
+/** Excerpts read this session, by vault, path and change time (see excerpts.ts). */
+const excerpts = new ExcerptCache()
 
 /** The excerpt of each of `notes`, read from the vault after the list shows (a few at a time). */
 function useExcerpts(
   fs: VaultFS,
+  vault: string,
   notes: readonly { path: VaultPath; mtime: number }[],
 ): (path: VaultPath, mtime: number) => string | undefined {
   const [, setRead] = useState(0)
   const wanted = notes
-    .filter((note) => !excerpts.has(excerptKey(note.path, note.mtime)))
+    .filter((note) => !excerpts.has(vault, note.path, note.mtime))
     .map((note) => `${note.path}\u0000${String(note.mtime)}`)
     .join('\u0001')
   useEffect(() => {
@@ -94,10 +96,10 @@ function useExcerpts(
       missing.map(async ({ path, mtime }) => {
         try {
           const { text: body } = await fs.readText(path)
-          excerpts.set(excerptKey(path, mtime), noteSnippet(body.slice(0, SNIPPET_READ_LIMIT)))
+          excerpts.set(vault, path, mtime, noteSnippet(body))
         } catch {
           // Gone or unreadable: the row shows without an excerpt.
-          excerpts.set(excerptKey(path, mtime), '')
+          excerpts.set(vault, path, mtime, '')
         }
       }),
     ).then(() => {
@@ -106,8 +108,8 @@ function useExcerpts(
     return () => {
       alive = false
     }
-  }, [fs, wanted])
-  return (path, mtime) => excerpts.get(excerptKey(path, mtime))
+  }, [fs, vault, wanted])
+  return (path, mtime) => excerpts.get(vault, path, mtime)
 }
 
 // ---- search ------------------------------------------------------------------------------------
@@ -135,7 +137,8 @@ function useSearch(index: VaultIndex | null, query: string): Found {
       clearTimeout(timer)
     }
   }, [index, wanted])
-  return wanted === '' ? null : found
+  // The results of the search before are never shown for this one: "Buscando…" until it answers.
+  return found?.query === wanted ? found : null
 }
 
 /** The excerpt with the words the search matched marked. */
@@ -157,6 +160,7 @@ function Marked({ value, ranges }: { value: string; ranges: readonly TextRange[]
 // ---- pieces ------------------------------------------------------------------------------------
 
 function dragNote(event: DragEvent<HTMLElement>, path: VaultPath) {
+  startAppDrag(path)
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData(DRAG_TYPE, path)
   event.dataTransfer.setData(DRAG_KIND_TYPE, 'note')
@@ -185,6 +189,7 @@ function NoteRow({ path, title, href, marker, when, excerpt, folder = true }: No
         onDragStart={(event) => {
           dragNote(event, path)
         }}
+        onDragEnd={endAppDrag}
       >
         <FileText className="notes-recent-icon" aria-hidden="true" />
         <span className="notes-recent-name">
@@ -221,10 +226,26 @@ interface CardsProps {
   onOpen: (folder: TreeNode) => void
   onDragAt: (folder: VaultPath | null) => void
   onDropInto: (folder: VaultPath, entry: { path: VaultPath; kind: TreeKind }) => void
+  /** What the index has at `path`; null when it knows nothing there. */
+  kindOf: (path: VaultPath) => TreeKind | null
+}
+
+/** True for a drag this page started: only those are dropped on a card. */
+function isAppDrag(event: DragEvent<HTMLElement>): boolean {
+  return appDragPath() !== null && event.dataTransfer.types.includes(DRAG_TYPE)
 }
 
 /** Folders as cards: open on a click, take a note dropped on them. */
-function FolderCards({ folders, now, dropAt, stagger, onOpen, onDragAt, onDropInto }: CardsProps) {
+function FolderCards({
+  folders,
+  now,
+  dropAt,
+  stagger,
+  onOpen,
+  onDragAt,
+  onDropInto,
+  kindOf,
+}: CardsProps) {
   return (
     <ul className="entry-cards" data-stagger={stagger || undefined}>
       {folders.map((folder) => {
@@ -244,12 +265,12 @@ function FolderCards({ folders, now, dropAt, stagger, onOpen, onDragAt, onDropIn
                 onOpen(folder)
               }}
               onDragEnter={(event) => {
-                if (!event.dataTransfer.types.includes(DRAG_TYPE)) return
+                if (!isAppDrag(event)) return
                 event.preventDefault()
                 onDragAt(folder.path)
               }}
               onDragOver={(event) => {
-                if (!event.dataTransfer.types.includes(DRAG_TYPE)) return
+                if (!isAppDrag(event)) return
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'move'
                 if (dropAt !== folder.path) onDragAt(folder.path)
@@ -260,15 +281,17 @@ function FolderCards({ folders, now, dropAt, stagger, onOpen, onDragAt, onDropIn
                 onDragAt(null)
               }}
               onDrop={(event) => {
-                const path = event.dataTransfer.getData(DRAG_TYPE)
-                if (path === '') return
+                // Only what was dragged from this page, as the index knows it: what the drag
+                // itself says about the path and its kind is not taken.
+                const path = appDragPath()
+                if (path === null || path === '') return
+                if (event.dataTransfer.getData(DRAG_TYPE) !== path) return
                 event.preventDefault()
                 onDragAt(null)
-                const kind = event.dataTransfer.getData(DRAG_KIND_TYPE)
-                const entry = {
-                  path,
-                  kind: kind === 'dir' || kind === 'file' ? kind : ('note' as TreeKind),
-                }
+                endAppDrag()
+                const kind = kindOf(path)
+                if (kind === null) return
+                const entry = { path, kind }
                 if (canDropInto(entry, folder.path)) onDropInto(folder.path, entry)
               }}
             >
@@ -323,6 +346,7 @@ export function NotesEntry({
   }, [])
   const listing = useIndexData(read)
   const index = useVaultIndex()
+  const vaultId = useOpenVault().info.vaultId
   const tree = useTreeData()
   const layoutState = useNotesTreeLayout().state
   const layout = layoutState.status === 'ready' ? layoutState.value : EMPTY_LAYOUT
@@ -362,7 +386,11 @@ export function NotesEntry({
     () => new Map((notes ?? []).map((note) => [note.path, note] as const)),
     [notes],
   )
-  const excerptOf = useExcerpts(fs, contents === null ? recent : contents.notes.slice(0, RECENT))
+  const excerptOf = useExcerpts(
+    fs,
+    vaultId,
+    contents === null ? recent : contents.notes.slice(0, RECENT),
+  )
   const ready = listing.status === 'ready' && tree.kind === 'ready'
   const entering = useEntrance(ready)
 
@@ -387,6 +415,9 @@ export function NotesEntry({
       ?.focus({ preventScroll: false })
   }, [openFolder])
 
+  const kindOf = (path: VaultPath): TreeKind | null =>
+    tree.kind === 'ready' ? (findNode(tree.root, path)?.kind ?? null) : null
+
   const dropInto = (folder: VaultPath, entry: { path: VaultPath; kind: TreeKind }) => {
     // The move reports itself on the status line (and offers to undo); nothing else to say here.
     void files.move(entry.path, entry.kind, folder)
@@ -401,6 +432,7 @@ export function NotesEntry({
       onOpen={open}
       onDragAt={setDropAt}
       onDropInto={dropInto}
+      kindOf={kindOf}
     />
   )
 

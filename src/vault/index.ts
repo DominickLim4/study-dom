@@ -695,6 +695,7 @@ export {
   moveToTrash,
   restoreFromTrash,
   type TrashItem,
+  type TrashPlacement,
 } from './trash'
 export {
   ARCHIVE_LIMITS,

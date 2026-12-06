@@ -73,6 +73,23 @@ describe('folder appearance in the index', () => {
     ])
   })
 
+  it('is not listed at the root either, where it means nothing', async () => {
+    const fs = await vault({
+      '.folder.json': appearance,
+      'notes/Limites.md': '',
+    })
+    const index = await start(fs)
+    expect((await index.tree()).map((entry) => entry.path)).toEqual(['notes', 'notes/Limites.md'])
+
+    // Nor once written later, as another device's sync would.
+    await fs.write('.folder.json', JSON.stringify({ icon: 'atom' }))
+    await fs.remove('.folder.json')
+    await fs.write('.folder.json', appearance)
+    await settled(index)
+    expect((await index.tree()).map((entry) => entry.path)).toEqual(['notes', 'notes/Limites.md'])
+    expect((await index.notes()).map((note) => note.path)).toEqual(['notes/Limites.md'])
+  })
+
   it("is on the folder's tree entry, and absent where there is none or it is the default", async () => {
     const fs = await vault({
       'notes/Cálculo/Limites.md': '',
