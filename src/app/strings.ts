@@ -103,6 +103,7 @@ export const strings = {
       problems: 'Problemas',
       courses: 'Cursos',
       review: 'Revisão',
+      study: 'Estudar agora',
       focus: 'Foco',
       tracks: 'Roadmaps',
       decks: 'Flashcards',
@@ -180,6 +181,11 @@ export const strings = {
     readCourse: 'Ler o curso',
     goReview: 'Ir para Revisão',
     startReview: 'Começar revisão',
+    study: 'Estudar agora',
+    studyNext: 'Próxima etapa do estudo',
+    studySkip: 'Pular etapa do estudo',
+    studyBack: 'Voltar à etapa do estudo',
+    studyEnd: 'Encerrar sessão de estudo',
     startFocus: 'Iniciar foco',
     pauseFocus: 'Pausar foco',
     resumeFocus: 'Retomar foco',
@@ -247,6 +253,10 @@ export const strings = {
   review: {
     loading: 'Carregando a revisão…',
     loadFailed: 'Não foi possível carregar a revisão.',
+  },
+  study: {
+    loading: 'Carregando a sessão de estudo…',
+    loadFailed: 'Não foi possível carregar a sessão de estudo.',
   },
 
   events: {

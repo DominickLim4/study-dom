@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ReviewItem, ReviewMemory, ReviewQueue } from '@/vault'
 import {
   LEARN_AHEAD_MS,
+  LOOSE_EVERY,
+  continuePractice,
   finish,
   nextDueDay,
   nothingToReview,
@@ -228,5 +230,64 @@ describe('a review session', () => {
     expect(todayCounts(q)).toEqual({ due: 1, fresh: 1, done: 5 })
     expect(nextDueDay(q)).toEqual({ date: '2026-12-03', due: 4 })
     expect(nextDueDay({ ...q, forecast: [] })).toBeNull()
+  })
+})
+
+describe('loose practice in a mixed session', () => {
+  const loose = (id: string) => ({ key: `quiz:${id}`, lesson: `Aula ${id}`, course: 'Curso' })
+
+  it('shows one activity after every few items, never rated, and counts it', () => {
+    const cards = ['a', 'b', 'c', 'd'].map((id) => card(id))
+    let state = startSession(queue([], cards), NOW, [loose('q1'), loose('q2')])
+    expect(state.current?.id).toBe('a')
+    for (let shown = 1; shown < LOOSE_EVERY; shown++) state = rated(state, 3, NOW + shown)
+    expect(state.phase).toBe('front')
+    state = rated(state, 3, NOW + LOOSE_EVERY)
+    expect(state.phase).toBe('practice')
+    expect(state.current).toBeNull()
+    expect(state.loose?.key).toBe('quiz:q1')
+    // An activity is never rated: the rating keys do nothing.
+    expect(rate(reveal(state), 3, iso(NOW + 10), NOW + 10)).toBe(state)
+    state = continuePractice(state, NOW + 20)
+    expect(state.practiced).toBe(1)
+    expect(state.loose).toBeNull()
+    expect(state.current?.id).toBe('d')
+    expect(state.reviewed).toBe(LOOSE_EVERY)
+  })
+
+  it('shows the activities left once the queue has nothing ready, then ends', () => {
+    let state = startSession(queue([], [card('a')]), NOW, [loose('q1'), loose('q2')])
+    state = rated(state, 3, NOW + 1)
+    // The rating is not in the queue yet: the session waits for it, as before.
+    expect(state.phase).toBe('loading')
+    const after = queue([card('a', memory('review', NOW + 3 * 86_400_000, NOW + 1))])
+    state = withQueue(state, { ...after, due: [] }, NOW + 2, { final: true })
+    expect(state.phase).toBe('practice')
+    expect(state.loose?.key).toBe('quiz:q1')
+    state = continuePractice(state, NOW + 3)
+    expect(state.loose?.key).toBe('quiz:q2')
+    state = continuePractice(state, NOW + 4)
+    expect(state.phase).toBe('done')
+    expect(summary(state, NOW + 5).practiced).toBe(2)
+  })
+
+  it('can start with activities alone when nothing is due', () => {
+    const state = startSession(queue([]), NOW, [loose('q1')])
+    expect(state.phase).toBe('practice')
+    expect(finish(state, NOW + 1).phase).toBe('done')
+  })
+
+  it('remembers the item that left last, for the next mix', () => {
+    let state = startSession(queue([], [card('a'), card('b')]), NOW)
+    expect(state.last).toBeNull()
+    state = rated(state, 3, NOW + 1)
+    expect(state.last?.id).toBe('a')
+    expect(state.current?.id).toBe('b')
+  })
+
+  it('leaves a session without activities as it was', () => {
+    const state = startSession(queue([], [card('a')]), NOW)
+    expect(state.practice).toEqual([])
+    expect(continuePractice(state, NOW)).toBe(state)
   })
 })

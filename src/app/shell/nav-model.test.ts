@@ -45,6 +45,8 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'note', path: 'daily/2026-12-01.md' })).toBe('notes')
     expect(areaOf({ name: 'drawing', path: 'drawings/BFS.excalidraw' })).toBe('notes')
     expect(areaOf({ name: 'file', path: 'attachments/bfs.png' })).toBe('notes')
+    // Estudar agora starts from Início and belongs to it.
+    expect(areaOf({ name: 'study' })).toBe('home')
     expect(areaOf({ name: 'trash' })).toBe('notes')
     expect(areaOf({ name: 'note', path: 'courses/grafos/01-introducao.md' })).toBe('courses')
     expect(areaOf({ name: 'course', dir: 'courses/grafos' })).toBe('courses')

@@ -4,6 +4,8 @@ const count = (n: number, one: string, many: string) => `${num.format(n)} ${n ==
 export const homeStrings = {
   todayTitle: 'Para hoje',
   startReview: 'Começar revisão',
+  studyNow: 'Estudar agora',
+  studyNowHint: 'Revisões, um problema e a próxima aula, uma etapa de cada vez.',
   retention: {
     title: 'Linha de retenção',
     today: 'hoje',

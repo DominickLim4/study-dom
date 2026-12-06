@@ -123,6 +123,7 @@ describe('hash routes', () => {
       { name: 'track', path: 'tracks/Grafos do zero.md' },
       { name: 'track', path: 'tracks/sub/Árvores.md' },
       { name: 'review', start: true },
+      { name: 'study' },
       { name: 'decks', category: 'flashcards' },
       { name: 'decks', category: 'flashcards/Programação/Python' },
       { name: 'deck', dir: 'flashcards/Programação/Python/Flashcards de Python' },
@@ -130,6 +131,8 @@ describe('hash routes', () => {
     ]
     for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')
+    expect(routeHref({ name: 'study' })).toBe('#/estudar')
+    expect(parseHash('#/estudar/')).toEqual({ name: 'study' })
     expect(routeHref({ name: 'note', path: 'notes/Árvore AVL.md' })).toBe(
       '#/notes/notes/%C3%81rvore%20AVL.md',
     )

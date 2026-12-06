@@ -20,9 +20,10 @@ import {
 } from '@/features/tasks'
 import type { WorkspaceActions } from '@/features/problems'
 import type { VaultPath } from '@/platform/types'
-import { useIndexData, useOpenVault } from '@/session'
+import { useIndexData, useOpenVault, useVaultIndex } from '@/session'
 import type { LessonImages, LessonWriterSlots } from '@/features/courses/reader/CourseReader'
 import type { ReviewInput, VaultIndex } from '@/vault'
+import type { LooseItem } from '@/features/review'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable } from './commands/registry'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
@@ -32,8 +33,10 @@ import { BlogRoute } from './blog-routes'
 import { ProfileRoute } from './profile-host'
 import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
 import { useEventsHost, useLogVersion } from './events-host'
-import { loadReviewModule, type ReviewModule } from './review-host'
+import { loadReviewModule, useReviewMix, type ReviewModule } from './review-host'
+import { loadLooseQuizzes, type LooseQuiz } from './loose-practice'
 import { useTracksHost } from './tracks-host'
+import { StudyRoute } from './study-host'
 import { musicSettingsSlots } from './music-host'
 import { AttentionSettingsSlot } from './attention-host'
 import { ReadingSettingsSlot } from './reading-host'
@@ -131,6 +134,8 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       )
     case 'review':
       return <ReviewRoute start={route.start} headingRef={headingRef} />
+    case 'study':
+      return <StudyRoute headingRef={headingRef} />
     case 'tracks':
       return <TracksRoute headingRef={headingRef} />
     case 'track':
@@ -237,6 +242,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       taskCounts={data.status === 'ready' ? taskFacts(data.tasks, today) : null}
       reviews={reviews.status === 'ready' ? reviews.value : reviews.status === 'error' ? 0 : null}
       reviewHref={routeHref({ name: 'review', start: true })}
+      studyHref={routeHref({ name: 'study' })}
       logVersion={logVersion}
       todayTasks={<HomeTodayTasks data={data} refresh={refresh} today={today} actions={actions} />}
       capture={<CaptureField writer={actions.writer} today={today} defaultDate="today" compact />}
@@ -1254,6 +1260,9 @@ function useLocalTrackServices(
   }, [pane, panes, services])
 }
 
+/** The loose quizzes of mixed sessions, by key: a session outlives its screen while the page lives. */
+const looseQuizzes = new Map<string, LooseQuiz>()
+
 /** Revisão: the queue, the session and its summary, with the feature loaded on first use. */
 function ReviewRoute({
   start,
@@ -1271,7 +1280,29 @@ function ReviewRoute({
   const panes = usePaneActions()
   const announce = useAnnounce()
   // Links between notes in a card open as the activities' do (beside, as the card's source).
-  const { services: courses } = useCoursesHost()
+  const { services: courses, slots: courseSlots, ensure: ensureCourses } = useCoursesHost()
+  const { local } = useFilesHost()
+  const mix = useReviewMix(local)
+  const index = useVaultIndex()
+  const loose = useMemo(
+    () => ({
+      load: async (): Promise<LooseItem[]> => {
+        if (index === null || module === null) return []
+        // The quiz is drawn by the courses' activity block: load it with the quizzes.
+        const [courseList] = await Promise.all([index.courses(), ensureCourses()])
+        const found = await loadLooseQuizzes(vault.fs, module.pickLooseQuizzes(courseList))
+        for (const quiz of found) looseQuizzes.set(quiz.key, quiz)
+        return found.map(({ key, lesson, course }) => ({ key, lesson, course }))
+      },
+      render: (item: LooseItem) => {
+        const quiz = looseQuizzes.get(item.key)
+        const Quiz = courseSlots.blocks['quiz']
+        if (quiz === undefined || Quiz === undefined) return null
+        return <Quiz language="quiz" source={quiz.source} path={quiz.path} topLevel earlier={[]} />
+      },
+    }),
+    [courseSlots, ensureCourses, index, module, vault.fs],
+  )
 
   useEffect(() => {
     let current = true
@@ -1357,6 +1388,8 @@ function ReviewRoute({
         courses.openLink(target, from, true)
       }}
       announce={announceReview}
+      {...(mix === undefined ? {} : { mix })}
+      loose={loose}
     />
   )
 }

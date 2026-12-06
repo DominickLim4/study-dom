@@ -87,6 +87,8 @@ export function areaOf(route: Route): Destination | 'settings' | 'profile' {
     }
     case 'trash':
       return 'notes'
+    case 'study':
+      return 'home'
     default:
       return route.name
   }

@@ -74,6 +74,13 @@
   gap: 12px;
 }
 
+/* "Misturar assuntos": a device setting of the session, quiet, under what starts it. */
+.rev-mix {
+  max-width: 32em;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
 .rev-issues {
   display: flex;
   flex-direction: column;
@@ -163,6 +170,11 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* A loose activity is drawn as in its lesson; the session only frames it. */
+.rev-practice {
+  font-size: var(--fs-body);
 }
 
 .rev-actions {

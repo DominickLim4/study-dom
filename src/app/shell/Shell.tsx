@@ -24,6 +24,7 @@ import { useCoursesCommands } from '@/app/courses-host'
 import { useReviewCommands } from '@/app/review-host'
 import { FocusSlot } from '@/app/focus-host'
 import { AttentionStripSlot, AttentionTopBarSlot, useAttention } from '@/app/attention-host'
+import { StudyStripSlot, useStudyCommands } from '@/app/study-host'
 import { useDecksCommands } from '@/app/decks-host'
 import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
@@ -225,6 +226,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useDrawingCommands()
   useCoursesCommands()
   useReviewCommands()
+  useStudyCommands()
   useTracksCommands()
   useDecksCommands()
   useBlogCommands()
@@ -352,6 +354,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
 
       <main className="app-sheet" data-route={route.name}>
         <AttentionStripSlot />
+        <StudyStripSlot />
         <Workspace apple={apple} />
       </main>
 

@@ -65,6 +65,10 @@ export const reviewStrings = {
       ? 'Um bloco “card” não pôde ser lido e fica fora da fila.'
       : `${String(n)} blocos “card” não puderam ser lidos e ficam fora da fila.`,
   at: (title: string, line: number) => `${title}, linha ${String(line + 1)}`,
+  mix: 'Misturar assuntos',
+  mixHint:
+    'Alterna notas, tópicos e padrões a cada item e acrescenta algumas perguntas de aulas que você já concluiu. Vale só neste aparelho.',
+  mixLoading: 'Separando perguntas de aulas concluídas…',
 
   session: {
     label: 'Sessão de revisão',
@@ -104,6 +108,13 @@ export const reviewStrings = {
     backImage: 'Imagem do verso do cartão',
     imageLoading: 'Carregando imagem…',
     imageProblem: 'A imagem deste cartão não pôde ser mostrada.',
+    practice: 'Prática solta',
+    practiceFrom: (lesson: string, course: string) => `de ${lesson}, ${course}`,
+    practiceHint:
+      'Fora da revisão espaçada: responder não muda quando nada volta. A resposta fica no histórico da aula, como se respondesse lá.',
+    continue: 'Continuar',
+    continueKey: 'Enter',
+    practiceKeys: 'Responda e siga com Continuar · Esc encerra',
   },
 
   summary: {
@@ -111,6 +122,7 @@ export const reviewStrings = {
     reviewed: 'Revisados',
     byRating: 'Por avaliação',
     problems: 'Problemas refeitos',
+    practiced: 'Prática solta',
     time: 'Tempo',
     remaining: 'Restam hoje',
     back: 'Voltar',

@@ -221,6 +221,12 @@ export function FocusSlot() {
   )
 }
 
+/** The focus timer itself, once its code has loaded (Estudar agora starts and stops it). */
+export function useFocusController(): FocusController | null {
+  const host = useContext(FocusHostContext)
+  return host?.loaded?.controller ?? null
+}
+
 /** The running focus session's clock, for the attention mode's time bar; null when none runs. */
 export function useFocusClock(): {
   elapsedMs: number

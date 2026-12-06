@@ -4,14 +4,18 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
   type Ref,
 } from 'react'
 import type { VaultPath } from '@/platform/types'
+import { useIndexData } from '@/session'
 import { useDeckImage } from '@/session/decks'
 import { Button, InlineMarkdown, Kbd, Notice, Spinner } from '@/ui'
 import { playEntrance } from '@/ui/motion'
+import { Switch } from '@/ui/Switch'
 import {
   REVIEW_RATINGS,
   dirname,
@@ -20,8 +24,11 @@ import {
   type ReviewInput,
   type ReviewQueue,
   type ReviewRating,
+  type VaultIndex,
 } from '@/vault'
+import { mixQueue, sourceOf, type ProblemFacets } from './mix'
 import {
+  continuePractice,
   finish,
   nextDueDay,
   nothingToReview,
@@ -32,6 +39,7 @@ import {
   summary,
   todayCounts,
   withQueue,
+  type LooseItem,
   type SessionState,
 } from './session'
 import { sessionStore, useReviewQueue, useSessionState } from './store'
@@ -57,7 +65,27 @@ export interface ReviewScreenProps {
   /** Opens a problem's workspace in the pane beside this one. */
   openProblem: (dir: VaultPath) => void
   announce: (message: string, tone?: 'positive' | 'negative') => void
+  /** "Misturar assuntos", kept on this device by the app; without it the option is not offered. */
+  mix?: { on: boolean; onChange: (on: boolean) => void }
+  /**
+   * The loose activities a mixed session adds (quizzes of lessons done) and how to draw one; given
+   * by the app, which owns the lessons' activities.
+   */
+  loose?: { load: () => Promise<LooseItem[]>; render: (item: LooseItem) => ReactNode }
 }
+
+const NO_FACETS: ReadonlyMap<string, ProblemFacets> = new Map()
+const readNoFacets = () => Promise.resolve(NO_FACETS)
+/** Each problem's patterns and topics by folder: what a problem's source is, when mixing. */
+const readFacets = (index: VaultIndex): Promise<ReadonlyMap<string, ProblemFacets>> =>
+  index
+    .problems()
+    .then(
+      (problems) =>
+        new Map(
+          problems.map((item) => [item.dir, { patterns: item.patterns, topics: item.topics }]),
+        ),
+    )
 
 /**
  * A card side's image, read from the folder of the note (or pack) the card comes from and shown as
@@ -106,11 +134,27 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const state = useSessionState(store)
   const { queue, refresh } = useReviewQueue()
   const ready = queue.status === 'ready' ? queue.value : null
+  const mixOn = props.mix?.on === true
+  const loose = props.loose
+  const facetsData = useIndexData(mixOn ? readFacets : readNoFacets)
+  const facets = facetsData.status === 'ready' ? facetsData.value : NO_FACETS
+  /** The queue as the session takes it: mixed away from what is (or was last) on screen. */
+  const feed = useCallback(
+    (reading: ReviewQueue, state: SessionState | null): ReviewQueue => {
+      if (!mixOn) return reading
+      const shown = state?.current ?? state?.last ?? null
+      return mixQueue(reading, facets, shown === null ? null : sourceOf(shown, facets))
+    },
+    [facets, mixOn],
+  )
+  const [preparing, setPreparing] = useState(false)
 
   // Every new reading of the queue goes to the session.
   useEffect(() => {
-    if (ready !== null) store.update((current) => withQueue(current, ready, Date.now()))
-  }, [ready, store])
+    if (ready !== null) {
+      store.update((current) => withQueue(current, feed(ready, current), Date.now()))
+    }
+  }, [feed, ready, store])
 
   // A rating that does not reach the queue in time: go on with the queue as it is.
   const phase = state?.phase
@@ -124,10 +168,29 @@ export function ReviewScreen(props: ReviewScreenProps) {
     }
   }, [phase, store])
 
+  /** The loose activities of a mixed session; none for a plain one. */
+  const loadPractice = useCallback(
+    (): Promise<LooseItem[]> =>
+      mixOn && loose !== undefined ? loose.load().catch(() => []) : Promise.resolve([]),
+    [loose, mixOn],
+  )
+  const begin = useCallback(
+    (practice: LooseItem[]) => {
+      if (ready === null) return
+      // Started meanwhile (the activities took a moment): the session in hand stays.
+      const current = store.get()
+      if (current !== null && current.phase !== 'done') return
+      store.set(startSession(feed(ready, null), Date.now(), practice))
+    },
+    [feed, ready, store],
+  )
   const start = useCallback(() => {
-    if (ready === null) return
-    store.set(startSession(ready, Date.now()))
-  }, [ready, store])
+    setPreparing(true)
+    void loadPractice().then((practice) => {
+      setPreparing(false)
+      begin(practice)
+    })
+  }, [begin, loadPractice])
 
   useEffect(() => {
     if (!autoStart || ready === null) return
@@ -135,9 +198,9 @@ export function ReviewScreen(props: ReviewScreenProps) {
       onAutoStarted()
       return
     }
-    if (!nothingToReview(ready, Date.now())) start()
+    if (!nothingToReview(ready, Date.now())) void loadPractice().then(begin)
     onAutoStarted()
-  }, [autoStart, onAutoStarted, ready, start, store])
+  }, [autoStart, begin, loadPractice, onAutoStarted, ready, store])
 
   if (state !== null && state.phase !== 'done') {
     return <Session {...props} state={state} update={store.update} refresh={refresh} />
@@ -162,6 +225,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
       onStart={start}
       onRetry={refresh}
       openSource={props.openSource}
+      mix={props.mix}
+      preparing={preparing}
     />
   )
 }
@@ -173,6 +238,8 @@ function Before({
   onStart,
   onRetry,
   openSource,
+  mix,
+  preparing,
 }: {
   headingRef?: Ref<HTMLHeadingElement> | undefined
   queue: ReviewQueue | null
@@ -180,6 +247,8 @@ function Before({
   onStart: () => void
   onRetry: () => void
   openSource: (path: VaultPath) => void
+  mix: ReviewScreenProps['mix']
+  preparing: boolean
 }) {
   const empty = queue === null ? true : nothingToReview(queue, Date.parse(queue.now))
   const counts = queue === null ? null : todayCounts(queue)
@@ -190,7 +259,7 @@ function Before({
     <div
       className="rev rev-before"
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && !isControl(event.target) && !empty) {
+        if (event.key === 'Enter' && !isControl(event.target) && !empty && !preparing) {
           event.preventDefault()
           onStart()
         }
@@ -241,12 +310,32 @@ function Before({
             </div>
           ) : (
             <div className="rev-start" data-tour="review-start">
-              <Button variant="primary" onClick={onStart} aria-keyshortcuts="Enter">
+              <Button
+                variant="primary"
+                onClick={onStart}
+                aria-keyshortcuts="Enter"
+                busy={preparing}
+              >
                 {text.start}
               </Button>
               <span className="rev-quiet">
                 <Kbd>{text.startHint}</Kbd>
               </span>
+              {preparing ? (
+                <span className="rev-quiet" role="status">
+                  {text.mixLoading}
+                </span>
+              ) : null}
+            </div>
+          )}
+          {mix === undefined ? null : (
+            <div className="rev-mix">
+              <Switch
+                checked={mix.on}
+                onCheckedChange={mix.onChange}
+                label={text.mix}
+                description={text.mixHint}
+              />
             </div>
           )}
           {queue.duplicates.length > 0 || queue.broken.length > 0 ? (
@@ -314,6 +403,7 @@ function Session({
   openProblem,
   openLink,
   announce,
+  loose,
 }: ReviewScreenProps & {
   state: SessionState
   update: (change: (state: SessionState) => SessionState) => void
@@ -321,22 +411,24 @@ function Session({
 }) {
   const root = useRef<HTMLDivElement>(null)
   const item = state.current
-  const left = [...state.queue.due, ...state.queue.fresh].filter(
-    (other) => other.key !== item?.key && !state.skipped.includes(other.key),
-  ).length
+  const left =
+    [...state.queue.due, ...state.queue.fresh].filter(
+      (other) => other.key !== item?.key && !state.skipped.includes(other.key),
+    ).length + state.practice.length
+  const shownKey = item?.key ?? state.loose?.key
 
   // The keys go to the session wherever the focus is inside it.
   useEffect(() => {
     const element = root.current
     if (element !== null && !element.contains(document.activeElement)) element.focus()
-  }, [item?.key])
+  }, [shownKey])
 
   // Each card comes in from the side, as the flashcards' do; the article itself stays (its live
   // region keeps announcing), only its look moves.
   const card = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     playEntrance(card.current, 'card')
-  }, [item?.key])
+  }, [shownKey])
 
   const rateWith = (rating: ReviewRating) => {
     const current = state.current
@@ -372,6 +464,11 @@ function Session({
     if (key === 'Escape') {
       event.preventDefault()
       update((now) => finish(now, Date.now()))
+      return
+    }
+    if (state.phase === 'practice' && key === 'Enter' && !onControl) {
+      event.preventDefault()
+      update((now) => continuePractice(now, Date.now()))
       return
     }
     if (state.phase === 'front' && (key === ' ' || key === 'Enter') && !onControl) {
@@ -427,7 +524,26 @@ function Session({
         </Button>
       </header>
 
-      {item === null ? (
+      {state.phase === 'practice' && state.loose !== null ? (
+        <article ref={card} className="rev-card" data-kind="practice">
+          <p className="rev-kind">
+            {text.session.practice} ·{' '}
+            {text.session.practiceFrom(state.loose.lesson, state.loose.course)}
+          </p>
+          <p className="rev-quiet">{text.session.practiceHint}</p>
+          <div className="rev-practice">{loose?.render(state.loose)}</div>
+          <div className="rev-actions">
+            <Button
+              aria-keyshortcuts="Enter"
+              onClick={() => {
+                update((now) => continuePractice(now, Date.now()))
+              }}
+            >
+              {text.session.continue}
+            </Button>
+          </div>
+        </article>
+      ) : item === null ? (
         <p className="rev-state" role="status">
           <Spinner size={14} label={null} />
           {text.session.waiting}
@@ -561,7 +677,11 @@ function Session({
         </article>
       )}
       <p className="rev-quiet rev-keys">
-        {item?.kind === 'problem' ? text.session.problemKeys : text.session.keys}
+        {state.phase === 'practice'
+          ? text.session.practiceKeys
+          : item?.kind === 'problem'
+            ? text.session.problemKeys
+            : text.session.keys}
       </p>
     </div>
   )
@@ -604,6 +724,12 @@ function Summary({
           <div>
             <dt>{text.summary.problems}</dt>
             <dd>{done.problemsDone}</dd>
+          </div>
+        ) : null}
+        {done.practiced > 0 ? (
+          <div>
+            <dt>{text.summary.practiced}</dt>
+            <dd>{countText(done.practiced, 'pergunta', 'perguntas')}</dd>
           </div>
         ) : null}
         <div>

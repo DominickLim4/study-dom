@@ -1,5 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { LocalStore } from '@/platform/types'
 import { registerCommands } from './commands/registry'
+import { REVIEW_MIX_KEY, createDeviceValue, type DeviceValue } from './device-store'
 import { navigate } from './router'
 import { strings } from './strings'
 
@@ -43,5 +45,39 @@ export function useReviewCommands(): void {
         },
       ]),
     [],
+  )
+}
+
+const mixStores = new WeakMap<LocalStore, DeviceValue<boolean>>()
+
+function mixStore(local: LocalStore): DeviceValue<boolean> {
+  let store = mixStores.get(local)
+  if (store === undefined) {
+    store = createDeviceValue(local, REVIEW_MIX_KEY, (stored) => stored === true)
+    mixStores.set(local, store)
+  }
+  return store
+}
+
+/**
+ * "Misturar assuntos" of Revisão on this device (`review-mix` in platform.local; off by default):
+ * undefined until it was read, so the switch never shows a value it does not have.
+ */
+export function useReviewMix(
+  local: LocalStore,
+): { on: boolean; onChange: (on: boolean) => void } | undefined {
+  const store = mixStore(local)
+  const on = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  return useMemo(
+    () =>
+      on === null
+        ? undefined
+        : {
+            on,
+            onChange: (next: boolean) => {
+              void store.set(next)
+            },
+          },
+    [on, store],
   )
 }

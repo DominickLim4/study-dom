@@ -11,6 +11,20 @@ import type { ReviewItem, ReviewKey, ReviewQueue, ReviewRating } from '@/vault'
  */
 export const LEARN_AHEAD_MS = 20 * 60_000
 
+/** In a mixed session, one loose activity comes after this many items of the queue. */
+export const LOOSE_EVERY = 3
+
+/**
+ * A loose activity of a mixed session: a quiz of a lesson already done, practised outside the
+ * schedule (it is never rated, so it never reaches the scheduler). The screen draws it by `key`.
+ */
+export interface LooseItem {
+  key: string
+  /** The lesson's title and its course's, to say where it comes from. */
+  lesson: string
+  course: string
+}
+
 export type RatingCounts = Record<ReviewRating, number>
 
 export interface SessionState {
@@ -21,6 +35,8 @@ export interface SessionState {
     | 'back'
     /** A problem to redo: its attempt, in its workspace, is its review. */
     | 'problem'
+    /** A loose activity of a mixed session (`loose`); never rated. */
+    | 'practice'
     /** Waiting for the queue to show the last rating before choosing what comes next. */
     | 'loading'
     | 'done'
@@ -42,6 +58,16 @@ export interface SessionState {
   rated: Partial<Record<ReviewKey, string>>
   /** Problems put aside for this session. */
   skipped: ReviewKey[]
+  /** The item that left the screen last (rated, put aside, redone): what a mix starts away from. */
+  last: ReviewItem | null
+  /** Loose activities still to show, in order; empty unless the session is mixed. */
+  practice: LooseItem[]
+  /** The loose activity shown, in the 'practice' phase. */
+  loose: LooseItem | null
+  /** Loose activities shown and gone past. */
+  practiced: number
+  /** Items of the queue shown since the last loose activity. */
+  sinceLoose: number
 }
 
 const NO_RATINGS: RatingCounts = { 1: 0, 2: 0, 3: 0, 4: 0 }
@@ -103,7 +129,36 @@ function show(state: SessionState, item: ReviewItem | null, now: number): Sessio
   }
 }
 
-export function startSession(queue: ReviewQueue, now: number): SessionState {
+/**
+ * Shows what comes next: a loose activity when one is left and LOOSE_EVERY items of the queue were
+ * shown since the last (or the queue has nothing ready), else `item` (null: the end).
+ */
+function proceed(state: SessionState, item: ReviewItem | null, now: number): SessionState {
+  const [loose, ...rest] = state.practice
+  if (loose !== undefined && (item === null || state.sinceLoose >= LOOSE_EVERY)) {
+    return {
+      ...state,
+      phase: 'practice',
+      current: null,
+      currentGone: false,
+      loose,
+      practice: rest,
+      sinceLoose: 0,
+    }
+  }
+  const next = show({ ...state, loose: null }, item, now)
+  return item === null ? next : { ...next, sinceLoose: state.sinceLoose + 1 }
+}
+
+/**
+ * A session over `queue`; `practice` adds loose activities to it (a mixed session), shown between
+ * its items and after them.
+ */
+export function startSession(
+  queue: ReviewQueue,
+  now: number,
+  practice: readonly LooseItem[] = [],
+): SessionState {
   const state: SessionState = {
     phase: 'loading',
     current: null,
@@ -116,8 +171,20 @@ export function startSession(queue: ReviewQueue, now: number): SessionState {
     problemsDone: 0,
     rated: {},
     skipped: [],
+    last: null,
+    practice: [...practice],
+    loose: null,
+    practiced: 0,
+    sinceLoose: 0,
   }
-  return show(state, nextItem(queue, state, now), now)
+  return proceed(state, nextItem(queue, state, now), now)
+}
+
+/** "Continuar" past a loose activity: the next item, or the next activity. */
+export function continuePractice(state: SessionState, now: number): SessionState {
+  if (state.phase !== 'practice') return state
+  const next = { ...state, loose: null, practiced: state.practiced + 1 }
+  return proceed(next, nextItem(state.queue, next, now), now)
 }
 
 /** Space or Enter on a card's front. */
@@ -146,23 +213,31 @@ export function rate(
     current: null,
     currentGone: false,
     phase: 'loading',
+    last: item,
   }
   const candidate = nextItem(state.queue, next, now, item.key)
-  return candidate === null ? next : show(next, candidate, now)
+  return candidate === null ? next : proceed(next, candidate, now)
 }
 
 /** "Pular": a problem is left for later; it stays due, outside this session. */
 export function skip(state: SessionState, now: number): SessionState {
   const item = state.current
   if (state.phase !== 'problem' || item === null) return state
-  const next = { ...state, skipped: [...state.skipped, item.key] }
-  return show(next, nextItem(state.queue, next, now), now)
+  const next = { ...state, skipped: [...state.skipped, item.key], last: item }
+  return proceed(next, nextItem(state.queue, next, now), now)
 }
 
 /** Escape, or the last item: the summary. */
 export function finish(state: SessionState, now: number): SessionState {
   if (state.phase === 'done') return state
-  return { ...state, phase: 'done', current: null, currentGone: false, endedAt: now }
+  return {
+    ...state,
+    phase: 'done',
+    current: null,
+    currentGone: false,
+    loose: null,
+    endedAt: now,
+  }
 }
 
 /**
@@ -183,15 +258,15 @@ export function withQueue(
   if (current !== null) {
     const still = inQueue(queue).find((item) => item.key === current.key)
     if (current.kind === 'problem' && still === undefined) {
-      const done = { ...next, problemsDone: state.problemsDone + 1 }
-      return show(done, nextItem(queue, done, now), now)
+      const done = { ...next, problemsDone: state.problemsDone + 1, last: current }
+      return proceed(done, nextItem(queue, done, now), now)
     }
     return { ...next, currentGone: still === undefined }
   }
   if (state.phase === 'loading') {
     // Until every rating given here shows, the order of what comes back is not known yet.
     if (unsettled(next, queue) && options.final !== true) return next
-    return show(next, nextItem(queue, next, now), now)
+    return proceed(next, nextItem(queue, next, now), now)
   }
   return next
 }
@@ -200,6 +275,8 @@ export interface SessionSummary {
   reviewed: number
   byRating: RatingCounts
   problemsDone: number
+  /** Loose activities gone past (a mixed session). */
+  practiced: number
   durationMs: number
   /** Items still due today, outside this session (later learning steps, problems put aside). */
   remaining: number
@@ -210,6 +287,7 @@ export function summary(state: SessionState, now: number): SessionSummary {
     reviewed: state.reviewed,
     byRating: state.byRating,
     problemsDone: state.problemsDone,
+    practiced: state.practiced,
     durationMs: (state.endedAt ?? now) - state.startedAt,
     remaining: inQueue(state.queue).length,
   }

@@ -35,6 +35,20 @@
   color: var(--muted);
 }
 
+/* Estudar agora: one quiet button under the date, with what it does beside it. */
+.home-study-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 4px;
+  font-size: var(--fs-small);
+}
+
+.home-study-now .ui-button {
+  text-decoration: none;
+}
+
 /* The backup reminder: one quiet line under the date, never a panel. */
 .home-backup {
   margin-top: 6px;

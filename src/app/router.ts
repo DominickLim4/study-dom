@@ -50,6 +50,8 @@ export type Route =
   | { name: 'track'; path: VaultPath }
   /** Revisão; `start` begins a session at once (the "Começar revisão" command). */
   | { name: 'review'; start: boolean }
+  /** Estudar agora: the guided session (reviews, a problem, the next lesson) and its summary. */
+  | { name: 'study' }
   /** Flashcards: the packs of a category; `category` is 'flashcards' or 'flashcards/<folders>'. */
   | { name: 'decks'; category: VaultPath }
   /** A flashcard pack; `dir` is 'flashcards/<categories>/<pack>'. */
@@ -75,6 +77,7 @@ const COURSES_DIR = 'courses'
 const TRACKS_PATH = '/tracks'
 const TRACKS_DIR = 'tracks'
 const REVIEW_PATH = '/review'
+const STUDY_PATH = '/estudar'
 const PROFILE_PATH = '/perfil'
 const DECKS_PATH = '/flashcards'
 const DECKS_DIR = 'flashcards'
@@ -243,6 +246,7 @@ export function parseHash(hash: string): Route {
   }
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
+  if (raw === STUDY_PATH || raw === `${STUDY_PATH}/`) return { name: 'study' }
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
   if (raw.startsWith(`${COURSES_PATH}?`)) return coursesRoute(raw.slice(COURSES_PATH.length + 1))
   if (raw.startsWith(`${COURSES_PATH}/`)) {
@@ -317,6 +321,8 @@ export function routeHref(route: Route): string {
       return `#${TRACKS_PATH}/${encodePath(route.path.slice(route.path.indexOf('/') + 1))}`
     case 'review':
       return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
+    case 'study':
+      return `#${STUDY_PATH}`
     case 'decks': {
       const below = route.category.split('/').slice(1)
       return below.length === 0

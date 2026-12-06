@@ -1,3 +1,4 @@
+import { Play } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useSession, useSessionSnapshot } from '@/session'
@@ -64,6 +65,8 @@ export interface HomeScreenProps {
   reviews: number | null
   /** Starts a review session. */
   reviewHref: string
+  /** Estudar agora: the guided session (reviews, a problem, the next lesson). */
+  studyHref?: string
   /** Today's tasks, tickable in place, or the state standing for them. */
   todayTasks: ReactNode
   /** The quick capture field. */
@@ -89,6 +92,7 @@ export function HomeScreen({
   taskCounts,
   reviews,
   reviewHref,
+  studyHref,
   todayTasks,
   capture,
   tasksHref,
@@ -152,6 +156,20 @@ export function HomeScreen({
           {capitalize(fullDate.format(now))}
         </p>
         <BackupReminder now={now} />
+        {studyHref === undefined ? null : (
+          <p className="home-study-now" data-rise="" style={{ '--i': 4 } as CSSProperties}>
+            <a
+              className="ui-button ui-press"
+              data-variant="secondary"
+              data-size="sm"
+              href={studyHref}
+            >
+              <Play aria-hidden="true" />
+              <span className="ui-button-label">{text.studyNow}</span>
+            </a>
+            <span className="home-muted">{text.studyNowHint}</span>
+          </p>
+        )}
       </header>
 
       {start}

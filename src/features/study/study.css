@@ -1,0 +1,289 @@
+/*
+ * Estudar agora. The screen is Revisão's calm column: the title, one composed sentence in the
+ * reading face (what the session holds, said from the data, as Início's greeting does), and the
+ * steps as a path down a thin rule; the accent only on the step in hand and on the one main action.
+ * The strip is a row at the top of the sheet, like the attention mode's: it follows the session
+ * whatever the panes show, and recedes (no colour but the current step's number).
+ */
+
+.study {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: calc(36em + 48px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 40px 24px 48px;
+}
+
+.study-title {
+  font: var(--type-title);
+  letter-spacing: -0.01em;
+}
+
+.study-title:focus {
+  outline: none;
+}
+
+/* The one sentence of the screen: the session said from what the vault has. */
+.study-lede {
+  max-width: 26em;
+  font: var(--type-reading-h2);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.study-quiet {
+  max-width: 34em;
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+.study-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
+}
+
+.study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- the steps: a path, one marker per step on a thin rule ------------------------------------ */
+
+.study-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-step {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  padding-bottom: 20px;
+}
+
+/* The rule between two markers. */
+.study-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 32px;
+  bottom: 4px;
+  left: 13px;
+  width: 1px;
+  background: var(--border);
+}
+
+.study-step-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--control);
+  border-radius: 50%;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.study-step-mark svg {
+  width: 14px;
+  height: 14px;
+}
+
+.study-step[data-status='active'] .study-step-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.study-step[data-status='done'] .study-step-mark {
+  border-color: transparent;
+  background: var(--active);
+  color: var(--text);
+}
+
+.study-step[data-status='empty'] .study-step-mark {
+  border-style: dashed;
+}
+
+.study-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 3px;
+}
+
+.study-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.study-step-name {
+  font: var(--type-label);
+}
+
+.study-step-status {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.study-step-detail {
+  color: var(--text);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.study-step[data-status='empty'] :is(.study-step-name, .study-step-detail) {
+  color: var(--muted);
+}
+
+/* ---- the strip ------------------------------------------------------------------------------- */
+
+.study-strip {
+  container: study-strip / inline-size;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 8px 4px 20px;
+  border-bottom: 1px solid var(--rule);
+  user-select: none;
+}
+
+.study-strip-name {
+  flex: none;
+  font: var(--type-label);
+}
+
+.study-strip-steps {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-strip-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 14em;
+  min-height: 28px;
+  padding: 0 10px 0 4px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.study-strip-step[data-status='active'] {
+  background: var(--active);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.study-strip-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+
+.study-strip-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.study-strip-step[data-status='active'] .study-strip-mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.study-strip-step-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.study-strip-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.study-strip-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A narrower sheet keeps the current step's name only, then folds the actions to their icon. */
+@container study-strip (max-width: 900px) {
+  .study-strip-step:not([data-status='active']) .study-strip-step-name {
+    display: none;
+  }
+  .study-strip-step:not([data-status='active']) {
+    padding-right: 4px;
+  }
+}
+
+@container study-strip (max-width: 640px) {
+  .study-strip-name {
+    display: none;
+  }
+  .study-strip .ui-button[data-collapsible] {
+    width: var(--control-height-sm);
+    padding: 0;
+  }
+  .study-strip .ui-button[data-collapsible] .ui-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container study-strip (max-width: 460px) {
+  .study-strip {
+    flex-wrap: wrap;
+    padding-left: 12px;
+  }
+  .study-strip-status {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .study-strip-actions {
+    margin-left: auto;
+  }
+}
