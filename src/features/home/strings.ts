@@ -41,4 +41,50 @@ export const homeStrings = {
   exporting: 'Fazendo a cópia…',
   exported: (fileName: string) => `Cópia de segurança salva: ${fileName}`,
   exportFailed: 'Não foi possível fazer a cópia. Seus dados não foram alterados.',
+  blocks: {
+    'study-now': {
+      name: 'Estudar agora',
+      description: 'O botão que monta uma sessão com revisões, um problema e a próxima aula.',
+    },
+    'first-steps': {
+      name: 'Primeiros passos',
+      description: 'Os três primeiros passos, enquanto ainda faltam.',
+    },
+    retention: {
+      name: 'Linha de retenção',
+      description: 'Os dias de estudo para trás e as revisões previstas para a frente.',
+    },
+    today: { name: 'Para hoje', description: 'As tarefas de hoje e o campo para anotar uma nova.' },
+    continue: {
+      name: 'Continuar',
+      description: 'As revisões que esperam e as notas mexidas por último.',
+    },
+    'close-day': {
+      name: 'Fechar o dia',
+      description: 'O resumo do dia e um espaço para dizer como foi; aparece mais à noite.',
+    },
+  },
+  arrange: {
+    open: 'Organizar Início',
+    title: 'Organizar Início',
+    intro:
+      'Desligue o que não quer ver e arraste para mudar a ordem. Vale para todos os aparelhos com estes dados.',
+    list: 'Blocos do Início',
+    restore: 'Restaurar o padrão',
+    restored: 'Ordem e blocos do Início de volta ao padrão.',
+    done: 'Pronto',
+    loading: 'Abrindo a organização do Início…',
+    loadFailed: 'Não foi possível abrir a organização do Início.',
+    unreadable:
+      'As configurações dos seus dados não puderam ser lidas, então a ordem do Início não pode ser salva agora. O Início continua no padrão.',
+    nothingShown:
+      'Todos os blocos estão escondidos. Use “Organizar Início” para mostrar algum de novo.',
+  },
+  closeDay: {
+    title: 'Fechar o dia',
+    early: 'Quando terminar de estudar, feche o dia com um resumo na nota de hoje.',
+    evening: 'O dia está acabando. Veja o que você estudou e escreva como foi, na nota de hoje.',
+    closed: 'Você já fechou o dia hoje. Dá para fechar de novo; o fechamento anterior fica.',
+    action: 'Fechar o dia',
+  },
 } as const

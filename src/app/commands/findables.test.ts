@@ -38,6 +38,7 @@ const deck: CatalogEntry = {
 }
 const roadmap: CatalogEntry = { kind: 'roadmap', path: 'tracks/backend.md', title: 'Backend' }
 const note: Findable = { kind: 'note', path: 'notes/Grafos.md', title: 'Grafos' }
+const reading: CatalogEntry = { kind: 'reading', path: 'reading/Redes.md', title: 'Redes' }
 
 describe('routeOf', () => {
   it('opens each kind on its own screen', () => {
@@ -47,12 +48,14 @@ describe('routeOf', () => {
     expect(routeOf(lesson)).toEqual({ name: 'course', dir: 'courses/grafos', lesson: '01-Intro' })
     expect(routeOf(deck)).toEqual({ name: 'deck', dir: 'flashcards/Python' })
     expect(routeOf(roadmap)).toEqual({ name: 'track', path: 'tracks/backend.md' })
+    // A reading opens the queue at its row: its state and its link are there, the note one step on.
+    expect(routeOf(reading)).toEqual({ name: 'readings', reading: 'reading/Redes.md' })
   })
 })
 
 describe('recent keys', () => {
   it('gives a thing and the route that shows it the same key', () => {
-    for (const item of [note, problem, course, lesson, deck, roadmap]) {
+    for (const item of [note, problem, course, lesson, deck, roadmap, reading]) {
       expect(recentKeyOfRoute(routeOf(item))).toBe(recentKeyOf(item))
     }
   })
@@ -69,6 +72,7 @@ describe('recent keys', () => {
   it('has no key for screens that are not one thing', () => {
     expect(recentKeyOfRoute({ name: 'home' })).toBeNull()
     expect(recentKeyOfRoute({ name: 'problems' })).toBeNull()
+    expect(recentKeyOfRoute({ name: 'readings' })).toBeNull()
     expect(recentKeyOfRoute({ name: 'decks', category: 'flashcards' })).toBeNull()
   })
 })

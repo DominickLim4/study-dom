@@ -110,7 +110,14 @@ function withPending(
   })
 }
 
-export function ReadingsRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
+export function ReadingsRoute({
+  reading,
+  headingRef,
+}: {
+  /** The reading to open the screen at (see ReadingsScreen's highlight). */
+  reading?: VaultPath | undefined
+  headingRef: Ref<HTMLHeadingElement>
+}) {
   const { module, failed, retry } = useReadingsModule()
   const vault = useOpenVault()
   const session = useSession()
@@ -254,6 +261,7 @@ export function ReadingsRoute({ headingRef }: { headingRef: Ref<HTMLHeadingEleme
       creating={open}
       onCreatingChange={setCreating}
       onCreate={create}
+      {...(reading === undefined ? {} : { highlight: reading })}
     />
   )
 }

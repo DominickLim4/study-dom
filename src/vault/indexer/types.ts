@@ -174,13 +174,20 @@ export type CatalogEntry =
       /** Its category; absent for none. */
       context?: string
     }
+  | {
+      kind: 'reading'
+      /** A note with `type: reading`, wherever it is. */
+      path: VaultPath
+      /** The frontmatter `title`, or the file name. */
+      title: string
+    }
 
 export type CatalogKind = CatalogEntry['kind']
 
 /** The catalog query of the index. */
 export interface CatalogIndex {
   /**
-   * Every problem, course, written lesson of an outline, pack of cards and roadmap, by the path of
+   * Every problem, course, written lesson of an outline, pack of cards, roadmap and reading, by the path of
    * its file (a course's lessons right after it, in outline order). From the index's picture only:
    * nothing is read, and the log is not consulted.
    */

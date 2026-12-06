@@ -111,6 +111,10 @@ export interface DayStats {
   reviews: number
   packReviews: number
   attempts: number
+  /** Problems with at least one attempt that day, each counted once. */
+  problemsTried: number
+  /** Problems that passed every case that day (not only the first time), each counted once. */
+  problemsPassed: number
   /** Problems solved for the first time. */
   solved: number
   /** Quiz answers and exercise runs. */
@@ -257,7 +261,8 @@ function datedFacts(facts: ProfileFacts, calendar: LocalCalendar): Dated[] {
   return dated.sort(compareItems)
 }
 
-function emptyDay(date: string): DayStats {
+/** A day with nothing in it. */
+export function emptyDayStats(date: string): DayStats {
   return {
     date,
     focusSessions: 0,
@@ -265,6 +270,8 @@ function emptyDay(date: string): DayStats {
     reviews: 0,
     packReviews: 0,
     attempts: 0,
+    problemsTried: 0,
+    problemsPassed: 0,
     solved: 0,
     activities: 0,
     lessons: 0,
@@ -374,6 +381,18 @@ export function buildProfileModel(
   const runs = new RunTracker()
   const studiedDays = new Set<number>()
   const focusMsByDay = new Map<number, number>()
+  // The problems tried and passed on each day, to count each once a day.
+  const triedByDay = new Map<number, Set<string>>()
+  const passedByDay = new Map<number, Set<string>>()
+  const addTo = (map: Map<number, Set<string>>, day: number, problem: string): number => {
+    let set = map.get(day)
+    if (set === undefined) {
+      set = new Set()
+      map.set(day, set)
+    }
+    set.add(problem)
+    return set.size
+  }
   let focusMs = 0
 
   const items: ProfileItem[] = []
@@ -388,7 +407,7 @@ export function buildProfileModel(
   const dayStats = (day: number): DayStats => {
     let stats = days.get(day)
     if (stats === undefined) {
-      stats = emptyDay(dateOfDay(day))
+      stats = emptyDayStats(dateOfDay(day))
       days.set(day, stats)
     }
     return stats
@@ -464,6 +483,8 @@ export function buildProfileModel(
           stats.attempts++
           totals.attempts++
           const passedAll = event.total > 0 && event.passed === event.total
+          stats.problemsTried = addTo(triedByDay, day, event.problem)
+          if (passedAll) stats.problemsPassed = addTo(passedByDay, day, event.problem)
           const firstSolve = passedAll && !solved.has(event.problem)
           const level_ = difficulty.get(event.problem)
           if (firstSolve) {

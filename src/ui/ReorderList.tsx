@@ -2,17 +2,62 @@ import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type DragEvent,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { IconButton } from './IconButton'
+import { reducedMotion } from './motion'
 import { uiStrings } from './strings'
 import './reorder-list.css'
 
 const text = uiStrings.reorder
+
+/** A row sliding to its new place: --duration-panel on --ease-out (tokens.css). */
+const MOVE_MS = 200
+const MOVE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
+
+/**
+ * Rows that changed places slide from where they were to where they are (transform only), so the
+ * eye follows the row that moved and the one it passed. Only when the order changed, never under
+ * reduced motion. Positions are read from the layout (offsetTop), which a running slide does not
+ * change, so a quick second move starts from the right place.
+ */
+function useMoveMotion(list: RefObject<HTMLOListElement | null>, keys: readonly string[]) {
+  const last = useRef<{ order: string; tops: Map<string, number> } | null>(null)
+  const order = JSON.stringify(keys)
+  useLayoutEffect(() => {
+    const element = list.current
+    if (element === null) return
+    const rows = [...element.children].filter(
+      (row): row is HTMLElement => row instanceof HTMLElement,
+    )
+    const tops = new Map<string, number>()
+    rows.forEach((row, at) => {
+      const key = keys[at]
+      if (key !== undefined) tops.set(key, row.offsetTop)
+    })
+    const before = last.current
+    last.current = { order, tops }
+    if (before === null || before.order === order || reducedMotion()) return
+    rows.forEach((row, at) => {
+      const key = keys[at]
+      const from = key === undefined ? undefined : before.tops.get(key)
+      const to = key === undefined ? undefined : tops.get(key)
+      if (from === undefined || to === undefined || typeof row.animate !== 'function') return
+      const delta = from - to
+      if (Math.abs(delta) < 1) return
+      row.animate([{ transform: `translateY(${String(delta)}px)` }, { transform: 'none' }], {
+        duration: MOVE_MS,
+        easing: MOVE_EASING,
+      })
+    })
+  }, [list, keys, order])
+}
 
 export interface ReorderListProps<T> {
   /** The list's accessible name. */
@@ -58,6 +103,8 @@ export function ReorderList<T>({
   const [slot, setSlot] = useState<number | null>(null)
   const [message, setMessage] = useState('')
   const focusAfter = useRef<string | null>(null)
+  const listRef = useRef<HTMLOListElement>(null)
+  useMoveMotion(listRef, items.map(itemKey))
 
   useEffect(() => {
     const key = focusAfter.current
@@ -134,6 +181,7 @@ export function ReorderList<T>({
         {text.hint}
       </p>
       <ol
+        ref={listRef}
         className={['ui-reorder', className].filter(Boolean).join(' ')}
         aria-label={label}
         onDragOver={onListDragOver}

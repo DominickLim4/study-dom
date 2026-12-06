@@ -1,5 +1,6 @@
 import { Command as Cmdk } from 'cmdk'
 import {
+  BookMarked,
   BookOpenText,
   Braces,
   FilePlus2,
@@ -61,6 +62,7 @@ const KIND_ICONS: Readonly<Record<FindableKind, LucideIcon>> = {
   lesson: BookOpenText,
   deck: GalleryVerticalEnd,
   roadmap: RouteIcon,
+  reading: BookMarked,
 }
 
 export interface CommandPaletteProps {

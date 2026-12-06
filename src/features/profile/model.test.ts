@@ -30,6 +30,8 @@ function stats(date: string, fields: Partial<DayStats>): DayStats {
     reviews: 0,
     packReviews: 0,
     attempts: 0,
+    problemsTried: 0,
+    problemsPassed: 0,
     solved: 0,
     activities: 0,
     lessons: 0,

@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   Braces,
   CalendarDays,
   ChevronDown,
@@ -35,6 +36,7 @@ const GROUPS: readonly (readonly Item[])[] = [
     { command: 'notes.new', label: text.note, icon: <FilePlus2 aria-hidden="true" /> },
     { command: 'notes.daily', label: text.daily, icon: <CalendarDays aria-hidden="true" /> },
     { command: 'tasks.capture', label: text.task, icon: <ListPlus aria-hidden="true" /> },
+    { command: 'readings.new', label: text.reading, icon: <BookMarked aria-hidden="true" /> },
     { command: 'drawings.new', label: text.drawing, icon: <PenTool aria-hidden="true" /> },
   ],
   [
@@ -60,9 +62,9 @@ export interface NewMenuProps {
 const PHONE_QUERY = '(max-width: 640px)'
 
 /**
- * "Novo", in the top bar: one labelled place to make anything (a note, a task, a drawing, a problem, a course, a
- * track, a folder). Each item runs the palette's own command, after the menu has let go of the
- * focus, so a dialog it opens takes the keyboard.
+ * "Novo", in the top bar: one labelled place to make anything (a note, a task, a reading, a
+ * drawing, a problem, a course, a track, a folder). Each item runs the palette's own command,
+ * after the menu has let go of the focus, so a dialog it opens takes the keyboard.
  */
 export function NewMenu({ apple, compact = false }: NewMenuProps) {
   const commands = useCommands()

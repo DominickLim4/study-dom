@@ -3,10 +3,15 @@ import type { VaultPath } from '@/platform/types'
 import { pathKey, type CatalogEntry } from '@/vault'
 
 // What the palette finds by name and where each kind opens: a note, or an entry of the index's
-// catalog (a problem, a course, a lesson, a pack of cards, a roadmap). A new kind (the reading
-// list's notes, next) is one more member of CatalogEntry, one more case in routeOf and in
-// recentKeyOfRoute, and an icon and a label in the palette (CommandPalette's KIND_ICONS and
-// strings.palette.kinds); TypeScript points at each of these places.
+// catalog (a problem, a course, a lesson, a pack of cards, a roadmap, a reading). A new kind is one
+// more member of CatalogEntry, one more case in routeOf and in recentKeyOfRoute, and an icon and a
+// label in the palette (CommandPalette's KIND_ICONS and strings.palette.kinds); TypeScript points at
+// each of these places, and index-protocol.test.ts at the kinds the worker's answer may carry.
+//
+// A reading opens Leituras at its row, not its note: the row holds what a reading is about (its
+// state, its link, the way to its note), and the note is one step on. As with every entry's file,
+// the note is not listed again as a note, and opened at its own address it counts, among the recent
+// ones, as the reading (palette-results).
 //
 // The palette also lists what was opened last on this device. That list is kept per vault in
 // `platform.local` under `palette-recent:<vaultId>` as `{ v: 1, items: string[] }`, newest first,
@@ -35,6 +40,8 @@ export function routeOf(item: Findable): Route {
       return { name: 'deck', dir: item.dir }
     case 'roadmap':
       return { name: 'track', path: item.path }
+    case 'reading':
+      return { name: 'readings', reading: item.path }
   }
 }
 
@@ -61,6 +68,8 @@ export function recentKeyOfRoute(route: Route): string | null {
       return `deck:${pathKey(route.dir)}`
     case 'track':
       return `roadmap:${pathKey(route.path)}`
+    case 'readings':
+      return route.reading === undefined ? null : `reading:${pathKey(route.reading)}`
     default:
       return null
   }

@@ -1,7 +1,7 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { ReorderList } from './ReorderList'
 import { TooltipProvider } from './Tooltip'
 
@@ -121,5 +121,37 @@ describe('reordering by drag', () => {
 
     await new Promise((resolve) => requestAnimationFrame(resolve))
     expect(titles(container)).toEqual(['Ilhas', 'Heap', 'Grafos'])
+  })
+})
+
+describe('motion of a move', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset['motion']
+  })
+
+  /** The rows of the list that are moving, by their topic. */
+  function moving(container: HTMLElement): string[] {
+    return [...container.querySelectorAll<HTMLElement>('.ui-reorder-row')]
+      .filter((row) => row.getAnimations().length > 0)
+      .map((row) => row.querySelector('.topic')?.textContent ?? '')
+  }
+
+  it('slides the rows that changed places from where they were', async () => {
+    document.documentElement.dataset['motion'] = 'full'
+    const container = mount(['Pilhas', 'Filas', 'Grafos'])
+    const handle = page.getByRole('button', { name: /^Grafos, 3 de 3: mover/u })
+    await handle.click()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.poll(() => titles(container)).toEqual(['Pilhas', 'Grafos', 'Filas'])
+    expect(moving(container).sort()).toEqual(['Filas', 'Grafos'])
+  })
+
+  it('moves nothing under reduced motion', async () => {
+    document.documentElement.dataset['motion'] = 'reduce'
+    const container = mount(['Pilhas', 'Filas', 'Grafos'])
+    await page.getByRole('button', { name: /^Grafos, 3 de 3: mover/u }).click()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.poll(() => titles(container)).toEqual(['Pilhas', 'Grafos', 'Filas'])
+    expect(moving(container)).toEqual([])
   })
 })

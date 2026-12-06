@@ -8,7 +8,8 @@ import type { IndexedReading, ReadingInput, ReadingStatus } from '@/vault'
 import { ReadingsScreen, type ReadingsData } from './ReadingsScreen'
 
 // Leituras over a queue the test hands in: the shelves in reading order, the link that opens in
-// another tab (and the one that never does), moving a reading on, and "Nova leitura" by keyboard.
+// another tab (and the one that never does), moving a reading on, "Nova leitura" by keyboard, and the
+// screen opened at one reading (from the palette).
 
 let root: Root | undefined
 
@@ -61,15 +62,18 @@ function Harness({
   data,
   calls,
   failCreate = false,
+  highlight,
 }: {
   data: ReadingsData
   calls: Calls
   failCreate?: boolean
+  highlight?: string
 }) {
   const [creating, setCreating] = useState(false)
   return (
     <ReadingsScreen
       data={data}
+      {...(highlight === undefined ? {} : { highlight })}
       onRetry={() => undefined}
       noteHref={(path) => `#/note/${path}`}
       onOpenNote={(path) => calls.opened.push(path)}
@@ -173,6 +177,41 @@ describe('ReadingsScreen', () => {
     expect(calls.created).toEqual([
       { title: 'Árvores', url: 'https://example.org/arvores', kind: 'video' },
     ])
+  })
+
+  it('opens at one reading: its row marked and its title holding the keyboard', async () => {
+    const tall: IndexedReading[] = [
+      ...Array.from({ length: 30 }, (_, at) =>
+        reading(`reading/Item ${String(at)}.md`, `Item ${String(at)}`, 'quero'),
+      ),
+      ...queue,
+    ]
+    // Wherever it is, by the vault's way of comparing names.
+    mount(
+      <Harness
+        data={{ status: 'ready', readings: tall }}
+        calls={newCalls()}
+        highlight="Reading/velho.md"
+      />,
+    )
+    const title = page.getByRole('link', { name: 'Um lido' })
+    await expect.element(title).toHaveFocus()
+    await expect.element(title).toBeInViewport()
+    const rows = document.querySelectorAll('.rd-row[data-highlight]')
+    expect([...rows].map((row) => row.querySelector('.rd-title')?.textContent)).toEqual(['Um lido'])
+  })
+
+  it('opens at the top when the reading asked for is not in the queue', async () => {
+    mount(
+      <Harness
+        data={{ status: 'ready', readings: queue }}
+        calls={newCalls()}
+        highlight="reading/Sumiu.md"
+      />,
+    )
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(document.querySelectorAll('[data-highlight]')).toHaveLength(0)
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('keeps the form open and says so when the reading could not be written', async () => {

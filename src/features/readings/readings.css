@@ -121,6 +121,14 @@
   background: var(--hover-sheet);
 }
 
+/*
+ * The reading the screen was opened at (from the palette), marked while the screen shows it: the
+ * accent bar at its left edge, as the current lesson's, so its text keeps its contrast.
+ */
+.rd-row[data-highlight] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 .rd-kind {
   display: inline-flex;
   color: var(--muted);

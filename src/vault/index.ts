@@ -59,6 +59,14 @@ export {
   appendExplanation,
   explanationSection,
 } from './explanations'
+export {
+  DAY_CLOSE_HEADING,
+  appendDayClose,
+  countDayClosings,
+  dayCloseFacts,
+  dayCloseSection,
+  type DayCloseFacts,
+} from './day-close'
 export { isCalendarDate, localDate } from './dates'
 export {
   TASK_PRIORITIES,
@@ -554,6 +562,14 @@ export {
   type MarkerWriteResult,
   type NoteMarker,
 } from './note-marker'
+export {
+  arrangeHomeBlocks,
+  homeBlocksOf,
+  readHomeLayout,
+  writeHomeBlocks,
+  type ArrangedBlock,
+  type HomeBlockEntry,
+} from './home-layout'
 export {
   NOTES_TREE_LIMITS,
   NotesTreeError,

@@ -4,8 +4,9 @@ import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app
 // Leituras in the built app: a reading written by hand with a link that is not http(s) is listed
 // without a way to open it; "Nova leitura" writes a note with `type: reading`; moving it on
 // rewrites only its `status` line; marking it as read records "studied" by its id; the palette
-// opens the form from anywhere; the annotation is an ordinary note. No request leaves the app's
-// address (the app never fetches a reading's link).
+// opens the form from anywhere and finds a reading by name, opening the queue at it; "Novo" has
+// "Leitura"; the annotation is an ordinary note. No request leaves the app's address (the app
+// never fetches a reading's link).
 
 const greeting = /^Bo(m dia|a tarde|a noite)\./
 
@@ -142,5 +143,55 @@ test.describe('leituras', () => {
     expect(Object.keys(await settledFiles(page)).some((file) => file.startsWith('reading/'))).toBe(
       false,
     )
+  })
+
+  test('the palette finds a reading by name and opens the queue at it; Novo has Leitura', async ({
+    app,
+  }) => {
+    const { page } = app
+    await app.open()
+    await page.getByRole('button', { name: 'Começar' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    for (let n = 0; n < 25; n++) {
+      await writeVaultFile(
+        page,
+        `reading/Item ${String(n)}.md`,
+        `---\ntype: reading\ntitle: "Item ${String(n)}"\nstatus: quero\n---\n`,
+      )
+    }
+    // A reading is known by its frontmatter, wherever its note is.
+    await writeVaultFile(
+      page,
+      'notes/Redes.md',
+      '---\ntype: reading\ntitle: "Redes de computadores"\nstatus: lido\n---\nAnotação.\n',
+    )
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('redes de comp')
+    const palette = page.getByRole('dialog', { name: 'Paleta de comandos' })
+    // Listed once, as a reading (not again as a note).
+    await expect(palette.getByRole('option', { name: /^Redes de computadores/u })).toHaveCount(1)
+    await expect(
+      palette.getByRole('option', { name: /^Redes de computadores, Leitura$/u }),
+    ).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1, name: 'Leituras' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/leituras\/notes\/Redes\.md$/u)
+    const title = page.getByRole('link', { name: 'Redes de computadores' })
+    await expect(title).toBeFocused()
+    await expect(title).toBeInViewport()
+
+    // ---- Novo › Leitura opens the form ---------------------------------------------------------
+    await page.getByRole('navigation').getByRole('link', { name: 'Início' }).click()
+    await page.getByRole('button', { name: 'Novo', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Leitura', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Nova leitura' })
+    await expect(dialog).toBeVisible()
+    // The menu let the keyboard go: the form has it.
+    await expect
+      .poll(() => dialog.evaluate((element) => element.contains(document.activeElement)))
+      .toBe(true)
   })
 })

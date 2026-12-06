@@ -205,6 +205,35 @@ const screens: {
     },
   },
   {
+    name: 'Organizar Início',
+    open: async (page) => {
+      await go(page, '#/')
+      await page.getByRole('button', { name: 'Organizar Início' }).click()
+      const panel = page.getByRole('region', { name: 'Organizar Início' })
+      await expect(panel.getByRole('switch', { name: 'Para hoje' })).toBeVisible()
+    },
+  },
+  {
+    name: 'Fechar o dia',
+    open: async (page) => {
+      await go(page, '#/')
+      await page
+        .getByRole('region', { name: 'Fechar o dia' })
+        .getByRole('button', { name: 'Fechar o dia' })
+        .click()
+      const dialog = page.getByRole('dialog', { name: 'Fechar o dia' })
+      await expect(dialog.getByRole('textbox', { name: 'Como foi?' })).toBeFocused()
+      await expect(dialog.getByRole('button', { name: 'Fechar o dia', exact: true })).toBeEnabled()
+    },
+  },
+  {
+    name: 'Leituras aberta numa leitura',
+    open: async (page) => {
+      await go(page, '#/leituras/reading/Palestra.md')
+      await expect(page.getByRole('link', { name: 'Palestra', exact: true })).toBeFocused()
+    },
+  },
+  {
     name: 'Leituras e o formulário de uma nova',
     open: async (page) => {
       await go(page, '#/leituras')

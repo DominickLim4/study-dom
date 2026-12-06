@@ -30,6 +30,8 @@ import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
 import { useReadingsCommands } from '@/app/readings-host'
 import { useHealthCommands } from '@/app/health-host'
+import { useHomeCommands } from '@/app/home-host'
+import { DayCloseSlot, useDayCloseCommands } from '@/app/day-close-host'
 import { usePaneCommands, usePaneNotes } from '@/app/panes/commands'
 import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
 import { navigate, useRoute } from '@/app/router'
@@ -233,6 +235,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useDecksCommands()
   useReadingsCommands()
   useHealthCommands()
+  useHomeCommands()
+  useDayCloseCommands()
   useBlogCommands()
   const paletteVault = usePaletteVault()
   const { actions } = useFilesHost()
@@ -373,6 +377,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
       <MusicDockSlot />
       <MoveDialogHost actions={actions} />
       <CaptureDialog />
+      <DayCloseSlot />
       <ShortcutsHost apple={apple} />
     </div>
   )

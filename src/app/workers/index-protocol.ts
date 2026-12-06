@@ -101,7 +101,7 @@ export const resultSchemas = {
   rebuild: z.undefined(),
   catalog: z.array(
     z.looseObject({
-      kind: z.enum(['problem', 'course', 'lesson', 'deck', 'roadmap']),
+      kind: z.enum(['problem', 'course', 'lesson', 'deck', 'roadmap', 'reading']),
       path: z.string(),
       title: z.string(),
     }),

@@ -1,5 +1,13 @@
 import { BookOpen, ExternalLink, FileText, GraduationCap, Plus, Video } from 'lucide-react'
-import { useId, useMemo, type CSSProperties, type MouseEvent, type Ref } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type MouseEvent,
+  type Ref,
+} from 'react'
 import type { VaultPath } from '@/platform/types'
 import {
   Button,
@@ -15,6 +23,7 @@ import {
 import { useEntrance } from '@/ui/motion'
 import {
   READING_STATUSES,
+  pathKey,
   readingHost,
   type IndexedReading,
   type ReadingInput,
@@ -45,6 +54,11 @@ export interface ReadingsScreenProps {
   onCreatingChange: (open: boolean) => void
   /** Creates the reading; rejects when it could not be written. */
   onCreate: (input: ReadingInput) => Promise<void>
+  /**
+   * The reading the screen was opened at (the palette's way to one reading): its row is marked,
+   * brought into view and its title takes the keyboard, once, when the queue shows it.
+   */
+  highlight?: VaultPath
 }
 
 const KIND_ICON: Record<ReadingKind, typeof FileText> = {
@@ -67,9 +81,25 @@ export function ReadingsScreen(props: ReadingsScreenProps) {
   const readings = data.status === 'ready' ? data.readings : null
   const shelves = useMemo(() => (readings === null ? [] : readingShelves(readings)), [readings])
   const entering = useEntrance(readings !== null)
+  const highlighted = useMemo(() => {
+    if (props.highlight === undefined || readings === null) return null
+    const key = pathKey(props.highlight)
+    return readings.find((reading) => pathKey(reading.path) === key)?.path ?? null
+  }, [props.highlight, readings])
+
+  // Once per reading asked for: moving it to another shelf later does not pull the page back to it.
+  const root = useRef<HTMLDivElement>(null)
+  const shown = useRef<VaultPath | null>(null)
+  useEffect(() => {
+    if (highlighted === null || shown.current === highlighted) return
+    shown.current = highlighted
+    const row = root.current?.querySelector<HTMLElement>('.rd-row[data-highlight]')
+    row?.querySelector<HTMLElement>('.rd-title')?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: 'center' })
+  }, [highlighted])
 
   return (
-    <div className="rd">
+    <div className="rd" ref={root}>
       <header className="rd-head">
         <div className="rd-heading">
           <h1 ref={headingRef} tabIndex={-1}>
@@ -110,7 +140,13 @@ export function ReadingsScreen(props: ReadingsScreenProps) {
         ) : (
           <div className="rd-shelves" data-stagger={entering ? '' : undefined}>
             {shelves.map((shelf, index) => (
-              <Shelf key={shelf.status} shelf={shelf} index={index} {...props} />
+              <Shelf
+                key={shelf.status}
+                shelf={shelf}
+                index={index}
+                highlighted={highlighted}
+                {...props}
+              />
             ))}
           </div>
         )}
@@ -150,8 +186,9 @@ function DataState({ data, onRetry }: { data: ReadingsData; onRetry: () => void 
 function Shelf({
   shelf,
   index,
+  highlighted,
   ...props
-}: ReadingsScreenProps & { shelf: ReadingShelf; index: number }) {
+}: ReadingsScreenProps & { shelf: ReadingShelf; index: number; highlighted: VaultPath | null }) {
   const heading = useId()
   return (
     <section
@@ -169,7 +206,12 @@ function Shelf({
       ) : (
         <ul className="rd-rows">
           {shelf.items.map((reading) => (
-            <Row key={reading.path} reading={reading} {...props} />
+            <Row
+              key={reading.path}
+              reading={reading}
+              highlighted={reading.path === highlighted}
+              {...props}
+            />
           ))}
         </ul>
       )}
@@ -179,16 +221,21 @@ function Shelf({
 
 function Row({
   reading,
+  highlighted,
   noteHref,
   onOpenNote,
   onSetStatus,
-}: ReadingsScreenProps & { reading: IndexedReading }) {
+}: ReadingsScreenProps & { reading: IndexedReading; highlighted: boolean }) {
   const Icon = reading.kind === undefined ? FileText : KIND_ICON[reading.kind]
   const next = nextStatus(reading.status)
   const host = reading.url === undefined ? null : readingHost(reading.url)
   const badLink = reading.issues.some((issue) => issue.field === 'url')
   return (
-    <li className="rd-row" data-status={reading.status}>
+    <li
+      className="rd-row"
+      data-status={reading.status}
+      data-highlight={highlighted ? '' : undefined}
+    >
       <span className="rd-kind" aria-hidden="true">
         <Icon />
       </span>

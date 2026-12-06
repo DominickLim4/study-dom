@@ -39,6 +39,8 @@ import { useTracksHost } from './tracks-host'
 import { StudyRoute } from './study-host'
 import { ReadingsRoute } from './readings-host'
 import { HealthRoute } from './health-host'
+import { setHomeEditing, useHomeEditing, useHomeLayout } from './home-host'
+import { openDayClose, useDayClosed } from './day-close-host'
 import { musicSettingsSlots } from './music-host'
 import { AttentionSettingsSlot } from './attention-host'
 import { ReadingSettingsSlot } from './reading-host'
@@ -147,7 +149,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
     case 'deck':
       return <DeckRoute dir={route.dir} headingRef={headingRef} />
     case 'readings':
-      return <ReadingsRoute headingRef={headingRef} />
+      return <ReadingsRoute reading={route.reading} headingRef={headingRef} />
     case 'health':
       return <HealthRoute headingRef={headingRef} />
     case 'blog':
@@ -243,6 +245,16 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { data, refresh } = useTaskData()
   const reviews = useIndexData(readReviewCount)
   const logVersion = useLogVersion()
+  const { layout, arrange } = useHomeLayout()
+  const editing = useHomeEditing()
+  const dayClosed = useDayClosed(today)
+  // Leaving Início leaves "Organizar Início" too: coming back shows the blocks.
+  useEffect(
+    () => () => {
+      setHomeEditing(false)
+    },
+    [],
+  )
   return (
     <HomeScreen
       headingRef={headingRef}
@@ -259,6 +271,12 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       openNote={actions.openNote}
       notePlace={notePlace}
       start={<FirstSteps local={local} isMine={isMyNote} />}
+      layout={layout}
+      onArrange={arrange}
+      editing={editing}
+      onEditingChange={setHomeEditing}
+      onCloseDay={openDayClose}
+      dayClosed={dayClosed}
     />
   )
 }

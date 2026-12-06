@@ -125,6 +125,8 @@ describe('hash routes', () => {
       { name: 'review', start: true },
       { name: 'study' },
       { name: 'readings' },
+      { name: 'readings', reading: 'reading/Redes de computadores.md' },
+      { name: 'readings', reading: 'notes/sub/Artigo (2).md' },
       { name: 'health' },
       { name: 'decks', category: 'flashcards' },
       { name: 'decks', category: 'flashcards/Programação/Python' },
@@ -137,6 +139,12 @@ describe('hash routes', () => {
     expect(parseHash('#/estudar/')).toEqual({ name: 'study' })
     expect(routeHref({ name: 'readings' })).toBe('#/leituras')
     expect(parseHash('#/leituras/')).toEqual({ name: 'readings' })
+    expect(routeHref({ name: 'readings', reading: 'reading/A b.md' })).toBe(
+      '#/leituras/reading/A%20b.md',
+    )
+    // Only a note can be a reading: anything else is the queue itself.
+    expect(parseHash('#/leituras/reading/foto.png')).toEqual({ name: 'readings' })
+    expect(parseHash('#/leituras/..%2F..%2Fx.md')).toEqual({ name: 'readings' })
     expect(routeHref({ name: 'health' })).toBe('#/saude')
     expect(parseHash('#/saude/')).toEqual({ name: 'health' })
     expect(routeHref({ name: 'note', path: 'notes/Árvore AVL.md' })).toBe(

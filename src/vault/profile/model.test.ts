@@ -342,3 +342,26 @@ describe('streak', () => {
     expect(summary.streak).toEqual({ current: 2, longest: 2 })
   })
 })
+
+describe('problems of a day', () => {
+  it('counts each problem tried and each solved that day once, solved again included', () => {
+    const model = buildProfileModel(
+      mergeEvents([
+        [
+          attempt('2026-12-01T10:00:00.000Z', 'P1', 2),
+          attempt('2026-12-02T10:00:00.000Z', 'P1', 1),
+          attempt('2026-12-02T10:05:00.000Z', 'P1', 2),
+          attempt('2026-12-02T10:10:00.000Z', 'P1', 2),
+          attempt('2026-12-02T11:00:00.000Z', 'P2', 0),
+          attempt('2026-12-02T11:05:00.000Z', 'P2', 1),
+        ],
+      ]).events,
+      NO_FACTS,
+      'UTC',
+    )
+    const day = [...model.days.values()].find((stats) => stats.date === '2026-12-02')
+    expect(day).toMatchObject({ attempts: 5, problemsTried: 2, problemsPassed: 1, solved: 0 })
+    const first = [...model.days.values()].find((stats) => stats.date === '2026-12-01')
+    expect(first).toMatchObject({ attempts: 1, problemsTried: 1, problemsPassed: 1, solved: 1 })
+  })
+})

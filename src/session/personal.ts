@@ -7,12 +7,15 @@ import {
   orderTreeSections,
   placeTreeFolder,
   readCustomThemes,
+  readHomeLayout,
   readNotesTreeLayout,
   removeTreeSection,
   renameTreeSection,
   treeFolderMoved,
+  writeHomeBlocks,
   writeNoteMarker,
   type CustomTheme,
+  type HomeBlockEntry,
   type MarkerWriteResult,
   type NoteMarker,
   type NotesTreeLayout,
@@ -107,6 +110,46 @@ function cached<T>(map: WeakMap<VaultFS, T>, fs: VaultFS, create: () => T): T {
 /** The notes tree layout of the vault in `fs`, one store per vault. */
 export function notesTreeStore(fs: VaultFS): SettingsStore<NotesTreeLayoutRead> {
   return cached(treeStores, fs, () => createSettingsStore(fs, readNotesTreeLayout))
+}
+
+/** Início's arrangement in the vault's settings (`home.blocks`); null blocks: none chosen. */
+export interface HomeLayoutRead {
+  blocks: HomeBlockEntry[] | null
+  /** The settings file is not JSON: nothing can be saved over it. */
+  unreadable: boolean
+}
+
+const homeStores = new WeakMap<VaultFS, SettingsStore<HomeLayoutRead>>()
+/** The last write of Início's arrangement on this page, per vault: the next one waits for it. */
+const homeWrites = new WeakMap<VaultFS, Promise<unknown>>()
+
+/** Início's arrangement of the vault in `fs`, one store per vault. */
+export function homeLayoutStore(fs: VaultFS): SettingsStore<HomeLayoutRead> {
+  return cached(homeStores, fs, () => createSettingsStore(fs, readHomeLayout))
+}
+
+/**
+ * Shows `blocks` (every block Início has, in order) at once and writes them to the vault's
+ * settings, after any write of the arrangement still on its way, so quick moves land in the order
+ * they were made. A refused write (an unreadable settings file, a storage error) reads the file
+ * again, so the screen shows what is really kept, and rejects.
+ */
+export function saveHomeLayout(fs: VaultFS, blocks: readonly HomeBlockEntry[]): Promise<void> {
+  const store = homeLayoutStore(fs)
+  store.show({ blocks: [...blocks], unreadable: false })
+  const previous = homeWrites.get(fs) ?? Promise.resolve()
+  const written = previous
+    .catch(() => undefined)
+    .then(() => writeHomeBlocks(fs, blocks))
+    .then(
+      () => undefined,
+      (error: unknown) => {
+        store.reload()
+        throw error
+      },
+    )
+  homeWrites.set(fs, written)
+  return written
 }
 
 /** The created themes of the vault in `fs`, one store per vault. */

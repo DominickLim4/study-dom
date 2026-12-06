@@ -48,6 +48,7 @@ export const strings = {
     track: 'Roadmap',
     deck: 'Pacote de flashcards',
     post: 'Post do blog',
+    reading: 'Leitura',
     importPackage: 'Importar curso ou problema…',
     folder: 'Pasta',
   },
@@ -77,6 +78,7 @@ export const strings = {
       lesson: 'Aula',
       deck: 'Flashcards',
       roadmap: 'Roadmap',
+      reading: 'Leitura',
     },
     inFolder: (folder: string) => `em ${folder}`,
     root: 'pasta principal',
@@ -114,6 +116,7 @@ export const strings = {
       courses: 'Cursos',
       review: 'Revisão',
       study: 'Estudar agora',
+      home: 'Início',
       focus: 'Foco',
       tracks: 'Roadmaps',
       decks: 'Flashcards',
@@ -213,6 +216,8 @@ export const strings = {
     goReadings: 'Abrir fila de leitura',
     newReading: 'Nova leitura',
     health: 'Saúde dos dados',
+    closeDay: 'Fechar o dia',
+    arrangeHome: 'Organizar Início',
   },
 
   readings: {
@@ -230,6 +235,18 @@ export const strings = {
       'O cabeçalho dessa nota não pode ser mudado por aqui. Abra a anotação e mude o estado nela.',
     changed: 'A nota mudou enquanto o estado era gravado. Nada foi mudado; tente de novo.',
     failed: 'Não foi possível mudar o estado da leitura.',
+  },
+
+  dayClose: {
+    closed: 'Dia fechado. O resumo está na nota de hoje.',
+    openDaily: 'Abrir a nota de hoje',
+    loadFailed: 'Não foi possível abrir o fechamento do dia.',
+  },
+
+  homeLayout: {
+    unreadable:
+      'As configurações dos seus dados não puderam ser lidas, então a ordem do Início não foi salva.',
+    failed: 'Não foi possível salvar a ordem do Início.',
   },
 
   health: {

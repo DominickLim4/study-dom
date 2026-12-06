@@ -1,8 +1,10 @@
 /*
  * Início: a centred 1100px column on a 12-column grid (77px columns, 16px gutters:
- * 12 × 77 + 11 × 16 = 1100). Three bands, nothing more: the greeting (9 columns) with the date and
- * at most one quiet line, the retention line across all 12, then what to do now: today's tasks on
- * 8 columns and "Continuar" (the review waiting and the note to go back to) on 4. Detailed
+ * 12 × 77 + 11 × 16 = 1100). The greeting (9 columns) with the date and at most one quiet line,
+ * then the blocks the person shows, in the order chosen in "Organizar Início" (by default: Estudar
+ * agora, the first steps, the retention line across all 12, today's tasks on 8 columns beside
+ * "Continuar" on 4, and "Fechar o dia"). "Para hoje" and "Continuar" share a row only when they
+ * are neighbours; any other block, or either of them alone, takes the whole row. Detailed
  * progress lives in Perfil.
  */
 .home {
@@ -35,13 +37,12 @@
   color: var(--muted);
 }
 
-/* Estudar agora: one quiet button under the date, with what it does beside it. */
+/* Estudar agora: one quiet button, with what it does beside it. */
 .home-study-now {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin-top: 4px;
   font-size: var(--fs-small);
 }
 
@@ -87,20 +88,169 @@
   outline-offset: var(--focus-offset);
 }
 
-.home-grid {
+/* ---- the blocks, in the order chosen --------------------------------------------------------- */
+
+.home-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  margin-top: 28px;
+}
+
+.home-row {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: start;
   gap: var(--gap);
-  margin-top: 48px;
 }
 
-.home-today {
+/* A block that has nothing to show today (first steps done) leaves no gap behind. */
+.home-row:empty {
+  display: none;
+}
+
+.home-row > * {
+  grid-column: 1 / -1;
+}
+
+.home-row[data-pair] > .home-today {
   grid-column: span 8;
 }
 
-.home-continue {
+.home-row[data-pair] > .home-continue {
   grid-column: span 4;
+}
+
+/* The first steps sit in the flow of blocks: their own top margin is the blocks' gap now. */
+.home-row > .first-steps {
+  margin-top: 0;
+}
+
+/* A quiet text action: "Organizar Início", and "Fechar o dia" before the evening. */
+.home-quiet-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.home-quiet-action svg {
+  width: 14px;
+  height: 14px;
+}
+
+.home-quiet-action:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.home-quiet-action:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.home-foot {
+  margin-top: 40px;
+}
+
+/* ---- Fechar o dia: a quiet line by day, a band of its own from 18 h --------------------------- */
+
+.home-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.home-close-text {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+.home-close[data-emphasis] {
+  gap: 12px 16px;
+  padding: 16px 20px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+
+.home-close[data-emphasis] .home-close-text {
+  flex: 1 1 22rem;
+}
+
+.home-close-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+/* ---- Organizar Início ---------------------------------------------------------------------- */
+
+.home-arrange {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+  margin-top: 28px;
+}
+
+.home-arrange-title {
+  font: var(--type-heading);
+}
+
+.home-arrange-title:focus {
+  outline: none;
+}
+
+.home-arrange-intro {
+  margin-top: 4px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.home-arrange-error {
+  color: var(--negative);
+  text-wrap: pretty;
+}
+
+.home-arrange-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 28px;
+  color: var(--muted);
+}
+
+/* Each row: the switch (the block's name, what it is) fills the row between handle and arrows. */
+.home-arrange-list .ui-reorder-row {
+  padding-block: 8px;
+}
+
+.home-arrange-list .ui-switch-field {
+  min-width: 0;
+}
+
+.home-arrange-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .home-today-list {
@@ -233,7 +383,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 48px;
 }
 
 .retention {
@@ -337,10 +486,10 @@
 
 /* Sizes follow the pane the screen is in (a 1100px window beside the sidebar = 866px). */
 @container pane (max-width: 866px) {
-  .home-today {
+  .home-row[data-pair] > .home-today {
     grid-column: span 7;
   }
-  .home-continue {
+  .home-row[data-pair] > .home-continue {
     grid-column: span 5;
   }
 }
@@ -349,8 +498,8 @@
   .home {
     padding-top: 48px;
   }
-  .home-today,
-  .home-continue {
+  .home-row[data-pair] > .home-today,
+  .home-row[data-pair] > .home-continue {
     grid-column: 1 / -1;
   }
 }
@@ -363,9 +512,8 @@
     font-size: 30px;
     line-height: 1.12;
   }
-  .home-study,
-  .home-grid {
-    margin-top: 32px;
+  .home-blocks {
+    gap: 32px;
   }
 }
 
@@ -378,8 +526,7 @@
     font-size: 30px;
     line-height: 1.12;
   }
-  .home-study,
-  .home-grid {
-    margin-top: 32px;
+  .home-blocks {
+    gap: 32px;
   }
 }

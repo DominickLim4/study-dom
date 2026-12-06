@@ -1,14 +1,39 @@
-import { Play } from 'lucide-react'
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { LayoutList, Moon, Play } from 'lucide-react'
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useSession, useSessionSnapshot } from '@/session'
-import { Panel } from '@/ui'
+import { Panel, Spinner } from '@/ui'
 import { useEntrance } from '@/ui/motion'
-import type { NoteMeta, StudyActivity, TreeEntry, VaultIndex } from '@/vault'
+import {
+  arrangeHomeBlocks,
+  type ArrangedBlock,
+  type NoteMeta,
+  type StudyActivity,
+  type TreeEntry,
+  type VaultIndex,
+} from '@/vault'
 import { RetentionLine } from './RetentionLine'
+import { HOME_BLOCKS, closeDayEmphasis, homeRows, visibleBlocks, type HomeBlockId } from './blocks'
 import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
 import './home.css'
+
+// "Organizar Início" loads apart: the first page never carries the reorder list.
+const HomeArranger = lazy(() =>
+  import('./HomeArranger').then((module) => ({ default: module.HomeArranger })),
+)
 
 const fullDate = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'long',
@@ -83,6 +108,23 @@ export interface HomeScreenProps {
   logVersion?: number
   /** The first steps after the vault was created, under the greeting, while they are wanted. */
   start?: ReactNode
+  /**
+   * The blocks as kept in the vault's settings (`home.blocks`; null: none chosen), and whether that
+   * file could be read; null while it is read (Início shows the default order meanwhile).
+   */
+  layout?: {
+    blocks: readonly { id: string; hidden?: boolean }[] | null
+    unreadable: boolean
+  } | null
+  /** Keeps a new arrangement of every block (shown at once by the host). */
+  onArrange?: (blocks: ArrangedBlock[]) => void
+  /** "Organizar Início" is open (by its button or by the palette). */
+  editing?: boolean
+  onEditingChange?: (editing: boolean) => void
+  /** Opens "Fechar o dia"; without it the block is not offered. */
+  onCloseDay?: () => void
+  /** Whether today's daily note has a closing; null while it is read. */
+  dayClosed?: boolean | null
 }
 
 /** Início: the greeting states today's fact from the tasks; nothing here is invented. */
@@ -101,6 +143,12 @@ export function HomeScreen({
   notePlace,
   logVersion = 0,
   start,
+  layout = null,
+  onArrange,
+  editing = false,
+  onEditingChange,
+  onCloseDay,
+  dayClosed = null,
 }: HomeScreenProps) {
   const now = useNow()
   const tree = useIndexData(readTree)
@@ -145,6 +193,123 @@ export function HomeScreen({
 
   const [latest, ...earlier] = recent
 
+  const arranged = useMemo(() => arrangeHomeBlocks(layout?.blocks ?? null, HOME_BLOCKS), [layout])
+  const rows = homeRows(visibleBlocks(arranged))
+  // After "Organizar Início" was used, the blocks come back sliding in, not dealt again.
+  const [arrangedOnce, setArrangedOnce] = useState(false)
+  if (editing && !arrangedOnce) setArrangedOnce(true)
+  const arrangeButton = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(editing)
+  useEffect(() => {
+    // Leaving "Organizar Início" gives the keyboard back to the button that opened it.
+    if (wasEditing.current && !editing) arrangeButton.current?.focus()
+    wasEditing.current = editing
+  }, [editing])
+
+  const blocks: Record<HomeBlockId, () => ReactNode> = {
+    'study-now': () =>
+      studyHref === undefined ? null : (
+        <p className="home-study-now">
+          <a
+            className="ui-button ui-press"
+            data-variant="secondary"
+            data-size="sm"
+            href={studyHref}
+          >
+            <Play aria-hidden="true" />
+            <span className="ui-button-label">{text.studyNow}</span>
+          </a>
+          <span className="home-muted">{text.studyNowHint}</span>
+        </p>
+      ),
+    'first-steps': () => start,
+    retention: () =>
+      activity.status === 'ready' ? (
+        <div className="home-study" data-tour="home-study">
+          <RetentionLine activity={activity.value} />
+        </div>
+      ) : null,
+    today: () => (
+      <Panel
+        title={text.todayTitle}
+        className="home-today"
+        data-tour="home-today"
+        actions={
+          <a className="home-link" href={tasksHref}>
+            {text.allTasks}
+          </a>
+        }
+      >
+        {capture}
+        <div className="home-today-list">{todayTasks}</div>
+      </Panel>
+    ),
+    continue: () => (
+      <Panel title={text.continueTitle} className="home-continue">
+        <div className="home-review">
+          {reviews === null ? (
+            <p className="home-muted" role="status">
+              {text.reviewsLoading}
+            </p>
+          ) : reviews === 0 ? (
+            <p className="home-muted">{text.noReviews}</p>
+          ) : (
+            <>
+              <p className="home-review-count">{text.reviewsDue(reviews)}</p>
+              <a
+                className="ui-button home-review-start"
+                data-variant="secondary"
+                data-size="sm"
+                href={reviewHref}
+              >
+                <span className="ui-button-label">{text.startReview}</span>
+              </a>
+            </>
+          )}
+        </div>
+
+        <h3 className="home-continue-heading">{text.recentTitle}</h3>
+        {notes.status === 'loading' ? (
+          <p className="home-muted" role="status">
+            {text.notesLoading}
+          </p>
+        ) : notes.status === 'error' ? (
+          <p className="home-muted">{text.notesFailed}</p>
+        ) : latest === undefined ? (
+          <p className="home-muted">{text.noNotes}</p>
+        ) : (
+          <ul className="home-recent-list" data-stagger={recentEntering ? '' : undefined}>
+            {[latest, ...earlier].map(({ note, place }, index) => (
+              <li key={note.path}>
+                <a
+                  className="home-recent-item"
+                  data-latest={index === 0 ? '' : undefined}
+                  href={noteHref(note.path)}
+                  onClick={(event) => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey) return
+                    if (event.shiftKey) return
+                    event.preventDefault()
+                    openNote(note.path)
+                  }}
+                >
+                  <span className="home-recent-title">{note.title}</span>
+                  <span className="home-recent-meta">
+                    <span className="home-recent-folder">{place}</span>
+                    <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    ),
+    'close-day': () =>
+      onCloseDay === undefined ? null : (
+        <CloseDayBlock emphasis={closeDayEmphasis(now)} closed={dayClosed} onOpen={onCloseDay} />
+      ),
+  }
+
   return (
     <div className="home">
       <header className="home-greeting" data-tour="home-greeting">
@@ -156,114 +321,105 @@ export function HomeScreen({
           {capitalize(fullDate.format(now))}
         </p>
         <BackupReminder now={now} />
-        {studyHref === undefined ? null : (
-          <p className="home-study-now" data-rise="" style={{ '--i': 4 } as CSSProperties}>
-            <a
-              className="ui-button ui-press"
-              data-variant="secondary"
-              data-size="sm"
-              href={studyHref}
-            >
-              <Play aria-hidden="true" />
-              <span className="ui-button-label">{text.studyNow}</span>
-            </a>
-            <span className="home-muted">{text.studyNowHint}</span>
-          </p>
-        )}
       </header>
 
-      {start}
-
-      {activity.status === 'ready' ? (
-        <div
-          className="home-study"
-          data-tour="home-study"
-          data-rise=""
-          style={{ '--i': 6 } as CSSProperties}
-        >
-          <RetentionLine activity={activity.value} />
-        </div>
-      ) : null}
-
-      <div
-        className="home-grid"
-        data-stagger=""
-        style={{ '--stagger-from': '200ms' } as CSSProperties}
-      >
-        <Panel
-          title={text.todayTitle}
-          className="home-today"
-          data-tour="home-today"
-          actions={
-            <a className="home-link" href={tasksHref}>
-              {text.allTasks}
-            </a>
+      {editing && onArrange !== undefined ? (
+        <Suspense
+          fallback={
+            <p className="home-arrange-state" role="status">
+              <Spinner size={14} label={null} />
+              {text.arrange.loading}
+            </p>
           }
         >
-          {capture}
-          <div className="home-today-list">{todayTasks}</div>
-        </Panel>
-
-        <Panel title={text.continueTitle} className="home-continue">
-          <div className="home-review">
-            {reviews === null ? (
-              <p className="home-muted" role="status">
-                {text.reviewsLoading}
-              </p>
-            ) : reviews === 0 ? (
-              <p className="home-muted">{text.noReviews}</p>
-            ) : (
-              <>
-                <p className="home-review-count">{text.reviewsDue(reviews)}</p>
-                <a
-                  className="ui-button home-review-start"
-                  data-variant="secondary"
-                  data-size="sm"
-                  href={reviewHref}
-                >
-                  <span className="ui-button-label">{text.startReview}</span>
-                </a>
-              </>
-            )}
+          <HomeArranger
+            blocks={arranged}
+            unreadable={layout?.unreadable === true}
+            onArrange={onArrange}
+            onDone={() => {
+              onEditingChange?.(false)
+            }}
+          />
+        </Suspense>
+      ) : (
+        <>
+          <div
+            className="home-blocks"
+            data-stagger={arrangedOnce ? undefined : ''}
+            data-panel-in={arrangedOnce ? '' : undefined}
+            style={{ '--stagger-from': '160ms' } as CSSProperties}
+          >
+            {rows.map((row) => (
+              <div
+                key={row.join(' ')}
+                className="home-row"
+                data-pair={row.length === 2 ? '' : undefined}
+              >
+                {row.map((id) => (
+                  <Fragment key={id}>{blocks[id]()}</Fragment>
+                ))}
+              </div>
+            ))}
           </div>
-
-          <h3 className="home-continue-heading">{text.recentTitle}</h3>
-          {notes.status === 'loading' ? (
-            <p className="home-muted" role="status">
-              {text.notesLoading}
+          {rows.length === 0 ? <p className="home-muted">{text.arrange.nothingShown}</p> : null}
+          {onArrange === undefined || onEditingChange === undefined ? null : (
+            <p className="home-foot">
+              <button
+                ref={arrangeButton}
+                type="button"
+                className="home-quiet-action"
+                onClick={() => {
+                  onEditingChange(true)
+                }}
+              >
+                <LayoutList aria-hidden="true" />
+                {text.arrange.open}
+              </button>
             </p>
-          ) : notes.status === 'error' ? (
-            <p className="home-muted">{text.notesFailed}</p>
-          ) : latest === undefined ? (
-            <p className="home-muted">{text.noNotes}</p>
-          ) : (
-            <ul className="home-recent-list" data-stagger={recentEntering ? '' : undefined}>
-              {[latest, ...earlier].map(({ note, place }, index) => (
-                <li key={note.path}>
-                  <a
-                    className="home-recent-item"
-                    data-latest={index === 0 ? '' : undefined}
-                    href={noteHref(note.path)}
-                    onClick={(event) => {
-                      if (event.button !== 0 || event.metaKey || event.ctrlKey) return
-                      if (event.shiftKey) return
-                      event.preventDefault()
-                      openNote(note.path)
-                    }}
-                  >
-                    <span className="home-recent-title">{note.title}</span>
-                    <span className="home-recent-meta">
-                      <span className="home-recent-folder">{place}</span>
-                      <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
           )}
-        </Panel>
-      </div>
+        </>
+      )}
     </div>
+  )
+}
+
+/**
+ * "Fechar o dia" on Início: before 18 h a quiet line with the action; from 18 h, a band of its own
+ * with a sentence and the button. Once the day was closed, it says so (closing again stays open).
+ */
+function CloseDayBlock({
+  emphasis,
+  closed,
+  onOpen,
+}: {
+  emphasis: boolean
+  closed: boolean | null
+  onOpen: () => void
+}) {
+  const id = useId()
+  const sentence =
+    closed === true ? text.closeDay.closed : emphasis ? text.closeDay.evening : text.closeDay.early
+  return (
+    <section
+      className="home-close"
+      aria-labelledby={id}
+      data-emphasis={emphasis && closed !== true ? '' : undefined}
+    >
+      <h2 id={id} className="ui-visually-hidden">
+        {text.closeDay.title}
+      </h2>
+      {emphasis && closed !== true ? <Moon className="home-close-icon" aria-hidden="true" /> : null}
+      <p className="home-close-text">{sentence}</p>
+      <button
+        type="button"
+        className={emphasis && closed !== true ? 'ui-button ui-press' : 'home-quiet-action'}
+        data-variant={emphasis && closed !== true ? 'secondary' : undefined}
+        data-size={emphasis && closed !== true ? 'sm' : undefined}
+        onClick={onOpen}
+      >
+        <span className="ui-button-label">{text.closeDay.action}</span>
+      </button>
+    </section>
   )
 }
 

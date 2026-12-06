@@ -724,6 +724,8 @@ class Index implements VaultIndexHandle, TaskIndex {
           title: record?.track?.title ?? titleOf(path),
           ...(category === undefined ? {} : { context: category }),
         })
+      } else if (record?.reading !== undefined) {
+        entries.push({ kind: 'reading', path, title: record.reading.title ?? titleOf(path) })
       }
     }
     return entries

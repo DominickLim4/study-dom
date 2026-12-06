@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import type { VaultFS, VaultPath } from '@/platform/types'
-import { addCustomTheme, addTreeSection, SETTINGS_PATH } from '@/vault'
+import { addCustomTheme, addTreeSection, SETTINGS_PATH, SettingsUnreadableError } from '@/vault'
 import {
   createSettingsStore,
   customThemesStore,
+  homeLayoutStore,
   notesTreeStore,
+  saveHomeLayout,
   setNoteMarker,
   type SettingsStore,
 } from './personal'
@@ -130,5 +132,38 @@ describe('setNoteMarker', () => {
         { importance: null, pinned: true },
       ),
     ).rejects.toThrow()
+  })
+})
+
+describe('home layout', () => {
+  it('shows each arrangement at once and writes them in order, the last one winning', async () => {
+    const fs = createMemoryVaultFS()
+    const store = homeLayoutStore(fs)
+    const stop = store.subscribe(() => undefined)
+    await until(store, (layout) => layout.blocks === null)
+    const first = saveHomeLayout(fs, [{ id: 'today' }, { id: 'retention', hidden: true }])
+    const second = saveHomeLayout(fs, [{ id: 'retention' }, { id: 'today' }])
+    expect(store.get()).toEqual({
+      status: 'ready',
+      value: { blocks: [{ id: 'retention' }, { id: 'today' }], unreadable: false },
+    })
+    await Promise.all([first, second])
+    expect(JSON.parse((await fs.readText(SETTINGS_PATH)).text)).toEqual({
+      home: { blocks: [{ id: 'retention' }, { id: 'today' }] },
+    })
+    stop()
+  })
+
+  it('reads the file again when a write is refused, and passes the refusal on', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(SETTINGS_PATH, '{"home":')
+    const store = homeLayoutStore(fs)
+    const stop = store.subscribe(() => undefined)
+    await until(store, (layout) => layout.unreadable)
+    await expect(saveHomeLayout(fs, [{ id: 'today' }])).rejects.toBeInstanceOf(
+      SettingsUnreadableError,
+    )
+    await until(store, (layout) => layout.unreadable && layout.blocks === null)
+    stop()
   })
 })

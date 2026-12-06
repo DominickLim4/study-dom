@@ -7,7 +7,7 @@ import { createMemoryIndexCache } from './memory-cache'
 import type { VaultIndexHandle } from './types'
 
 // The catalog: what the palette finds besides notes (problems, courses, their lessons, packs of
-// cards, roadmaps), each with its title and where it opens, read from the index's picture only.
+// cards, roadmaps, readings), each with its title and where it opens, read from the index's picture only.
 
 const VAULT_ID = '01JE5Z1AXRQ2N4V6B8D0F2H4K6'
 const fast: IndexOptions = {
@@ -57,13 +57,16 @@ async function sample(): Promise<VaultFS> {
     'tracks/backend.md': '---\ntype: track\nid: T1\ntitle: Backend\ncategory: Web\n---\n## Base\n',
     'tracks/sem-titulo.md': '---\ntype: track\nid: T2\n---\n## Base\n',
     'notes/comum.md': '# Uma nota comum\n',
+    // A reading is known by its frontmatter, wherever it is; no title: the file's name.
+    'notes/artigo.md': '---\ntype: reading\nstatus: lendo\n---\nAnotações.\n',
+    'reading/redes.md': '---\ntype: reading\ntitle: Redes de computadores\n---\n',
   }
   for (const [path, text] of Object.entries(files)) await fs.write(path, text)
   return fs
 }
 
 describe('catalog', () => {
-  it('lists problems, courses, written lessons, packs and roadmaps, with their titles', async () => {
+  it('lists problems, courses, written lessons, packs, roadmaps and readings, with their titles', async () => {
     const index = await start(await sample())
     expect(await index.catalog()).toEqual([
       { kind: 'course', path: 'courses/grafos/course.md', dir: 'courses/grafos', title: 'Grafos' },
@@ -91,6 +94,7 @@ describe('catalog', () => {
         context: 'Programação',
       },
       { kind: 'deck', path: 'flashcards/Solto/deck.md', dir: 'flashcards/Solto', title: 'Solto' },
+      { kind: 'reading', path: 'notes/artigo.md', title: 'artigo' },
       {
         kind: 'problem',
         path: 'problems/sem-titulo/problem.md',
@@ -103,6 +107,7 @@ describe('catalog', () => {
         dir: 'problems/two-sum',
         title: 'Soma de dois',
       },
+      { kind: 'reading', path: 'reading/redes.md', title: 'Redes de computadores' },
       { kind: 'roadmap', path: 'tracks/backend.md', title: 'Backend', context: 'Web' },
       { kind: 'roadmap', path: 'tracks/sem-titulo.md', title: 'sem-titulo' },
     ])

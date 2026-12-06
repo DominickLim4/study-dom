@@ -1,0 +1,121 @@
+/*
+ * "Fechar o dia": the day to read first (five numbers in tabular figures, then the tasks), then
+ * "Como foi?" and the one action. The numbers sit on the dialog's own tone, a row of quiet cells;
+ * nothing is coloured: the day is information, not an achievement.
+ */
+.ui-dialog[data-variant='center'].dc {
+  width: min(560px, calc(100vw - 32px));
+  /* The dialog's text is read, unlike the frame's. */
+  user-select: text;
+}
+
+.dc-heading {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+}
+
+.dc-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.dc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 8px;
+}
+
+.dc-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-row);
+  background: var(--surface);
+}
+
+.dc-fact dt {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.dc-fact dd {
+  font: var(--type-heading);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dc-tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 16px;
+}
+
+.dc-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 1.1em;
+  list-style: disc;
+}
+
+.dc-list li {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.dc-list li::marker {
+  color: var(--muted);
+}
+
+.dc-more,
+.dc-empty {
+  color: var(--muted);
+}
+
+.dc-more {
+  list-style: none;
+}
+
+.dc-note {
+  padding: 10px 12px;
+  border-left: 2px solid var(--control);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.dc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dc-label {
+  font: var(--type-label);
+}
+
+.dc-hint {
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+.dc-text {
+  height: auto;
+  min-height: 6.5rem;
+  padding-block: 10px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+@media (max-width: 640px) {
+  /* 16px in the field, so iOS does not zoom the page when it takes the focus. */
+  .dc-text {
+    font-size: 1rem;
+  }
+}
