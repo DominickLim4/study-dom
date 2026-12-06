@@ -20,6 +20,7 @@ import {
   toUnavailable,
   toVaultFsError,
 } from './errors'
+import { createFsAccessBackupFolders } from '@/platform/fs-access/backup-folders'
 import { createIndexedDbLocalStore } from './local-store'
 import { createWebRecoveryPage, type WebRecoveryPage } from './recovery-store'
 import { holdLock, ifLockFree, withLock, withLocks, type LockMode, type LockRequest } from './locks'
@@ -889,6 +890,8 @@ export function createOpfsPlatform(options: OpfsOptions = {}): Platform {
   return {
     kind: 'web',
     local: createIndexedDbLocalStore(`${namespace}-local`),
+    // Chrome and Edge only: copies into a folder of the computer, kept apart from the vault.
+    backupFolders: createFsAccessBackupFolders({ namespace }),
     restoreVault: () => vaults.restore(),
     stageVault: () => vaults.stage(),
     recovery: (vaultId) =>

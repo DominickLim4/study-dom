@@ -6,6 +6,7 @@ import { Panel } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import type { NoteMeta, StudyActivity, TreeEntry, VaultIndex } from '@/vault'
 import { RetentionLine } from './RetentionLine'
+import { FolderCopyNotice } from './FolderCopyNotice'
 import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
 import './home.css'
@@ -156,6 +157,7 @@ export function HomeScreen({
           {capitalize(fullDate.format(now))}
         </p>
         <BackupReminder now={now} />
+        <FolderCopyNotice />
         {studyHref === undefined ? null : (
           <p className="home-study-now" data-rise="" style={{ '--i': 4 } as CSSProperties}>
             <a

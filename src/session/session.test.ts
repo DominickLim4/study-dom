@@ -494,6 +494,82 @@ describe('exporting', () => {
   })
 })
 
+describe('copying the archive elsewhere (the folder copy)', () => {
+  it('hands the same archive as the export to `write` and counts it as the last copy', async () => {
+    const platform = createMemoryPlatform()
+    const { session, saved } = setup(platform)
+    await session.open()
+    await session.create()
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('vault is open')
+    await fs.write('notes/grafos.md', '# Grafos\n')
+    const written: { bytes: Uint8Array; at: Date }[] = []
+
+    const result = await session.copyArchive((bytes, at) => {
+      written.push({ bytes, at })
+      return Promise.resolve()
+    })
+
+    expect(result).toEqual({ ok: true, at: now })
+    expect(saved).toHaveLength(0)
+    expect(written).toHaveLength(1)
+    expect(written[0]?.bytes).toEqual(await exportVault(fs))
+    expect(session.getSnapshot().lastExportAt).toEqual(now)
+    const reopened = setup(platform).session
+    await reopened.open()
+    expect(reopened.getSnapshot().lastExportAt).toEqual(now)
+  })
+
+  it('runs as its own task, blocking an export meanwhile', async () => {
+    const { session } = setup()
+    await session.open()
+    await session.create()
+    let finish: (() => void) | undefined
+    const copying = session.copyArchive(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    )
+    await vi.waitFor(() => {
+      if (finish === undefined) throw new Error('not writing yet')
+    })
+
+    expect(session.getSnapshot().task).toBe('copying')
+    expect(await session.exportArchive()).toEqual({ ok: false, failure: { kind: 'busy' } })
+    finish?.()
+    expect((await copying).ok).toBe(true)
+    expect(session.getSnapshot().task).toBeNull()
+  })
+
+  it('reports a failed write and leaves the date of the last copy alone', async () => {
+    const { session } = setup()
+    await session.open()
+    await session.create()
+
+    const result = await session.copyArchive(() => Promise.reject(new VaultFsError('quota')))
+
+    expect(result).toEqual({ ok: false, failure: { kind: 'storage', code: 'quota' } })
+    expect(session.getSnapshot().lastExportAt).toBeNull()
+  })
+
+  it('copies only an open vault, never one that opened with a problem', async () => {
+    const platform = createMemoryPlatform()
+    const fs = await platform.restoreVault()
+    if (fs === null) throw new Error('memory platform always has a vault')
+    await fs.write(vaultFile, '{ not json')
+    const { session } = setup(platform)
+    await session.open()
+    const write = vi.fn(() => Promise.resolve())
+
+    expect(await session.copyArchive(write)).toEqual({
+      ok: false,
+      failure: { kind: 'not-ready' },
+    })
+    expect(write).not.toHaveBeenCalled()
+  })
+})
+
 describe('persistence', () => {
   it('reads whether storage is already persistent when the vault opens', async () => {
     const memory = createMemoryPlatform()
