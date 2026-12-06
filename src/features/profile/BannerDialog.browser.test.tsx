@@ -65,14 +65,21 @@ describe('banner dialog', () => {
   it('previews a chosen SVG through a data: URL, never an object URL of the app', async () => {
     const writes: Writes = { focus: [], banners: [] }
     render(bannerState({ status: 'ready', value: { x: 0.5, y: 0.5 } }, writes))
+    const previews = () =>
+      [...document.querySelectorAll<HTMLImageElement>('.pf-focus img, .pf-banner-preview img')].map(
+        (image) => image.src,
+      )
+    // The stored PNG shows first (an object URL, as any image that is not an SVG).
+    await expect.poll(previews).toEqual([stored, stored, stored])
     await userEvent.upload(
       page.getByTestId('profile-banner-input'),
       new File([SVG], 'capa.svg', { type: 'image/svg+xml' }),
     )
-    await expect.poll(() => document.querySelectorAll('.pf-banner-preview img').length).toBe(2)
-    const sources = [
-      ...document.querySelectorAll<HTMLImageElement>('.pf-focus img, .pf-banner-preview img'),
-    ].map((image) => image.src)
+    // Then the chosen file replaces it in every preview.
+    await expect
+      .poll(() => previews().length === 3 && previews().every((source) => source !== stored))
+      .toBe(true)
+    const sources = previews()
     expect(sources).toHaveLength(3)
     for (const source of sources) expect(source.startsWith('data:image/svg+xml;base64,')).toBe(true)
   })
