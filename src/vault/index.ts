@@ -768,6 +768,14 @@ export {
   type ArchiveReport,
 } from './archive'
 export {
+  BACKUP_KEEP,
+  backupFileName,
+  backupsToRemove,
+  isBackupDue,
+  isBackupFileName,
+  type BackupFrequency,
+} from './folder-backup'
+export {
   MAX_INDEXED_BYTES,
   READ_CONCURRENCY,
   createIndex,

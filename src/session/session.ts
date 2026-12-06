@@ -44,7 +44,8 @@ export type SessionState =
 /** Whether the browser promised not to evict the vault under storage pressure. */
 export type Persistence = 'unknown' | 'asking' | 'granted' | 'not-granted'
 
-export type SessionTask = 'creating' | 'importing' | 'exporting'
+/** 'copying': the archive going to the folder chosen for automatic copies. */
+export type SessionTask = 'creating' | 'importing' | 'exporting' | 'copying'
 
 export interface SessionSnapshot {
   state: SessionState
@@ -91,6 +92,13 @@ export interface Session {
   importArchive: (zip: Uint8Array) => Promise<ActionResult>
   /** The open vault as a zip, handed to `save`; also works on a vault that opened with a problem. */
   exportArchive: () => Promise<ActionResult<{ fileName: string; at: Date }>>
+  /**
+   * The open vault's archive, made as exportArchive makes it, handed to `write` (the folder copy)
+   * instead of `save`. Counts as the last export once `write` resolves. Only for an open vault.
+   */
+  copyArchive: (
+    write: (bytes: Uint8Array, at: Date) => Promise<void>,
+  ) => Promise<ActionResult<{ at: Date }>>
   /** Whether there is a vault to export (open, or found with a problem). */
   canExport: () => boolean
   /** Asks the browser for persistent storage without waiting: Firefox may never answer. */
@@ -259,6 +267,13 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
     )
   }
 
+  /** Remembers the date of a copy that reached the person (a download or the chosen folder). */
+  async function rememberExport(vaultId: string, at: Date): Promise<void> {
+    update({ lastExportAt: at })
+    // The copy already exists; failing to remember its date is not a failed copy.
+    await platform.local.set(lastExportKey(vaultId), at.toISOString()).catch(() => undefined)
+  }
+
   async function runTask<T extends object>(
     task: SessionTask,
     work: () => Promise<ActionResult<T>>,
@@ -339,16 +354,26 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
           const at = now()
           const fileName = exportFileName(at)
           options.save(bytes, fileName)
-          if (state.status === 'ready') {
-            update({ lastExportAt: at })
-            // The download already happened; failing to remember its date is not a failed export.
-            await platform.local
-              .set(lastExportKey(state.vault.info.vaultId), at.toISOString())
-              .catch(() => undefined)
-          }
+          if (state.status === 'ready') await rememberExport(state.vault.info.vaultId, at)
           return { ok: true, fileName, at }
         },
       )
+    },
+
+    copyArchive(write) {
+      return runTask('copying', async (): Promise<ActionResult<{ at: Date }>> => {
+        const state = snapshot.state
+        const source = fs
+        if (source === null || state.status !== 'ready') {
+          return { ok: false, failure: { kind: 'not-ready' } }
+        }
+        const bytes = await exportVault(source)
+        const at = now()
+        await write(bytes, at)
+        // Still the same vault: an import meanwhile waits for this task.
+        await rememberExport(state.vault.info.vaultId, at)
+        return { ok: true, at }
+      })
     },
 
     requestPersistence,

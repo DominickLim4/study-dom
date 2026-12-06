@@ -100,10 +100,56 @@ export interface RecoveryStore {
   adoptOrphans(): Promise<string[]>
 }
 
+/**
+ * What the app may do with a chosen folder right now. 'prompt': the browser must ask the person
+ * first (only in answer to a click). 'missing': the folder was moved or deleted.
+ */
+export type FolderAccess = 'granted' | 'prompt' | 'denied' | 'missing'
+
+/**
+ * A real folder on the person's computer, chosen by them, where the app keeps copies of the
+ * vault. Only files right inside it are reached, by name; never a folder, never deeper. Errors are
+ * VaultFsError: 'quota' (the disk is full), 'not-found' (the folder or file is gone),
+ * 'unavailable' (no permission), 'invalid-path' (not a plain file name), 'io' (anything else).
+ */
+export interface BackupFolder {
+  /** The folder's own name, as the person sees it; never a full path. */
+  readonly name: string
+  /** Never asks the person. */
+  access(): Promise<FolderAccess>
+  /** May ask the person: call it only in answer to their click. */
+  requestAccess(): Promise<FolderAccess>
+  /** The names of the files right inside the folder (folders left out). */
+  fileNames(): Promise<string[]>
+  /**
+   * Writes all of `bytes` under a temporary name, then gives the file `name`, replacing a file of
+   * that name. A failure never leaves a partial file under `name`.
+   */
+  writeFile(name: string, bytes: Uint8Array): Promise<void>
+  /** Removes the file `name`; refuses a folder. */
+  removeFile(name: string): Promise<void>
+}
+
+/** The folders chosen for copies on this device, one per vault; device state, never in the vault. */
+export interface BackupFolders {
+  /** Opens the system's folder picker (only in answer to a click); null when the person cancels. */
+  pick(): Promise<BackupFolder | null>
+  load(vaultId: string): Promise<BackupFolder | null>
+  remember(vaultId: string, folder: BackupFolder): Promise<void>
+  forget(vaultId: string): Promise<void>
+  /**
+   * Runs `task` unless a copy of this vault is already running in this page or another tab of
+   * this device; resolves whether it ran.
+   */
+  exclusive(vaultId: string, task: () => Promise<void>): Promise<boolean>
+}
+
 export interface Platform {
   kind: 'web' | 'memory'
   /** Device state; never stored inside the vault. */
   local: LocalStore
+  /** Copies into a folder of the computer; null where the browser cannot write to one. */
+  backupFolders: BackupFolders | null
   /** Web: always the vault kept in this browser. */
   restoreVault(): Promise<VaultFS | null>
   /** An empty area to build a new vault in; commit() switches the active vault at once and deletes the old one. */

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
 import type { Platform } from '@/platform/types'
-import { SessionProvider, type Session } from '@/session'
+import { SessionProvider, type FolderBackup, type Session } from '@/session'
 import { TooltipProvider } from '@/ui'
 import { CoursesHostProvider } from './courses-host'
 import { DrawingsHostProvider } from './drawings-host'
@@ -49,6 +49,8 @@ const SampleCommands = import.meta.env.DEV
 export interface AppProps {
   platform: Platform
   session: Session
+  /** The automatic copy into a folder of the computer; without it, none. */
+  folderBackup?: FolderBackup
   theme: ThemeController
   sidebar: SidebarState
   /** ⌘ instead of Ctrl in shortcuts. */
@@ -82,6 +84,7 @@ const musicOff = createMusicEnabledState(
 export function App({
   platform,
   session,
+  folderBackup,
   theme,
   sidebar,
   apple,
@@ -110,7 +113,11 @@ export function App({
         <ReadingProvider state={reading}>
           <NavModeProvider state={navMode}>
             <NoteFacesProvider state={noteFaces}>
-              <SessionProvider session={session} storage={platform.storage}>
+              <SessionProvider
+                session={session}
+                storage={platform.storage}
+                folderBackup={folderBackup}
+              >
                 <TooltipProvider>
                   <AnnouncerProvider>
                     <VaultGate local={platform.local}>

@@ -25,6 +25,7 @@ import {
   type VaultIndex,
 } from '@/vault'
 import { RetentionLine } from './RetentionLine'
+import { FolderCopyNotice } from './FolderCopyNotice'
 import { HOME_BLOCKS, closeDayEmphasis, homeRows, visibleBlocks, type HomeBlockId } from './blocks'
 import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
@@ -321,6 +322,7 @@ export function HomeScreen({
           {capitalize(fullDate.format(now))}
         </p>
         <BackupReminder now={now} />
+        <FolderCopyNotice />
       </header>
 
       {editing && onArrange !== undefined ? (

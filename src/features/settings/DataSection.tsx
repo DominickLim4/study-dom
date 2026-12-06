@@ -8,6 +8,7 @@ import {
   useVaultStats,
 } from '@/session'
 import { Button, MenuItem, Meter, MoreMenu, Notice } from '@/ui'
+import { FolderCopy } from './FolderCopy'
 import { formatBytes, formatCount, formatDate, formatDateTime } from './format'
 import { ImportVault, type ImportVaultHandle } from './ImportVault'
 import { OfflineRow, type OfflineControls } from './OfflineRows'
@@ -29,6 +30,7 @@ export function DataSection({
       <SettingRow title={text.exportTitle} text={text.exportText}>
         <ExportVault />
       </SettingRow>
+      <FolderCopy />
       {healthHref === undefined ? null : (
         <SettingRow title={text.healthTitle} text={text.healthText}>
           <div>

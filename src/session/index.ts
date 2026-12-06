@@ -10,6 +10,15 @@ export {
   type SessionState,
   type SessionTask,
 } from './session'
+export {
+  createFolderBackup,
+  type FolderBackup,
+  type FolderBackupOptions,
+  type FolderBackupSnapshot,
+  type FolderCopyProblem,
+  type FolderCopyResult,
+} from './folder-backup'
+export { FolderBackupProvider, useFolderBackup } from './folder-backup-react'
 export { DEFAULT_INDEX_RETRY_DELAYS } from './index-owner'
 export { type PendingFlush } from './pending'
 export { measureVault, type VaultStats } from './stats'

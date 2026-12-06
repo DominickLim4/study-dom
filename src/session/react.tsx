@@ -8,6 +8,8 @@ import {
 } from 'react'
 import type { Platform, VaultPath } from '@/platform/types'
 import type { Vault, VaultIndex } from '@/vault'
+import { FolderBackupProvider } from './folder-backup-react'
+import type { FolderBackup } from './folder-backup'
 import type { Session, SessionSnapshot } from './session'
 import { measureVault, type VaultStats } from './stats'
 
@@ -22,11 +24,22 @@ export interface SessionProviderProps {
   session: Session
   /** Storage questions (usage, quota) that do not go through the vault. */
   storage: Platform['storage']
+  /** The automatic copy into a folder (useFolderBackup); without it, none. */
+  folderBackup?: FolderBackup | undefined
   children: ReactNode
 }
 
-export function SessionProvider({ session, storage, children }: SessionProviderProps) {
-  return <SessionContext value={{ session, storage }}>{children}</SessionContext>
+export function SessionProvider({
+  session,
+  storage,
+  folderBackup,
+  children,
+}: SessionProviderProps) {
+  return (
+    <SessionContext value={{ session, storage }}>
+      <FolderBackupProvider backup={folderBackup}>{children}</FolderBackupProvider>
+    </SessionContext>
+  )
 }
 
 function useSessionContext(): SessionContextValue {

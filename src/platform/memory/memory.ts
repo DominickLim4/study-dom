@@ -2,6 +2,7 @@ import { ChangeListeners } from '@/platform/change-listeners'
 import { decodeText, encodeData } from '@/platform/text'
 import {
   VaultFsError,
+  type BackupFolders,
   type Entry,
   type LocalStore,
   type Platform,
@@ -14,11 +15,20 @@ import {
 } from '@/platform/types'
 import { normalizePath, pathKey } from '@/vault/paths'
 
+export {
+  createMemoryBackupFolder,
+  createMemoryBackupFolders,
+  type MemoryBackupFolder,
+  type MemoryBackupFolders,
+} from './backup-folders'
+
 export interface MemoryOptions {
   /** Clock used for mtimes; tests freeze it to prove writes still get distinct stats. */
   now?: () => number
   /** Recovery storage shared with other platforms, as the tabs of one browser share it. */
   recoveryDevice?: MemoryRecoveryDevice
+  /** Folders for automatic copies; without them the platform cannot write to a folder. */
+  backupFolders?: BackupFolders
 }
 
 type MemoryNode = { kind: 'file'; bytes: Uint8Array<ArrayBuffer>; mtime: number } | { kind: 'dir' }
@@ -380,6 +390,7 @@ export function createMemoryPlatform(options: MemoryOptions = {}): Platform {
   return {
     kind: 'memory',
     local: new MemoryLocalStore(),
+    backupFolders: options.backupFolders ?? null,
     restoreVault: () => run(() => new MemoryVaultFS(active)),
     stageVault: () => run(stage),
     recovery: (vaultId) => recoveryPage.recovery(vaultId),

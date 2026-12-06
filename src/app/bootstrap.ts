@@ -1,5 +1,5 @@
 import type { Platform } from '@/platform/types'
-import { createSession, type SessionOptions } from '@/session'
+import { createFolderBackup, createSession, type SessionOptions } from '@/session'
 import { isApplePlatform } from './commands/shortcuts'
 import { downloadFile } from './download'
 import type { LoginReturn } from '@/features/music'
@@ -70,6 +70,14 @@ export async function bootstrap(
     ...(options.createIndex === undefined ? {} : { createIndex: options.createIndex }),
   })
   void session.open()
+  // Copies into the folder chosen in Configurações › Dados: a moment after the vault opens, then
+  // every hour while the app is open.
+  const folderBackup = createFolderBackup({
+    folders: platform.backupFolders,
+    local: platform.local,
+    session,
+  })
+  folderBackup.start()
   const music = createMusicEnabledState(platform.local, preferences.musicEnabled)
   const musicAccounts = createAppMusicAccounts({
     local: platform.local,
@@ -84,6 +92,7 @@ export async function bootstrap(
   return {
     platform,
     session,
+    folderBackup,
     theme,
     sidebar: createSidebarState(platform.local, preferences.sidebarCollapsed),
     navMode: createNavModeState(platform.local, preferences.navMode),
