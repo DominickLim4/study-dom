@@ -6,6 +6,7 @@ import { createSession } from '@/session'
 import { createIndex, createMemoryIndexCache, createVault } from '@/vault'
 import { syntheticVault } from '@/vault/testing/synthetic-vault'
 import { App } from '@/app/App'
+import { GUIDES_KEY } from '@/app/guides/guides'
 import { createNavModeState } from '@/app/shell/nav-mode'
 import { createSidebarState } from '@/app/shell/sidebar-state'
 import { applyThemeToDocument } from '@/app/theme/ThemeContext'
@@ -32,6 +33,9 @@ const COURSES = 120
 
 async function mountLarge() {
   const platform = createMemoryPlatform()
+  // No guide over the screen: the Home's would start by itself and take the focus (as in App's
+  // tests and the end-to-end fixture).
+  await platform.local.set(GUIDES_KEY, 'off')
   const fs = await platform.restoreVault()
   if (fs === null) throw new Error('no vault storage')
   await createVault(fs)

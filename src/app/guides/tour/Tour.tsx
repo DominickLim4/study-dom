@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Button } from '@/ui'
 import { reducedMotion } from '@/ui/motion'
 import { guidesStrings } from '@/app/guides/strings'
-import { isTypingTarget, OVERLAY_SELECTOR } from '@/app/guides/start'
+import { isTypingTarget, OVERLAY_SELECTOR, readScreen, screenFree } from '@/app/guides/start'
 import type { Tour as TourData } from '@/app/guides/tours'
 import { findTarget, isShown, stepsShown } from './targets'
 import {
@@ -43,6 +43,12 @@ export interface TourProps {
    * focus goes back to whatever had it when the tour started.
    */
   opener?: HTMLElement | null
+  /**
+   * Given to a tour that starts by itself: called instead of coming on screen when, as it comes, a
+   * menu or dialog is open or someone types (the screen was free when the tour was chosen, but a
+   * menu may have opened while its code loaded). The tour then takes nothing, not even the focus.
+   */
+  onBusyScreen?: (() => void) | undefined
 }
 
 interface Layout {
@@ -85,7 +91,7 @@ function shrunk(rect: Rect, factor: number): Rect {
   }
 }
 
-export function Tour({ tour, here, onEnd, opener = null }: TourProps) {
+export function Tour({ tour, here, onEnd, opener = null, onBusyScreen }: TourProps) {
   const [steps] = useState(() => stepsShown(tour.steps))
   const [index, setIndex] = useState(0)
   const [layout, setLayout] = useState<Layout | null>(null)
@@ -132,7 +138,16 @@ export function Tour({ tour, here, onEnd, opener = null }: TourProps) {
   // ends. The opener is named rather than read from the focus: a click on a button does not focus
   // it in Safari, and the focus would go back to the page instead.
   const openerRef = useRef(opener)
+  const onBusyRef = useRef(onBusyScreen)
   useLayoutEffect(() => {
+    // Before the screen is painted with the tour over it, and before the focus moves (the balloon
+    // taking it would close an open menu).
+    if (onBusyRef.current !== undefined && !screenFree(readScreen(document))) {
+      // It did not start, so it does not end either (nothing is marked seen).
+      ended.current = true
+      onBusyRef.current()
+      return
+    }
     let before = openerRef.current ?? document.activeElement
     const balloon = balloonRef.current
     balloon?.focus({ preventScroll: true })

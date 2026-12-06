@@ -249,6 +249,8 @@ export function MenuBar({
   const activated = useRef(false)
   const pointer = useRef('mouse')
   const motion = useRef({ x: 0, y: 0, dx: 0, dy: 0 })
+  /** The top item the pointer has moved over since it last entered one. */
+  const movedOver = useRef<string | null>(null)
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -352,10 +354,8 @@ export function MenuBar({
     menu.onActivate()
   }
 
+  /** The mouse's first move over a top item, once per visit (see its onPointerMove). */
   const hoverTrigger = (menu: MenuBarMenu, event: PointerEvent<HTMLButtonElement>) => {
-    // Radix would switch menus here (and move the keyboard); the bar decides instead.
-    event.preventDefault()
-    if (event.pointerType !== 'mouse' || event.buttons !== 0) return
     clearClose()
     clearOpen()
     if (current.current === menu.id) return
@@ -408,9 +408,19 @@ export function MenuBar({
               data-end={menu.end === true ? '' : undefined}
               aria-current={menu.current === true ? 'page' : undefined}
               onPointerEnter={(event) => {
+                // Radix would switch menus here (and move the keyboard). Browsers also send this
+                // when the screen changes under a pointer at rest (a menu closing): the bar waits
+                // for the pointer to move over the item.
+                event.preventDefault()
+              }}
+              onPointerMove={(event) => {
+                if (event.pointerType !== 'mouse' || event.buttons !== 0) return
+                if (movedOver.current === menu.id) return
+                movedOver.current = menu.id
                 hoverTrigger(menu, event)
               }}
               onPointerLeave={(event) => {
+                if (movedOver.current === menu.id) movedOver.current = null
                 if (event.pointerType !== 'mouse') return
                 clearOpen()
                 if (current.current !== '') scheduleClose()
