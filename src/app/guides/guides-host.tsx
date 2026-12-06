@@ -46,6 +46,8 @@ interface Running {
   key: number
   /** What showed it, where the focus goes back when it ends; null when it started by itself. */
   opener: HTMLElement | null
+  /** It started by itself: it waits again if the screen got busy while its code loaded. */
+  auto: boolean
 }
 
 export interface GuidesControls {
@@ -122,9 +124,9 @@ export function GuidesHostProvider({
     setQuiet(null)
   }
 
-  const show = useCallback((id: TourId, opener: HTMLElement | null = null) => {
+  const show = useCallback((id: TourId, opener: HTMLElement | null = null, auto = false) => {
     nextKey.current += 1
-    setRunning({ id, key: nextKey.current, opener })
+    setRunning({ id, key: nextKey.current, opener, auto })
   }, [])
 
   // Seen as soon as it ends, however it ends; written to the device in the background.
@@ -161,7 +163,7 @@ export function GuidesHostProvider({
       if (drawn && screenFree(readScreen(document))) {
         readySince ??= now
         if (now - readySince >= SETTLE_MS) {
-          show(area)
+          show(area, null, true)
           return
         }
       } else {
@@ -244,6 +246,14 @@ export function GuidesHostProvider({
             onEnd={() => {
               finish(running.id)
             }}
+            onBusyScreen={
+              running.auto
+                ? () => {
+                    // Not seen: it waits for the screen to be free again, then starts.
+                    setRunning((now) => (now?.key === running.key ? null : now))
+                  }
+                : undefined
+            }
           />
         </Suspense>
       )}

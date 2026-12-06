@@ -159,6 +159,45 @@ describe('the tour', () => {
     expect(onEnd).toHaveBeenCalledWith('skipped')
   })
 
+  it('started by itself, steps back rather than come over a menu that opened while it loaded', () => {
+    // The guide chose a free screen, then a menu opened under the pointer before the guide's code
+    // arrived: taking the focus now would close that menu under the person's hand.
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    const item = document.createElement('button')
+    item.setAttribute('role', 'menuitem')
+    item.textContent = 'Área 0'
+    menu.append(item)
+    document.body.append(menu)
+    item.focus()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const onBusyScreen = vi.fn()
+    const onEnd = vi.fn()
+    root = createRoot(host)
+    act(() => {
+      root?.render(<Tour tour={tour} here="tracks" onEnd={onEnd} onBusyScreen={onBusyScreen} />)
+    })
+    expect(onBusyScreen).toHaveBeenCalledTimes(1)
+    expect(onEnd).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(item)
+  })
+
+  it('started by itself on a free screen, comes on screen as usual', async () => {
+    const onBusyScreen = vi.fn()
+    const target = document.createElement('button')
+    target.dataset['tour'] = 'first'
+    document.body.append(target)
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    act(() => {
+      root?.render(<Tour tour={tour} here="tracks" onEnd={vi.fn()} onBusyScreen={onBusyScreen} />)
+    })
+    await expect.element(balloon()).toHaveFocus()
+    expect(onBusyScreen).not.toHaveBeenCalled()
+  })
+
   it('jumps between steps under reduced motion', async () => {
     document.documentElement.dataset['motion'] = 'reduce'
     mount(vi.fn())
