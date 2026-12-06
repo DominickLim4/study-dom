@@ -282,7 +282,7 @@ export function useProfile(): ProfileIdentityState {
   return { identity, avatar, save, setAvatar: set, removeAvatar: remove }
 }
 
-/** The banner ready for an <img>: an object URL of its checked bytes, none, or its problem. */
+/** The banner ready for an <img>: a URL of its checked bytes (imageUrl), none, or its problem. */
 export type BannerImage =
   | { status: 'loading' }
   | { status: 'none' }
@@ -307,9 +307,10 @@ export interface ProfileBannerState {
 
 /**
  * The profile's banner of the open vault, read again when its files or the settings change (on
- * this device or synced from another). Like the avatar, it is handed over as an object URL for an
- * <img> element, never as markup, so an SVG banner runs no script; the URL is revoked when it
- * changes or the screen leaves. A broken or oversized file is a `problem`, never an exception.
+ * this device or synced from another). Like the avatar, it is handed over as a URL for an <img>
+ * element (imageUrl: a data: URL for an SVG, so opened on its own it runs nothing as the app),
+ * never as markup; the URL is let go of when it changes or the screen leaves. A broken or
+ * oversized file is a `problem`, never an exception.
  */
 export function useProfileBanner(): ProfileBannerState {
   const vault = useOpenVault()
@@ -341,9 +342,7 @@ export function useProfileBanner(): ProfileBannerState {
         if (read === null) setImage({ status: 'none' })
         else if ('problem' in read) setImage({ status: 'problem', problem: read.problem })
         else {
-          // A copy into a fresh buffer: Blob wants an ArrayBuffer, not a view of a shared one.
-          const bytes = new Uint8Array(read.file.bytes)
-          url = URL.createObjectURL(new Blob([bytes], { type: read.file.type }))
+          url = imageUrl(read.file.bytes, read.file.type)
           setImage({ status: 'ready', url, type: read.file.type })
         }
       },
@@ -353,7 +352,7 @@ export function useProfileBanner(): ProfileBannerState {
     )
     return () => {
       current = false
-      if (url !== null) URL.revokeObjectURL(url)
+      if (url !== null) revokeImageUrl(url)
     }
   }, [vault, versions.image])
 

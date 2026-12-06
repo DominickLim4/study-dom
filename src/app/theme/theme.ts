@@ -235,8 +235,15 @@ export interface ThemeController {
    * The created themes. `complete`: this is every one there is (the vault's list was read), so a
    * theme of the setting that is not among them is gone, and the setting falls back to the
    * defaults on this device. Otherwise these are added to (or replace) the ones known.
+   * `fallBack` 'session' (the vault's settings file is absent, perhaps only for a moment): a theme
+   * that is not among them gives way on screen, but the device keeps its setting, so the theme
+   * comes back when the file does.
    */
-  setCustomThemes: (entries: readonly CustomThemeEntry[], complete: boolean) => void
+  setCustomThemes: (
+    entries: readonly CustomThemeEntry[],
+    complete: boolean,
+    fallBack?: 'remember' | 'session',
+  ) => void
   dispose: () => void
 }
 
@@ -389,7 +396,7 @@ export function createThemeController(
     setSetting,
     choose: (choice) => setSetting(chosenSetting(wanted, choice, catalog)),
     toggle: () => setSetting(toggledSetting(wanted, systemDark(), catalog)),
-    setCustomThemes(entries, complete) {
+    setCustomThemes(entries, complete, fallBack = 'remember') {
       catalog = complete
         ? new Map(entries.map((entry) => [entry.key, entry]))
         : new Map([...catalog, ...entries.map((entry) => [entry.key, entry] as const)])
@@ -399,6 +406,12 @@ export function createThemeController(
         // setting falls back, and the device remembers that it did.
         const within = settingWithin(wanted, catalog)
         if (!sameSetting(within, wanted)) {
+          if (fallBack === 'session') {
+            // Shown as the light theme (resolveTheme); the setting is kept. The device lets go of
+            // its copy of the theme, so a reload in a vault without it does not flash it.
+            set(snapshot.setting, true)
+            return
+          }
           set(within, true)
           void setSetting(within)
           return

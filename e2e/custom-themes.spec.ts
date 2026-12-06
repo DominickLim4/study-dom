@@ -271,10 +271,26 @@ test.describe('a created theme this device remembers', () => {
     await page.getByRole('button', { name: 'Começar' }).click()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    // A new vault has no settings file yet (nor, for a moment, one whose file a sync deletes and
+    // writes again): the light theme shows for now, the device keeps its choice, and lets go of
+    // its copy of the theme so a reload does not flash it.
+    await expect.poll(async () => readDeviceValue(page, 'theme-custom')).toEqual([])
+    expect(await readDeviceValue(page, 'theme')).toEqual({ choice: key, light: key, dark: 'dark' })
+  })
+
+  test('falls back for good once the settings file lists the themes without it', async ({
+    app,
+  }) => {
+    const { page } = app
+    await app.open()
+    await page.getByRole('button', { name: 'Começar' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await writeVaultFile(page, '.studydom/settings.json', JSON.stringify({ themes: { items: [] } }))
+    await app.open()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await expect
       .poll(async () => readDeviceValue(page, 'theme'))
       .toEqual({ choice: 'light', light: 'light', dark: 'dark' })
-    await expect.poll(async () => readDeviceValue(page, 'theme-custom')).toEqual([])
   })
 
   test('a theme written in the vault by another device is listed and can be used', async ({

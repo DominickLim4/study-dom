@@ -6,7 +6,7 @@ import { createMemoryPlatform } from '@/platform/memory/memory'
 import type { VaultFS } from '@/platform/types'
 import { LOG_DIR, createIndex, createMemoryIndexCache, createVault } from '@/vault'
 import { PROFILE_LIMITS } from '@/vault/profile/identity'
-import { PNG } from '@/vault/testing/deck-sample'
+import { PNG, SVG } from '@/vault/testing/deck-sample'
 import { useProfile, useProfileBanner, useProfileHistory, useProfileStats } from './profile'
 import { SessionProvider } from './react'
 import { createSession } from './session'
@@ -219,5 +219,16 @@ describe('profile hooks', () => {
     // A broken file synced from elsewhere never breaks the profile (Z5).
     await fs.write('.studydom/banner.png', new TextEncoder().encode('<html></html>'))
     await shows(container, 'problem|0.5,0.5!too-large')
+  })
+
+  it('hands an SVG banner over as a data: URL, never an object URL of the app', async () => {
+    const { container, fs } = await mount(Banner)
+    await shows(container, 'none|0.5,0.5')
+    // Opened in a tab of its own, an object URL is a page of the app's origin: an SVG there runs
+    // its scripts as the app.
+    await fs.write('.studydom/banner.svg', SVG)
+    await shows(container, 'ready|0.5,0.5')
+    const image = container.querySelector<HTMLImageElement>('[data-testid="banner"]')
+    expect(image?.src.startsWith('data:image/svg+xml;base64,')).toBe(true)
   })
 })

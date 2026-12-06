@@ -16,7 +16,7 @@ import { useOpenVault } from './react'
 // loaded on demand, writes them, so the first load carries the reading alone.
 
 export interface CustomThemesState {
-  state: Measured<{ themes: CustomTheme[]; unreadable: boolean }>
+  state: Measured<{ themes: CustomTheme[]; unreadable: boolean; absent: boolean }>
   /** Each action writes and shows the list as written; CustomThemeError when refused. */
   add: (input: CustomThemeInput) => Promise<CustomTheme>
   update: (id: string, patch: CustomThemePatch) => Promise<CustomTheme[]>
@@ -32,14 +32,14 @@ export function useCustomThemes(): CustomThemesState {
   return useMemo(() => {
     const shown = async (written: Promise<CustomTheme[]>) => {
       const themes = await written
-      store.show({ themes, unreadable: false })
+      store.show({ themes, unreadable: false, absent: false })
       return themes
     }
     return {
       state,
       add: async (input) => {
         const added = await addCustomTheme(fs, input)
-        store.show({ themes: added.themes, unreadable: false })
+        store.show({ themes: added.themes, unreadable: false, absent: false })
         return added.theme
       },
       update: (id, patch) => shown(updateCustomTheme(fs, id, patch)),

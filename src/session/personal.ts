@@ -92,7 +92,7 @@ export function createSettingsStore<T>(
 const treeStores = new WeakMap<VaultFS, SettingsStore<NotesTreeLayoutRead>>()
 const themeStores = new WeakMap<
   VaultFS,
-  SettingsStore<{ themes: CustomTheme[]; unreadable: boolean }>
+  SettingsStore<{ themes: CustomTheme[]; unreadable: boolean; absent: boolean }>
 >()
 
 function cached<T>(map: WeakMap<VaultFS, T>, fs: VaultFS, create: () => T): T {
@@ -112,7 +112,7 @@ export function notesTreeStore(fs: VaultFS): SettingsStore<NotesTreeLayoutRead> 
 /** The created themes of the vault in `fs`, one store per vault. */
 export function customThemesStore(
   fs: VaultFS,
-): SettingsStore<{ themes: CustomTheme[]; unreadable: boolean }> {
+): SettingsStore<{ themes: CustomTheme[]; unreadable: boolean; absent: boolean }> {
   return cached(themeStores, fs, () => createSettingsStore(fs, readCustomThemes))
 }
 

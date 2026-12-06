@@ -60,11 +60,22 @@ describe('created themes: colours', () => {
 })
 
 describe('created themes: reading', () => {
-  it('reads none when the settings have none, or are unreadable', async () => {
-    expect(await readCustomThemes(createMemoryVaultFS())).toEqual({ themes: [], unreadable: false })
+  it('reads none when the settings have none, are absent or are unreadable', async () => {
+    expect(await readCustomThemes(await withSettings('{}'))).toEqual({
+      themes: [],
+      unreadable: false,
+      absent: false,
+    })
+    // Absent is not the same as listing none: the file may be gone only for a moment (a sync).
+    expect(await readCustomThemes(createMemoryVaultFS())).toEqual({
+      themes: [],
+      unreadable: false,
+      absent: true,
+    })
     expect(await readCustomThemes(await withSettings('{ cortado'))).toEqual({
       themes: [],
       unreadable: true,
+      absent: false,
     })
   })
 

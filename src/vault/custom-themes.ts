@@ -206,12 +206,15 @@ export function customThemesOf(file: JsonObject): CustomTheme[] {
   return parse(file).themes
 }
 
-/** The created themes of the vault. Storage errors are passed on. */
+/**
+ * The created themes of the vault; `absent` when there is no settings file (which may be gone only
+ * for a moment, as a sync deletes and writes it again). Storage errors are passed on.
+ */
 export async function readCustomThemes(
   fs: VaultFS,
-): Promise<{ themes: CustomTheme[]; unreadable: boolean }> {
-  const { file, unreadable } = await readSettingsFile(fs)
-  return { themes: customThemesOf(file), unreadable }
+): Promise<{ themes: CustomTheme[]; unreadable: boolean; absent: boolean }> {
+  const { file, unreadable, absent } = await readSettingsFile(fs)
+  return { themes: customThemesOf(file), unreadable, absent }
 }
 
 function invalid(): never {

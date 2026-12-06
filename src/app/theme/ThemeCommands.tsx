@@ -49,16 +49,18 @@ export function ThemeCommands(): null {
  * Inside an open vault: hands the theme controller the vault's created themes each time they are
  * read (on opening, and whenever the settings file changes, here or on another device). Only a
  * list read whole is final: then a created theme of this device's setting that is not in it falls
- * back to the light theme. An unreadable file changes nothing.
+ * back to the light theme. An unreadable file changes nothing. An absent file (perhaps only for a
+ * moment, as a sync deletes and writes it again) shows the light theme without changing the
+ * device's setting.
  */
 export function CustomThemesSync(): null {
   const state = useStore(customThemesStore(useOpenVault().fs))
   const controller = useThemeController()
   useEffect(() => {
     if (state.status !== 'ready' || state.value.unreadable) return
-    const { themes } = state.value
+    const { themes, absent } = state.value
     if (themes.length === 0) {
-      controller.setCustomThemes([], true)
+      controller.setCustomThemes([], true, absent ? 'session' : 'remember')
       return
     }
     let current = true

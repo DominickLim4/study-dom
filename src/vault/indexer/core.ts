@@ -1603,13 +1603,20 @@ class Index implements VaultIndexHandle, TaskIndex {
     this.throwIfDisposed()
     const picture = new Picture()
     for (const entry of listing) picture.entries.set(entry.path, treeEntry(entry))
-    // Few and tiny: read before the tree is first shown, so folders show their colours at once.
-    await this.readLooks(looks, (folder, look) => {
+    // The tree shows as soon as it is listed; the folders' colours follow once their files are
+    // read (one each, so in a large vault they would hold the whole tree back), while the notes are.
+    onListed?.(picture)
+    const looksRead = this.readLooks(looks, (folder, look) => {
       if (look !== null && picture.entries.get(folder)?.kind === 'dir') {
         picture.looks.set(folder, look)
       }
+    }).then(() => {
+      if (onListed === undefined || picture.looks.size === 0) return
+      picture.treeChanged()
+      this.emit([...picture.looks.keys()])
     })
-    onListed?.(picture)
+    // Awaited below; a failure stops the scan there, not as an unhandled rejection meanwhile.
+    looksRead.catch(() => undefined)
     const cached = await source
     const known = cached.records
 
@@ -1637,6 +1644,7 @@ class Index implements VaultIndexHandle, TaskIndex {
       indexed++
       this.progress(indexed, total)
     })
+    await looksRead
     const logs = await this.readLogs(cached.logs)
     picture.logs = logs.logs
     const progress = progressOf(logs.logs)

@@ -91,6 +91,62 @@ describe('folder appearance in the index', () => {
     expect(dir(tree, 'notes/Biologia')).not.toHaveProperty('appearance')
   })
 
+  it('shows the tree on opening before reading the appearance files, then their colours', async () => {
+    const contents: Record<VaultPath, string> = {}
+    for (let at = 0; at < 300; at++) {
+      contents[`notes/Pasta ${String(at)}/Nota.md`] = ''
+      contents[`notes/Pasta ${String(at)}/.folder.json`] = appearance
+    }
+    const fs = await vault(contents)
+    // The appearance files answer only when let through.
+    let letThrough: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      letThrough = resolve
+    })
+    let looksRead = 0
+    const held: VaultFS = {
+      list: (path, opts) => fs.list(path, opts),
+      readBytes: (path) => fs.readBytes(path),
+      stat: (path) => fs.stat(path),
+      write: (path, data, opts) => fs.write(path, data, opts),
+      rename: (from, to) => fs.rename(from, to),
+      remove: (path) => fs.remove(path),
+      watch: (onChange) => fs.watch(onChange),
+      readText: async (path) => {
+        if (path.endsWith('/.folder.json')) {
+          await gate
+          looksRead++
+        }
+        return fs.readText(path)
+      },
+    }
+    const index = createIndex(held, VAULT_ID, createMemoryIndexCache(), fast)
+    open.push(index)
+    const events: IndexEvent[] = []
+    index.subscribe((event) => events.push(event))
+
+    const first = await Promise.race([
+      index.tree(),
+      new Promise<null>((resolve) =>
+        setTimeout(() => {
+          resolve(null)
+        }, 2000),
+      ),
+    ])
+    expect(first).not.toBeNull()
+    expect(looksRead).toBe(0)
+    expect(dir(first ?? [], 'notes/Pasta 7')).toBeDefined()
+    expect(dir(first ?? [], 'notes/Pasta 7')).not.toHaveProperty('appearance')
+
+    letThrough()
+    await whenIdle(index)
+    expect(looksRead).toBe(300)
+    const tree = await index.tree()
+    expect(tree.filter((entry) => entry.appearance !== undefined)).toHaveLength(300)
+    // The screens showing the tree are told which folders changed.
+    expect(events.some((event) => event.changed.includes('notes/Pasta 7'))).toBe(true)
+  })
+
   it('ignores a file too large to be one', async () => {
     const fs = await vault({
       'notes/A/.folder.json': JSON.stringify({

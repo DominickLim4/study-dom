@@ -109,4 +109,72 @@ describe.runIf(import.meta.env['VITE_INDEX_BENCH'] === '1')('index benchmark (No
     console.log('INDEX BENCH (Node)', JSON.stringify(result, null, 2))
     expect(counted.reads).toEqual([])
   }, 120_000)
+
+  it('shows the tree of a vault of 300 folders with an appearance each', async () => {
+    const FOLDERS = 300
+    const LATENCY_MS = 2
+    const fs = createMemoryVaultFS()
+    for (let at = 0; at < FOLDERS; at++) {
+      const folder = `notes/Pasta ${String(at).padStart(3, '0')}`
+      await fs.write(`${folder}/Nota.md`, `# Nota ${String(at)}\n`)
+      await fs.write(`${folder}/.folder.json`, JSON.stringify({ icon: 'book', color: 'teal' }))
+    }
+    // Storage that answers each read after a while, as the browser's does.
+    const looksRead: string[] = []
+    const wait = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS))
+    const slow: typeof fs = {
+      stat: (path) => fs.stat(path),
+      write: (path, data, opts) => fs.write(path, data, opts),
+      rename: (from, to) => fs.rename(from, to),
+      remove: (path) => fs.remove(path),
+      watch: (onChange) => fs.watch(onChange),
+      list: async (dir, opts) => {
+        await wait()
+        return fs.list(dir, opts)
+      },
+      readText: async (path) => {
+        await wait()
+        const read = await fs.readText(path)
+        if (path.endsWith('/.folder.json')) looksRead.push(path)
+        return read
+      },
+      readBytes: async (path) => {
+        await wait()
+        return fs.readBytes(path)
+      },
+    }
+
+    const started = performance.now()
+    const index = createIndex(slow, VAULT_ID, createMemoryIndexCache())
+    const ready = untilReady(index).then(() => performance.now() - started)
+    const tree = await index.tree()
+    const treeMs = performance.now() - started
+    const looksBeforeTree = looksRead.length
+    const coloured = (entries: typeof tree) => entries.filter((entry) => entry.appearance).length
+    const shownColoured = coloured(tree)
+    for (;;) {
+      if (coloured(await index.tree()) === FOLDERS) break
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    }
+    const colouredMs = performance.now() - started
+    const readyMs = await ready
+    await whenIdle(index)
+    index.dispose()
+    console.log(
+      'FOLDER LOOKS BENCH (Node)',
+      JSON.stringify(
+        {
+          folders: FOLDERS,
+          latencyMs: LATENCY_MS,
+          treeShownMs: round(treeMs),
+          looksReadBeforeTree: looksBeforeTree,
+          colouredInFirstTree: shownColoured,
+          allColouredMs: round(colouredMs),
+          readyMs: round(readyMs),
+        },
+        null,
+        2,
+      ),
+    )
+  }, 120_000)
 })

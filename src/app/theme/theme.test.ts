@@ -406,6 +406,28 @@ describe('created themes', () => {
     })
   })
 
+  it('falls back for this session only, and comes back when the theme does', async () => {
+    const { environment, applied, local } = setup(false)
+    const chosen = pair(MATCHA, MATCHA, 'dark')
+    await local.set(THEME_KEY, chosen)
+    await local.set(CUSTOM_THEMES_KEY, [entry(MATCHA_ID)])
+    const controller = createThemeController(environment, chosen, [entry(MATCHA_ID)])
+    controller.setCustomThemes([entry(MATCHA_ID)], true)
+
+    // The vault's settings file is gone for a moment (a sync deleting and writing it again).
+    controller.setCustomThemes([], true, 'session')
+    expect(controller.getSnapshot()).toMatchObject({ theme: 'light', setting: chosen })
+    expect(applied.at(-1)).toBe('light')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(await local.get(THEME_KEY)).toEqual(chosen)
+
+    controller.setCustomThemes([entry(MATCHA_ID)], true)
+    expect(controller.getSnapshot().theme).toBe(MATCHA)
+    expect(applied.at(-1)).toBe(MATCHA)
+    expect(await local.get(THEME_KEY)).toEqual(chosen)
+    expect(await local.get(CUSTOM_THEMES_KEY)).toEqual([entry(MATCHA_ID)])
+  })
+
   it('does not drop a theme it was only told about in part', async () => {
     const { environment, local } = setup(false)
     const controller = createThemeController(environment, pair(MATCHA, MATCHA, 'dark'), [

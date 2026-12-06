@@ -89,16 +89,18 @@ async function readFile(fs: VaultFS): Promise<{ text: string; stat: Stat } | nul
 }
 
 /**
- * The file as an object: empty when it is absent; `unreadable` when it exists but is not a JSON
- * object (it is then read as empty). Storage errors are passed on.
+ * The file as an object: empty and `absent` when there is no file; `unreadable` when it exists
+ * but is not a JSON object (it is then read as empty). Storage errors are passed on.
  */
 export async function readSettingsFile(
   fs: VaultFS,
-): Promise<{ file: JsonObject; unreadable: boolean }> {
+): Promise<{ file: JsonObject; unreadable: boolean; absent: boolean }> {
   const read = await readFile(fs)
-  if (read === null) return { file: {}, unreadable: false }
+  if (read === null) return { file: {}, unreadable: false, absent: true }
   const file = parseSettings(read.text)
-  return file === null ? { file: {}, unreadable: true } : { file, unreadable: false }
+  return file === null
+    ? { file: {}, unreadable: true, absent: false }
+    : { file, unreadable: false, absent: false }
 }
 
 /** The review settings of the vault; the defaults when the file is absent or a field invalid. */

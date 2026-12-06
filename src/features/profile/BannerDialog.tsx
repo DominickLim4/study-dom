@@ -16,6 +16,7 @@ import {
   type BannerImage,
   type ProfileBannerState,
 } from '@/session/profile'
+import { imageUrl, revokeImageUrl } from '@/session/image-urls'
 import { Button, Dialog, DialogContent } from '@/ui'
 import { isSettingsUnreadableError } from '@/vault'
 import { bannerChoice, focusFromPoint, frameRatio, nudgeFocus } from './banner-model'
@@ -80,16 +81,19 @@ function BannerForm({
   const id = useId()
   const initialFocus = banner.focus.status === 'ready' ? banner.focus.value : BANNER_CENTER
   const [change, setChange] = useState<Change>({ kind: 'keep' })
-  const [focus, setFocus] = useState<BannerFocus>(initialFocus)
+  // The point the person placed; until they place one, the stored point (which may arrive after the
+  // dialog opened), so an untouched dialog never writes the centre over it.
+  const [placed, setFocus] = useState<BannerFocus | null>(null)
+  const focus = placed ?? initialFocus
   const [choiceError, setChoiceError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  // The preview's object URL lives as long as the choice.
+  // The preview's URL lives as long as the choice.
   useEffect(
     () => () => {
-      if (change.kind === 'set') URL.revokeObjectURL(change.url)
+      if (change.kind === 'set') revokeImageUrl(change.url)
     },
     [change],
   )
@@ -125,7 +129,8 @@ function BannerForm({
         }
         setChoiceError(null)
         // Typed by the name's extension, as the vault stores it; the browser's guess is not used.
-        const preview = URL.createObjectURL(new Blob([buffer], { type: checked.type }))
+        // An SVG becomes a data: URL (imageUrl): an object URL is a page of the app's origin.
+        const preview = imageUrl(bytes, checked.type)
         setChange({ kind: 'set', bytes, fileName: file.name, url: preview })
         // A new image starts from its own centre, not the old one's point.
         setFocus(BANNER_CENTER)
