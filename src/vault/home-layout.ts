@@ -33,7 +33,10 @@ export interface ArrangedBlock {
 const KEY = 'home'
 const BLOCKS = 'blocks'
 const BLOCK_ID = /^[a-z0-9][a-z0-9-]{0,39}$/u
-/** Entries read from the list; a longer list is someone else's, not worth reading further. */
+/**
+ * Entries read from the list for the screen; a longer list is someone else's, not worth reading
+ * further. Writing keeps the whole list (the settings file is bounded by its size).
+ */
 const MAX_ENTRIES = 100
 
 function isObject(value: unknown): value is JsonObject {
@@ -48,16 +51,16 @@ function entryOf(value: unknown): HomeBlockEntry | null {
   return value['hidden'] === true ? { id, hidden: true } : { id }
 }
 
-/** The raw list in the file; null when the key is absent or not a list. */
+/** The whole raw list in the file; null when the key is absent or not a list. */
 function rawBlocks(file: JsonObject): unknown[] | null {
   const blocks = sectionOf(file, KEY)[BLOCKS]
-  return Array.isArray(blocks) ? (blocks as unknown[]).slice(0, MAX_ENTRIES) : null
+  return Array.isArray(blocks) ? (blocks as unknown[]) : null
 }
 
-/** The blocks chosen in a settings file; null when it holds no choice. */
+/** The blocks chosen in a settings file (its first MAX_ENTRIES entries); null when it holds no choice. */
 export function homeBlocksOf(file: JsonObject): HomeBlockEntry[] | null {
   const raw = rawBlocks(file)
-  return raw === null ? null : raw.flatMap((value) => entryOf(value) ?? [])
+  return raw === null ? null : raw.slice(0, MAX_ENTRIES).flatMap((value) => entryOf(value) ?? [])
 }
 
 /** The arrangement in the vault's settings (null: none chosen). Storage errors are passed on. */
@@ -95,8 +98,9 @@ export function arrangeHomeBlocks(
 }
 
 /**
- * Writes the blocks as shown, in order (`blocks`: every block the app knows). The entries the file
- * holds for blocks not in `blocks` (a later version's, or not an entry at all) stay in their
+ * Writes the blocks as shown, in order (`blocks`: every block the app knows). Every entry of the
+ * list is kept, however long (only reading for the screen stops at MAX_ENTRIES). The entries the
+ * file holds for blocks not in `blocks` (a later version's, or not an entry at all) stay in their
  * places; the others take, in order, the places blocks held before, then come at the end. Each
  * entry keeps what it holds besides `id` and `hidden`. Nothing is written when nothing changes.
  * An id that is not one is RangeError before anything is read; an unreadable file is never written

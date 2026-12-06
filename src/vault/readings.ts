@@ -17,8 +17,9 @@ import { normalizePath } from './paths'
 // frontmatter, never from the folder (reading/ is only where new ones are made).
 //
 // The link is untrusted (a synced file can hold anything): only an absolute http(s) link, with no
-// space, control character or user name before the host, is ever taken; anything else is refused
-// when creating and ignored when reading. The app never fetches it: the person opens it.
+// space, control character, invisible format character or user name before the host, is ever
+// taken; anything else is refused when creating and ignored when reading. The app never fetches
+// it: the person opens it.
 
 export const READING_TYPE = 'reading'
 /** Where new readings are made. */
@@ -39,20 +40,26 @@ export const READING_LIMITS = {
 /** The file name of a reading whose title has no character a name can hold. */
 const FALLBACK_NAME = 'Leitura'
 
-/** Spaces, and the control characters a URL parser drops without saying (so `java\nscript:`). */
+/**
+ * Spaces, the control characters a URL parser drops without saying (so `java\nscript:`), and the
+ * invisible format characters (Unicode Cf: bidirectional overrides and isolates, zero-width spaces
+ * and joiners, the soft hyphen), which make a link read as something other than where it goes.
+ */
 function hasUnsafeCharacter(text: string): boolean {
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0
-    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f) || /\s/u.test(character)) return true
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true
+    if (/[\s\p{Cf}]/u.test(character)) return true
   }
   return false
 }
 
 /**
  * The link of a reading when it is one the app may show as a link: an absolute `http:` or
- * `https:` link of at most READING_LIMITS.maxUrlLength characters, without spaces or control
- * characters and without a user name or password before the host (`https://banco.com@golpe.com`
- * hides where it goes). Returned as written, trimmed; null for anything else.
+ * `https:` link of at most READING_LIMITS.maxUrlLength characters, without spaces, control
+ * characters or invisible format characters (Unicode Cf) and without a user name or password
+ * before the host (`https://banco.com@golpe.com` hides where it goes). Returned as written,
+ * trimmed; null for anything else.
  */
 export function safeReadingUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null

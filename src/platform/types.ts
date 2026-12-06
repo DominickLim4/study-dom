@@ -123,7 +123,8 @@ export interface BackupFolder {
   fileNames(): Promise<string[]>
   /**
    * Writes all of `bytes` under a temporary name, then gives the file `name`, replacing a file of
-   * that name. A failure never leaves a partial file under `name`.
+   * that name. A failure never leaves a partial file under `name` and leaves a file that was there
+   * as it was; a folder named `name` is refused and never removed.
    */
   writeFile(name: string, bytes: Uint8Array): Promise<void>
   /** Removes the file `name`; refuses a folder. */

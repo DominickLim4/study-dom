@@ -73,12 +73,13 @@
   text-underline-offset: 3px;
 }
 
-.home-backup-action:hover:not(:disabled) {
+.home-backup-action:hover:not(:disabled, [aria-disabled='true']) {
   color: var(--text);
   text-decoration-color: currentColor;
 }
 
-.home-backup-action:disabled {
+.home-backup-action:disabled,
+.home-backup-action[aria-disabled='true'] {
   opacity: 0.6;
 }
 

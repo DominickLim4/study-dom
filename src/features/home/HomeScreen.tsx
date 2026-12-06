@@ -3,6 +3,7 @@ import {
   Fragment,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -126,6 +127,8 @@ export interface HomeScreenProps {
   onCloseDay?: () => void
   /** Whether today's daily note has a closing; null while it is read. */
   dayClosed?: boolean | null
+  /** Says the outcome of an action of Início (the automatic copy) in the app's status line. */
+  announce: (message: string, tone: 'positive' | 'negative') => void
 }
 
 /** Início: the greeting states today's fact from the tasks; nothing here is invented. */
@@ -150,8 +153,14 @@ export function HomeScreen({
   onEditingChange,
   onCloseDay,
   dayClosed = null,
+  announce,
 }: HomeScreenProps) {
   const now = useNow()
+  // The heading is also where the keyboard goes when the copy line goes away under it.
+  const greeting = useRef<HTMLElement>(null)
+  const focusHeading = useCallback(() => {
+    greeting.current?.querySelector('h1')?.focus()
+  }, [])
   const tree = useIndexData(readTree)
   const notes = useIndexData(readNotes)
   // Read again whenever the app wrote to the log (the index does not report every log change).
@@ -313,7 +322,7 @@ export function HomeScreen({
 
   return (
     <div className="home">
-      <header className="home-greeting" data-tour="home-greeting">
+      <header ref={greeting} className="home-greeting" data-tour="home-greeting">
         <h1 ref={headingRef} tabIndex={-1} data-rise="soft">
           {salutation(now)}
           {fact === null ? null : <> {fact}</>}
@@ -321,8 +330,12 @@ export function HomeScreen({
         <p className="home-date" data-rise="" style={{ '--i': 3 } as CSSProperties}>
           {capitalize(fullDate.format(now))}
         </p>
-        <BackupReminder now={now} />
-        <FolderCopyNotice />
+        {/* One sentence about copies: the reminder to export waits while the copy asks. */}
+        <FolderCopyNotice
+          announce={announce}
+          onLeave={focusHeading}
+          fallback={<BackupReminder now={now} />}
+        />
       </header>
 
       {editing && onArrange !== undefined ? (

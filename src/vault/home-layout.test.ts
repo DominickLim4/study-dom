@@ -100,6 +100,16 @@ describe('readHomeLayout', () => {
     })
   })
 
+  it('reads only the first 100 entries for the screen', async () => {
+    const fs = createMemoryVaultFS()
+    const blocks = [...Array.from({ length: 100 }, () => 'x'), { id: 'today' }]
+    await fs.write(
+      SETTINGS_PATH,
+      JSON.stringify({ home: { blocks: [{ id: 'continue' }, ...blocks] } }),
+    )
+    expect(await readHomeLayout(fs)).toEqual({ blocks: [{ id: 'continue' }], unreadable: false })
+  })
+
   it('says when the file cannot be read', async () => {
     const fs = createMemoryVaultFS()
     await fs.write(SETTINGS_PATH, '{"home":')
@@ -146,6 +156,25 @@ describe('writeHomeBlocks', () => {
           'not-an-entry',
           { id: 'today', size: 'wide', hidden: true },
           { id: 'new' },
+        ],
+      },
+    })
+  })
+
+  it('keeps every entry of a list longer than the screen reads, and finds a block past that point', async () => {
+    const fs = createMemoryVaultFS()
+    const later = Array.from({ length: 130 }, (_, i) => ({ id: `futuro-${String(i)}` }))
+    const blocks = [...later.slice(0, 120), { id: 'today', size: 'wide' }, ...later.slice(120)]
+    await fs.write(SETTINGS_PATH, JSON.stringify({ home: { blocks } }))
+
+    await writeHomeBlocks(fs, [{ id: 'today', hidden: true }])
+
+    expect(await settings(fs)).toEqual({
+      home: {
+        blocks: [
+          ...later.slice(0, 120),
+          { id: 'today', size: 'wide', hidden: true },
+          ...later.slice(120),
         ],
       },
     })

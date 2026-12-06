@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './app/fixtures'
+import { expect, test, vaultFiles, writeDeviceValues } from './app/fixtures'
 
 // Cópia automática in the built app (Configurações › Dados). Chrome and Edge only: the copy goes
 // into a real folder of the computer, chosen in the system's picker. Firefox says plainly that it
@@ -42,28 +42,6 @@ test.describe('cópia automática numa pasta', () => {
   }) => {
     test.skip(browserName !== 'chromium', 'The folder picker exists only in Chrome and Edge.')
     const { page } = app
-    // The folder, before the app ever runs: twelve older copies and things that are not copies.
-    await page.evaluate(async (name) => {
-      const root = await navigator.storage.getDirectory()
-      await root.removeEntry(name, { recursive: true }).catch(() => undefined)
-      const dir = await root.getDirectoryHandle(name, { create: true })
-      const put = async (into: FileSystemDirectoryHandle, file: string, content: string) => {
-        const writable = await (await into.getFileHandle(file, { create: true })).createWritable()
-        await writable.write(content)
-        await writable.close()
-      }
-      for (let day = 1; day <= 12; day++) {
-        await put(
-          dir,
-          `study-dom-2026-01-${String(day).padStart(2, '0')}.zip`,
-          `antiga ${String(day)}`,
-        )
-      }
-      await put(dir, 'notas.txt', 'minhas notas')
-      await put(dir, 'study-dom-export-2026-01-01.zip', 'uma exportação feita à mão')
-      await put(dir, 'study-dom-2026-01-01.zip.bak', 'outro programa')
-      await put(await dir.getDirectoryHandle('fotos', { create: true }), 'praia.txt', 'férias')
-    }, FOLDER)
     await page.addInitScript((name) => {
       ;(
         window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }
@@ -78,15 +56,56 @@ test.describe('cópia automática numa pasta', () => {
     await expect(
       page.getByText('Você ainda não fez uma cópia de segurança dos seus dados.'),
     ).toBeVisible()
+    // A copy's name says whose it is: the last 8 characters of the vault id, in lower case.
+    const record = (await vaultFiles(page))['.studydom/vault.json'] ?? ''
+    const vaultId = (JSON.parse(record.slice(record.indexOf(' ') + 1)) as { vaultId: string })
+      .vaultId
+    const tag = vaultId.slice(-8).toLowerCase()
+    const mine = (day: number) => `study-dom-${tag}-2026-01-${String(day).padStart(2, '0')}.zip`
+    // Another vault's copies (another computer sharing the folder), and copies named the old way.
+    const strangers: Record<string, string> = {
+      'notas.txt': 'minhas notas',
+      'study-dom-export-2026-01-01.zip': 'uma exportação feita à mão',
+      [`${mine(1)}.bak`]: 'outro programa',
+    }
+    for (let day = 1; day <= 12; day++) {
+      const date = `2025-03-${String(day).padStart(2, '0')}`
+      strangers[`study-dom-${date}.zip`] = `antiga ${String(day)}`
+      strangers[`study-dom-0123abcd-${date}.zip`] = `de outro cofre ${String(day)}`
+    }
+    // The folder, before the copy: twelve older copies of this vault and things that are not.
+    await page.evaluate(
+      async ([name, entries]) => {
+        const root = await navigator.storage.getDirectory()
+        await root.removeEntry(name, { recursive: true }).catch(() => undefined)
+        const dir = await root.getDirectoryHandle(name, { create: true })
+        const put = async (into: FileSystemDirectoryHandle, file: string, content: string) => {
+          const writable = await (await into.getFileHandle(file, { create: true })).createWritable()
+          await writable.write(content)
+          await writable.close()
+        }
+        for (const [file, content] of Object.entries(entries)) await put(dir, file, content)
+        await put(await dir.getDirectoryHandle('fotos', { create: true }), 'praia.txt', 'férias')
+      },
+      [
+        FOLDER,
+        {
+          ...strangers,
+          ...Object.fromEntries(
+            Array.from({ length: 12 }, (_, i) => [mine(i + 1), `antiga ${String(i + 1)}`]),
+          ),
+        },
+      ] as const,
+    )
     await openSettingsData(page)
     const row = page.getByRole('region', { name: 'Cópia automática' })
     await row.getByRole('button', { name: 'Escolher pasta' }).click()
 
-    const today = await page.evaluate(() => {
+    const today = await page.evaluate((vault) => {
       const now = new Date()
       const pad = (value: number) => String(value).padStart(2, '0')
-      return `study-dom-${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.zip`
-    })
+      return `study-dom-${vault}-${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.zip`
+    }, tag)
     await expect(row.getByRole('status')).toHaveText(`Cópia salva na pasta ${FOLDER}: ${today}.`)
     await expect(row).toContainText(`Pasta${FOLDER}`)
     await expect(row.getByRole('radio', { name: 'Toda semana' })).toHaveAttribute(
@@ -96,25 +115,14 @@ test.describe('cópia automática numa pasta', () => {
 
     const listing = await folderListing(page)
     const copies = Object.keys(listing)
-      .filter((name) => /^study-dom-\d{4}-\d{2}-\d{2}\.zip$/u.test(name))
+      .filter((name) => name.startsWith(`study-dom-${tag}-`) && name.endsWith('.zip'))
       .sort()
-    expect(copies).toEqual([
-      ...Array.from(
-        { length: 9 },
-        (_, i) => `study-dom-2026-01-${String(i + 4).padStart(2, '0')}.zip`,
-      ),
-      today,
-    ])
+    expect(copies).toEqual([...Array.from({ length: 9 }, (_, i) => mine(i + 4)), today])
     // The copy is the export: a zip that holds the vault's own record.
     expect(listing[today]?.startsWith('PK\u0003\u0004')).toBe(true)
     expect(listing[today]).toContain('.studydom/vault.json')
     // Nothing else was touched, and no temporary file was left behind.
-    expect(listing).toMatchObject({
-      'notas.txt': 'minhas notas',
-      'study-dom-export-2026-01-01.zip': 'uma exportação feita à mão',
-      'study-dom-2026-01-01.zip.bak': 'outro programa',
-      fotos: 'dir',
-    })
+    expect(listing).toMatchObject({ ...strangers, fotos: 'dir' })
     expect(Object.keys(listing).filter((name) => name.endsWith('.tmp'))).toEqual([])
     expect(
       await page.evaluate(async (name) => {
@@ -142,6 +150,65 @@ test.describe('cópia automática numa pasta', () => {
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Dados' })).toBeVisible()
     await expect(row).toContainText(`Pasta${FOLDER}`)
+
+    await page.evaluate(async (name) => {
+      await (await navigator.storage.getDirectory()).removeEntry(name, { recursive: true })
+    }, FOLDER)
+  })
+
+  test('on Início, a copy waiting for permission is the one sentence about copies, and the keyboard stays on the page', async ({
+    app,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'The folder picker exists only in Chrome and Edge.')
+    const { page } = app
+    await page.addInitScript((name) => {
+      ;(
+        window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }
+      ).showDirectoryPicker = async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true })
+      // As after the browser restarted: the folder must be allowed again, once, by a click.
+      let allowed = false
+      const handle = FileSystemDirectoryHandle.prototype as unknown as Record<string, unknown>
+      handle['queryPermission'] = () => Promise.resolve(allowed ? 'granted' : 'prompt')
+      handle['requestPermission'] = () => {
+        allowed = true
+        return Promise.resolve('granted')
+      }
+    }, FOLDER)
+    await app.open()
+    await page.getByRole('button', { name: 'Começar' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+    await openSettingsData(page)
+    const row = page.getByRole('region', { name: 'Cópia automática' })
+    await row.getByRole('button', { name: 'Escolher pasta' }).click()
+    await expect(row.getByRole('status')).toContainText('Cópia salva na pasta')
+    // Ten days later: the weekly copy is owed, and so would be the reminder to export.
+    const record = (await vaultFiles(page))['.studydom/vault.json'] ?? ''
+    const vaultId = (JSON.parse(record.slice(record.indexOf(' ') + 1)) as { vaultId: string })
+      .vaultId
+    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString()
+    await writeDeviceValues(page, {
+      [`last-export:${vaultId}`]: tenDaysAgo,
+      [`folder-copy:${vaultId}`]: { frequency: 'weekly', lastCopyAt: tenDaysAgo },
+    })
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Dados' })).toBeVisible()
+    await page.getByRole('link', { name: 'Início' }).click()
+    const heading = page.getByRole('heading', { level: 1, name: greeting })
+    await expect(heading).toBeVisible()
+
+    await expect(page.getByText(`A cópia automática para a pasta ${FOLDER} espera`)).toBeVisible()
+    await expect(page.getByText(/Sua última cópia de segurança foi há/u)).toHaveCount(0)
+
+    const allow = page.getByRole('button', { name: 'Permitir cópia' })
+    await allow.focus()
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByText(`Cópia salva na pasta ${FOLDER}.`)).toBeVisible()
+    await expect(allow).toHaveCount(0)
+    await expect(heading).toBeFocused()
+    await expect(page.getByText(/Sua última cópia de segurança foi há/u)).toHaveCount(0)
 
     await page.evaluate(async (name) => {
       await (await navigator.storage.getDirectory()).removeEntry(name, { recursive: true })

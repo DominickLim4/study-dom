@@ -64,6 +64,23 @@ describe('reading: the link', () => {
     expect(safeReadingUrl('\u0000javascript:alert(1)')).toBeNull()
   })
 
+  // Format characters (Unicode Cf) are invisible: a right-to-left override turns
+  // a link ending in '<U+202E>gpj.exe' into one that reads as '...exe.jpg', and a zero-width space
+  // makes two links that look the same go to different places.
+  const formatCharacters = ['\u202E', '\u200B', '\u200D', '\u2066', '\uFEFF', '\u00AD', '\u061C']
+
+  it('refuses invisible format characters (Unicode Cf), anywhere in the link', () => {
+    for (const character of formatCharacters) {
+      const label = `U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}`
+      expect(safeReadingUrl(`https://exemplo.com/${character}gpj.exe`), label).toBeNull()
+      expect(safeReadingUrl(`https://exem${character}plo.com/`), label).toBeNull()
+      // At the very start: refused, or (U+FEFF, a space to trim()) trimmed away.
+      expect(safeReadingUrl(`${character}https://exemplo.com/`) ?? '', label).not.toContain(
+        character,
+      )
+    }
+  })
+
   it('refuses a link that names a user before the host (it hides where it goes)', () => {
     expect(safeReadingUrl('https://banco.com@golpe.example/entrar')).toBeNull()
     expect(safeReadingUrl('https://user:senha@exemplo.com/')).toBeNull()
@@ -116,6 +133,14 @@ describe('reading: what the frontmatter says', () => {
     const facts = readingFacts({ url: 'javascript:alert(1)' })
     expect(facts).not.toHaveProperty('url')
     expect(facts.issues).toEqual([{ field: 'url', message: 'not an http(s) link' }])
+  })
+
+  it('ignores a link with an invisible format character, and says so', () => {
+    for (const url of ['https://exemplo.com/\u202Egpj.exe', 'https://exem\u200Bplo.com/']) {
+      const facts = readingFacts({ url })
+      expect(facts, url).not.toHaveProperty('url')
+      expect(facts.issues).toEqual([{ field: 'url', message: 'not an http(s) link' }])
+    }
   })
 
   it('reports a kind or a state it does not know, and keeps the state "quero"', () => {
@@ -199,6 +224,26 @@ describe('reading: a new one', () => {
     await expectUntouched(fs, async () => {
       await expect(
         createReading(fs, { title: 'A', url: 'data:text/html,x', kind: 'artigo' }, { now: NOW }),
+      ).rejects.toEqual(new ReadingInputError(['url']))
+    })
+  })
+
+  it('refuses a link with an invisible format character, writing nothing', async () => {
+    expect(
+      readingInputProblems({
+        title: 'A',
+        url: 'https://exemplo.com/\u202Egpj.exe',
+        kind: 'artigo',
+      }),
+    ).toEqual(['url'])
+    const fs = createMemoryVaultFS()
+    await expectUntouched(fs, async () => {
+      await expect(
+        createReading(
+          fs,
+          { title: 'A', url: 'https://exem\u200Bplo.com/', kind: 'artigo' },
+          { now: NOW },
+        ),
       ).rejects.toEqual(new ReadingInputError(['url']))
     })
   })

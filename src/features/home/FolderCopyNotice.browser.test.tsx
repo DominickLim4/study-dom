@@ -1,5 +1,5 @@
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import {
   createMemoryBackupFolder,
@@ -41,18 +41,35 @@ async function mount(folder: MemoryBackupFolder, daysLater: number) {
   await backup.check()
   const container = document.createElement('div')
   document.body.append(container)
+  const announce = vi.fn<(message: string, tone: 'positive' | 'negative') => void>()
   root = createRoot(container)
   root.render(
     <FolderBackupProvider backup={backup}>
-      <FolderCopyNotice />
+      <h1 tabIndex={-1}>Bom dia.</h1>
+      <FolderCopyNotice
+        announce={announce}
+        onLeave={() => {
+          page.getByRole('heading', { name: 'Bom dia.' }).element().focus()
+        }}
+        fallback={<p>Lembrete de exportar.</p>}
+      />
     </FolderBackupProvider>,
   )
+  return { announce }
+}
+
+/** Presses "Permitir cópia" from the keyboard, as a person tabbing to it would. */
+async function allowByKeyboard() {
+  const button = page.getByRole('button', { name: 'Permitir cópia' })
+  await expect.element(button).toBeVisible()
+  ;(button.element() as HTMLElement).focus()
+  await userEvent.keyboard('{Enter}')
 }
 
 describe('the Home line about the automatic copy', () => {
   it('asks for permission with one button when a copy is owed, and asks the browser only on click', async () => {
     const folder = createMemoryBackupFolder('Cópias')
-    await mount(folder, 8)
+    const { announce } = await mount(folder, 8)
 
     await expect
       .element(page.getByText(/A cópia automática para a pasta Cópias espera sua permissão/u))
@@ -61,25 +78,69 @@ describe('the Home line about the automatic copy', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Permitir cópia' }))
 
-    await expect.element(page.getByRole('status')).toHaveTextContent('Cópia salva na pasta Cópias.')
+    await expect
+      .poll(() => announce.mock.calls)
+      .toEqual([['Cópia salva na pasta Cópias.', 'positive']])
     expect(folder.requests).toBe(1)
     expect(folder.writes).toBe(2)
   })
 
-  it('says nothing while no copy is owed', async () => {
+  it('is the only sentence about copies while it asks: the reminder to export waits', async () => {
+    const folder = createMemoryBackupFolder('Cópias')
+    await mount(folder, 8)
+
+    await expect.element(page.getByRole('button', { name: 'Permitir cópia' })).toBeVisible()
+    expect(page.getByText('Lembrete de exportar.').query()).toBeNull()
+  })
+
+  it('leaves the line to the reminder to export while no copy is owed', async () => {
     const folder = createMemoryBackupFolder('Cópias')
     await mount(folder, 2)
 
-    expect(document.body.textContent).toBe('')
+    await expect.element(page.getByText('Lembrete de exportar.')).toBeVisible()
+    expect(page.getByRole('button', { name: 'Permitir cópia' }).query()).toBeNull()
   })
 
-  it('says it plainly when the person does not allow it', async () => {
+  it('once the copy is made, the keyboard goes to a place that stays, never to the page', async () => {
+    const folder = createMemoryBackupFolder('Cópias')
+    const { announce } = await mount(folder, 8)
+
+    await allowByKeyboard()
+
+    await expect.poll(() => announce.mock.calls.length).toBe(1)
+    await expect
+      .element(page.getByRole('button', { name: 'Permitir cópia' }))
+      .not.toBeInTheDocument()
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(page.getByRole('heading', { name: 'Bom dia.' }).element())
+  })
+
+  it('says it plainly when the person does not allow it, and keeps the keyboard on the page', async () => {
     const folder = createMemoryBackupFolder('Cópias')
     folder.answerRequest('denied')
-    await mount(folder, 8)
+    const { announce } = await mount(folder, 8)
 
-    await userEvent.click(page.getByRole('button', { name: 'Permitir cópia' }))
+    await allowByKeyboard()
 
-    await expect.element(page.getByRole('alert')).toMatchTextContent(/Configurações › Dados/u)
+    await expect
+      .poll(() => announce.mock.calls)
+      .toEqual([['A cópia não foi feita. Veja o que houve em Configurações › Dados.', 'negative']])
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(page.getByRole('heading', { name: 'Bom dia.' }).element())
+  })
+
+  it('keeps the keyboard on the button when the browser still waits for an answer', async () => {
+    const folder = createMemoryBackupFolder('Cópias')
+    folder.answerRequest('prompt')
+    const { announce } = await mount(folder, 8)
+
+    await allowByKeyboard()
+
+    await expect.poll(() => announce.mock.calls.length).toBe(1)
+    const button = page.getByRole('button', { name: 'Permitir cópia' })
+    await expect.element(button).toBeVisible()
+    await expect.poll(() => document.activeElement).toBe(button.element())
   })
 })

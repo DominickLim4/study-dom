@@ -11,7 +11,7 @@ import {
   readNote,
 } from '@/vault'
 import { registerCommands } from './commands/registry'
-import { createDeviceValue, type DeviceValue } from './device-store'
+import { createDeviceDraft, type DeviceDraft } from './device-store'
 import { closeDay, dayCloseDraftKey, parseDayCloseDraft } from './day-close-state'
 import { useFilesHost } from './files-host'
 import { useAnnounce } from './shell/Announcer'
@@ -126,16 +126,28 @@ interface Draft {
   text: string
 }
 
-/** "Como foi?" of each vault on this page, kept on the device. */
-const drafts = new Map<string, DeviceValue<Draft>>()
+/** "Como foi?" is written to the device once the typing pauses this long. */
+const DRAFT_DELAY_MS = 400
 
-function draftOf(local: LocalStore, vaultId: string): DeviceValue<Draft> {
+/**
+ * "Como foi?" of each vault on this page, kept on the device. Typed text: each key shows at once
+ * and the device is written in the background (see createDeviceDraft); what still waits is written
+ * when the dialog closes and when the page is hidden.
+ */
+const drafts = new Map<string, DeviceDraft<Draft>>()
+
+function draftOf(local: LocalStore, vaultId: string): DeviceDraft<Draft> {
   let draft = drafts.get(vaultId)
   if (draft === undefined) {
-    draft = createDeviceValue<Draft>(local, dayCloseDraftKey(vaultId), (stored) => {
-      const text = parseDayCloseDraft(stored)
-      return text === '' ? null : { v: 1, text }
-    })
+    draft = createDeviceDraft<Draft>(
+      local,
+      dayCloseDraftKey(vaultId),
+      (stored) => {
+        const text = parseDayCloseDraft(stored)
+        return text === '' ? null : { v: 1, text }
+      },
+      DRAFT_DELAY_MS,
+    )
     drafts.set(vaultId, draft)
   }
   return draft
@@ -221,6 +233,26 @@ function DayCloseDialogHost({ module, state }: { module: DayCloseModule; state: 
     }
   }, [isOpen, now, opening, session, vault])
 
+  // What still waits to be written goes now when the dialog closes or the page is hidden.
+  useEffect(() => {
+    if (!isOpen) void draft.flush()
+  }, [draft, isOpen])
+  useEffect(() => {
+    const flush = () => {
+      if (document.visibilityState === 'hidden') void draft.flush()
+    }
+    const leave = () => {
+      void draft.flush()
+    }
+    document.addEventListener('visibilitychange', flush)
+    window.addEventListener('pagehide', leave)
+    return () => {
+      document.removeEventListener('visibilitychange', flush)
+      window.removeEventListener('pagehide', leave)
+      void draft.flush()
+    }
+  }, [draft])
+
   const text = kept?.text ?? ''
   const onTextChange = useCallback(
     (next: string) => {
@@ -231,8 +263,9 @@ function DayCloseDialogHost({ module, state }: { module: DayCloseModule; state: 
 
   const onConfirm = useCallback(async () => {
     if (data.status !== 'ready') return { closed: false as const, reason: 'error' as const }
+    // Into the daily note of the day the numbers were read for (the opening), even past midnight.
     const result = await closeDay(
-      { fs: vault.fs, flushPending: (path) => session.flushPending(path) },
+      { fs: vault.fs, flushPending: (path) => session.flushPending(path), at: now },
       data.facts,
       text,
     )
@@ -248,7 +281,7 @@ function DayCloseDialogHost({ module, state }: { module: DayCloseModule; state: 
       },
     })
     return { closed: true as const }
-  }, [announce, data, draft, openEntry, session, text, vault])
+  }, [announce, data, draft, now, openEntry, session, text, vault])
 
   const dateLabel = useMemo(() => capitalize(fullDate.format(now)), [now])
   const { CloseDayDialog } = module

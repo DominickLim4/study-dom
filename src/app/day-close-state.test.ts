@@ -34,7 +34,7 @@ describe('closeDay', () => {
   it('saves what an editor holds of the daily note first, then appends the closing', async () => {
     const fs = createMemoryVaultFS()
     const flushPending = vi.fn(() => Promise.resolve(true))
-    expect(await closeDay({ fs, flushPending, now: () => NOW }, FACTS, 'Bem.')).toEqual({
+    expect(await closeDay({ fs, flushPending, at: NOW }, FACTS, 'Bem.')).toEqual({
       closed: true,
       daily: DAILY,
     })
@@ -44,10 +44,34 @@ describe('closeDay', () => {
     )
   })
 
+  it('closes the day its numbers were read for, even once the clock passed midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      // The dialog opened at 23:58 and was confirmed at 00:05 of the next day.
+      vi.setSystemTime(new Date(2026, 11, 7, 0, 5))
+      const fs = createMemoryVaultFS()
+      const flushPending = vi.fn(() => Promise.resolve(true))
+      const facts = { ...FACTS, tasksTomorrow: ['Revisar grafos'] }
+
+      expect(
+        await closeDay({ fs, flushPending, at: new Date(2026, 11, 6, 23, 58) }, facts, 'Tarde.'),
+      ).toEqual({ closed: true, daily: DAILY })
+
+      expect(flushPending).toHaveBeenCalledWith(DAILY)
+      expect(await fs.stat('daily/2026-12-07.md')).toBeNull()
+      // "Para amanhã" is the day after the one closed, as the numbers were.
+      expect((await fs.readText(DAILY)).text).toContain(
+        '## Fechamento\n\nHoje: 2 revisões e 4 pontos.\n\nPara amanhã: Revisar grafos.\n\nTarde.\n',
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('writes nothing while the daily note has text an editor could not save', async () => {
     const fs = createMemoryVaultFS()
     const outcome = await closeDay(
-      { fs, flushPending: () => Promise.resolve(false), now: () => NOW },
+      { fs, flushPending: () => Promise.resolve(false), at: NOW },
       FACTS,
       '',
     )
@@ -57,7 +81,7 @@ describe('closeDay', () => {
 
   it('says which side leaves a block open', async () => {
     const fs = createMemoryVaultFS()
-    const deps = { fs, flushPending: () => Promise.resolve(true), now: () => NOW }
+    const deps = { fs, flushPending: () => Promise.resolve(true), at: NOW }
     expect(await closeDay(deps, FACTS, '<!--\naberto')).toEqual({
       closed: false,
       reason: 'blocked-text',
@@ -80,7 +104,7 @@ describe('closeDay', () => {
       write: () => Promise.reject(new VaultFsError('unavailable', DAILY)),
     }
     expect(
-      await closeDay({ fs, flushPending: () => Promise.resolve(true), now: () => NOW }, FACTS, ''),
+      await closeDay({ fs, flushPending: () => Promise.resolve(true), at: NOW }, FACTS, ''),
     ).toEqual({ closed: false, reason: 'error' })
   })
 })

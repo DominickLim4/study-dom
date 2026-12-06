@@ -82,7 +82,9 @@ export function createMemoryBackupFolder(name: string): MemoryBackupFolder {
         usable()
         // The temporary file is dropped on failure, so the earlier one stays as it was.
         if (failure !== null) throw new VaultFsError(failure, undefined, { detail: file })
-        if (nodes.get(file)?.kind === 'dir') throw new VaultFsError('exists', undefined)
+        if (nodes.get(file)?.kind === 'dir') {
+          throw new VaultFsError('invalid-path', undefined, { detail: file })
+        }
         nodes.set(file, { kind: 'file', bytes: bytes.slice() })
         writes++
       }),

@@ -23,6 +23,8 @@ export type FolderBackupSnapshot =
   | { status: 'off' }
   | {
       status: 'on'
+      /** The open vault, whose copies these are (their names say so: see backupFileName). */
+      vaultId: string
       folderName: string
       frequency: BackupFrequency
       lastCopyAt: Date | null
@@ -164,6 +166,7 @@ export function createFolderBackup(options: FolderBackupOptions): FolderBackup {
     if (openVaultId() === vaultId && current?.folder === folder) {
       publish({
         status: 'on',
+        vaultId,
         folderName: folder.name,
         frequency: record.frequency,
         lastCopyAt: record.lastCopyAt,
@@ -176,10 +179,13 @@ export function createFolderBackup(options: FolderBackupOptions): FolderBackup {
     return { record, access: seen }
   }
 
-  /** Removes the copies past the ones to keep; a failure here waits for the next copy. */
-  async function prune(folder: BackupFolder, written: string): Promise<void> {
+  /**
+   * Removes this vault's copies past the ones to keep (never another vault's, nor a copy named the
+   * old way); a failure here waits for the next copy.
+   */
+  async function prune(vaultId: string, folder: BackupFolder, written: string): Promise<void> {
     try {
-      for (const name of backupsToRemove(await folder.fileNames(), written)) {
+      for (const name of backupsToRemove(await folder.fileNames(), vaultId, written)) {
         await folder.removeFile(name).catch(() => undefined)
       }
     } catch {
@@ -207,15 +213,16 @@ export function createFolderBackup(options: FolderBackupOptions): FolderBackup {
         }
         let fileName = ''
         const failedWrites: unknown[] = []
-        const outcome = await session.copyArchive(async (bytes, at) => {
-          fileName = backupFileName(at)
+        // Only the vault the copy was decided for: one opened meanwhile is not-ready, nothing written.
+        const outcome = await session.copyArchive(vaultId, async (bytes, at) => {
+          fileName = backupFileName(vaultId, at)
           try {
             await folder.writeFile(fileName, bytes)
           } catch (error) {
             failedWrites.push(error)
             throw error
           }
-          await prune(folder, fileName)
+          await prune(vaultId, folder, fileName)
         })
         if (outcome.ok) {
           await writeRecord(vaultId, { ...record, lastCopyAt: outcome.at, problem: null })

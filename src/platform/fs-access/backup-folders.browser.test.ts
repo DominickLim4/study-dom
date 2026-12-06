@@ -131,6 +131,158 @@ function withoutRename(
   })
 }
 
+/** What a fake directory does differently from the real one under it. */
+interface Faults {
+  /** Renaming a file fails with this error (undefined: the browser's own rename). */
+  moveFails?: string
+  /** Writing under any name but a temporary one fails. */
+  failFinalWrites?: boolean
+  /** Looking `name` up without creating it fails with `error` (a permission taken back, say). */
+  lookupFails?: { name: string; error: string }
+}
+
+function faulty(dir: FileSystemDirectoryHandle, faults: Faults): FileSystemDirectoryHandle {
+  return new Proxy(dir, {
+    get(target, key) {
+      if (key !== 'getFileHandle') return bound(Reflect.get(target, key), target)
+      return async (name: string, options?: FileSystemGetFileOptions) => {
+        const lookup = faults.lookupFails
+        if (lookup?.name === name && options?.create !== true) {
+          throw new DOMException('recusado', lookup.error)
+        }
+        const file = await target.getFileHandle(name, options)
+        return new Proxy(file, {
+          get(fileTarget, fileKey) {
+            const moveFails = faults.moveFails
+            if (fileKey === 'move' && moveFails !== undefined) {
+              return () => Promise.reject(new DOMException('não renomeou', moveFails))
+            }
+            if (fileKey === 'createWritable' && faults.failFinalWrites && !name.endsWith('.tmp')) {
+              return async () => {
+                const writable = await fileTarget.createWritable()
+                return {
+                  write: () => Promise.reject(new DOMException('falhou', 'InvalidStateError')),
+                  close: () => writable.close(),
+                  abort: () => writable.abort(),
+                }
+              }
+            }
+            return bound(Reflect.get(fileTarget, fileKey), fileTarget)
+          },
+        })
+      }
+    },
+  })
+}
+
+const COPY = 'study-dom-c6d8e0fg-2026-12-06.zip'
+
+/** An empty folder named like the copy: nothing may ever remove it. */
+async function folderNamedLikeTheCopy(dir: FileSystemDirectoryHandle): Promise<void> {
+  await dir.getDirectoryHandle(COPY, { create: true })
+}
+
+describe('directory handle folder: what a failed write leaves', () => {
+  for (const [label, wrap] of [
+    ['with rename', (dir: FileSystemDirectoryHandle) => dir],
+    ['without rename', (dir: FileSystemDirectoryHandle) => withoutRename(dir)],
+    [
+      'when renaming fails',
+      (dir: FileSystemDirectoryHandle) => faulty(dir, { moveFails: 'InvalidModificationError' }),
+    ],
+  ] as const) {
+    it(`refuses to write over a folder with the copy's name and never removes it (${label})`, async () => {
+      const dir = await freshDirectory()
+      await folderNamedLikeTheCopy(dir)
+
+      await expectVaultFsError(
+        wrapDirectoryHandle(wrap(dir)).writeFile(COPY, bytes('cópia')),
+        'invalid-path',
+      )
+
+      expect(await listing(dir)).toEqual({ [COPY]: 'dir' })
+    })
+  }
+
+  for (const error of [
+    'InvalidModificationError',
+    'NoModificationAllowedError',
+    'InvalidStateError',
+  ]) {
+    it(`keeps the copy of the day when renaming fails (${error}) and so does writing in place`, async () => {
+      const dir = await freshDirectory()
+      await seed(dir, { [COPY]: 'antes', 'notas.txt': 'minhas' })
+
+      await expectVaultFsError(
+        wrapDirectoryHandle(faulty(dir, { moveFails: error, failFinalWrites: true })).writeFile(
+          COPY,
+          bytes('depois'),
+        ),
+        'io',
+      )
+
+      expect(await listing(dir)).toEqual({ [COPY]: 'antes', 'notas.txt': 'minhas' })
+    })
+  }
+
+  it('replaces the copy of the day in place when renaming over it fails', async () => {
+    const dir = await freshDirectory()
+    await seed(dir, { [COPY]: 'antes' })
+
+    await wrapDirectoryHandle(faulty(dir, { moveFails: 'InvalidModificationError' })).writeFile(
+      COPY,
+      bytes('depois'),
+    )
+
+    expect(await listing(dir)).toEqual({ [COPY]: 'depois' })
+  })
+
+  it('removes nothing when it cannot tell whether the copy of the day is there', async () => {
+    const dir = await freshDirectory()
+    await seed(dir, { [COPY]: 'antes' })
+    const folder = wrapDirectoryHandle(
+      faulty(withoutRename(dir), {
+        lookupFails: { name: COPY, error: 'NotAllowedError' },
+        failFinalWrites: true,
+      }),
+    )
+
+    await expectVaultFsError(folder.writeFile(COPY, bytes('depois')), 'unavailable')
+
+    expect(await listing(dir)).toEqual({ [COPY]: 'antes' })
+  })
+
+  it('never writes into nor removes a temporary file it did not create', async () => {
+    const dir = await freshDirectory()
+    await seed(dir, { [`${COPY}.tmp`]: 'de outro programa' })
+
+    await wrapDirectoryHandle(dir).writeFile(COPY, bytes('cópia'))
+
+    expect(await listing(dir)).toEqual({ [`${COPY}.tmp`]: 'de outro programa', [COPY]: 'cópia' })
+  })
+
+  it('removes a new copy it could not fill, and nothing else, when a stray temporary file is there', async () => {
+    const dir = await freshDirectory()
+    await seed(dir, { [`${COPY}.tmp`]: 'de outro programa' })
+
+    await expectVaultFsError(
+      wrapDirectoryHandle(faulty(dir, { failFinalWrites: true })).writeFile(COPY, bytes('x')),
+      'io',
+    )
+
+    expect(await listing(dir)).toEqual({ [`${COPY}.tmp`]: 'de outro programa' })
+  })
+
+  it('refuses a folder with the temporary name and never removes it', async () => {
+    const dir = await freshDirectory()
+    await dir.getDirectoryHandle(`${COPY}.tmp`, { create: true })
+
+    await expectVaultFsError(wrapDirectoryHandle(dir).writeFile(COPY, bytes('x')), 'invalid-path')
+
+    expect(await listing(dir)).toEqual({ [`${COPY}.tmp`]: 'dir' })
+  })
+})
+
 describe('directory handle folder', () => {
   it('where the browser cannot rename, writes the copy in place and leaves no temporary file', async () => {
     const dir = await freshDirectory()

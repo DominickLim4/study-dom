@@ -494,6 +494,13 @@ describe('exporting', () => {
   })
 })
 
+/** The open vault's id. */
+function vaultIdOf(session: Session): string {
+  const state = session.getSnapshot().state
+  if (state.status !== 'ready') throw new Error('vault is open')
+  return state.vault.info.vaultId
+}
+
 describe('copying the archive elsewhere (the folder copy)', () => {
   it('hands the same archive as the export to `write` and counts it as the last copy', async () => {
     const platform = createMemoryPlatform()
@@ -505,7 +512,7 @@ describe('copying the archive elsewhere (the folder copy)', () => {
     await fs.write('notes/grafos.md', '# Grafos\n')
     const written: { bytes: Uint8Array; at: Date }[] = []
 
-    const result = await session.copyArchive((bytes, at) => {
+    const result = await session.copyArchive(vaultIdOf(session), (bytes, at) => {
       written.push({ bytes, at })
       return Promise.resolve()
     })
@@ -526,6 +533,7 @@ describe('copying the archive elsewhere (the folder copy)', () => {
     await session.create()
     let finish: (() => void) | undefined
     const copying = session.copyArchive(
+      vaultIdOf(session),
       () =>
         new Promise<void>((resolve) => {
           finish = resolve
@@ -547,7 +555,9 @@ describe('copying the archive elsewhere (the folder copy)', () => {
     await session.open()
     await session.create()
 
-    const result = await session.copyArchive(() => Promise.reject(new VaultFsError('quota')))
+    const result = await session.copyArchive(vaultIdOf(session), () =>
+      Promise.reject(new VaultFsError('quota')),
+    )
 
     expect(result).toEqual({ ok: false, failure: { kind: 'storage', code: 'quota' } })
     expect(session.getSnapshot().lastExportAt).toBeNull()
@@ -562,11 +572,25 @@ describe('copying the archive elsewhere (the folder copy)', () => {
     await session.open()
     const write = vi.fn(() => Promise.resolve())
 
-    expect(await session.copyArchive(write)).toEqual({
+    expect(await session.copyArchive('01JV8Z3K5Q7W9XA2B4C6D8E0FG', write)).toEqual({
       ok: false,
       failure: { kind: 'not-ready' },
     })
     expect(write).not.toHaveBeenCalled()
+  })
+
+  it('copies only the vault it was asked for, never one opened in its place', async () => {
+    const { session } = setup()
+    await session.open()
+    await session.create()
+    const write = vi.fn(() => Promise.resolve())
+
+    expect(await session.copyArchive('01JV8Z3K5Q7W9XA2B4C6D8E0FG', write)).toEqual({
+      ok: false,
+      failure: { kind: 'not-ready' },
+    })
+    expect(write).not.toHaveBeenCalled()
+    expect(session.getSnapshot().lastExportAt).toBeNull()
   })
 })
 

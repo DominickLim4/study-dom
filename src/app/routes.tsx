@@ -248,6 +248,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const { layout, arrange } = useHomeLayout()
   const editing = useHomeEditing()
   const dayClosed = useDayClosed(today)
+  const announce = useAnnounce()
   // Leaving Início leaves "Organizar Início" too: coming back shows the blocks.
   useEffect(
     () => () => {
@@ -277,6 +278,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       onEditingChange={setHomeEditing}
       onCloseDay={openDayClose}
       dayClosed={dayClosed}
+      announce={announce}
     />
   )
 }

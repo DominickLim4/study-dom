@@ -26,6 +26,9 @@ afterEach(() => {
 })
 
 const today = new Date(2026, 11, 6, 9, 30)
+/** What the names of the open vault's copies say of it: the end of its id, in lower case. */
+let vaultTag = ''
+const todayCopy = () => `study-dom-${vaultTag}-2026-12-06.zip`
 
 /** The screen opens on an app that may have done things before (`before`), never checked since. */
 async function mount(
@@ -36,6 +39,8 @@ async function mount(
   const session = createSession(platform, { save: () => undefined, now: () => today })
   await session.open()
   await session.create()
+  const state = session.getSnapshot().state
+  vaultTag = state.status === 'ready' ? state.vault.info.vaultId.slice(-8).toLowerCase() : ''
   const backup = createFolderBackup({
     folders: platform.backupFolders,
     local: platform.local,
@@ -78,14 +83,36 @@ describe('Cópia automática in Configurações › Dados', () => {
 
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Cópia salva na pasta Cópias: study-dom-2026-12-06.zip.')
-    expect(Object.keys(folder.listing())).toEqual(['study-dom-2026-12-06.zip'])
+      .toHaveTextContent(`Cópia salva na pasta Cópias: ${todayCopy()}.`)
+    expect(Object.keys(folder.listing())).toEqual([todayCopy()])
     const region = page.getByRole('region', { name: 'Cópia automática' })
     await expect.element(region).toMatchTextContent(/PastaCópias/u)
     await expect.element(region).toMatchTextContent(/Última cópia6 de dezembro de 2026, 09:30/u)
     await expect
       .element(page.getByRole('radio', { name: 'Toda semana' }))
       .toHaveAttribute('aria-checked', 'true')
+  })
+
+  it("shows the name this vault's copies have, which says whose they are", async () => {
+    const folders = createMemoryBackupFolders()
+    await mount(folders)
+    folders.nextPick(createMemoryBackupFolder('Cópias'))
+
+    await userEvent.click(page.getByRole('button', { name: 'Escolher pasta' }))
+
+    const region = page.getByRole('region', { name: 'Cópia automática' })
+    await expect
+      .element(region)
+      .toMatchTextContent(
+        new RegExp(
+          [
+            `Cada cópia é um arquivo como study-dom-${vaultTag}-\\d{4}-\\d{2}-\\d{2}\\.zip`,
+            '; o código depois de study-dom é deste cofre\\. ',
+            'Ficam as 10 cópias mais recentes dele; nada mais na pasta é apagado\\.',
+          ].join(''),
+          'u',
+        ),
+      )
   })
 
   it('reads the folder again when the screen opens', async () => {
@@ -138,7 +165,7 @@ describe('Cópia automática in Configurações › Dados', () => {
 
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Cópia salva na pasta Cópias: study-dom-2026-12-06.zip.')
+      .toHaveTextContent(`Cópia salva na pasta Cópias: ${todayCopy()}.`)
     expect(folder.requests).toBe(1)
     expect(folder.writes).toBe(2)
   })
@@ -184,6 +211,6 @@ describe('Cópia automática in Configurações › Dados', () => {
 
     await expect.element(page.getByRole('status')).toMatchTextContent(/continuam lá/u)
     await expect.element(page.getByRole('button', { name: 'Escolher pasta' })).toBeVisible()
-    expect(Object.keys(folder.listing())).toEqual(['study-dom-2026-12-06.zip'])
+    expect(Object.keys(folder.listing())).toEqual([todayCopy()])
   })
 })

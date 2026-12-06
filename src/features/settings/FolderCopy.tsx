@@ -141,7 +141,7 @@ function FolderCopyPanel({
           </dd>
         </div>
       </dl>
-      <p className="settings-muted">{text.names(backupFileName(new Date()))}</p>
+      <p className="settings-muted">{text.names(backupFileName(snapshot.vaultId, new Date()))}</p>
       <AccessNotice
         snapshot={snapshot}
         busy={busy}

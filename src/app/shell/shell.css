@@ -137,6 +137,23 @@
   min-height: 10rem;
 }
 
+/* A short window does the same: below this height the destinations would leave the tree two rows
+   (at 1280×720, since Leituras joined them), too few to see where a folder is dragged. */
+@media (max-height: 840px) {
+  .app-nav {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .app-nav-groups {
+    flex: 1 0 auto;
+  }
+
+  .app-nav .files {
+    min-height: 10rem;
+  }
+}
+
 :root[data-targets='large'] .app-nav-item {
   height: auto;
   min-height: var(--touch-target);

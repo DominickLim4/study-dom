@@ -94,9 +94,12 @@ export interface Session {
   exportArchive: () => Promise<ActionResult<{ fileName: string; at: Date }>>
   /**
    * The open vault's archive, made as exportArchive makes it, handed to `write` (the folder copy)
-   * instead of `save`. Counts as the last export once `write` resolves. Only for an open vault.
+   * instead of `save`. Counts as the last export once `write` resolves. Only for an open vault, and
+   * only when it is the vault `vaultId` names (the copy was decided for it): otherwise not-ready,
+   * and `write` is never called.
    */
   copyArchive: (
+    vaultId: string,
     write: (bytes: Uint8Array, at: Date) => Promise<void>,
   ) => Promise<ActionResult<{ at: Date }>>
   /** Whether there is a vault to export (open, or found with a problem). */
@@ -360,11 +363,11 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
       )
     },
 
-    copyArchive(write) {
+    copyArchive(vaultId, write) {
       return runTask('copying', async (): Promise<ActionResult<{ at: Date }>> => {
         const state = snapshot.state
         const source = fs
-        if (source === null || state.status !== 'ready') {
+        if (source === null || state.status !== 'ready' || state.vault.info.vaultId !== vaultId) {
           return { ok: false, failure: { kind: 'not-ready' } }
         }
         const bytes = await exportVault(source)

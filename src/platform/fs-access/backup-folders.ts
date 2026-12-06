@@ -76,12 +76,33 @@ async function writeAll(file: FileSystemFileHandle, bytes: Uint8Array): Promise<
   }
 }
 
-async function exists(dir: FileSystemDirectoryHandle, name: string): Promise<boolean> {
+/**
+ * The file `name` in `dir`, or null when nothing there has that name. A folder of that name fails
+ * with TypeMismatchError (invalid-path), and any other failure to look (a permission taken back) is
+ * passed on: "cannot tell" is never read as "not there".
+ */
+async function lookUp(
+  dir: FileSystemDirectoryHandle,
+  name: string,
+): Promise<FileSystemFileHandle | null> {
+  try {
+    return await dir.getFileHandle(name)
+  } catch (error) {
+    if (errorName(error) === 'NotFoundError') return null
+    throw error
+  }
+}
+
+/**
+ * Removes a file this code created a moment ago (and only such a file: callers make sure), after
+ * checking it is still a file; a failure is left alone, as the file would be.
+ */
+async function removeCreated(dir: FileSystemDirectoryHandle, name: string): Promise<void> {
   try {
     await dir.getFileHandle(name)
-    return true
+    await dir.removeEntry(name)
   } catch {
-    return false
+    // Left where it is.
   }
 }
 
@@ -106,66 +127,70 @@ async function accessOf(
   return (await present(dir)) ? 'granted' : 'missing'
 }
 
-/** Gives the whole temporary file its name, replacing an older file (never a folder) of that name. */
-async function renameOver(
-  dir: FileSystemDirectoryHandle,
-  file: FileSystemFileHandle,
-  name: string,
-): Promise<void> {
-  const rename = (file as RenamableFile).move
-  if (rename === undefined) throw new DOMException('no rename here', 'NotSupportedError')
-  try {
-    await rename.call(file, name)
-  } catch (error) {
-    // A browser that will not rename over an existing file: the older copy of the day goes first.
-    if (!(await exists(dir, name))) throw error
-    await dir.removeEntry(name)
-    await rename.call(file, name)
-  }
+/** Gives the whole temporary file its name; fails where the browser cannot rename. */
+async function rename(file: FileSystemFileHandle, name: string): Promise<void> {
+  const move = (file as RenamableFile).move
+  if (move === undefined) throw new DOMException('no rename here', 'NotSupportedError')
+  await move.call(file, name)
 }
 
 /**
- * Where the browser cannot rename the file: written straight under its name. The browser swaps the
- * content in only on close(), so an older copy of the day stays whole until then; a new file that
- * fails is removed, so no partial copy keeps the name.
+ * Written straight under its name (where the browser cannot rename, or will not rename over the
+ * copy of the day). The browser swaps the content in only on close(), so an older copy of the day
+ * stays whole until then and is never removed; a file this call created and could not fill is
+ * removed, so no partial copy keeps the name. A folder of that name is refused (invalid-path).
  */
 async function writeInPlace(
   dir: FileSystemDirectoryHandle,
   name: string,
   bytes: Uint8Array,
 ): Promise<void> {
-  const existed = await exists(dir, name)
+  const existing = await lookUp(dir, name)
+  const file = existing ?? (await dir.getFileHandle(name, { create: true }))
   try {
-    await writeAll(await dir.getFileHandle(name, { create: true }), bytes)
+    await writeAll(file, bytes)
   } catch (error) {
-    if (!existed) await dir.removeEntry(name).catch(() => undefined)
+    if (existing === null) await removeCreated(dir, name)
     throw error
   }
 }
 
 /**
  * A copy is written whole under `<name>.tmp`, then renamed to `name`, so the name only ever holds
- * a whole copy. A failed write removes the temporary file and leaves the older copy as it was.
+ * a whole copy. Where renaming fails, it is written in place (see writeInPlace).
+ *
+ * Nothing that was there before is ever removed: not the older copy of the day (a failed write
+ * leaves it as it was), not a folder of either name (refused, invalid-path), not a temporary file
+ * this call did not create (then the copy is written in place, the file left alone). Only the
+ * temporary file this call created is removed when it cannot become the copy.
  */
 async function writeCopy(
   dir: FileSystemDirectoryHandle,
   name: string,
   bytes: Uint8Array,
 ): Promise<void> {
+  // Looked at first: a folder of that name is refused before anything is written (some browsers
+  // rename a file over an empty folder), and a failure to look stops here.
+  await lookUp(dir, name)
   const temporary = `${name}${TEMPORARY}`
+  if ((await lookUp(dir, temporary)) !== null) {
+    await writeInPlace(dir, name, bytes)
+    return
+  }
   const file = await dir.getFileHandle(temporary, { create: true })
   try {
     await writeAll(file, bytes)
   } catch (error) {
-    await dir.removeEntry(temporary).catch(() => undefined)
+    await removeCreated(dir, temporary)
     throw error
   }
   try {
-    await renameOver(dir, file, name)
+    await rename(file, name)
+    return
   } catch {
-    await dir.removeEntry(temporary).catch(() => undefined)
-    await writeInPlace(dir, name, bytes)
+    await removeCreated(dir, temporary)
   }
+  await writeInPlace(dir, name, bytes)
 }
 
 /** A BackupFolder over a directory handle. */

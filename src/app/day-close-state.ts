@@ -22,7 +22,12 @@ export interface CloseDayDeps {
   fs: VaultFS
   /** Saves what an editor holds of `path`; false when text there stays unsaved. */
   flushPending: (path: VaultPath) => Promise<boolean>
-  now?: () => Date
+  /**
+   * When the day's numbers were read (the dialog's opening). The closing goes into the daily note
+   * of that day, never of the moment it is confirmed: a dialog opened at 23:58 and confirmed past
+   * midnight closes the day it shows, whose "Para amanhã" is the day after it.
+   */
+  at: Date
 }
 
 export type CloseDayResult =
@@ -34,11 +39,10 @@ export async function closeDay(
   facts: DayCloseFacts,
   text: string,
 ): Promise<CloseDayResult> {
-  const now = (deps.now ?? (() => new Date()))()
-  const daily = dailyNotePath(now)
+  const daily = dailyNotePath(deps.at)
   try {
     if (!(await deps.flushPending(daily))) return { closed: false, reason: 'unsaved' }
-    const written = await appendDayClose(deps.fs, facts, text, now)
+    const written = await appendDayClose(deps.fs, facts, text, deps.at)
     return { closed: true, daily: written.path }
   } catch (error) {
     if (error instanceof DailyAppendError) {

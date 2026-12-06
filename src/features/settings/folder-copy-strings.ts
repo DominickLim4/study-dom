@@ -20,7 +20,7 @@ export const folderCopyStrings = {
   lastCopy: 'Última cópia',
   noCopy: 'Ainda nenhuma',
   names: (example: string) =>
-    `Cada cópia é um arquivo como ${example}. Ficam as 10 mais recentes; nada mais na pasta é apagado.`,
+    `Cada cópia é um arquivo como ${example}; o código depois de study-dom é deste cofre. Ficam as 10 cópias mais recentes dele; nada mais na pasta é apagado.`,
   copyNow: 'Copiar agora',
   more: 'Mais opções da cópia automática',
   chooseOther: 'Escolher outra pasta…',

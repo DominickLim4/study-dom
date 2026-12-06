@@ -32,13 +32,24 @@ async function openTab(platform: Platform): Promise<Tab> {
   return { session, backup }
 }
 
+/** The open vault's id. */
+function vaultIdOf(session: Session): string {
+  const state = session.getSnapshot().state
+  if (state.status !== 'ready') throw new Error('vault is open')
+  return state.vault.info.vaultId
+}
+
 async function setup(options: { folders?: MemoryBackupFolders | null } = {}) {
   clock = new Date(2026, 11, 6, 9, 0)
   const folders = options.folders === undefined ? createMemoryBackupFolders() : options.folders
   const platform = createMemoryPlatform(folders === null ? {} : { backupFolders: folders })
   const tab = await openTab(platform)
   const folder = createMemoryBackupFolder('Cópias')
-  return { platform, folders, folder, ...tab }
+  const tag = vaultIdOf(tab.session).slice(-8).toLowerCase()
+  /** The name of this vault's copy of a day (of November 2026 by default). */
+  const copyName = (day: number, month = 11, year = 2026) =>
+    `study-dom-${tag}-${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}.zip`
+  return { platform, folders, folder, copyName, ...tab }
 }
 
 /** Chooses `folder` in the (memory) picker, as the person would. */
@@ -55,9 +66,6 @@ function on(snapshot: FolderBackupSnapshot) {
   if (snapshot.status !== 'on') throw new Error(`expected a chosen folder, got ${snapshot.status}`)
   return snapshot
 }
-
-const copyName = (day: number, month = 11) =>
-  `study-dom-2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}.zip`
 
 describe('where the browser cannot write to a folder', () => {
   it('says so and does nothing else', async () => {
@@ -79,12 +87,12 @@ describe('choosing a folder', () => {
   })
 
   it('remembers the folder for this vault and copies into it at once, weekly by default', async () => {
-    const { backup, folders, folder, session } = await setup()
+    const { backup, folders, folder, session, copyName } = await setup()
 
     const result = await choose(backup, folders, folder)
 
-    expect(result).toEqual({ ok: true, fileName: 'study-dom-2026-12-06.zip', folderName: 'Cópias' })
-    expect(Object.keys(folder.listing())).toEqual(['study-dom-2026-12-06.zip'])
+    expect(result).toEqual({ ok: true, fileName: copyName(6, 12), folderName: 'Cópias' })
+    expect(Object.keys(folder.listing())).toEqual([copyName(6, 12)])
     const snapshot = on(backup.getSnapshot())
     expect(snapshot).toMatchObject({
       folderName: 'Cópias',
@@ -100,14 +108,14 @@ describe('choosing a folder', () => {
   })
 
   it('writes the same archive as "Fazer cópia de segurança"', async () => {
-    const { backup, folders, folder, session } = await setup()
+    const { backup, folders, folder, session, copyName } = await setup()
     const fs = session.vaultFs()
     if (fs === null) throw new Error('vault is open')
     await fs.write('notes/grafos.md', '# Grafos\n')
 
     await choose(backup, folders, folder)
 
-    expect(folder.bytesOf('study-dom-2026-12-06.zip')).toEqual(await exportVault(fs))
+    expect(folder.bytesOf(copyName(6, 12))).toEqual(await exportVault(fs))
   })
 
   it('changes nothing when the person cancels the picker', async () => {
@@ -135,25 +143,28 @@ describe('choosing a folder', () => {
 
 describe('the copy', () => {
   it('replaces the copy of the day on a second copy the same day', async () => {
-    const { backup, folders, folder } = await setup()
+    const { backup, folders, folder, copyName } = await setup()
     await choose(backup, folders, folder)
     clock = new Date(2026, 11, 6, 18, 0)
 
-    expect(await backup.copyNow()).toMatchObject({ ok: true, fileName: 'study-dom-2026-12-06.zip' })
+    expect(await backup.copyNow()).toMatchObject({ ok: true, fileName: copyName(6, 12) })
 
-    expect(Object.keys(folder.listing())).toEqual(['study-dom-2026-12-06.zip'])
+    expect(Object.keys(folder.listing())).toEqual([copyName(6, 12)])
     expect(folder.writes).toBe(2)
   })
 
   it('keeps the 10 newest copies and never touches a file or folder that is not a copy', async () => {
-    const { backup, folders, folder } = await setup()
+    const { backup, folders, folder, copyName } = await setup()
     const strangers: Record<string, string> = {
       'notas.txt': 'minhas notas',
       'study-dom-export-2026-01-01.zip': 'uma exportação',
-      'study-dom-2026-01-01.zip.tmp': 'outro programa',
-      'Study-Dom-2026-01-01.zip': 'maiúsculas',
-      'study-dom-2026-02-30.zip': 'data que não existe',
-      'study-dom-2025-01-01.zip': 'dir',
+      [`${copyName(1, 1)}.tmp`]: 'outro programa',
+      [copyName(1, 1).replace('study-dom', 'Study-Dom')]: 'maiúsculas',
+      [copyName(30, 2)]: 'data que não existe',
+      [copyName(1, 1, 2025)]: 'dir',
+      // A copy named before names said whose it was, and another vault's: never touched.
+      'study-dom-2025-01-01.zip': 'cópia antiga',
+      'study-dom-0123abcd-2025-01-01.zip': 'cópia de outro cofre',
       fotos: 'dir',
     }
     const old = Object.fromEntries(
@@ -170,7 +181,7 @@ describe('the copy', () => {
       .sort()
     expect(copies).toEqual([
       ...Array.from({ length: 9 }, (_, i) => copyName(i + 4)),
-      'study-dom-2026-12-06.zip',
+      copyName(6, 12),
     ])
     for (const [name, content] of Object.entries(strangers)) expect(listing[name]).toBe(content)
     expect(removeFile.mock.calls.map(([name]) => name).sort()).toEqual([
@@ -180,8 +191,62 @@ describe('the copy', () => {
     ])
   })
 
+  it("two vaults copying into one folder each keep their own copies, and never count the other's", async () => {
+    const first = await setup()
+    const second = await setup()
+    // One folder shared by two computers (or two browsers), each with a vault of its own.
+    const shared = first.folder
+    const theirs = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [second.copyName(i + 1), `deles ${String(i + 1)}`]),
+    )
+    shared.seed(theirs)
+
+    expect((await choose(first.backup, first.folders, shared)).ok).toBe(true)
+    expect((await choose(second.backup, second.folders, shared)).ok).toBe(true)
+
+    const listing = shared.listing()
+    expect(first.copyName(6, 12)).not.toBe(second.copyName(6, 12))
+    expect(Object.keys(listing)).toContain(first.copyName(6, 12))
+    expect(Object.keys(listing)).toContain(second.copyName(6, 12))
+    // The first vault removed none of the second's; the second kept its own 10 newest.
+    expect(
+      Object.keys(listing)
+        .filter((name) => name.startsWith(second.copyName(1).slice(0, 19)))
+        .sort(),
+    ).toEqual([
+      ...Array.from({ length: 9 }, (_, i) => second.copyName(i + 4)),
+      second.copyName(6, 12),
+    ])
+  })
+
+  it('copies nothing when another vault was opened while the copy waited for its turn', async () => {
+    const { backup, folders, folder, session, platform, copyName } = await setup()
+    const firstId = vaultIdOf(session)
+    const other = await setup()
+    const otherFs = other.session.vaultFs()
+    if (folders === null || otherFs === null) throw new Error('folders and the other vault exist')
+    const otherZip = await exportVault(otherFs)
+    await choose(backup, folders, folder)
+    const before = await platform.local.get(`folder-copy:${firstId}`)
+    clock = new Date(2026, 11, 20, 9, 0)
+    const exclusive = folders.exclusive.bind(folders)
+    folders.exclusive = (vaultId, task) =>
+      exclusive(vaultId, async () => {
+        // Between the click and the copy, the vault was replaced (an import in another tab).
+        expect((await session.importArchive(otherZip)).ok).toBe(true)
+        await task()
+      })
+
+    expect((await backup.copyNow()).ok).toBe(false)
+
+    expect(vaultIdOf(session)).toBe(vaultIdOf(other.session))
+    expect(folder.writes).toBe(1)
+    expect(Object.keys(folder.listing())).toEqual([copyName(6, 12)])
+    expect(await platform.local.get(`folder-copy:${firstId}`)).toEqual(before)
+  })
+
   it('still counts as a copy when removing an old one fails', async () => {
-    const { backup, folders, folder } = await setup()
+    const { backup, folders, folder, copyName } = await setup()
     folder.seed(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [copyName(i + 1), 'x'])))
     vi.spyOn(folder, 'removeFile').mockRejectedValue(new VaultFsError('io'))
 
@@ -192,7 +257,7 @@ describe('the copy', () => {
 
 describe('copying on its own', () => {
   it('copies when the copy is due and the folder allows it, and not again until due', async () => {
-    const { backup, folders, folder } = await setup()
+    const { backup, folders, folder, copyName } = await setup()
     await choose(backup, folders, folder)
     clock = new Date(2026, 11, 12, 9, 0)
 
@@ -202,10 +267,7 @@ describe('copying on its own', () => {
     clock = new Date(2026, 11, 13, 9, 0)
     await backup.check()
     expect(folder.writes).toBe(2)
-    expect(Object.keys(folder.listing()).sort()).toEqual([
-      'study-dom-2026-12-06.zip',
-      'study-dom-2026-12-13.zip',
-    ])
+    expect(Object.keys(folder.listing()).sort()).toEqual([copyName(6, 12), copyName(13, 12)])
   })
 
   it('daily copies the next calendar day', async () => {

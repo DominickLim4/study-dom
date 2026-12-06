@@ -45,6 +45,17 @@ export function backupFolderContract(name: string, make: () => Promise<BackupFol
       expect(await fixture.listing()).toEqual({ 'study-dom-2026-12-06.zip': 'noite, mais longa' })
     })
 
+    it('refuses to write over a folder named like the copy, and never removes it', async () => {
+      await fixture.seed({ 'study-dom-2026-12-06.zip': 'dir' })
+
+      await expectVaultFsError(
+        fixture.folder.writeFile('study-dom-2026-12-06.zip', text('copia')),
+        'invalid-path',
+      )
+
+      expect(await fixture.listing()).toEqual({ 'study-dom-2026-12-06.zip': 'dir' })
+    })
+
     it('lists files only, never folders', async () => {
       await fixture.seed({ 'notas.txt': 'minhas', 'study-dom-2026-01-01.zip': 'dir' })
 
