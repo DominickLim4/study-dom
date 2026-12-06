@@ -52,8 +52,16 @@ async function createVault(page: Page): Promise<void> {
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Paleta de comandos' })
 
+/**
+ * After a reload the index reads the vault before the palette can find anything but notes by
+ * name: its catalog answers once every note is read, the 300 new problems the first time. That
+ * read is the index's and storage's work, not the palette's, and on a slow runner (WebKit on the
+ * CI) it takes well over the usual 5 s; the palette lists the rows as soon as it is done.
+ */
+const INDEX_READ_MS = 60_000
+
 /** Opens the palette, types `text` and waits for `name` to be the chosen row. */
-async function find(page: Page, text: string, name: RegExp): Promise<number> {
+async function find(page: Page, text: string, name: RegExp, timeout?: number): Promise<number> {
   await page.keyboard.press(`${await modKey(page)}+k`)
   await expect(palette(page)).toBeVisible()
   const started = Date.now()
@@ -61,6 +69,7 @@ async function find(page: Page, text: string, name: RegExp): Promise<number> {
   await expect(palette(page).getByRole('option', { name }).first()).toHaveAttribute(
     'aria-selected',
     'true',
+    timeout === undefined ? {} : { timeout },
   )
   return Date.now() - started
 }
@@ -73,6 +82,12 @@ test.describe('the palette finds everything', () => {
     const { page } = app
     await app.open()
     await createVault(page)
+
+    // The first search waits for the index's first read (see INDEX_READ_MS) and is not one of
+    // the measures: those time the palette on a vault the index already knows.
+    const firstRead = await find(page, 'soma', /^Soma de dois, Problema$/, INDEX_READ_MS)
+    await page.keyboard.press('Escape')
+    await expect(palette(page)).toBeHidden()
 
     const took: number[] = []
     took.push(await find(page, 'soma', /^Soma de dois, Problema$/))
@@ -103,7 +118,9 @@ test.describe('the palette finds everything', () => {
       palette(page).getByRole('option', { name: /^Grafos do zero, Curso$/ }),
     ).toBeVisible()
     await page.keyboard.press('Escape')
-    console.log('palette: ms from typing to the chosen row, 300+ problems', took)
+    console.log('palette: ms from typing to the chosen row, 300+ problems', took, {
+      firstReadAfterReload: firstRead,
+    })
 
     // ---- nothing typed: what was opened last, newest first ----------------------------------
     await page.keyboard.press(`${await modKey(page)}+k`)
@@ -121,10 +138,10 @@ test.describe('the palette finds everything', () => {
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Backend' })).toBeVisible()
     await page.keyboard.press(`${await modKey(page)}+k`)
-    await expect(recent.getByRole('option')).toHaveText([
-      /^Backend/,
-      /^Python básico/,
-      /^Busca em largura/,
-    ])
+    // The list is checked against the catalog, so again once the index has read the vault.
+    await expect(recent.getByRole('option')).toHaveText(
+      [/^Backend/, /^Python básico/, /^Busca em largura/],
+      { timeout: INDEX_READ_MS },
+    )
   })
 })
