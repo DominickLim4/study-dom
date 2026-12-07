@@ -3,6 +3,7 @@ import type { VaultFS, VaultPath } from '@/platform/types'
 import {
   frontmatterKeyValue,
   pathKey,
+  trackIndexChanges,
   type IndexedCourse,
   type IndexedLesson,
   type VaultIndex,
@@ -96,7 +97,14 @@ export function createCourseCatalog(source: {
     if (next === index) return
     stopIndex()
     index = next
-    stopIndex = next === null ? () => undefined : next.subscribe(schedule)
+    // The progress of a scan changes nothing listed here: only changes, and the end of a scan.
+    const changes = trackIndexChanges()
+    stopIndex =
+      next === null
+        ? () => undefined
+        : next.subscribe((event) => {
+            if (changes(event)) schedule()
+          })
     void read()
   }
 

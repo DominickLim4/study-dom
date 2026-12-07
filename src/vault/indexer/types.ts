@@ -83,6 +83,12 @@ export interface NoteMeta {
   issue?: NoteIssue
 }
 
+/**
+ * What a list of notes shows of each (see VaultIndex.noteList): no tags, headings nor links, so a
+ * listing of a large vault stays small to build and to copy out of the worker.
+ */
+export type NoteListItem = Pick<NoteMeta, 'path' | 'title' | 'mtime' | 'marker' | 'issue'>
+
 /** One mention of a note in another note. */
 export interface Backlink {
   from: VaultPath
@@ -212,6 +218,11 @@ export interface VaultIndex
   tree(): Promise<TreeEntry[]>
   note(path: VaultPath): Promise<NoteMeta | null>
   notes(): Promise<NoteMeta[]>
+  /**
+   * Every note, by path, with only what a list shows (path, title, change time, marker, issue).
+   * Prefer it to `notes()` wherever tags, headings and links are not needed.
+   */
+  noteList(): Promise<NoteListItem[]>
   /** Every note that shares this frontmatter `id`; conflict copies keep the id of the original. */
   byId(id: string): Promise<NoteMeta[]>
   /** Every mention of the note at `path` in other notes, by source path then position. */

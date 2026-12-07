@@ -120,7 +120,7 @@ function useStepsDone(isMine: (path: VaultPath) => boolean, wanted: boolean): Do
         if (!wanted) return null
         const now = new Date().toISOString()
         const [notes, decks, activity] = await Promise.all([
-          index.notes(),
+          index.noteList(),
           index.decks(now, TIME_ZONE),
           index.activity(now, TIME_ZONE),
         ])

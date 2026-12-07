@@ -20,7 +20,7 @@ import { useEntrance } from '@/ui/motion'
 import type {
   IndexStatus,
   NoteMarker,
-  NoteMeta,
+  NoteListItem,
   NotesTreeLayout,
   SearchHit,
   TextRange,
@@ -66,7 +66,7 @@ function folderOf(path: VaultPath): string {
 
 interface Listing {
   status: IndexStatus
-  notes: NoteMeta[]
+  notes: NoteListItem[]
 }
 
 // ---- excerpts ----------------------------------------------------------------------------------
@@ -341,7 +341,7 @@ export function NotesEntry({
   files,
 }: NotesEntryProps) {
   const read = useCallback(async (index: VaultIndex): Promise<Listing> => {
-    const [status, notes] = await Promise.all([index.status(), index.notes()])
+    const [status, notes] = await Promise.all([index.status(), index.noteList()])
     return { status, notes }
   }, [])
   const listing = useIndexData(read)

@@ -20,7 +20,7 @@ import { useEntrance } from '@/ui/motion'
 import {
   arrangeHomeBlocks,
   type ArrangedBlock,
-  type NoteMeta,
+  type NoteListItem,
   type StudyActivity,
   type TreeEntry,
   type VaultIndex,
@@ -79,7 +79,7 @@ function modifiedLabel(mtime: number, now: Date): string {
 }
 
 const readTree = (index: VaultIndex): Promise<TreeEntry[]> => index.tree()
-const readNotes = (index: VaultIndex): Promise<NoteMeta[]> => index.notes()
+const readNotes = (index: VaultIndex): Promise<NoteListItem[]> => index.noteList()
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export interface HomeScreenProps {

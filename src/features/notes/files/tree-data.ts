@@ -136,7 +136,7 @@ export function useTreeData(): TreeData {
         mine,
       )
       if (now.phase !== 'ready') return
-      const notes = await index.notes()
+      const notes = await index.noteList()
       const issues = new Map<VaultPath, NoteIssue>()
       const markers = new Map<VaultPath, NoteMarker>()
       for (const note of notes) {

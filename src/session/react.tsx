@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { Platform, VaultPath } from '@/platform/types'
-import type { Vault, VaultIndex } from '@/vault'
+import { trackIndexChanges, type IndexStatus, type Vault, type VaultIndex } from '@/vault'
 import { FolderBackupProvider } from './folder-backup-react'
 import type { FolderBackup } from './folder-backup'
 import type { Session, SessionSnapshot } from './session'
@@ -135,9 +135,11 @@ export function useVaultIndex(): VaultIndex | null {
 }
 
 /**
- * What `read` gets from the index, read again whenever the index is replaced or reports a change
- * (only changes `affects` accepts, when given; `['']` always counts). While reading again the
- * last value stays. Pass `read` and `affects` memoized: they are effect dependencies.
+ * What `read` gets from the index, read again whenever the index is replaced, reports a change
+ * (only changes `affects` accepts, when given; `['']` always counts) or turns ready again. The
+ * progress events of a scan name no change and are no reason to read again: a query waits for the
+ * scan to end anyway (useIndexStatus follows the progress). While reading again the last value
+ * stays. Pass `read` and `affects` memoized: they are effect dependencies.
  */
 export function useIndexData<T>(
   read: (index: VaultIndex) => Promise<T>,
@@ -164,8 +166,14 @@ export function useIndexData<T>(
       )
     }
     fetch()
+    const changes = trackIndexChanges()
     const stop = index.subscribe((event) => {
-      if (affects === undefined || event.changed.includes('') || affects(event.changed)) fetch()
+      if (!changes(event)) return
+      // Turning ready again names nothing, and counts for every reader.
+      const named = event.changed
+      if (named.length === 0 || named.includes('') || affects === undefined || affects(named)) {
+        fetch()
+      }
     })
     return () => {
       current = false
@@ -175,4 +183,38 @@ export function useIndexData<T>(
 
   // A value read from an index that was since replaced still shows until the new one answers.
   return measured?.value ?? { status: 'loading' }
+}
+
+/**
+ * The index's status, following every event it sends, progress included ("Lendo 120 de 2.000").
+ * It comes with each event: nothing is asked of the worker for it.
+ */
+export function useIndexStatus(): Measured<IndexStatus> {
+  const index = useVaultIndex()
+  const [measured, setMeasured] = useState<Measured<IndexStatus> | null>(null)
+
+  useEffect(() => {
+    if (index === null) return
+    let current = true
+    let heard = false
+    index.status().then(
+      (value) => {
+        if (current && !heard) setMeasured({ status: 'ready', value })
+      },
+      (error: unknown) => {
+        if (current && !heard) setMeasured({ status: 'error', detail: String(error) })
+      },
+    )
+    const stop = index.subscribe((event) => {
+      heard = true
+      setMeasured({ status: 'ready', value: event.status })
+    })
+    return () => {
+      current = false
+      stop()
+    }
+  }, [index])
+
+  // The status of an index that was since replaced still shows until the new one answers.
+  return measured ?? { status: 'loading' }
 }

@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
-import { createIndex, createMemoryIndexCache, whenIdle, type VaultIndexHandle } from '@/vault'
+import {
+  createIndex,
+  createMemoryIndexCache,
+  whenIdle,
+  type IndexEvent,
+  type VaultIndex,
+  type VaultIndexHandle,
+} from '@/vault'
 import { LinkDirectory } from './link-directory'
 
 const disposers: (() => void)[] = []
@@ -120,5 +127,55 @@ describe('link text and resolution', () => {
       expect(directory.resolve('Nova', 'x.md')?.path).toBe('notes/Nova.md')
     })
     expect(heard).toHaveBeenCalled()
+  })
+})
+
+describe('following the index', () => {
+  it('reads again for a change and when a scan ends, never for its progress', async () => {
+    const listeners = new Set<(event: IndexEvent) => void>()
+    let reads = 0
+    const index = {
+      tree: () => {
+        reads++
+        return Promise.resolve([])
+      },
+      notes: () => Promise.resolve([]),
+      noteList: () => Promise.resolve([]),
+      subscribe: (listener: (event: IndexEvent) => void) => {
+        listeners.add(listener)
+        return () => {
+          listeners.delete(listener)
+        }
+      },
+    } as unknown as VaultIndex
+    const send = (event: IndexEvent) => {
+      for (const listener of [...listeners]) listener(event)
+    }
+    const directory = new LinkDirectory({
+      index: () => index,
+      subscribeIndex: () => () => undefined,
+    })
+    disposers.push(() => {
+      directory.dispose()
+    })
+    await vi.waitFor(() => {
+      expect(directory.loaded).toBe(true)
+    })
+    expect(reads).toBe(1)
+
+    for (let at = 1; at <= 5; at++) {
+      send({ changed: [], status: { phase: 'scanning', indexed: at, total: 5 } })
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(reads).toBe(1)
+
+    send({ changed: [''], status: { phase: 'ready', indexed: 5, total: 5 } })
+    await vi.waitFor(() => {
+      expect(reads).toBe(2)
+    })
+    send({ changed: ['notes/a.md'], status: { phase: 'ready', indexed: 5, total: 5 } })
+    await vi.waitFor(() => {
+      expect(reads).toBe(3)
+    })
   })
 })

@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { useIndexData } from '@/session'
+import { useIndexData, useIndexStatus } from '@/session'
 import {
   headingKey,
   pathKey,
-  type IndexStatus,
   type IndexedTrack,
   type IndexedTrackItem,
   type RoadmapLink,
@@ -17,8 +16,6 @@ export type TracksData =
   | { status: 'error' }
   | { status: 'ready'; tracks: IndexedTrack[] }
 
-const readStatus = (index: VaultIndex): Promise<IndexStatus> => index.status()
-
 /** Every track of the vault from the index, read again on every change it reports. */
 export function useTracksData(): { data: TracksData; refresh: () => void } {
   const [version, setVersion] = useState(0)
@@ -26,7 +23,7 @@ export function useTracksData(): { data: TracksData; refresh: () => void } {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const read = useMemo(() => (index: VaultIndex) => index.tracks(), [version])
   const tracks = useIndexData(read)
-  const status = useIndexData(readStatus)
+  const status = useIndexStatus()
   const refresh = useCallback(() => {
     setVersion((value) => value + 1)
   }, [])

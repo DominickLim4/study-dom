@@ -25,6 +25,7 @@ export { measureVault, type VaultStats } from './stats'
 export {
   SessionProvider,
   useIndexData,
+  useIndexStatus,
   useOpenVault,
   useSession,
   useSessionSnapshot,

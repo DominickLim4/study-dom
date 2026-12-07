@@ -1,13 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
-import {
-  pathKey,
-  type IndexStatus,
-  type IndexedCourse,
-  type IndexedLesson,
-  type VaultIndex,
-} from '@/vault'
-import { useIndexData } from '@/session'
+import { pathKey, type IndexedCourse, type IndexedLesson, type VaultIndex } from '@/vault'
+import { useIndexData, useIndexStatus } from '@/session'
 
 export type CoursesData =
   | { status: 'loading' }
@@ -16,8 +10,6 @@ export type CoursesData =
   | { status: 'error' }
   | { status: 'ready'; courses: IndexedCourse[] }
 
-const readStatus = (index: VaultIndex): Promise<IndexStatus> => index.status()
-
 /** Every course of the vault from the index, read again on every change it reports. */
 export function useCoursesData(): { data: CoursesData; refresh: () => void } {
   const [version, setVersion] = useState(0)
@@ -25,7 +17,7 @@ export function useCoursesData(): { data: CoursesData; refresh: () => void } {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const read = useMemo(() => (index: VaultIndex) => index.courses(), [version])
   const courses = useIndexData(read)
-  const status = useIndexData(readStatus)
+  const status = useIndexStatus()
   const refresh = useCallback(() => {
     setVersion((value) => value + 1)
   }, [])

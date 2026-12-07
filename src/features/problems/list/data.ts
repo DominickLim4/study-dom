@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useIndexData, type Measured } from '@/session'
-import type { IndexStatus, IndexedProblem, PatternReport, VaultIndex } from '@/vault'
+import { useIndexData, useIndexStatus, type Measured } from '@/session'
+import type { IndexedProblem, PatternReport, VaultIndex } from '@/vault'
 
 export type ProblemsData =
   | { status: 'loading' }
@@ -9,8 +9,6 @@ export type ProblemsData =
   | { status: 'error' }
   | { status: 'ready'; problems: IndexedProblem[] }
 
-const readStatus = (index: VaultIndex): Promise<IndexStatus> => index.status()
-
 /** Every problem of the vault from the index, read again on every change it reports. */
 export function useProblemsData(): { data: ProblemsData; refresh: () => void } {
   const [version, setVersion] = useState(0)
@@ -18,7 +16,7 @@ export function useProblemsData(): { data: ProblemsData; refresh: () => void } {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const read = useMemo(() => (index: VaultIndex) => index.problems(), [version])
   const problems = useIndexData(read)
-  const status = useIndexData(readStatus)
+  const status = useIndexStatus()
   const refresh = useCallback(() => {
     setVersion((value) => value + 1)
   }, [])

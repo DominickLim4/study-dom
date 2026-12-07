@@ -34,6 +34,7 @@ function fakeIndexes() {
       tree: () => Promise.resolve([]),
       note: () => Promise.resolve(null),
       notes: () => Promise.resolve([]),
+      noteList: () => Promise.resolve([]),
       byId: () => Promise.resolve([]),
       backlinks: () => Promise.resolve([]),
       resolveLink: () => Promise.resolve(null),

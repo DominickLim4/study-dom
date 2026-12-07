@@ -210,7 +210,7 @@ type Read = (index: VaultIndex, fs: VaultFS) => Promise<Partial<MenuData>>
 
 const readers: Record<MenuArea, Read> = {
   notes: async (index) => {
-    const [tree, notes] = await Promise.all([index.tree(), index.notes()])
+    const [tree, notes] = await Promise.all([index.tree(), index.noteList()])
     return { notes: notesSummary(tree, notes) }
   },
   courses: async (index) => ({ courses: (await index.courses()).map(courseSummary) }),

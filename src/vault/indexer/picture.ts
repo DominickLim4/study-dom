@@ -9,7 +9,7 @@ import { isDefaultFolderAppearance, type FolderAppearance } from '@/vault/folder
 import type { AnalyzedLink } from './markdown'
 import type { NoteRecord } from './record'
 import { NoteSearch, type Searchable } from './search'
-import type { Backlink, NoteIssue, NoteMeta, TreeEntry } from './types'
+import type { Backlink, NoteIssue, NoteListItem, NoteMeta, TreeEntry } from './types'
 
 /** What the index holds for one note. */
 export interface NoteEntry {
@@ -221,6 +221,18 @@ export class Picture {
     const issue = note.issue ?? record?.issue
     if (issue !== undefined) meta.issue = { ...issue }
     return meta
+  }
+
+  /** The note at `path` as a list shows it (see NoteListItem); null when there is none. */
+  listItem(path: VaultPath): NoteListItem | null {
+    const note = this.notes.get(path)
+    if (note === undefined) return null
+    const item: NoteListItem = { path, title: titleOf(path), mtime: note.mtime }
+    const marker = note.record?.marker
+    if (marker !== undefined) item.marker = { ...marker }
+    const issue = note.issue ?? note.record?.issue
+    if (issue !== undefined) item.issue = { ...issue }
+    return item
   }
 
   backlinks(target: VaultPath): Backlink[] {

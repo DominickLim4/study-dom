@@ -182,6 +182,7 @@ describe('index client and worker host', () => {
       tree: () => base.tree(),
       note: () => Promise.reject(new VaultFsError('io', 'notes/a.md', { detail: 'disco' })),
       notes: () => base.notes(),
+      noteList: () => base.noteList(),
       byId: (id) => base.byId(id),
       backlinks: (path) => base.backlinks(path),
       resolveLink: (target, from) => base.resolveLink(target, from),
@@ -373,5 +374,110 @@ describe('index client and worker host', () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
     expect(events).toEqual([])
     remote.dispose()
+  })
+})
+
+describe('calls in flight', () => {
+  /** A call whose answer does not matter (it may be rejected when the test ends). */
+  const ignore = (call: Promise<unknown>) => {
+    call.catch(() => undefined)
+  }
+
+  /** A worker that holds every call until the test answers it, and counts them by method. */
+  function heldWorker() {
+    const calls: { id: number; method: string; args: unknown[] }[] = []
+    let send: (reply: unknown) => void = () => undefined
+    const worker = scriptedWorker((message, reply) => {
+      send = reply
+      const request = message as { kind: string; id: number; method: string; args: unknown[] }
+      if (request.kind === 'call') calls.push(request)
+    })
+    const answer = (id: number, value: unknown) => {
+      send({ kind: 'result', id, value })
+    }
+    const event = (changed: string[], phase: 'scanning' | 'ready' = 'ready') => {
+      send({ kind: 'event', changed, status: { phase, indexed: 1, total: 1 } })
+    }
+    return {
+      worker,
+      calls,
+      answer,
+      event,
+      fail: (id: number) => {
+        send({ kind: 'failure', id, error: { name: 'Error', message: 'falhou' } })
+      },
+    }
+  }
+
+  const note = { path: 'notes/a.md', title: 'a', mtime: 1 }
+
+  it('joins the same call made while one is in flight', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.notes()
+    const second = remote.notes()
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.answer(held.calls[0]?.id ?? 0, [note])
+
+    expect(await first).toEqual([note])
+    expect(await second).toEqual([note])
+    expect(held.calls).toHaveLength(1)
+  })
+
+  it('does not join calls with other arguments, nor rebuilds', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    ignore(remote.backlinks('a.md'))
+    ignore(remote.backlinks('b.md'))
+    ignore(remote.rebuild())
+    ignore(remote.rebuild())
+
+    await expect.poll(() => held.calls.length).toBe(4)
+  })
+
+  it('asks again after an event that names a change, not after progress', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    ignore(remote.notes())
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.event([], 'scanning')
+    await expect.poll(async () => (await remote.status()).phase).toBe('scanning')
+    ignore(remote.notes())
+    await Promise.resolve()
+    expect(held.calls).toHaveLength(1)
+
+    held.event(['notes/a.md'])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    ignore(remote.notes())
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('asks again once the call in flight is answered', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.notes()
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.answer(held.calls[0]?.id ?? 0, [])
+    await first
+    ignore(remote.notes())
+
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('rejects every caller of a joined call that failed', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.notes()
+    const second = remote.notes()
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.fail(held.calls[0]?.id ?? 0)
+
+    expect(await rejectionOf(first)).toMatchObject({ message: 'falhou' })
+    expect(await rejectionOf(second)).toMatchObject({ message: 'falhou' })
   })
 })
