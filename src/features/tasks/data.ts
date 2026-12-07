@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { useIndexData } from '@/session'
-import { localDate, type IndexedTask, type IndexStatus, type VaultIndex } from '@/vault'
+import { useIndexData, useIndexStatus } from '@/session'
+import { localDate, type IndexedTask, type VaultIndex } from '@/vault'
 import { watchDay } from './day-clock'
 
 export type TaskData =
@@ -11,7 +11,6 @@ export type TaskData =
   | { status: 'error' }
   | { status: 'ready'; tasks: IndexedTask[] }
 
-const readStatus = (index: VaultIndex): Promise<IndexStatus> => index.status()
 const anyNote = (changed: VaultPath[]) => changed.length > 0
 
 /** Every task of the vault from the index, read again whenever a note changes or on `refresh`. */
@@ -21,7 +20,7 @@ export function useTaskData(): { data: TaskData; refresh: () => void } {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const readTasks = useMemo(() => (index: VaultIndex) => index.tasks(), [version])
   const tasks = useIndexData(readTasks, anyNote)
-  const status = useIndexData(readStatus)
+  const status = useIndexStatus()
   const refresh = useCallback(() => {
     setVersion((value) => value + 1)
   }, [])

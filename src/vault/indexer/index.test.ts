@@ -229,6 +229,33 @@ describe('index: what a scan finds', () => {
     expect(await reopened.note('notes/Árvores.md')).not.toHaveProperty('issue')
   })
 
+  it('lists every note lean: path, title, change time, and marker and issue when it has them', async () => {
+    const index = await start(
+      await vault({
+        'notes/b.md': '---\nmarker: alta\ntags: [x]\n---\n# B\n\nVer [[a]]. #y\n',
+        'notes/a.md': '# A\n\n## Seção\n',
+        'notes/ruim.md': '---\nid: [sem fechar\n---\nCorpo.\n',
+      }),
+    )
+    const notes = await index.notes()
+
+    const listed = await index.noteList()
+
+    expect(listed).toEqual(
+      notes.map(({ path, title, mtime, marker, issue }) => ({
+        path,
+        title,
+        mtime,
+        ...(marker === undefined ? {} : { marker }),
+        ...(issue === undefined ? {} : { issue }),
+      })),
+    )
+    expect(listed.map((note) => note.path)).toEqual(['notes/a.md', 'notes/b.md', 'notes/ruim.md'])
+    expect(listed[1]).toMatchObject({ title: 'b', marker: { importance: 'alta' } })
+    expect(listed[2]).toMatchObject({ issue: { code: 'frontmatter' } })
+    expect(Object.keys(listed[0] ?? {}).sort()).toEqual(['mtime', 'path', 'title'])
+  })
+
   it('reports a note that is not UTF-8 text', async () => {
     const fs = await sample()
     await fs.write('notes/binário.md', Uint8Array.of(0xff, 0xfe, 0x00, 0x41))

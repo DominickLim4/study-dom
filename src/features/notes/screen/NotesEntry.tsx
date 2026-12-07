@@ -1,6 +1,5 @@
 import { CalendarDays, ChevronLeft, FilePlus2, FileText, Search, Shapes, X } from 'lucide-react'
 import {
-  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -13,14 +12,13 @@ import {
   type Ref,
 } from 'react'
 import type { VaultFS, VaultPath } from '@/platform/types'
-import { useIndexData, useOpenVault, useVaultIndex } from '@/session'
+import { useIndexData, useIndexStatus, useOpenVault, useVaultIndex } from '@/session'
 import { useNotesTreeLayout } from '@/session/personal'
 import { Button, EmptyState, IconButton, MenuItem, MoreMenu, Notice } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import type {
-  IndexStatus,
   NoteMarker,
-  NoteMeta,
+  NoteListItem,
   NotesTreeLayout,
   SearchHit,
   TextRange,
@@ -64,10 +62,7 @@ function folderOf(path: VaultPath): string {
   return slash === -1 ? '' : path.slice(0, slash)
 }
 
-interface Listing {
-  status: IndexStatus
-  notes: NoteMeta[]
-}
+const readNotes = (index: VaultIndex): Promise<NoteListItem[]> => index.noteList()
 
 // ---- excerpts ----------------------------------------------------------------------------------
 
@@ -340,11 +335,10 @@ export function NotesEntry({
   fs,
   files,
 }: NotesEntryProps) {
-  const read = useCallback(async (index: VaultIndex): Promise<Listing> => {
-    const [status, notes] = await Promise.all([index.status(), index.notes()])
-    return { status, notes }
-  }, [])
-  const listing = useIndexData(read)
+  const listing = useIndexData(readNotes)
+  // Followed apart from the listing: progress and failures come as events that name no change.
+  const indexStatus = useIndexStatus()
+  const status = indexStatus.status === 'ready' ? indexStatus.value : null
   const index = useVaultIndex()
   const vaultId = useOpenVault().info.vaultId
   const tree = useTreeData()
@@ -379,7 +373,7 @@ export function NotesEntry({
     () => (arranged === null || openFolder === null ? null : folderContents(arranged, openFolder)),
     [arranged, openFolder],
   )
-  const notes = listing.status === 'ready' ? listing.value.notes : null
+  const notes = listing.status === 'ready' ? listing.value : null
   const recent = useMemo(() => (notes === null ? [] : recentNotes(notes, RECENT)), [notes])
   const marked = useMemo(() => (notes === null ? [] : markedNotes(notes, MARKED)), [notes])
   const titles = useMemo(
@@ -456,9 +450,7 @@ export function NotesEntry({
   let content: ReactNode
   const failed =
     listing.status === 'error' ||
-    (listing.status === 'ready' &&
-      listing.value.status.phase === 'error' &&
-      listing.value.notes.length === 0)
+    (listing.status === 'ready' && status?.phase === 'error' && listing.value.length === 0)
   if (failed) {
     content = (
       <>
@@ -491,9 +483,8 @@ export function NotesEntry({
     )
   } else if (
     listing.status === 'loading' ||
-    (listing.value.status.phase !== 'ready' && listing.value.notes.length === 0)
+    (status?.phase !== 'ready' && listing.value.length === 0)
   ) {
-    const status = listing.status === 'ready' ? listing.value.status : null
     content = (
       <div className="notes-recent-loading" aria-busy="true">
         <p className="notes-recent-progress" role="status">
@@ -627,7 +618,7 @@ export function NotesEntry({
         </section>
       </div>
     )
-  } else if (listing.value.notes.length === 0 && shelves.length === 0) {
+  } else if (listing.value.length === 0 && shelves.length === 0) {
     content = (
       <>
         <EmptyState data-tour="notes-list">{text.empty}</EmptyState>
@@ -696,7 +687,7 @@ export function NotesEntry({
     )
   }
 
-  const total = listing.status === 'ready' ? listing.value.notes.length : null
+  const total = listing.status === 'ready' ? listing.value.length : null
   const searchId = `${ids}-search`
 
   return (

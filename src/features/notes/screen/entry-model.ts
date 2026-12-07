@@ -1,5 +1,5 @@
 import type { VaultPath } from '@/platform/types'
-import { compareMarked, isImportant, type NoteMeta } from '@/vault'
+import { compareMarked, isImportant, type NoteListItem } from '@/vault'
 import {
   isWithin,
   parentPath,
@@ -72,7 +72,7 @@ export function folderContents(arranged: TreeNode, path: VaultPath): FolderConte
 }
 
 /** The notes with a marker: the pinned first, then by importance, then by title. */
-export function markedNotes(notes: readonly NoteMeta[], limit: number): NoteMeta[] {
+export function markedNotes(notes: readonly NoteListItem[], limit: number): NoteListItem[] {
   return notes
     .filter((note) => note.marker !== undefined && isImportant(note.marker))
     .map((note) => ({ note, marker: note.marker ?? { importance: null, pinned: false } }))
@@ -87,7 +87,7 @@ export function markedNotes(notes: readonly NoteMeta[], limit: number): NoteMeta
 }
 
 /** The notes changed last. */
-export function recentNotes(notes: readonly NoteMeta[], limit: number): NoteMeta[] {
+export function recentNotes(notes: readonly NoteListItem[], limit: number): NoteListItem[] {
   return [...notes].sort((a, b) => b.mtime - a.mtime).slice(0, limit)
 }
 

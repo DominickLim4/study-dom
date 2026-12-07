@@ -96,8 +96,8 @@ export async function indexSnapshot(index: VaultIndex, queries: string[] = QUERI
 export const SNAPSHOT_NOW = '2026-12-03T12:00:00.000Z'
 
 /**
- * indexSnapshot plus the catalog, every task, problem, course and track, and the review queue and the study
- * activity at SNAPSHOT_NOW.
+ * indexSnapshot plus the lean note list, the catalog, every task, problem, course and track, and
+ * the review queue and the study activity at SNAPSHOT_NOW.
  */
 export async function fullSnapshot(
   index: VaultIndex &
@@ -115,6 +115,7 @@ export async function fullSnapshot(
   const decks = await index.decks(SNAPSHOT_NOW, 'UTC')
   return {
     ...(await indexSnapshot(index, queries)),
+    noteList: await index.noteList(),
     catalog: await index.catalog(),
     tasks: await index.tasks(),
     problems: await index.problems(),

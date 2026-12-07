@@ -6,6 +6,7 @@ import {
   createIndex,
   createMemoryIndexCache,
   whenIdle,
+  trackIndexChanges,
   type IndexEvent,
   type VaultIndexHandle,
 } from '@/vault'
@@ -182,6 +183,7 @@ describe('index client and worker host', () => {
       tree: () => base.tree(),
       note: () => Promise.reject(new VaultFsError('io', 'notes/a.md', { detail: 'disco' })),
       notes: () => base.notes(),
+      noteList: () => base.noteList(),
       byId: (id) => base.byId(id),
       backlinks: (path) => base.backlinks(path),
       resolveLink: (target, from) => base.resolveLink(target, from),
@@ -373,5 +375,218 @@ describe('index client and worker host', () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
     expect(events).toEqual([])
     remote.dispose()
+  })
+})
+
+describe('calls in flight', () => {
+  /** Lets the worker stand-in see what the page posted so far. */
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  /** A call whose answer does not matter (it may be rejected when the test ends). */
+  const ignore = (call: Promise<unknown>) => {
+    call.catch(() => undefined)
+  }
+
+  /** A worker that holds every call until the test answers it, and counts them by method. */
+  function heldWorker() {
+    const calls: { id: number; method: string; args: unknown[] }[] = []
+    let send: (reply: unknown) => void = () => undefined
+    const worker = scriptedWorker((message, reply) => {
+      send = reply
+      const request = message as { kind: string; id: number; method: string; args: unknown[] }
+      if (request.kind === 'call') calls.push(request)
+    })
+    const answer = (id: number, value: unknown) => {
+      send({ kind: 'result', id, value })
+    }
+    const event = (changed: string[], phase: 'scanning' | 'ready' = 'ready') => {
+      send({ kind: 'event', changed, status: { phase, indexed: 1, total: 1 } })
+    }
+    return {
+      worker,
+      calls,
+      answer,
+      event,
+      fail: (id: number) => {
+        send({ kind: 'failure', id, error: { name: 'Error', message: 'falhou' } })
+      },
+    }
+  }
+
+  const note = { path: 'notes/a.md', title: 'a', mtime: 1 }
+
+  it('joins the same call made while one is in flight', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.notes()
+    const second = remote.notes()
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.answer(held.calls[0]?.id ?? 0, [note])
+
+    expect(await first).toEqual([note])
+    expect(await second).toEqual([note])
+    expect(held.calls).toHaveLength(1)
+  })
+
+  it('does not join calls with other arguments, nor rebuilds', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    ignore(remote.backlinks('a.md'))
+    ignore(remote.backlinks('b.md'))
+    ignore(remote.rebuild())
+    ignore(remote.rebuild())
+
+    await expect.poll(() => held.calls.length).toBe(4)
+  })
+
+  it('asks again after an event that names a change, not after progress', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+    await tick()
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+
+    ignore(remote.notes())
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.event([], 'scanning')
+    await expect.poll(async () => (await remote.status()).phase).toBe('scanning')
+    ignore(remote.notes())
+    await Promise.resolve()
+    expect(held.calls).toHaveLength(1)
+
+    held.event(['notes/a.md'])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    ignore(remote.notes())
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('asks again once the call in flight is answered', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.notes()
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.answer(held.calls[0]?.id ?? 0, [])
+    await first
+    ignore(remote.notes())
+
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('rejects every caller of a joined call that failed', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.notes()
+    const second = remote.notes()
+    await expect.poll(() => held.calls.length).toBe(1)
+    held.fail(held.calls[0]?.id ?? 0)
+
+    expect(await rejectionOf(first)).toMatchObject({ message: 'falhou' })
+    expect(await rejectionOf(second)).toMatchObject({ message: 'falhou' })
+  })
+
+  it('keeps the calls made while the index opens across its first ready', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.noteList()
+    await tick()
+    held.event([], 'scanning')
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    const second = remote.noteList()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(held.calls).toHaveLength(1)
+    held.answer(held.calls[0]?.id ?? 0, [note])
+
+    expect(await first).toEqual([note])
+    expect(await second).toEqual([note])
+    expect(held.calls).toHaveLength(1)
+  })
+
+  it('asks again for the tree when the index opens: it answered from the listing', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    ignore(remote.tree())
+    await tick()
+    held.event([], 'scanning')
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    ignore(remote.tree())
+
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('asks again at the end of a later scan: meanwhile the index answers from the old picture', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+    await tick()
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+
+    ignore(remote.noteList())
+    held.event([], 'scanning')
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    ignore(remote.noteList())
+
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('has the worker compute a listing once when several readers ask while the index opens', async () => {
+    const fs = createMemoryVaultFS()
+    for (let at = 0; at < 40; at++)
+      await fs.write(
+        `notes/n${String(at)}.md`,
+        `# n${String(at)}
+`,
+      )
+    let computed = 0
+    const counted = (inner: VaultIndexHandle): VaultIndexHandle =>
+      new Proxy(inner, {
+        get(target, key) {
+          const value: unknown = Reflect.get(target, key, target)
+          if (typeof value !== 'function') return value
+          return (...args: unknown[]) => {
+            if (key === 'noteList') computed++
+            return (value as (...args: unknown[]) => unknown).apply(target, args)
+          }
+        },
+      })
+    const remote = client(() =>
+      inProcessWorker(() =>
+        Promise.resolve(
+          counted(
+            createIndex(fs, VAULT_ID, createMemoryIndexCache(), {
+              progressIntervalMs: 0,
+              readConcurrency: 2,
+            }),
+          ),
+        ),
+      ),
+    )
+    // Each reader as useIndexData reads: once at the start, again for each change it is told of.
+    const answers: number[] = []
+    for (let reader = 0; reader < 3; reader++) {
+      const changes = trackIndexChanges()
+      const read = () => {
+        remote.noteList().then(
+          (list) => answers.push(list.length),
+          () => undefined,
+        )
+      }
+      read()
+      remote.subscribe((event) => {
+        if (changes(event)) read()
+      })
+    }
+
+    await expect.poll(() => answers.length).toBe(6)
+    expect(answers).toEqual([40, 40, 40, 40, 40, 40])
+    expect(computed).toBe(1)
   })
 })

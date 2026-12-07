@@ -102,6 +102,7 @@ import type {
   IndexedTrack,
   IndexedTrackItem,
   StudyActivity,
+  NoteListItem,
   NoteMeta,
   SearchHit,
   TaskIndex,
@@ -637,6 +638,11 @@ class Index implements VaultIndexHandle, TaskIndex {
   async notes(): Promise<NoteMeta[]> {
     const picture = await this.ready()
     return [...picture.notes.keys()].sort(byPath).flatMap((path) => picture.meta(path) ?? [])
+  }
+
+  async noteList(): Promise<NoteListItem[]> {
+    const picture = await this.ready()
+    return [...picture.notes.keys()].sort(byPath).flatMap((path) => picture.listItem(path) ?? [])
   }
 
   async byId(id: string): Promise<NoteMeta[]> {

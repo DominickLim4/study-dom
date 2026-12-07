@@ -413,7 +413,7 @@ export function usePaletteVault(): PaletteVault {
             .filter((entry) => entry.kind === 'file' && isNotePath(entry.path))
             .map((entry) => ({ path: entry.path, title: displayName(entry.path, 'note') }))
         }
-        return (await index.notes()).map((note) => ({ path: note.path, title: note.title }))
+        return (await index.noteList()).map((note) => ({ path: note.path, title: note.title }))
       },
       catalog: async () => (await session.index()?.catalog()) ?? [],
       search: async (query) => (await session.index()?.search(query, 20)) ?? [],

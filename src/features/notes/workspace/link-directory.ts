@@ -3,8 +3,9 @@ import {
   createLinkResolver,
   isLinkTarget,
   matchTitles,
+  trackIndexChanges,
   type LinkResolver,
-  type NoteMeta,
+  type NoteListItem,
   type ResolvedLink,
   type VaultIndex,
 } from '@/vault'
@@ -39,7 +40,7 @@ function folderOf(path: VaultPath): string {
 export class LinkDirectory {
   private resolver: LinkResolver = createLinkResolver([])
   private files = new Set<VaultPath>()
-  private notes: NoteMeta[] = []
+  private notes: NoteListItem[] = []
   private ready = false
   private version = 0
   private readonly listeners = new Set<() => void>()
@@ -130,8 +131,10 @@ export class LinkDirectory {
       this.stopEvents = () => undefined
       return
     }
-    this.stopEvents = index.subscribe(() => {
-      void this.refresh(index)
+    // The progress of a scan changes no file nor note: only changes, and the end of a scan, count.
+    const changes = trackIndexChanges()
+    this.stopEvents = index.subscribe((event) => {
+      if (changes(event)) void this.refresh(index)
     })
     void this.refresh(index)
   }
@@ -141,7 +144,7 @@ export class LinkDirectory {
     let tree
     let notes
     try {
-      ;[tree, notes] = await Promise.all([index.tree(), index.notes()])
+      ;[tree, notes] = await Promise.all([index.tree(), index.noteList()])
     } catch {
       return
     }

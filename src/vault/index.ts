@@ -782,6 +782,7 @@ export {
   whenIdle,
   type IndexOptions,
 } from './indexer/core'
+export { trackIndexChanges } from './indexer/changes'
 export { CONTEXT_MAX_LENGTH } from './indexer/markdown'
 export { createMemoryIndexCache } from './indexer/memory-cache'
 export { INDEX_VERSION, MAX_TASKS } from './indexer/record'
@@ -814,6 +815,7 @@ export type {
   NoteHeading,
   NoteIssue,
   NoteLink,
+  NoteListItem,
   NoteMeta,
   ProblemIndex,
   ProfileIndex,

@@ -16,12 +16,14 @@ import type {
   IndexedReading,
   HealthReport,
   IndexedTask,
+  NoteListItem,
   NoteMeta,
   PatternReport,
   SearchHit,
   TreeEntry,
   VaultIndexHandle,
 } from '@/vault'
+import { trackIndexChanges } from '@/vault'
 import {
   fromWireError,
   replySchema,
@@ -79,6 +81,19 @@ interface Pending {
 class IndexClient implements VaultIndexHandle {
   private readonly worker: WorkerLike
   private readonly pending = new Map<number, Pending>()
+  /**
+   * Calls waiting for an answer, by method and arguments: the same call made meanwhile shares the
+   * answer instead of making the worker compute and copy it again. Forgotten once answered, and
+   * whenever the index reports a change, so a call made after a change is always asked anew.
+   * One exception, the end of the index's opening (its first ready): until then every query but
+   * `tree` waits for the opening scan to end and answers from the picture that ready announces, so
+   * those calls are kept and the readers who ask again at ready share them. A later scan (after
+   * the whole vault changed, or a rebuild) answers from the old picture meanwhile: no exception.
+   */
+  private readonly inFlight = new Map<string, { answer: Promise<unknown>; beforeOpen: boolean }>()
+  private readonly changes = trackIndexChanges()
+  /** The index announced its first ready: it has opened. */
+  private opened = false
   private readonly listeners = new Set<(event: IndexEvent) => void>()
   private readonly pingTimer: ReturnType<typeof setInterval>
   private readonly unresponsiveAfterMs: number
@@ -127,6 +142,10 @@ class IndexClient implements VaultIndexHandle {
 
   notes(): Promise<NoteMeta[]> {
     return this.call('notes')
+  }
+
+  noteList(): Promise<NoteListItem[]> {
+    return this.call('noteList')
   }
 
   byId(id: string): Promise<NoteMeta[]> {
@@ -239,6 +258,22 @@ class IndexClient implements VaultIndexHandle {
   private call<M extends IndexMethod>(method: M, ...args: MethodArgs<M>): Promise<MethodResult<M>> {
     if (this.closed !== null) return Promise.reject(this.closed)
     if (this.failure !== null) return Promise.reject(this.failure)
+    // A rebuild is an action, not a question: each one is asked for.
+    if (method === 'rebuild') return this.send(method, args)
+    const key = JSON.stringify([method, args])
+    const joined = this.inFlight.get(key)
+    if (joined !== undefined) return joined.answer as Promise<MethodResult<M>>
+    const answer = this.send(method, args)
+    // `tree` answers from the listing while the opening scan reads the notes.
+    this.inFlight.set(key, { answer, beforeOpen: !this.opened && method !== 'tree' })
+    const forget = () => {
+      if (this.inFlight.get(key)?.answer === answer) this.inFlight.delete(key)
+    }
+    answer.then(forget, forget)
+    return answer
+  }
+
+  private send<M extends IndexMethod>(method: M, args: MethodArgs<M>): Promise<MethodResult<M>> {
     const id = this.nextId++
     return new Promise<MethodResult<M>>((resolve, reject) => {
       this.pending.set(id, {
@@ -274,6 +309,8 @@ class IndexClient implements VaultIndexHandle {
         return
       case 'event':
         this.current = toStatus(reply.status)
+        if (this.changes({ changed: reply.changed, status: this.current })) this.forgetInFlight()
+        if (this.current.phase === 'ready') this.opened = true
         this.emit({ changed: reply.changed, status: this.current })
         return
       case 'failure': {
@@ -303,7 +340,16 @@ class IndexClient implements VaultIndexHandle {
     }
   }
 
+  /** The index reported a change: calls made from now on are asked anew (see inFlight). */
+  private forgetInFlight(): void {
+    const opening = !this.opened && this.current.phase === 'ready'
+    for (const [key, call] of this.inFlight) {
+      if (!(opening && call.beforeOpen)) this.inFlight.delete(key)
+    }
+  }
+
   private rejectAll(error: Error): void {
+    this.inFlight.clear()
     const pending = [...this.pending.values()]
     this.pending.clear()
     for (const call of pending) call.reject(error)

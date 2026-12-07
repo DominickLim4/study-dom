@@ -10,7 +10,7 @@ import {
   type IndexedCourse,
   type IndexedProblem,
   type IndexedTrack,
-  type NoteMeta,
+  type NoteListItem,
   type RoadmapLink,
   type SearchHit,
 } from '@/vault'
@@ -68,7 +68,7 @@ function withoutMd(path: VaultPath): string {
  * notes), then by title; a course's sections in the order of its outline.
  */
 export function trackCandidates(
-  notes: readonly NoteMeta[],
+  notes: readonly NoteListItem[],
   problems: readonly IndexedProblem[],
   courses: readonly IndexedCourse[],
 ): Candidate[] {

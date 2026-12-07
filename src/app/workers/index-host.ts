@@ -32,6 +32,9 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
     case 'notes':
       argsSchemas.notes.parse(args)
       return index.notes()
+    case 'noteList':
+      argsSchemas.noteList.parse(args)
+      return index.noteList()
     case 'byId':
       return index.byId(...argsSchemas.byId.parse(args))
     case 'backlinks':

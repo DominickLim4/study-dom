@@ -24,7 +24,7 @@ function useCandidates(index: VaultIndex | null): Candidates {
   useEffect(() => {
     if (index === null) return
     let alive = true
-    Promise.all([index.notes(), index.problems(), index.courses()]).then(
+    Promise.all([index.noteList(), index.problems(), index.courses()]).then(
       ([notes, problems, courses]) => {
         if (alive) setState({ status: 'ready', items: trackCandidates(notes, problems, courses) })
       },

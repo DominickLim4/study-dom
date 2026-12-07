@@ -7,6 +7,7 @@ import { useOpenVault, useVaultIndex } from '@/session'
 import {
   DIFFICULTIES,
   pathKey,
+  trackIndexChanges,
   type DeckCategory,
   type Difficulty,
   type IndexedCourse,
@@ -210,7 +211,7 @@ type Read = (index: VaultIndex, fs: VaultFS) => Promise<Partial<MenuData>>
 
 const readers: Record<MenuArea, Read> = {
   notes: async (index) => {
-    const [tree, notes] = await Promise.all([index.tree(), index.notes()])
+    const [tree, notes] = await Promise.all([index.tree(), index.noteList()])
     return { notes: notesSummary(tree, notes) }
   },
   courses: async (index) => ({ courses: (await index.courses()).map(courseSummary) }),
@@ -317,8 +318,10 @@ export function useMenuData(logVersion: number): MenuData {
       timer ??= setTimeout(flush, EVERY_MS)
     }
     read(AREAS)
+    // Only changes, and the index turning ready again (never the progress of a scan).
+    const changes = trackIndexChanges()
     const stop = index.subscribe((event) => {
-      if (event.changed.length === 0 && event.status.phase !== 'ready') return
+      if (!changes(event)) return
       later(areasTouched(event.changed))
     })
     return () => {
