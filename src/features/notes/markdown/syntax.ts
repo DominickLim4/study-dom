@@ -309,6 +309,30 @@ class NoteLexer<ParserOutput = string, RendererOutput = string> extends Lexer<
   }
 }
 
+/** The reader of the texts a tokenizer of the library makes itself: no lexer. */
+const OWN_TEXTS = {}
+
+/**
+ * Runs a tokenizer of the library that may call the codec's tokenizers again on a text of its own
+ * (marked's quote tokenizer does, on the quote rebuilt with a lazy line): no lexer reads the rest
+ * of the text meanwhile, so those calls scan. Texts read by nested passes are still looked up.
+ */
+function withOwnTexts<T>(run: () => T): T {
+  readings.push({ lexer: OWN_TEXTS, text: '', openers: null })
+  try {
+    return run()
+  } finally {
+    readings.pop()
+  }
+}
+
+/**
+ * For tests: the text plain scans for comment openers looked through, and, when `checkRest` is
+ * set, a check at full cost that every text looked up is the rest of the text being read (a marked
+ * version that reads otherwise would make the lookups wrong, not only slow).
+ */
+export const commentOpenerLookups = { scans: 0, scannedLength: 0, checkRest: false }
+
 /**
  * Offset of the first line after the first of `src` that opens a comment block, or -1. `src` is
  * the rest of the text the innermost NoteLexer pass reads when `lexer` is that pass's lexer; its
@@ -325,7 +349,12 @@ function nextCommentOpener(lexer: Lexer, src: string, maxIndent: OpenerIndent): 
       (reading.text.charCodeAt(offset) !== src.charCodeAt(0) ||
         reading.text.charCodeAt(reading.text.length - 1) !== src.charCodeAt(src.length - 1)))
   ) {
+    commentOpenerLookups.scans++
+    commentOpenerLookups.scannedLength += src.length
     return scanCommentOpener(src, maxIndent)
+  }
+  if (commentOpenerLookups.checkRest && !reading.text.endsWith(src)) {
+    throw new Error('A comment opener was looked up for a text that is not the rest being read.')
   }
   reading.openers ??= commentOpenersOf(reading.text)
   const openers = maxIndent === 1 ? reading.openers.indent1 : reading.openers.indent3
@@ -474,7 +503,10 @@ export function createNoteMarked(): Marked {
       },
       // A comment block right after a quote stays a block of its own (see the comment block).
       blockquote(this: Tokenizer, src: string) {
-        return base.blockquote.call(this, beforeCommentBlock(this.lexer, src, 3)) ?? false
+        const limited = beforeCommentBlock(this.lexer, src, 3)
+        // On a lazy line of a nested quote, marked calls this tokenizer (or the list one) again
+        // on the quote's text rebuilt without its markers, which is not the rest being read.
+        return withOwnTexts(() => base.blockquote.call(this, limited)) ?? false
       },
       // Lists are parsed by CommonMark rules and handed to the codec's own list handler.
       list(this: Tokenizer, src: string) {

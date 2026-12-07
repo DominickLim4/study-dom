@@ -1,13 +1,14 @@
 import { Table } from '@tiptap/extension-table'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { lexTopLevel } from './codec'
-import { tableStart } from './nodes'
+import { NoteTable, tableStart } from './nodes'
+import { commentOpenerLookups } from './syntax'
 import { blockPairs } from './testing/generators'
 import { bodyOf, loadCorpus } from './testing/roundtrip'
 
-// A note of 50,000 words (300 KB) took over a second to read, on opening and on every save:
-// tokenizers looked through the whole rest of the text at every block. Reading must take time
-// linear in the length of the note.
+// A note of 50,000 words (300 KB) took over a second to read, on opening and on every save: at
+// every block, tokenizers looked through the whole rest of the text, for comment openers and for
+// where a table may start. Counted here instead of timed, so the tests hold on a busy machine.
 
 const CHUNK = [
   '## Seção',
@@ -17,8 +18,10 @@ const CHUNK = [
   '',
   '- item um',
   '- item dois',
+  '  > citação no item',
   '',
   '> uma citação',
+  '> > aninhada',
   '',
   '| a | b |',
   '| --- | --- |',
@@ -29,34 +32,35 @@ const CHUNK = [
   '',
 ].join('\n')
 
-/** The fastest of a few readings, in ms (the first ones also warm the code up). */
-function fastestRead(text: string): number {
-  let best = Infinity
-  for (let run = 0; run < 4; run++) {
-    const start = performance.now()
-    lexTopLevel(text)
-    best = Math.min(best, performance.now() - start)
-  }
-  return best
-}
+const CHUNKS = 400
+
+const NOTES: [string, string][] = [
+  ['without comments', CHUNK.repeat(CHUNKS)],
+  ['with a comment block at the end', `${CHUNK.repeat(CHUNKS)}%%\ncomentário no fim\n%%\n`],
+  ['with comment blocks all along', `${CHUNK}%%\ncomentário\n%%\n`.repeat(CHUNKS)],
+]
 
 describe('reading a long note', () => {
-  // Reading 8 times the text takes about 8 times as long when the cost is linear; it took 28 to 34
-  // times as long when every block looked through the rest. The bound leaves room for noise.
-  it.each([
-    ['without comments', (chunks: number) => CHUNK.repeat(chunks)],
-    [
-      'with a comment block at the end',
-      (chunks: number) => `${CHUNK.repeat(chunks)}%%\ncomentário no fim\n%%\n`,
-    ],
-    [
-      'with comment blocks all along',
-      (chunks: number) => `${CHUNK}%%\ncomentário\n%%\n`.repeat(chunks),
-    ],
-  ])('takes time linear in its length, %s', { timeout: 60_000 }, (_name, note) => {
-    const small = fastestRead(note(100))
-    const large = fastestRead(note(800))
-    expect(large / small).toBeLessThan(16)
+  beforeAll(() => {
+    commentOpenerLookups.checkRest = true
+  })
+
+  afterAll(() => {
+    commentOpenerLookups.checkRest = false
+  })
+
+  it.each(NOTES)(
+    'looks comment openers up instead of scanning the rest of it, %s',
+    (_name, note) => {
+      commentOpenerLookups.scans = 0
+      commentOpenerLookups.scannedLength = 0
+      lexTopLevel(note)
+      expect(commentOpenerLookups).toEqual({ scans: 0, scannedLength: 0, checkRest: true })
+    },
+  )
+
+  it('tells where a table may start from two lines, not from the rest of the text', () => {
+    expect(NoteTable.config.markdownTokenizer?.start).toBe(tableStart)
   })
 })
 

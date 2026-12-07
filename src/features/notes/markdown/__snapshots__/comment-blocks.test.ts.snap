@@ -17,6 +17,40 @@ c
 }
 `;
 
+exports[`comment blocks in lists, quotes and tables > writes a nested quote with lazy %% lines as before 1`] = `
+{
+  "blocks": [
+    "blockquote",
+    "paragraph",
+    "blockquote",
+  ],
+  "written": "> > a
+
+%
+
+> > y
+> > %%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes a nested quote with lazy %% lines in a list item as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+  ],
+  "written": "- item
+
+  > > a
+
+  %
+
+  > > y
+  > > %%
+",
+}
+`;
+
 exports[`comment blocks in lists, quotes and tables > writes a tab before the opener as before 1`] = `
 {
   "blocks": [

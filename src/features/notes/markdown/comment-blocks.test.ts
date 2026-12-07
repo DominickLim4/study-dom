@@ -1,7 +1,7 @@
-import { Lexer, type Token } from 'marked'
-import { describe, expect, it } from 'vitest'
+import { Lexer, type Token, type Tokenizer } from 'marked'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { lexTopLevel, parseMarkdown, serializeMarkdown } from './codec'
-import { createNoteMarked } from './syntax'
+import { commentOpenerLookups, createNoteMarked } from './syntax'
 import { blockPairs, randomDocuments } from './testing/generators'
 import { bodyOf, loadCorpus } from './testing/roundtrip'
 
@@ -43,6 +43,10 @@ const CASES: Record<string, string> = {
   'closing on a line with text': 'a\n%%\nb\nfim %% depois\n',
   'a tab before the opener': 'a\n\t%%\nc\n%%\n',
   'CRLF line breaks': 'a\r\n- b\r\n%%\r\nc\r\n%%\r\n',
+  // marked reads a lazy line of a nested quote by calling the quote tokenizer again on the quote's
+  // text rebuilt without its markers: a text that is not the rest of the one being read.
+  'a nested quote with lazy %% lines': '>> a\n> %%\n> >y\n%%',
+  'a nested quote with lazy %% lines in a list item': '- item\n\n  >> a\n  > %%\n  > >y\n  %%\n',
 }
 
 /** One long document holding every case, so later blocks are read from deep inside the text. */
@@ -51,6 +55,16 @@ const COMBINED = Object.values(CASES).join('\n')
 function corpusBodies(): string[] {
   return Object.values(loadCorpus()).map(bodyOf)
 }
+
+// Every lookup checks that it was given the rest of the text being read: a marked version that
+// reads otherwise fails here instead of quietly reading comments wrong.
+beforeAll(() => {
+  commentOpenerLookups.checkRest = true
+})
+
+afterAll(() => {
+  commentOpenerLookups.checkRest = false
+})
 
 /** The tokens as plain data (marked also hangs the link definitions on the list). */
 function plain(tokens: Token[] & { links?: unknown }): unknown {
@@ -101,5 +115,34 @@ describe('comment blocks in lists, quotes and tables', () => {
       kind === null ? type : `${type}:${kind}`,
     )
     expect({ blocks, written: serializeMarkdown(parseMarkdown(text)) }).toMatchSnapshot()
+  })
+})
+
+describe('a tokenizer given a text that is not the rest being read', () => {
+  // Without a single % in the text being read, a lookup there finds no opener; the text given
+  // here has one, so the list would take the comment block in if it were looked up.
+  const READ = `${'Um parágrafo sem comentários.\n\n'.repeat(4)}fim\n`
+  const GIVEN = '- x\ny\n%%\nz\n%%'
+
+  it('scans that text for comment openers', () => {
+    const marked = createNoteMarked()
+    let raw: string | null = null
+    marked.use({
+      extensions: [
+        {
+          name: 'probe',
+          level: 'block',
+          tokenizer(src) {
+            // The lexer's tokenizer is private in marked's types; the codec reaches it the same way.
+            const { tokenizer } = this.lexer as unknown as { tokenizer: Tokenizer }
+            if (src === READ) raw = tokenizer.list(GIVEN)?.raw ?? null
+            return undefined
+          },
+        },
+      ],
+    })
+    marked.lexer(READ)
+    // The list ends before the comment block (marked trims the line break after it).
+    expect(raw).toBe('- x\ny')
   })
 })
