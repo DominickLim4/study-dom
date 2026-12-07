@@ -414,7 +414,8 @@ describe('folder vault, housekeeping', () => {
     await fs.write('a.md', 'a')
     await fs.write('a.md', 'b')
 
-    expect(temporaries).toHaveLength(2)
+    // At least one per write: a write whose stat came out unchanged (a coarse clock) writes again.
+    expect(temporaries.length).toBeGreaterThanOrEqual(2)
     for (const name of temporaries) expect(name).toMatch(/^\.[0-9a-f]{12}\.crswap$/u)
   })
 
