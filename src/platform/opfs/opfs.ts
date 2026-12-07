@@ -90,6 +90,18 @@ function nextMtime(mtime: number): number {
   return mtime % 1000 === 0 ? mtime + 1000 : mtime + 1
 }
 
+/**
+ * How long a write waits for the clock to pass the file's mtime. Further ahead, the clock was set
+ * back (or the file came from a clock that runs ahead): waiting would hang the write for that long,
+ * and a write now already gives a stat that differs.
+ */
+const MTIME_WAIT_MS = 1_100
+
+function mtimeWait(mtime: number): number {
+  const wait = nextMtime(mtime) - Date.now()
+  return wait > MTIME_WAIT_MS ? 0 : wait
+}
+
 async function writeFile(
   handle: FileSystemFileHandle,
   bytes: Uint8Array<ArrayBuffer>,
@@ -640,17 +652,17 @@ class OpfsVaultFS implements VaultFS {
       // Every write must change the stat, or a reader holding the old one could not tell.
       // Engines that keep whole seconds would otherwise give two quick writes the same stat.
       if (before !== null && this.shared) {
-        const wait = nextMtime(before.mtime) - Date.now()
+        const wait = mtimeWait(before.mtime)
         if (wait > 0) await sleep(wait)
       }
       await writeFile(handle, bytes)
       let after = statOf(await handle.getFile())
       for (
         let retry = 0;
-        before !== null && this.shared && after.mtime <= before.mtime && retry < 3;
+        before !== null && this.shared && after.mtime === before.mtime && retry < 3;
         retry++
       ) {
-        await sleep(Math.max(1, nextMtime(before.mtime) - Date.now()))
+        await sleep(Math.max(1, mtimeWait(before.mtime)))
         await writeFile(handle, bytes)
         after = statOf(await handle.getFile())
       }
