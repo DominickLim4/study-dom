@@ -6,6 +6,7 @@ import {
   createIndex,
   createMemoryIndexCache,
   whenIdle,
+  trackIndexChanges,
   type IndexEvent,
   type VaultIndexHandle,
 } from '@/vault'
@@ -378,6 +379,9 @@ describe('index client and worker host', () => {
 })
 
 describe('calls in flight', () => {
+  /** Lets the worker stand-in see what the page posted so far. */
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
   /** A call whose answer does not matter (it may be rejected when the test ends). */
   const ignore = (call: Promise<unknown>) => {
     call.catch(() => undefined)
@@ -440,6 +444,9 @@ describe('calls in flight', () => {
   it('asks again after an event that names a change, not after progress', async () => {
     const held = heldWorker()
     const remote = client(() => held.worker)
+    await tick()
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
 
     ignore(remote.notes())
     await expect.poll(() => held.calls.length).toBe(1)
@@ -479,5 +486,107 @@ describe('calls in flight', () => {
 
     expect(await rejectionOf(first)).toMatchObject({ message: 'falhou' })
     expect(await rejectionOf(second)).toMatchObject({ message: 'falhou' })
+  })
+
+  it('keeps the calls made while the index opens across its first ready', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    const first = remote.noteList()
+    await tick()
+    held.event([], 'scanning')
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    const second = remote.noteList()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(held.calls).toHaveLength(1)
+    held.answer(held.calls[0]?.id ?? 0, [note])
+
+    expect(await first).toEqual([note])
+    expect(await second).toEqual([note])
+    expect(held.calls).toHaveLength(1)
+  })
+
+  it('asks again for the tree when the index opens: it answered from the listing', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+
+    ignore(remote.tree())
+    await tick()
+    held.event([], 'scanning')
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    ignore(remote.tree())
+
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('asks again at the end of a later scan: meanwhile the index answers from the old picture', async () => {
+    const held = heldWorker()
+    const remote = client(() => held.worker)
+    await tick()
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+
+    ignore(remote.noteList())
+    held.event([], 'scanning')
+    held.event([''])
+    await expect.poll(async () => (await remote.status()).phase).toBe('ready')
+    ignore(remote.noteList())
+
+    await expect.poll(() => held.calls.length).toBe(2)
+  })
+
+  it('has the worker compute a listing once when several readers ask while the index opens', async () => {
+    const fs = createMemoryVaultFS()
+    for (let at = 0; at < 40; at++)
+      await fs.write(
+        `notes/n${String(at)}.md`,
+        `# n${String(at)}
+`,
+      )
+    let computed = 0
+    const counted = (inner: VaultIndexHandle): VaultIndexHandle =>
+      new Proxy(inner, {
+        get(target, key) {
+          const value: unknown = Reflect.get(target, key, target)
+          if (typeof value !== 'function') return value
+          return (...args: unknown[]) => {
+            if (key === 'noteList') computed++
+            return (value as (...args: unknown[]) => unknown).apply(target, args)
+          }
+        },
+      })
+    const remote = client(() =>
+      inProcessWorker(() =>
+        Promise.resolve(
+          counted(
+            createIndex(fs, VAULT_ID, createMemoryIndexCache(), {
+              progressIntervalMs: 0,
+              readConcurrency: 2,
+            }),
+          ),
+        ),
+      ),
+    )
+    // Each reader as useIndexData reads: once at the start, again for each change it is told of.
+    const answers: number[] = []
+    for (let reader = 0; reader < 3; reader++) {
+      const changes = trackIndexChanges()
+      const read = () => {
+        remote.noteList().then(
+          (list) => answers.push(list.length),
+          () => undefined,
+        )
+      }
+      read()
+      remote.subscribe((event) => {
+        if (changes(event)) read()
+      })
+    }
+
+    await expect.poll(() => answers.length).toBe(6)
+    expect(answers).toEqual([40, 40, 40, 40, 40, 40])
+    expect(computed).toBe(1)
   })
 })

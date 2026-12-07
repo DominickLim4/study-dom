@@ -128,15 +128,20 @@ export function useTreeData(): TreeData {
     }
 
     const readAll = async (mine: number) => {
-      const [now, entries] = await Promise.all([index.status(), index.tree()])
+      const now = await index.status()
+      // Asked with the listing, not after it: when the index turns ready, the other screens ask
+      // for the same list at that moment, and one answer serves them all.
+      const listed = now.phase === 'ready' ? index.noteList() : null
+      listed?.catch(() => undefined)
+      const entries = await index.tree()
       if (!alive || mine !== version) return
       showStatus(now)
       publish(
         { entries, issues: current?.issues ?? new Map(), markers: current?.markers ?? new Map() },
         mine,
       )
-      if (now.phase !== 'ready') return
-      const notes = await index.noteList()
+      if (listed === null) return
+      const notes = await listed
       const issues = new Map<VaultPath, NoteIssue>()
       const markers = new Map<VaultPath, NoteMarker>()
       for (const note of notes) {

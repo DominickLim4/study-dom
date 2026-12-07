@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { taskFacts } from '@/features/tasks'
 import { useVaultIndex } from '@/session'
-import type { VaultIndex } from '@/vault'
+import { trackIndexChanges, type VaultIndex } from '@/vault'
 import type { NavCounts } from './NavList'
 
 /** Changes reach the counts at most this often: a save while typing does not reread every task. */
@@ -39,8 +39,10 @@ export function useNavCounts(today: string, logVersion: number): NavCounts {
       )
     }
     read()
+    // Only changes, and the index turning ready again (never the progress of a scan).
+    const changes = trackIndexChanges()
     const stop = index.subscribe((event) => {
-      if (event.changed.length === 0 && event.status.phase !== 'ready') return
+      if (!changes(event)) return
       timer ??= setTimeout(read, EVERY_MS)
     })
     return () => {

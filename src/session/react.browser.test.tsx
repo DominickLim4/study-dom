@@ -131,6 +131,14 @@ function NoteCount({ id }: { id: string }) {
   return <p data-testid={id}>{notes.status === 'ready' ? notes.value.length : notes.status}</p>
 }
 
+const anyChange = (changed: string[]) => changed.length > 0
+
+/** A reader that only cares about changes that name something. */
+function ChangedNoteCount({ id }: { id: string }) {
+  const notes = useIndexData(readNotes, anyChange)
+  return <p data-testid={id}>{notes.status === 'ready' ? notes.value.length : notes.status}</p>
+}
+
 function shown(container: HTMLElement, id: string): string | null {
   return container.querySelector(`[data-testid="${id}"]`)?.textContent ?? null
 }
@@ -157,6 +165,18 @@ describe('useIndexData: what reads the index again', () => {
 
   it('reads again when the index turns ready, even with nothing named', async () => {
     const { container, driven } = await mount([() => <NoteCount id="a" />])
+    await whenIdle(driven.index)
+    await until(container, 'a', '3')
+    const before = driven.calls['notes'] ?? 0
+
+    driven.send({ changed: [], status: { ...scanning } })
+    driven.send({ changed: [], status: { ...ready } })
+
+    await expect.poll(() => driven.calls['notes']).toBe(before + 1)
+  })
+
+  it('reads again when the index turns ready, also for a reader that filters changes', async () => {
+    const { container, driven } = await mount([() => <ChangedNoteCount id="a" />])
     await whenIdle(driven.index)
     await until(container, 'a', '3')
     const before = driven.calls['notes'] ?? 0
@@ -197,7 +217,8 @@ describe('useIndexData: what reads the index again', () => {
     for (const id of screens) await until(container, id, '60')
     await whenIdle(driven.index)
 
-    // Once when shown, once when the scan ends; never once per progress event.
+    // Once when shown, once when the scan ends; never once per progress event. Through the worker
+    // the two share one answer (see index-cold-open.browser.test.tsx in src/app/workers).
     expect(driven.calls['notes']).toBeLessThanOrEqual(2 * screens.length)
   })
 })
