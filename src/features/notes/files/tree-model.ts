@@ -176,6 +176,24 @@ export function revealFolders(view: TreeView, path: VaultPath): VaultPath[] {
     : ancestors
 }
 
+// The folders open only to reveal the note on screen are not the person's: they are not kept on
+// the device, and they close when another note is revealed. A folder the person opens (or opens
+// something inside of) is theirs, with the revealed folders above it.
+
+/** The folders that become the person's when they open `path`: it, and the revealed ones above. */
+export function claimedByHand(revealed: ReadonlySet<VaultPath>, path: VaultPath): VaultPath[] {
+  return [...ancestorsOf(path).filter((folder) => revealed.has(folder)), path]
+}
+
+/** The revealed folders left when the person closes `path`: none in it or inside it. */
+export function closedByHand(
+  revealed: ReadonlySet<VaultPath>,
+  path: VaultPath,
+): ReadonlySet<VaultPath> {
+  const left = [...revealed].filter((folder) => !isWithin(folder, path))
+  return left.length === revealed.size ? revealed : new Set(left)
+}
+
 export interface TreeRow {
   /**
    * Unique among the rows: the node's path, or for a second showing of a note (under "Fixadas")

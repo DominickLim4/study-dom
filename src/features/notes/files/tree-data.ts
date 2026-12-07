@@ -235,8 +235,8 @@ export function useExpandedFolders(
     const finish = (paths: string[]) => {
       if (!alive) return
       const previous = wanted.current?.vaultId === vaultId ? wanted.current : null
-      // Folders opened while the device answered (the open note revealed) are kept, and only
-      // now saved, so they never replace what was remembered.
+      // Folders opened while the device answered (by hand, or asked for elsewhere) are kept, and
+      // only now saved, so they never replace what was remembered.
       const opened = previous?.expanded ?? EMPTY
       const merged = new Set([...paths, ...opened])
       if (opened.size > 0)
