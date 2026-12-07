@@ -27,14 +27,31 @@ describe('own changes', () => {
     expect(own.isOwn('notesX/a.md', null)).toBe(false)
   })
 
-  it('recognizes a moved folder at its new place, and its absence at the old one', () => {
+  it('recognizes a moved folder at its new place, but not what changes inside it', () => {
     const own = new OwnChanges(() => 0)
-    own.moved('notes', 'arquivo/notes')
+    own.movedFolder('notes', 'arquivo/notes')
 
     expect(own.isOwn('notes/a.md', null)).toBe(true)
     expect(own.isOwn('arquivo/notes', dir)).toBe(true)
-    expect(own.isOwn('arquivo/notes/a.md', file(1, 1))).toBe(true)
-    expect(own.isOwn('arquivo/notes/a.md', null)).toBe(false)
+    expect(own.isOwn('arquivo/notes', null)).toBe(false)
+    expect(own.isOwn('arquivo/notes/a.md', file(1, 1))).toBe(false)
+  })
+
+  it('recognizes a moved file only while it keeps the stat it had when moved', () => {
+    const own = new OwnChanges(() => 0)
+    own.movedFile('a.md', 'b.md', { size: 3, mtime: 10 })
+
+    expect(own.isOwn('a.md', null)).toBe(true)
+    expect(own.isOwn('b.md', file(3, 10))).toBe(true)
+    expect(own.isOwn('b.md', file(9, 11))).toBe(false)
+  })
+
+  it('claims nothing at a moved file it could not see after the move', () => {
+    const own = new OwnChanges(() => 0)
+    own.movedFile('a.md', 'b.md', null)
+
+    expect(own.isOwn('a.md', null)).toBe(true)
+    expect(own.isOwn('b.md', file(3, 10))).toBe(false)
   })
 
   it('recognizes folders it created, but not what others put inside them', () => {

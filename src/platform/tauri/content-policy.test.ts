@@ -39,12 +39,25 @@ describe('the desktop content policy', () => {
     expect(policy.get('form-action')).toEqual(["'none'"])
   })
 
-  it('allows the code runner frame script by its hash, never inline scripts in general', () => {
+  it('allows the page its inline scripts by their hashes, never inline scripts in general', () => {
     const scriptSrc = directives(desktopContentPolicy({ scripts })).get('script-src') ?? []
 
     expect(scriptSrc).toContain("'self'")
     expect(scriptSrc).toContain("'sha256-AAAA'")
     expect(scriptSrc).not.toContain("'unsafe-inline'")
+  })
+
+  it('runs no code made from text in the window: eval and blob: scripts stay in the runner frame', () => {
+    const scriptSrc = directives(desktopContentPolicy({ scripts })).get('script-src') ?? []
+
+    expect(scriptSrc).not.toContain("'unsafe-eval'")
+    expect(scriptSrc).not.toContain('blob:')
+  })
+
+  it('frames the code runner from its own file, beside the music player', () => {
+    const frameSrc = directives(desktopContentPolicy({ scripts })).get('frame-src') ?? []
+
+    expect(frameSrc).toContain("'self'")
   })
 
   it('lets the development server push updates, and only in development', () => {

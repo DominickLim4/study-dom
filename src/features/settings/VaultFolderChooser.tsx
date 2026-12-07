@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { PickedVaultFolder, VaultFolder } from '@/platform/types'
 import { useSession, useSessionSnapshot } from '@/session'
 import { Button, ConfirmDialog, Notice, type ButtonVariant } from '@/ui'
-import { folderFailureMessage, settingsStrings } from './strings'
+import { folderFailureMessage, folderRefusal, settingsStrings } from './strings'
 import './settings.css'
 
 // On the computer the vault is an ordinary folder the person picks in the system's dialog: an
@@ -66,8 +66,9 @@ export function ChooseVaultFolder({
     setFailure(null)
     const folder = await pick()
     if (folder === null) return
-    if (folder.contents === 'other') {
-      setFailure(text.other(folder.name))
+    const refusal = folderRefusal(folder)
+    if (refusal !== null) {
+      setFailure(refusal)
       return
     }
     if (confirmEmpty && folder.contents === 'empty') {

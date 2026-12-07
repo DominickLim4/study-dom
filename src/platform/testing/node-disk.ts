@@ -1,5 +1,15 @@
 import { watch as watchFolder } from 'node:fs'
-import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  link,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import {
   DiskError,
@@ -75,6 +85,25 @@ export function createNodeDisk(): Disk {
     writeFile: (path, bytes) => guarded(() => writeFile(path, bytes)),
     mkdir: (path) => guarded(() => mkdir(path)),
     rename: (from, to) => guarded(() => rename(from, to)),
+    move: (from, to) =>
+      guarded(async () => {
+        // The same name in other letter case is the same file on Windows: the system renames it.
+        if ((await lstat(from)).isDirectory() || from.toLowerCase() === to.toLowerCase()) {
+          // Node has no move that refuses to replace a folder; checking first is enough for tests.
+          const there =
+            from.toLowerCase() !== to.toLowerCase() &&
+            (await lstat(to).then(
+              () => true,
+              () => false,
+            ))
+          if (there) throw Object.assign(new Error(`EEXIST: ${to}`), { code: 'EEXIST' })
+          await rename(from, to)
+          return
+        }
+        // A new link fails when something is there already: a move that never replaces.
+        await link(from, to)
+        await unlink(from)
+      }),
     remove: (path, { recursive }) =>
       guarded(async () => {
         const stat = await lstat(path)

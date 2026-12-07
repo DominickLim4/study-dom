@@ -1,6 +1,7 @@
 import type { VaultPath } from '@/platform/types'
+import { isValidName } from '@/vault/paths'
 import type { Disk, DiskEvent } from './disk'
-import { fromSystemPath } from './disk-paths'
+import { fromSystemPath, isSystemClutter } from './disk-paths'
 import type { Observed, OwnChanges } from './own-changes'
 
 export interface FolderWatchDeps {
@@ -21,11 +22,18 @@ export interface FolderWatchDeps {
  * reports wait while the app changes files itself, and are judged once the app is done: what is
  * still exactly as the app left it is the app's own and kept quiet (see OwnChanges); a folder's
  * own metadata ('modify' on a folder) is never a change inside it.
+ *
+ * When the system loses track of what changed (its buffer overflowed while a sync wrote many
+ * files at once), every entry at the top of the vault is reported, those there now and those seen
+ * before: readers then take a fresh look at all of it.
  */
 export class FolderWatch {
   private watcher: Promise<(() => void) | null> | null = null
   /** Reported paths still to judge; true when some event for it was more than a modify. */
   private readonly pending = new Map<VaultPath, boolean>()
+  /** Top-level names seen since the last full report; one gone since then is reported too. */
+  private readonly topLevel = new Set<VaultPath>()
+  private rescan = false
   private flushing = false
 
   constructor(private readonly deps: FolderWatchDeps) {}
@@ -36,6 +44,10 @@ export class FolderWatch {
       .watch(this.deps.rootSys, (events) => {
         this.receive(events)
       })
+      .then(async (unwatch) => {
+        for (const name of await this.topLevelNow().catch(() => [])) this.topLevel.add(name)
+        return unwatch
+      })
       // Without a watcher the vault still works; only outside changes go unseen until reopened.
       .catch(() => null)
   }
@@ -44,6 +56,7 @@ export class FolderWatch {
     const watcher = this.watcher
     this.watcher = null
     this.pending.clear()
+    this.rescan = false
     void watcher?.then((unwatch) => {
       unwatch?.()
     })
@@ -53,9 +66,11 @@ export class FolderWatch {
     if (this.watcher === null) return
     const { rootSys, disk } = this.deps
     for (const event of events) {
+      if (event.kind === 'rescan' || event.paths.length === 0) this.rescan = true
       for (const systemPath of event.paths) {
         const path = fromSystemPath(rootSys, systemPath, disk.separator)
         if (path === null || path === '') continue
+        this.topLevel.add(path.split('/')[0] ?? path)
         this.pending.set(path, (this.pending.get(path) ?? false) || event.kind !== 'modify')
       }
     }
@@ -67,6 +82,7 @@ export class FolderWatch {
     if (this.flushing) return
     this.flushing = true
     try {
+      while (this.rescan && !this.deps.busy()) await this.reportEverything()
       while (this.pending.size > 0 && !this.deps.busy()) {
         const batch = [...this.pending]
         this.pending.clear()
@@ -95,5 +111,23 @@ export class FolderWatch {
     } finally {
       this.flushing = false
     }
+  }
+
+  private async reportEverything(): Promise<void> {
+    this.rescan = false
+    const now = await this.topLevelNow().catch(() => [])
+    const all = new Set([...this.topLevel, ...now])
+    this.topLevel.clear()
+    for (const name of now) this.topLevel.add(name)
+    // The paths below are covered by their top-level entry.
+    this.pending.clear()
+    if (all.size > 0 && this.watcher !== null) this.deps.emit([...all].sort())
+  }
+
+  private async topLevelNow(): Promise<VaultPath[]> {
+    const entries = await this.deps.disk.readDir(this.deps.rootSys)
+    return entries
+      .map((entry) => entry.name.normalize('NFC'))
+      .filter((name) => isValidName(name) && !isSystemClutter(name))
   }
 }

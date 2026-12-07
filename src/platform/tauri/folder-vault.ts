@@ -10,8 +10,8 @@ import {
 } from '@/platform/types'
 import { isValidName, normalizePath, pathKey } from '@/vault/paths'
 import { isDiskError, type Disk, type DiskStat } from './disk'
-import { toSystemPath } from './disk-paths'
-import { replaceFile, renameRetrying } from './folder-write'
+import { isSystemClutter, toSystemPath } from './disk-paths'
+import { isTemporaryName, replaceFile, whileBusy } from './folder-write'
 import { FolderResolver, childPath, type Resolved } from './folder-resolve'
 import { FolderWatch } from './folder-watch'
 import { OwnChanges, type Observed } from './own-changes'
@@ -24,6 +24,12 @@ export interface FolderVaultOptions {
 export interface FolderVaultFS extends VaultFS {
   readonly root: string
   retire(): void
+  /**
+   * Removes the temporary files of writes that never finished (the app closed, the computer
+   * turned off) and are older than `olderThanMs`. Only names this adapter gives its own
+   * temporary files are touched.
+   */
+  removeStaleTemporaries(olderThanMs?: number): Promise<void>
 }
 
 const directoryStat: Stat = { size: 0, mtime: 0 }
@@ -31,6 +37,8 @@ const directoryStat: Stat = { size: 0, mtime: 0 }
 const READ_ATTEMPTS = 4
 /** Files stated at once while listing. */
 const LIST_CONCURRENCY = 16
+/** A temporary file this old belongs to no write still running. */
+const STALE_TEMPORARY_MS = 3_600_000
 
 function toPath(input: VaultPath, allowRoot: boolean): VaultPath {
   const path = normalizePath(input)
@@ -107,8 +115,9 @@ class FolderVault implements FolderVaultFS {
         const folders: { path: VaultPath; sys: string }[] = []
         for (const entry of await this.disk.readDir(dirSys)) {
           const name = entry.name.normalize('NFC')
-          // Temporary files of writes, names the vault never makes, links: not part of it.
-          if (!isValidName(name)) continue
+          // Temporary files of writes, names the vault never makes, the files Windows keeps in
+          // folders (desktop.ini, Thumbs.db), links: not part of it.
+          if (!isValidName(name) || isSystemClutter(name)) continue
           const item = {
             path: childPath(dirPath, name),
             sys: this.resolver.join(dirSys, entry.name),
@@ -201,8 +210,8 @@ class FolderVault implements FolderVaultFS {
         expectUnchanged: expected !== undefined,
         now: this.now,
       })
-      this.own.wrote(target, written)
-      return written
+      if (written.landed) this.own.wrote(target, written.stat)
+      return written.stat
     })
     this.listeners.emit([target])
     return stat
@@ -222,12 +231,18 @@ class FolderVault implements FolderVaultFS {
       const destination = await this.resolver.resolve(target, 'create', source)
       if (destination.existing !== undefined) throw new VaultFsError('exists', target)
       const dirSys = await this.createFolders(destination)
-      await renameRetrying(
-        this.disk,
-        this.resolver.systemPath(at),
-        this.resolver.join(dirSys, destination.name),
-      )
-      this.own.moved(source, target)
+      const fromSys = this.resolver.systemPath(at)
+      const toSys = this.resolver.join(dirSys, destination.name)
+      const moving = await this.disk.lstat(fromSys)
+      // A move that never replaces: something another program put there meanwhile is kept.
+      await whileBusy(() => this.disk.move(fromSys, toSys))
+      if (moving?.kind === 'dir') {
+        this.own.movedFolder(source, target)
+      } else {
+        const landed = await this.disk.lstat(toSys)
+        const same = moving !== null && landed !== null && sameStat(statOf(moving), statOf(landed))
+        this.own.movedFile(source, target, same && landed.kind === 'file' ? statOf(landed) : null)
+      }
       return true
     })
     if (changed) this.listeners.emit([source, target])
@@ -243,6 +258,25 @@ class FolderVault implements FolderVaultFS {
       this.own.removed(target)
     })
     this.listeners.emit([target])
+  }
+
+  async removeStaleTemporaries(olderThanMs = STALE_TEMPORARY_MS): Promise<void> {
+    this.assertLive()
+    const oldest = this.now() - olderThanMs
+    const visit = async (dirSys: string): Promise<void> => {
+      for (const entry of await this.disk.readDir(dirSys)) {
+        const sys = this.resolver.join(dirSys, entry.name)
+        if (entry.kind === 'dir' && isValidName(entry.name.normalize('NFC'))) {
+          await visit(sys)
+        } else if (entry.kind === 'file' && isTemporaryName(entry.name)) {
+          const stat = await this.disk.lstat(sys)
+          if (stat?.kind === 'file' && stat.mtime < oldest) {
+            await this.disk.remove(sys, { recursive: false }).catch(() => undefined)
+          }
+        }
+      }
+    }
+    await visit(this.root)
   }
 
   watch(onChange: (paths: VaultPath[]) => void): () => void {

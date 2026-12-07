@@ -1,5 +1,6 @@
 import {
   VaultFsError,
+  isUsableFolder,
   type PickedVaultFolder,
   type StagedVault,
   type VaultFS,
@@ -11,8 +12,12 @@ import {
 
 /** The folders of a pretend computer, for tests of the desktop flows. */
 export interface MemoryVaultFolders extends VaultFolders {
-  /** What the next pick() answers: that folder (made empty if new), or null as a cancel. */
-  nextPick(name: string | null): void
+  /**
+   * What the next pick() answers: that folder (made empty if new), or null as a cancel. A
+   * `refused` kind stands for a folder the real dialog would report as such (a whole drive, a
+   * link to another folder).
+   */
+  nextPick(name: string | null, refused?: 'drive' | 'unusable'): void
   /** A folder's files, as another program sees them; made empty if new. */
   folder(name: string): VaultFS
   /** The folder goes away (moved, or the Drive is not running). */
@@ -74,6 +79,7 @@ export function createMemoryVaultFolders(makeFs: () => VaultFS): MemoryVaultFold
   const folders = new Map<string, VaultFS>()
   const lost = new Set<string>()
   let pickNext: string | null = null
+  let pickRefused: 'drive' | 'unusable' | undefined
   let current: string | null = null
   /** Handles given out for the folder in use; retired when another folder takes its place. */
   let active: Handle[] = []
@@ -90,8 +96,9 @@ export function createMemoryVaultFolders(makeFs: () => VaultFS): MemoryVaultFold
   const describe = (name: string): VaultFolder => ({ path: `C:\\Pastas\\${name}`, name })
 
   return {
-    nextPick(name) {
+    nextPick(name, refused) {
       pickNext = name
+      pickRefused = refused
     },
     folder,
     lose(name) {
@@ -102,11 +109,12 @@ export function createMemoryVaultFolders(makeFs: () => VaultFS): MemoryVaultFold
     async pick(): Promise<PickedVaultFolder | null> {
       if (pickNext === null) return null
       const name = pickNext
+      if (pickRefused !== undefined) return { ...describe(name), contents: pickRefused }
       return { ...describe(name), contents: await contentsOf(folder(name)) }
     },
     async stage(picked): Promise<StagedVault> {
       const name = picked.name
-      if ((await contentsOf(folder(name))) === 'other') {
+      if (!isUsableFolder(picked.contents) || (await contentsOf(folder(name))) === 'other') {
         throw new VaultFsError('exists', undefined, { detail: 'the folder holds other files' })
       }
       const handle = retirable(folder(name))

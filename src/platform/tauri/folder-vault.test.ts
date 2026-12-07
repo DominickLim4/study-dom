@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createNodeDisk } from '@/platform/testing/node-disk'
 import { expectVaultFsError, vaultFsContract } from '@/platform/testing/vaultfs-contract'
 import type { VaultFS, VaultPath } from '@/platform/types'
+import { DiskError, type Disk, type DiskEvent } from './disk'
 import { createFolderVaultFS } from './folder-vault'
 
 // The folder vault is the desktop adapter's logic: paths, conditional writes, the watcher and
@@ -145,6 +146,24 @@ describe('folder vault', () => {
     await expectVaultFsError(fs.write('a.md', 'cccc', { ifUnchanged: stat }), 'changed')
   })
 
+  it('writes at once when the clock is hours behind the file, without moving its time ahead', async () => {
+    const root = await freshFolder()
+    await writeFile(join(root, 'a.md'), 'aaaa')
+    const ahead = new Date(Date.now() + 3 * 3_600_000)
+    await utimes(join(root, 'a.md'), ahead, ahead)
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+    const { stat } = await fs.readText('a.md')
+
+    const started = Date.now()
+    const first = await fs.write('a.md', 'bbbb', { ifUnchanged: stat })
+    const second = await fs.write('a.md', 'cccc', { ifUnchanged: first })
+
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(second).not.toEqual(first)
+    // The file takes the clock's time: nothing pushes it further into the future.
+    expect(second.mtime).toBeLessThan(Date.now() + 1000)
+  })
+
   it('answers unavailable when its folder is gone', async () => {
     const root = await freshFolder()
     const fs = createFolderVaultFS(createNodeDisk(), root)
@@ -165,5 +184,256 @@ describe('folder vault', () => {
     await expectVaultFsError(fs.write('a.md', 'late'), 'unavailable')
     await expectVaultFsError(fs.readText('a.md'), 'unavailable')
     stop()
+  })
+})
+
+/** Saves `text` at `path` as another program would, with a time of its own. */
+async function saveOutside(path: string, text: string, aheadMs = 5000): Promise<void> {
+  await writeFile(path, text)
+  const at = new Date(Date.now() + aheadMs)
+  await utimes(path, at, at)
+}
+
+describe('folder vault, racing other programs', () => {
+  it('does not take an outside save that lands right after its own swap for its own', async () => {
+    const root = await freshFolder()
+    const base = createNodeDisk()
+    let interfere = false
+    const disk: Disk = {
+      ...base,
+      async rename(from, to) {
+        await base.rename(from, to)
+        if (!interfere) return
+        interfere = false
+        await saveOutside(to, 'saved by another program')
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+    const { seen, stop } = recordChanges(fs)
+    await settle(150)
+
+    const first = await fs.write('a.md', 'v0')
+    interfere = true
+    const second = await fs.write('a.md', 'v1 of the app', { ifUnchanged: first })
+
+    await expectVaultFsError(fs.write('a.md', 'v2 of the app', { ifUnchanged: second }), 'changed')
+    expect(await readFile(join(root, 'a.md'), 'utf8')).toBe('saved by another program')
+    // Two writes of its own, and the outside save after them.
+    await expect
+      .poll(() => seen.filter((paths) => paths.includes('a.md')).length, { timeout: 3000 })
+      .toBeGreaterThanOrEqual(3)
+    stop()
+  })
+
+  it('never replaces a file another program creates while it writes a new one', async () => {
+    const root = await freshFolder()
+    const base = createNodeDisk()
+    let intrude = false
+    const before = async (to: string) => {
+      if (!intrude || !to.endsWith('new.md')) return
+      intrude = false
+      await saveOutside(to, 'theirs')
+    }
+    const disk: Disk = {
+      ...base,
+      async move(from, to) {
+        await before(to)
+        await base.move(from, to)
+      },
+      async rename(from, to) {
+        await before(to)
+        await base.rename(from, to)
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+
+    intrude = true
+    await expectVaultFsError(fs.write('new.md', 'mine', { ifUnchanged: null }), 'exists')
+
+    expect(await readFile(join(root, 'new.md'), 'utf8')).toBe('theirs')
+    expect(await readdir(root)).toEqual(['new.md'])
+  })
+
+  it('never moves a file or folder over one another program creates meanwhile', async () => {
+    const root = await freshFolder()
+    const base = createNodeDisk()
+    let intrude: 'file' | 'folder' | null = null
+    const before = async (to: string) => {
+      if (intrude === 'file') await saveOutside(to, 'theirs')
+      if (intrude === 'folder') await mkdir(to)
+      intrude = null
+    }
+    const disk: Disk = {
+      ...base,
+      async move(from, to) {
+        await before(to)
+        await base.move(from, to)
+      },
+      async rename(from, to) {
+        await before(to)
+        await base.rename(from, to)
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+    await fs.write('a.md', 'mine')
+    await fs.write('notes/c.md', 'c')
+
+    intrude = 'file'
+    await expectVaultFsError(fs.rename('a.md', 'b.md'), 'exists')
+    expect(await readFile(join(root, 'b.md'), 'utf8')).toBe('theirs')
+    expect(await readFile(join(root, 'a.md'), 'utf8')).toBe('mine')
+
+    intrude = 'folder'
+    await expectVaultFsError(fs.rename('notes', 'arquivo'), 'exists')
+    expect(await readdir(join(root, 'notes'))).toEqual(['c.md'])
+  })
+
+  it('checks the file again before each retry while another program holds it', async () => {
+    const root = await freshFolder()
+    const base = createNodeDisk()
+    let busyOnce = false
+    const disk: Disk = {
+      ...base,
+      async rename(from, to) {
+        if (busyOnce) {
+          busyOnce = false
+          // The program that held the file saves it, then lets go.
+          await saveOutside(to, 'saved while the app waited')
+          throw new DiskError('busy', 'the file is in use')
+        }
+        await base.rename(from, to)
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+    const stat = await fs.write('a.md', 'v0')
+
+    busyOnce = true
+    await expectVaultFsError(fs.write('a.md', 'mine', { ifUnchanged: stat }), 'changed')
+
+    expect(await readFile(join(root, 'a.md'), 'utf8')).toBe('saved while the app waited')
+  })
+
+  it('reports an outside edit of a file it just moved', async () => {
+    const root = await freshFolder()
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+    await fs.write('a.md', 'v0')
+    const { seen, stop } = recordChanges(fs)
+    await settle(150)
+
+    await fs.rename('a.md', 'b.md')
+    await settle(300)
+    const ownReports = seen.length
+    await writeFile(join(root, 'b.md'), 'edited in another editor, longer')
+
+    await expect.poll(() => seen.slice(ownReports).flat(), { timeout: 3000 }).toContain('b.md')
+    stop()
+  })
+
+  it('reports an outside edit inside a folder it just moved', async () => {
+    const root = await freshFolder()
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+    await fs.write('notes/a.md', 'v0')
+    const { seen, stop } = recordChanges(fs)
+    await settle(150)
+
+    await fs.rename('notes', 'arquivo')
+    await settle(300)
+    const ownReports = seen.length
+    await writeFile(join(root, 'arquivo', 'a.md'), 'edited in another editor, longer')
+
+    await expect
+      .poll(() => seen.slice(ownReports).flat(), { timeout: 3000 })
+      .toContain('arquivo/a.md')
+    stop()
+  })
+
+  it('treats an overflow of the system watcher as a change to every top-level entry', async () => {
+    const root = await freshFolder()
+    const base = createNodeDisk()
+    const system: { deliver?: (events: DiskEvent[]) => void } = {}
+    const disk: Disk = {
+      ...base,
+      // A watcher whose buffer overflowed: the changes themselves never arrive.
+      watch(_path, onEvents) {
+        system.deliver = onEvents
+        return Promise.resolve(() => undefined)
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+    await fs.write('notes/a.md', 'a')
+    await fs.write('old/b.md', 'b')
+    const { seen, stop } = recordChanges(fs)
+    await settle(150)
+    const ownReports = seen.length
+
+    await rm(join(root, 'old'), { recursive: true })
+    await writeFile(join(root, 'nova.md'), 'synced')
+    system.deliver?.([{ kind: 'rescan', paths: [] }])
+
+    await expect
+      .poll(() => [...new Set(seen.slice(ownReports).flat())].sort(), { timeout: 3000 })
+      .toEqual(['notes', 'nova.md', 'old'])
+    stop()
+  })
+})
+
+describe('folder vault, housekeeping', () => {
+  it('removes temporary files of its writes left over an hour ago, and nothing else', async () => {
+    const root = await freshFolder()
+    await mkdir(join(root, 'notes'))
+    const stale = join(root, 'notes', '.0123456789ab.crswap')
+    const fresh = join(root, '.abcdef012345.crswap')
+    const foreign = join(root, '.a.md.01JF.crswap')
+    for (const path of [stale, fresh, foreign]) await writeFile(path, 'left by a write')
+    const hoursAgo = new Date(Date.now() - 2 * 3_600_000)
+    await utimes(stale, hoursAgo, hoursAgo)
+    await utimes(foreign, hoursAgo, hoursAgo)
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+
+    await fs.removeStaleTemporaries()
+
+    expect(await readdir(join(root, 'notes'))).toEqual([])
+    expect((await readdir(root)).sort()).toEqual(
+      ['.a.md.01JF.crswap', '.abcdef012345.crswap', 'notes'].sort(),
+    )
+  })
+
+  it('names its temporary files the way it later recognizes them', async () => {
+    const root = await freshFolder()
+    const base = createNodeDisk()
+    const temporaries: string[] = []
+    const disk: Disk = {
+      ...base,
+      async writeFile(path, bytes) {
+        temporaries.push(path.slice(path.lastIndexOf(base.separator) + 1))
+        await base.writeFile(path, bytes)
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+
+    await fs.write('a.md', 'a')
+    await fs.write('a.md', 'b')
+
+    expect(temporaries).toHaveLength(2)
+    for (const name of temporaries) expect(name).toMatch(/^\.[0-9a-f]{12}\.crswap$/u)
+  })
+
+  it('leaves the files Windows keeps in folders out of the vault', async () => {
+    const root = await freshFolder()
+    await mkdir(join(root, 'notes'))
+    for (const path of [
+      join(root, 'desktop.ini'),
+      join(root, 'notes', 'Thumbs.db'),
+      join(root, 'notes', 'Desktop.ini'),
+    ]) {
+      await writeFile(path, 'kept by Windows')
+    }
+    await writeFile(join(root, 'notes', 'a.md'), 'a')
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+
+    expect((await fs.list('', { recursive: true })).map((entry) => entry.path)).toEqual([
+      'notes',
+      'notes/a.md',
+    ])
   })
 })

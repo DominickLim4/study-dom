@@ -9,9 +9,7 @@ type Mark =
   | { kind: 'file'; stat: Stat; at: number }
   /** The app removed or moved away this path and everything below it. */
   | { kind: 'gone'; at: number }
-  /** The app moved a folder here: what is below it came with it. */
-  | { kind: 'tree'; at: number }
-  /** The app created this folder (on the way to a file). */
+  /** The app created this folder (on the way to a file), or moved one here. */
   | { kind: 'dir'; at: number }
 
 function parentOf(key: string): string | null {
@@ -43,9 +41,24 @@ export class OwnChanges {
     this.mark(path, { kind: 'gone', at: this.now() })
   }
 
-  moved(from: VaultPath, to: VaultPath): void {
+  /**
+   * A file the app moved, with the stat it had right after the move, or null when that could not
+   * be told (something else was there already): then nothing at `to` counts as the app's own.
+   */
+  movedFile(from: VaultPath, to: VaultPath, landed: Stat | null): void {
     this.removed(from)
-    this.mark(to, { kind: 'tree', at: this.now() })
+    if (landed === null) this.forget(to)
+    else this.wrote(to, landed)
+  }
+
+  /**
+   * A folder the app moved: the folder itself at its new place. What the watcher reports below it
+   * is reported on (the system reports a move of a folder as the folder alone): an outside change
+   * there must never pass for the move.
+   */
+  movedFolder(from: VaultPath, to: VaultPath): void {
+    this.removed(from)
+    this.createdFolder(to)
   }
 
   createdFolder(path: VaultPath): void {
@@ -62,10 +75,16 @@ export class OwnChanges {
       const mark = this.marks.get(at)
       if (mark === undefined) continue
       if (mark.kind === 'gone') return observed === null
-      if (mark.kind === 'tree') return observed !== null
       return false
     }
     return false
+  }
+
+  private forget(path: VaultPath): void {
+    const key = pathKey(path)
+    for (const other of this.marks.keys()) {
+      if (other === key || other.startsWith(`${key}/`)) this.marks.delete(other)
+    }
   }
 
   private mark(path: VaultPath, mark: Mark): void {
@@ -96,8 +115,6 @@ function matches(mark: Mark, observed: Observed): boolean {
       )
     case 'gone':
       return observed === null
-    case 'tree':
-      return observed !== null
     case 'dir':
       return observed?.kind === 'dir'
   }

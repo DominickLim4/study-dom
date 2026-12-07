@@ -90,6 +90,28 @@ describe('choosing the vault folder', () => {
     expect(session.getSnapshot().state).toEqual({ status: 'first-run' })
     expect(await folders.current()).toBeNull()
   })
+
+  it('refuses a whole drive with a message of its own', async () => {
+    const { session, folders } = await mount('choose')
+    folders.nextPick('E:\\', 'drive')
+
+    await userEvent.click(page.getByRole('button', { name: 'Escolher pasta do cofre' }))
+
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/unidade inteira/)
+    expect(page.getByRole('alert').element().textContent).not.toMatch(/outros arquivos/)
+    expect(session.getSnapshot().state).toEqual({ status: 'first-run' })
+  })
+
+  it('says why a link or a folder it cannot open is refused, not that the dialog failed', async () => {
+    const { session, folders } = await mount('choose')
+    folders.nextPick('Atalho', 'unusable')
+
+    await userEvent.click(page.getByRole('button', { name: 'Escolher pasta do cofre' }))
+
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/“Atalho”/)
+    expect(page.getByRole('alert').element().textContent).not.toMatch(/janela/)
+    expect(session.getSnapshot().state).toEqual({ status: 'first-run' })
+  })
 })
 
 describe('the vault folder in Configurações › Dados', () => {
@@ -165,6 +187,18 @@ describe('restoring a copy on the computer', () => {
     await userEvent.click(confirm.getByRole('button', { name: 'Escolher pasta vazia…' }))
 
     await expect.element(confirm.getByRole('alert')).toMatchTextContent(/“Drive” não está vazia/)
+    expect(await folders.current()).toBeNull()
+  })
+
+  it('refuses a whole drive for the copy with the same message as for the vault', async () => {
+    const { folders } = await mount('import')
+    await upload(await archive())
+    folders.nextPick('E:\\', 'drive')
+
+    const confirm = page.getByRole('alertdialog', { name: 'Restaurar numa pasta vazia?' })
+    await userEvent.click(confirm.getByRole('button', { name: 'Escolher pasta vazia…' }))
+
+    await expect.element(confirm.getByRole('alert')).toMatchTextContent(/unidade inteira/)
     expect(await folders.current()).toBeNull()
   })
 })

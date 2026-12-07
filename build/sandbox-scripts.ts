@@ -4,7 +4,13 @@ import { build, type Plugin } from 'vite'
 
 const src = join(fileURLToPath(new URL('..', import.meta.url)), 'src')
 
-/** The code runner's frame script, the one sandbox script the desktop policy allows by hash. */
+/** The build for the computer (`vite --mode desktop`); see desktop-shell.ts. */
+export const DESKTOP_MODE = 'desktop'
+
+/** Where the desktop build serves the code runner's frame, a file with a policy of its own. */
+export const RUNNER_FRAME_FILE = '/runner-frame.html'
+
+/** The code runner's frame script. */
 export const runnerFrameEntry = join(src, 'runner', 'frame.ts').split(sep).join('/')
 
 export interface SandboxScript {
@@ -62,14 +68,18 @@ export async function bundleSandboxScript(
 export function sandboxScripts(): Plugin {
   const suffix = '?sandbox-script'
   const prefix = '\0sandbox-script:'
+  const frameFileId = 'virtual:runner-frame-file'
   let production = false
+  let frameFile: string | null = null
   return {
     name: 'study-dom-sandbox-scripts',
     enforce: 'pre',
     configResolved(config) {
       production = config.command === 'build'
+      frameFile = config.mode === DESKTOP_MODE ? RUNNER_FRAME_FILE : null
     },
     async resolveId(source, importer) {
+      if (source === frameFileId) return `\0${frameFileId}`
       if (!source.endsWith(suffix)) return null
       const resolved = await this.resolve(source.slice(0, -suffix.length), importer, {
         skipSelf: true,
@@ -77,6 +87,7 @@ export function sandboxScripts(): Plugin {
       return resolved === null ? null : prefix + resolved.id
     },
     async load(id) {
+      if (id === `\0${frameFileId}`) return `export default ${JSON.stringify(frameFile)}`
       if (!id.startsWith(prefix)) return null
       const entry = id.slice(prefix.length)
       let script: SandboxScript

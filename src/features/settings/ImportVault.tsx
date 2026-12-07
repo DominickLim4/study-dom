@@ -3,7 +3,12 @@ import { useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } fro
 import { useSession, useSessionSnapshot } from '@/session'
 import { Button, ConfirmDialog, Notice, type ButtonVariant } from '@/ui'
 import { formatBytes, formatCount, formatDate } from './format'
-import { folderFailureMessage, importFailureMessage, settingsStrings } from './strings'
+import {
+  folderFailureMessage,
+  folderRefusal,
+  importFailureMessage,
+  settingsStrings,
+} from './strings'
 import './settings.css'
 
 const text = settingsStrings.import
@@ -106,7 +111,11 @@ export function ImportVault({ variant = 'secondary', hideButton = false, ref }: 
     }
     if (folder === null) return
     if (folder.contents !== 'empty') {
-      setFolderProblem(text.folder.notEmpty(folder.name))
+      setFolderProblem(
+        folder.contents === 'drive' || folder.contents === 'unusable'
+          ? folderRefusal(folder)
+          : text.folder.notEmpty(folder.name),
+      )
       return
     }
     finish(await session.importArchiveToFolder(folder, chosen.bytes), chosen.fileCount)

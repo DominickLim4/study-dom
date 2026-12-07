@@ -1,10 +1,12 @@
 // No console window behind the app in release builds on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod folder_checks;
 mod vault_folder;
+mod vault_move;
 
 use tauri::webview::{DownloadEvent, NewWindowResponse};
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use url::Url;
 
 /// The app's own pages: the bundled files, or the development server while developing.
@@ -31,6 +33,15 @@ fn open_outside(url: &Url) {
 
 fn main() {
     tauri::Builder::default()
+        // One copy of the app at a time: two would watch and write the same vault folder. Opening
+        // it again brings the window already open to the front.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -39,6 +50,8 @@ fn main() {
             vault_folder::vault_folder_current,
             vault_folder::vault_folder_pick,
             vault_folder::vault_folder_use,
+            vault_folder::vault_folder_reopen,
+            vault_folder::vault_move,
             vault_folder::app_restart,
         ])
         .setup(|app| {
@@ -49,6 +62,9 @@ fn main() {
                 .title("study-dom")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(900.0, 600.0)
+                // The page's own drag and drop (the file tree, images dropped into a note): with
+                // the system's handler on, WebView2 never gives the page those events.
+                .disable_drag_drop_handler()
                 .on_navigation(|url| {
                     if is_app_page(url) {
                         return true;

@@ -1,5 +1,6 @@
 import {
   isVaultFsError,
+  isUsableFolder,
   type PickedVaultFolder,
   type Platform,
   type RecoveryStore,
@@ -389,14 +390,9 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
     vaultFolders: () => folders,
 
     useFolder: (folder) =>
-      switchFolder(
-        'creating',
-        folder,
-        (contents) => contents !== 'other',
-        async (staged) => {
-          if (folder.contents === 'empty') await createVault(staged, now())
-        },
-      ),
+      switchFolder('creating', folder, isUsableFolder, async (staged) => {
+        if (folder.contents === 'empty') await createVault(staged, now())
+      }),
 
     importArchiveToFolder: (folder, zip) =>
       switchFolder(

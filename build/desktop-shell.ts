@@ -1,13 +1,21 @@
 import { createHash } from 'node:crypto'
 import type { Plugin } from 'vite'
 import { desktopContentPolicy } from '../src/platform/tauri/content-policy.ts'
-import { bundleSandboxScript, runnerFrameEntry } from './sandbox-scripts.ts'
+import { frameContentPolicy } from '../src/runner/frame-policy.ts'
+import {
+  DESKTOP_MODE,
+  RUNNER_FRAME_FILE,
+  bundleSandboxScript,
+  runnerFrameEntry,
+} from './sandbox-scripts.ts'
 
 // The build for the computer (`vite --mode desktop`, run by the desktop shell): served from the
 // shell's own origin at '/', into dist-desktop/, without the service worker and the web manifest,
-// with a content policy written into the page.
+// with a content policy written into the page. The code runner's frame is a file of its own
+// (runner-frame.html) with its own policy, so the window's policy needs neither eval nor scripts
+// from blob: URLs, which only the language runtimes in that frame use.
 
-export const DESKTOP_MODE = 'desktop'
+export { DESKTOP_MODE }
 
 const sha256 = (text: string): string =>
   `sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}`
@@ -20,6 +28,16 @@ function inlineScripts(html: string): string[] {
     if (!/\bsrc\s*=/iu.test(attributes) && text.trim() !== '') scripts.push(text)
   }
   return scripts
+}
+
+/** The runner frame as a document: its policy allows its one script by hash, and no network. */
+export function runnerFrameDocument(script: string): string {
+  const policy = frameContentPolicy(`'${sha256(script)}'`)
+  return (
+    '<!doctype html><html><head><meta charset="utf-8">' +
+    `<meta http-equiv="Content-Security-Policy" content="${policy}">` +
+    `<script>${script}</script></head><body></body></html>`
+  )
 }
 
 export function desktopShell(): Plugin {
@@ -44,12 +62,29 @@ export function desktopShell(): Plugin {
     handleHotUpdate() {
       if (!production) frameScript = null
     },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.split('?')[0] !== RUNNER_FRAME_FILE) {
+          next()
+          return
+        }
+        frame().then(
+          (script) => {
+            response.setHeader('Content-Type', 'text/html; charset=utf-8')
+            response.end(runnerFrameDocument(script))
+          },
+          (error: unknown) => {
+            next(error)
+          },
+        )
+      })
+    },
     transformIndexHtml: {
       order: 'post',
-      async handler(html, context) {
+      handler(html, context) {
         const port = context.server?.config.server.port
         const policy = desktopContentPolicy({
-          scripts: [sha256(await frame()), ...inlineScripts(html).map(sha256)],
+          scripts: inlineScripts(html).map(sha256),
           ...(context.server === undefined ? {} : { devServer: `localhost:${String(port)}` }),
         })
         // Right after the charset, which must come first, and before every script of the page.
@@ -61,13 +96,12 @@ export function desktopShell(): Plugin {
           .replace(charset, (tag) => `${tag}\n    ${meta}`)
       },
     },
-    // The frame's text in the bundle must be exactly the one hashed, or the runner cannot start.
-    async generateBundle(_options, bundle) {
-      const expected = JSON.stringify(await frame())
-      const found = Object.values(bundle).some(
-        (item) => item.type === 'chunk' && item.code.includes(expected),
-      )
-      if (!found) this.error('the runner frame script in the bundle differs from the one hashed')
+    async generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: RUNNER_FRAME_FILE.slice(1),
+        source: runnerFrameDocument(await frame()),
+      })
     },
   }
 }

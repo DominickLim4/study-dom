@@ -33,9 +33,13 @@ export function isDiskError(error: unknown, code?: DiskErrorCode): error is Disk
   return error instanceof DiskError && (code === undefined || error.code === code)
 }
 
-/** What a watcher saw. 'modify' on a folder is its own metadata, never a change inside it. */
+/**
+ * What a watcher saw. 'modify' on a folder is its own metadata, never a change inside it.
+ * 'rescan' (no paths): the system lost track of what changed, as when its buffer overflows; any
+ * file below the watched folder may have changed.
+ */
 export interface DiskEvent {
-  kind: 'create' | 'modify' | 'remove' | 'rename' | 'other'
+  kind: 'create' | 'modify' | 'remove' | 'rename' | 'rescan' | 'other'
   paths: string[]
 }
 
@@ -51,6 +55,8 @@ export interface Disk {
   mkdir(path: string): Promise<void>
   /** Replaces a file at `to`, as the system's own move does. */
   rename(from: string, to: string): Promise<void>
+  /** Moves a file or folder to `to`, never replacing anything: 'exists' when something is there. */
+  move(from: string, to: string): Promise<void>
   remove(path: string, options: { recursive: boolean }): Promise<void>
   /** Watches `path` and everything below it; resolves to the function that stops watching. */
   watch(path: string, onEvents: (events: DiskEvent[]) => void): Promise<() => void>

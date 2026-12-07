@@ -10,11 +10,11 @@ const NEWER_ATTEMPTS = 60
 /** A time this far ahead of the clock came from elsewhere; waiting for it is not an option. */
 const FUTURE_SLACK_MS = 1000
 
-/** Moves `from` onto `to`, trying again while the system says the file is in use. */
-export async function renameRetrying(disk: Disk, from: string, to: string): Promise<void> {
+/** Runs a move, trying again while the system says the file is in use. */
+export async function whileBusy(move: () => Promise<void>): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {
-      await disk.rename(from, to)
+      await move()
       return
     } catch (error) {
       const delay = BUSY_DELAYS[attempt]
@@ -52,9 +52,27 @@ async function fileStat(disk: Disk, path: string): Promise<Stat | null> {
   return stat?.kind === 'file' ? { size: stat.size, mtime: stat.mtime } : null
 }
 
-function randomName(): string {
+/** The name of a write's temporary file: a dot, 12 hexadecimal digits, '.crswap'. */
+const TEMPORARY_NAME = /^\.[0-9a-f]{12}\.crswap$/u
+
+export function isTemporaryName(name: string): boolean {
+  return TEMPORARY_NAME.test(name)
+}
+
+function temporaryName(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6))
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `.${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}.crswap`
+}
+
+export interface Replaced {
+  /** The stat of the content the app wrote. */
+  stat: Stat
+  /**
+   * Whether the target still had that stat right after the swap. When it did not, another
+   * program wrote in the moment between: that version is not the app's own, and a conditional
+   * write on `stat` is refused, as it must be.
+   */
+  landed: boolean
 }
 
 /**
@@ -65,13 +83,19 @@ function randomName(): string {
  * Every rewrite gets a newer modification time than the version it replaces, so a stat once seen
  * never comes back and a conditional write cannot mistake a new version for the old one: if the
  * clock has not moved past the old time yet, the temporary file is written again a moment later.
+ *
+ * A conditional write checks the target right before each try of the swap. A new file (`before`
+ * null) is moved by a move that never replaces, so a file another program creates meanwhile is
+ * kept. A rewrite replaces the target: what is left between the check and the swap is that one
+ * step, the time of one call to the system.
  */
-export async function replaceFile(disk: Disk, job: Replacement): Promise<Stat> {
+export async function replaceFile(disk: Disk, job: Replacement): Promise<Replaced> {
   const { before } = job
-  const temp = `${job.dirSys}${disk.separator}.${randomName()}.crswap`
+  const temp = `${job.dirSys}${disk.separator}${temporaryName()}`
+  let written: Stat | null
   try {
     await disk.writeFile(temp, job.bytes)
-    let written = await fileStat(disk, temp)
+    written = await fileStat(disk, temp)
     for (let attempt = 0; before !== null && written !== null; attempt++) {
       if (isNewer(written, before, job.now())) break
       if (attempt === NEWER_ATTEMPTS) {
@@ -86,21 +110,21 @@ export async function replaceFile(disk: Disk, job: Replacement): Promise<Stat> {
         detail: 'the temporary file was not written whole',
       })
     }
-    if (job.expectUnchanged) {
-      const current = await fileStat(disk, job.targetSys)
-      if (before === null && (await disk.lstat(job.targetSys)) !== null) {
-        throw new VaultFsError('exists', job.path)
+    const creating = job.expectUnchanged && before === null
+    await whileBusy(async () => {
+      if (job.expectUnchanged && before !== null) {
+        const current = await fileStat(disk, job.targetSys)
+        if (current?.size !== before.size || current.mtime !== before.mtime) {
+          throw new VaultFsError('changed', job.path)
+        }
       }
-      if (before !== null && (current?.size !== before.size || current.mtime !== before.mtime)) {
-        throw new VaultFsError('changed', job.path)
-      }
-    }
-    await renameRetrying(disk, temp, job.targetSys)
+      await (creating ? disk.move(temp, job.targetSys) : disk.rename(temp, job.targetSys))
+    })
   } catch (error) {
     await disk.remove(temp, { recursive: false }).catch(() => undefined)
+    if (isDiskError(error, 'exists')) throw new VaultFsError('exists', job.path, { cause: error })
     throw error
   }
   const after = await fileStat(disk, job.targetSys)
-  if (after === null) throw new VaultFsError('io', job.path, { detail: 'the file vanished' })
-  return after
+  return { stat: written, landed: after?.size === written.size && after.mtime === written.mtime }
 }

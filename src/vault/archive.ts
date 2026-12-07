@@ -1,4 +1,10 @@
-import { VaultFsError, isVaultFsError, type Platform, type VaultFS } from '@/platform/types'
+import {
+  VaultFsError,
+  isVaultFsError,
+  type Platform,
+  type VaultFS,
+  type VaultPath,
+} from '@/platform/types'
 import {
   MAX_VAULT_INFO_BYTES,
   VAULT_INFO_PATH,
@@ -165,20 +171,46 @@ export async function importVault(
     ...analysis.files.filter((entry) => entry.path !== VAULT_INFO_PATH),
     ...analysis.files.filter((entry) => entry.path === VAULT_INFO_PATH),
   ]
-  const topLevel = new Set<string>()
+  const written: VaultPath[] = []
+  const folders = new Set<VaultPath>()
   try {
     for (const entry of ordered) {
-      topLevel.add(entry.path.split('/')[0] ?? entry.path)
+      for (const folder of foldersAbove(entry.path)) folders.add(folder)
       await target.write(entry.path, extractBytes(zip, entry), { ifUnchanged: null })
+      written.push(entry.path)
     }
   } catch (error) {
-    for (const name of topLevel) {
-      await target.remove(name).catch(() => undefined)
-    }
+    await undoImport(target, written, folders)
     if (error instanceof ZipFormatError) throw new ArchiveError(error.problem, { cause: error })
     throw error
   }
   return analysis.info
+}
+
+/** 'a/b/c.md' → ['a', 'a/b']. */
+function foldersAbove(path: VaultPath): VaultPath[] {
+  const names = path.split('/').slice(0, -1)
+  return names.map((_, index) => names.slice(0, index + 1).join('/'))
+}
+
+/**
+ * Removes what a failed import wrote: its files, then the folders it may have made that are left
+ * empty, deepest first. The target can be a folder of the computer where another program (a sync
+ * service) puts files meanwhile: those, and the folders holding them, stay.
+ */
+async function undoImport(
+  target: VaultFS,
+  written: readonly VaultPath[],
+  folders: ReadonlySet<VaultPath>,
+): Promise<void> {
+  for (const path of [...written].reverse()) {
+    await target.remove(path).catch(() => undefined)
+  }
+  const deepestFirst = [...folders].sort((a, b) => b.split('/').length - a.split('/').length)
+  for (const folder of deepestFirst) {
+    const left = await target.list(folder).catch(() => null)
+    if (left !== null && left.length === 0) await target.remove(folder).catch(() => undefined)
+  }
 }
 
 /**

@@ -5,6 +5,14 @@ function trimSeparator(root: string, separator: string): string {
   return root.length > 1 && root.endsWith(separator) ? root.slice(0, -1) : root
 }
 
+/** Files Windows keeps in folders on its own (Explorer's settings, picture previews). */
+const SYSTEM_CLUTTER = new Set(['desktop.ini', 'thumbs.db'])
+
+/** A file Windows makes in folders by itself: never part of the vault, never its content. */
+export function isSystemClutter(name: string): boolean {
+  return SYSTEM_CLUTTER.has(name.toLowerCase())
+}
+
 /**
  * The system path of a vault path under the vault folder `root`. The vault path is checked first
  * by the vault's own name rules, which already refuse '..', '.', separators of any system, drive
@@ -18,8 +26,9 @@ export function toSystemPath(root: string, path: VaultPath, separator: '\\' | '/
 
 /**
  * The vault path of a system path a watcher reported, or null when it is not part of the vault:
- * outside the folder, or with a name the vault never makes (a temporary file of a write). On
- * Windows the folder part is compared without case, as the system compares it.
+ * outside the folder, with a name the vault never makes (a temporary file of a write), or a file
+ * Windows keeps in folders by itself. On Windows the folder part is compared without case, as the
+ * system compares it.
  */
 export function fromSystemPath(
   root: string,
@@ -37,5 +46,6 @@ export function fromSystemPath(
     .slice(1)
     .split(separator)
     .map((name) => name.normalize('NFC'))
-  return names.every(isValidName) ? names.join('/') : null
+  const last = names.at(-1) ?? ''
+  return names.every(isValidName) && !isSystemClutter(last) ? names.join('/') : null
 }

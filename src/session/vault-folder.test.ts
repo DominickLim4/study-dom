@@ -193,6 +193,17 @@ describe('the vault folder on a computer', () => {
     })
   })
 
+  it('never makes a vault of a whole drive or a folder it cannot use', async () => {
+    const { session, folders } = setup()
+    await session.open()
+
+    for (const contents of ['drive', 'unusable', 'other'] as const) {
+      const result = await session.useFolder({ path: 'E:\\', name: 'E:\\', contents })
+      expect(result.ok).toBe(false)
+    }
+    expect(await folders.current()).toBeNull()
+  })
+
   it('has no folders in the browser', async () => {
     const session = createSession(createMemoryPlatform(), { save: () => undefined })
 

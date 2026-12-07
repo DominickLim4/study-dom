@@ -1,11 +1,16 @@
 //! The vault folder of this computer: which folder it is, picking another one, and the file
-//! system scope. The web view may touch files only inside the folder in use, and only inside a
-//! folder the person picked in the system's own dialog in this run of the app: a path the page
-//! sends is never trusted by itself.
+//! system scope. A folder enters the scope only from the system's own dialog in this run of the
+//! app, or as the folder recorded as the one in use; never because the page named it. Either way
+//! it is checked first (see folder_checks): a plain folder, not a link or a junction, not a whole
+//! drive, and, when recorded, still holding a vault. The scope then covers that folder and what is
+//! below it; the plugin resolves links before it compares paths.
 
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use crate::folder_checks::{check_folder, contents, restorable, Refusal};
+use crate::vault_move::{inside, move_no_replace};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -33,7 +38,8 @@ pub struct FolderInfo {
 pub struct PickedFolder {
     path: String,
     name: String,
-    /// "empty", "vault" (has .studydom/vault.json) or "other" (refused).
+    /// "empty", "vault" (has .studydom/vault.json); refused: "other" (other files), "drive" (a
+    /// whole drive), "unusable" (a link, a junction, a folder that cannot be read).
     contents: &'static str,
 }
 
@@ -56,23 +62,6 @@ fn info(path: &Path) -> FolderInfo {
     }
 }
 
-/// What the folder holds. A folder that is not a plain folder (a link, a file) is an error.
-fn contents(path: &Path) -> Result<&'static str, String> {
-    let meta = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
-    if !meta.is_dir() {
-        return Err("not a folder".into());
-    }
-    let mut entries = fs::read_dir(path).map_err(|error| error.to_string())?;
-    if entries.next().is_none() {
-        return Ok("empty");
-    }
-    let vault_info = path.join(".studydom").join("vault.json");
-    let is_vault = fs::symlink_metadata(vault_info)
-        .map(|meta| meta.is_file())
-        .unwrap_or(false);
-    Ok(if is_vault { "vault" } else { "other" })
-}
-
 fn pointer_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     let dir = app
         .path()
@@ -84,9 +73,7 @@ fn pointer_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
 fn read_pointer<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     let text = fs::read_to_string(pointer_path(app).ok()?).ok()?;
     let pointer: Pointer = serde_json::from_str(&text).ok()?;
-    // Never a whole drive, as when picking: the scope would cover everything on it.
-    let usable = pointer.v == 1 && pointer.path.is_absolute() && pointer.path.parent().is_some();
-    usable.then_some(pointer.path)
+    (pointer.v == 1).then_some(pointer.path)
 }
 
 /// Written beside and moved over the old one: a crash leaves one pointer or the other, whole.
@@ -110,18 +97,41 @@ fn allow<R: Runtime>(app: &AppHandle<R>, path: &Path) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// At start: the folder in the pointer becomes the only one in the scope.
+/// At start: the folder in the pointer is the one in use, and enters the scope when it passes the
+/// checks. A folder missing now (moved, the Drive not running yet) is still the one in use; the
+/// page says so, and asks again with `vault_folder_reopen` once it is back.
 pub fn restore<R: Runtime>(app: &AppHandle<R>) {
     let Some(path) = read_pointer(app) else {
         return;
     };
-    // A folder that is missing now (moved, the Drive not running) is still the one in use; the
-    // page says so and offers to pick another.
-    if allow(app, &path).is_ok() {
-        if let Ok(mut current) = app.state::<VaultFolderState>().current.lock() {
-            *current = Some(path);
-        }
+    if !restorable(&path) {
+        return;
     }
+    if check_folder(&path).is_ok() && allow(app, &path).is_err() {
+        return;
+    }
+    if let Ok(mut current) = app.state::<VaultFolderState>().current.lock() {
+        *current = Some(path);
+    }
+}
+
+/// Lets the page reach the folder in use again, once it is there: a folder that was missing when
+/// the app started (the drive of a sync service mounts later) or that came back. Resolves whether
+/// the folder is there and holds a vault.
+#[tauri::command]
+pub fn vault_folder_reopen<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, VaultFolderState>,
+) -> Result<bool, String> {
+    let current = state.current.lock().map_err(|error| error.to_string())?;
+    let Some(path) = current.as_deref() else {
+        return Ok(false);
+    };
+    if check_folder(path).is_err() || contents(path) != Ok("vault") {
+        return Ok(false);
+    }
+    allow(&app, path)?;
+    Ok(true)
 }
 
 #[tauri::command]
@@ -148,16 +158,12 @@ pub async fn vault_folder_pick<R: Runtime>(
         return Ok(None);
     };
     let path = picked.into_path().map_err(|error| error.to_string())?;
-    // A whole drive is not a folder for a vault: the scope would cover everything on it.
-    if !path.is_absolute() || path.parent().is_none() {
-        return Ok(Some(PickedFolder {
-            name: folder_name(&path),
-            path: path.to_string_lossy().into_owned(),
-            contents: "other",
-        }));
-    }
-    let contents = contents(&path)?;
-    if contents != "other" {
+    let contents = match check_folder(&path) {
+        Ok(()) => contents(&path).unwrap_or("unusable"),
+        Err(Refusal::Drive) => "drive",
+        Err(_) => "unusable",
+    };
+    if contents == "empty" || contents == "vault" {
         allow(&app, &path)?;
         state
             .picked
@@ -191,13 +197,41 @@ pub fn vault_folder_use<R: Runtime>(
     if !known {
         return Err("this folder was not picked in this run of the app".into());
     }
-    if contents(&path)? != "vault" {
+    if check_folder(&path).is_err() || contents(&path) != Ok("vault") {
         return Err("this folder does not hold a vault".into());
     }
     write_pointer(&app, &path)?;
     let restart = current.as_deref().is_some_and(|previous| previous != path);
     *current = Some(path);
     Ok(restart)
+}
+
+/// Moves a file or folder of the vault without replacing anything at `to` (see vault_move). Both
+/// paths must lie inside the folder in use or a folder picked in this run.
+#[tauri::command]
+pub fn vault_move(
+    state: State<'_, VaultFolderState>,
+    from: String,
+    to: String,
+) -> Result<(), String> {
+    let mut roots: Vec<PathBuf> = state
+        .picked
+        .lock()
+        .map_err(|error| error.to_string())?
+        .iter()
+        .cloned()
+        .collect();
+    if let Some(current) = state
+        .current
+        .lock()
+        .map_err(|error| error.to_string())?
+        .clone()
+    {
+        roots.push(current);
+    }
+    let from = inside(&roots, Path::new(&from))?;
+    let to = inside(&roots, Path::new(&to))?;
+    move_no_replace(&from, &to).map_err(|error| error.to_string())
 }
 
 /// Starts the app again; the scope then holds only the folder in use.

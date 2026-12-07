@@ -4,6 +4,7 @@ import { createIndexedDbLocalStore } from '@/platform/opfs/local-store'
 import { createWebRecoveryPage, type WebRecoveryPage } from '@/platform/opfs/recovery-store'
 import {
   VaultFsError,
+  isUsableFolder,
   isVaultFsError,
   type PickedVaultFolder,
   type Platform,
@@ -23,7 +24,9 @@ import { createTauriDisk } from './tauri-disk'
 const NAMESPACE = 'study-dom'
 
 const folderSchema = z.object({ path: z.string().min(1), name: z.string() })
-const pickedSchema = folderSchema.extend({ contents: z.enum(['empty', 'vault', 'other']) })
+const pickedSchema = folderSchema.extend({
+  contents: z.enum(['empty', 'vault', 'other', 'drive', 'unusable']),
+})
 
 async function currentFolder(): Promise<VaultFolder | null> {
   return folderSchema.nullable().parse(await invoke('vault_folder_current'))
@@ -36,9 +39,9 @@ export function createTauriPlatform(): Platform {
   let recoveryPage: WebRecoveryPage | null = null
 
   function stage(folder: PickedVaultFolder): Promise<StagedVault> {
-    if (folder.contents === 'other') {
+    if (!isUsableFolder(folder.contents)) {
       return Promise.reject(
-        new VaultFsError('exists', undefined, { detail: 'the folder holds other files' }),
+        new VaultFsError('exists', undefined, { detail: 'the folder cannot hold a vault' }),
       )
     }
     const fs = createFolderVaultFS(disk, folder.path)
@@ -78,6 +81,9 @@ export function createTauriPlatform(): Platform {
   async function restoreVault(): Promise<VaultFS | null> {
     const folder = await currentFolder()
     if (folder === null) return null
+    // A folder that was missing when the app started (the Drive mounts its drive later) or that
+    // came back is let in again by the shell, after its checks; it answers whether it is there.
+    await invoke('vault_folder_reopen').catch(() => false)
     const fs = createFolderVaultFS(disk, folder.path)
     try {
       await fs.stat('')
@@ -89,6 +95,8 @@ export function createTauriPlatform(): Platform {
       })
     }
     active.push(fs)
+    // Temporary files of writes the app never finished (it closed, the computer turned off).
+    void fs.removeStaleTemporaries().catch(() => undefined)
     return fs
   }
 

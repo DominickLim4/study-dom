@@ -1,4 +1,6 @@
 import frameSource from './frame.ts?sandbox-script'
+import frameFile from 'virtual:runner-frame-file'
+import { frameContentPolicy } from './frame-policy'
 import { watchSilence } from './liveness'
 import {
   clip,
@@ -38,13 +40,7 @@ import { matchesExpected, toReturned } from './value'
  * Pyodide's check for classic workers (it tries importScripts of a data: URL) from refusing to run.
  */
 export function framePolicy(nonce: string): string {
-  return [
-    "default-src 'none'",
-    `script-src 'nonce-${nonce}' blob: 'unsafe-eval' 'wasm-unsafe-eval'`,
-    'worker-src blob:',
-    "base-uri 'none'",
-    "form-action 'none'",
-  ].join('; ')
+  return frameContentPolicy(`'nonce-${nonce}'`)
 }
 
 /** Only scripts may run: no same origin, no forms, popups, navigation of the app or downloads. */
@@ -263,7 +259,9 @@ export function createRunner(options: RunnerOptions = {}): Runner {
       iframe.title = 'Code runner'
       iframe.hidden = true
       iframe.referrerPolicy = 'no-referrer'
-      iframe.srcdoc = frameDocument(randomNonce())
+      // A build may serve the frame as a file of its own, under its own policy (see frameFile).
+      if (frameFile === null) iframe.srcdoc = frameDocument(randomNonce())
+      else iframe.src = frameFile
       const channel = new MessageChannel()
       const target: Connection = {
         iframe,

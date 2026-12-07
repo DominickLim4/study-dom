@@ -145,8 +145,18 @@ export interface BackupFolders {
   exclusive(vaultId: string, task: () => Promise<void>): Promise<boolean>
 }
 
-/** What a folder picked for the vault holds. 'other': files that are not a vault; it is refused. */
-export type VaultFolderContents = 'empty' | 'vault' | 'other'
+/**
+ * What a folder picked for the vault holds: 'empty' (the files Windows keeps in folders by itself
+ * do not count) or 'vault'. Refused: 'other' (files that are not a vault), 'drive' (a whole drive,
+ * such as a pen drive's), 'unusable' (a link or junction to another folder, or a folder the app
+ * cannot read).
+ */
+export type VaultFolderContents = 'empty' | 'vault' | 'other' | 'drive' | 'unusable'
+
+/** Whether a vault can live in a folder holding `contents`. */
+export function isUsableFolder(contents: VaultFolderContents): boolean {
+  return contents === 'empty' || contents === 'vault'
+}
 
 /** A folder of the computer, as the person sees it. */
 export interface VaultFolder {

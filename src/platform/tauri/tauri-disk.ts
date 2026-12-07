@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import {
   lstat,
   mkdir,
@@ -26,7 +27,11 @@ function kindOf(entry: { isSymlink: boolean; isFile: boolean; isDirectory: boole
   return entry.isDirectory ? 'dir' : 'other'
 }
 
-function eventKind(type: WatchEvent['type']): DiskEvent['kind'] | null {
+function eventKind(event: WatchEvent): DiskEvent['kind'] | null {
+  // The system lost track of what changed (ERROR_NOTIFY_ENUM_DIR): notify flags it, without paths.
+  const flag = (event.attrs as { flag?: unknown } | null | undefined)?.flag
+  if (flag === 'rescan' || event.paths.length === 0) return 'rescan'
+  const type = event.type
   if (typeof type === 'string') return 'other'
   if ('access' in type) return null
   if ('create' in type) return 'create'
@@ -62,14 +67,19 @@ export function createTauriDisk(): Disk {
     writeFile: (path, bytes) => guarded(() => writeFile(path, bytes)),
     mkdir: (path) => guarded(() => mkdir(path)),
     rename: (from, to) => guarded(() => rename(from, to)),
+    // The plugin's rename replaces what is at `to`; the app's own command never does. It moves
+    // only inside the vault folder in use or one picked in this run.
+    move: (from, to) =>
+      guarded(() => invoke<null>('vault_move', { from, to }).then(() => undefined)),
     remove: (path, { recursive }) => guarded(() => remove(path, { recursive })),
     watch: (path, onEvents) =>
       guarded(() =>
         watch(
           path,
           (event) => {
-            const kind = eventKind(event.type)
-            if (kind !== null) onEvents([{ kind, paths: event.paths }])
+            const kind = eventKind(event)
+            if (kind === 'rescan') onEvents([{ kind, paths: [] }])
+            else if (kind !== null) onEvents([{ kind, paths: event.paths }])
           },
           { recursive: true, delayMs: WATCH_DEBOUNCE_MS },
         ),
