@@ -220,3 +220,50 @@ describe('random edits never change what the document says', () => {
     expect(serialized).toBe(0)
   })
 })
+
+// A save already reads back what it writes; the next save starts from that reading instead of
+// reading the whole note again (300 ms and more for a long note).
+describe('the snapshot a save hands to the next one', () => {
+  const editable = [
+    ...corpus.map(([name, body]) => ({ name, markdown: body })),
+    ...randomDocuments(150, 1206),
+  ]
+
+  it('is the snapshot opening what it wrote makes, save after save', () => {
+    let checked = 0
+    for (const { name, markdown } of editable) {
+      let opened = openNote(markdown)
+      for (const suffix of [' um', ' dois']) {
+        const edited = editFirstParagraph(asEditorJson(opened.doc), suffix)
+        if (!edited) break
+        const report = saveWithReport(edited, opened.snapshot)
+        if (report.mode !== 'preserved') break
+        const reopened = openNote(report.markdown)
+        expect(report.snapshot, name).toEqual(reopened.snapshot)
+        opened = { doc: edited, snapshot: required(report.snapshot) }
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThan(100)
+  })
+
+  it('writes the same as a save from a fresh reading', () => {
+    for (const { name, markdown } of editable) {
+      const opened = openNote(markdown)
+      const first = editFirstParagraph(asEditorJson(opened.doc), ' um')
+      if (!first) continue
+      const report = saveWithReport(first, opened.snapshot)
+      if (report.snapshot === null) continue
+      const second = required(editFirstParagraph(first, ' dois'))
+      const fresh = openNote(report.markdown).snapshot
+      expect(saveWithReport(second, report.snapshot).markdown, name).toBe(
+        saveWithReport(second, fresh).markdown,
+      )
+    }
+  })
+
+  it('is absent when the save wrote the whole document', () => {
+    const opened = openNote('a\r\n\r\nb\r\n')
+    expect(saveWithReport(asEditorJson(opened.doc), opened.snapshot).snapshot).toBeNull()
+  })
+})

@@ -20,8 +20,16 @@ import {
   type NoteFile,
   type TextEdit,
 } from '@/vault'
+import { parseMarkdown } from '@/features/notes/markdown/codec'
 import { noteSchema } from '@/features/notes/markdown/semantic'
-import { openNote, saveNote, type NoteSnapshot } from '@/features/notes/markdown/preserve'
+import {
+  openNote,
+  saveNote,
+  saveWithReport,
+  type NoteSnapshot,
+  type OpenedNote,
+  type SaveReport,
+} from '@/features/notes/markdown/preserve'
 import { parseDraft, type DraftStore } from './drafts'
 
 // The save pipeline of one open note, kept apart from the editor and from React so that its
@@ -109,7 +117,12 @@ function sourceOf(body: string): string {
 
 /** The editor document of a note body, as the codec reads it. */
 export function docFromBody(body: string): JSONContent {
-  return openNote(sourceOf(body)).doc
+  return parseMarkdown(sourceOf(body))
+}
+
+/** A note body opened for editing: its document, and the snapshot its next save starts from. */
+function openBody(body: string): OpenedNote {
+  return openNote(sourceOf(body))
 }
 
 /** Whether `edits` would change the frontmatter of `note`. */
@@ -156,7 +169,12 @@ export class NoteBuffer {
   private running: Promise<void> | null = null
   private wantSave = false
   private disposed = false
-  private snapshot: { source: string; value: NoteSnapshot } | null = null
+  /**
+   * Snapshots of the texts this buffer last opened or wrote, newest first: a save starts from the
+   * one of the file it writes over, and the next save from the one of what it wrote, instead of
+   * reading the whole note again (a second for a long note).
+   */
+  private snapshots: { source: string; value: NoteSnapshot }[] = []
   /** Frontmatter keys changed and not saved yet, in the order they were last changed. */
   private readonly edits = new Map<string, string | null>()
   private view: BufferView
@@ -167,12 +185,13 @@ export class NoteBuffer {
   constructor(
     private readonly fs: VaultFS,
     note: NoteFile,
-    doc: JSONContent,
+    opened: OpenedNote,
     private readonly drafts: DraftStore | null,
     options: NoteBufferOptions,
   ) {
     this.note = note
-    this.doc = doc
+    this.doc = opened.doc
+    this.keepSnapshot(note.body, opened.snapshot)
     this.now = options.now ?? (() => new Date())
     this.delay = options.saveDelayMs ?? SAVE_DELAY_MS
     this.view = this.makeView()
@@ -408,7 +427,7 @@ export class NoteBuffer {
     this.dropDraft()
     this.note = note
     this.generation++
-    this.snapshot = null
+    this.snapshots = []
     if (unsaved) {
       this.keepDraft()
       this.status = { kind: 'dirty' }
@@ -488,14 +507,17 @@ export class NoteBuffer {
     const version = this.version
     const base = this.note
     const edits = new Map(this.edits)
-    let body: string
+    let report: SaveReport
     try {
-      body = saveNote(this.doc, this.snapshotOf(base.body))
+      report = saveWithReport(this.doc, this.snapshotOf(base.body))
     } catch {
       this.status = { kind: 'error', code: 'unexpected' }
       this.notify()
       return
     }
+    const body = report.markdown
+    // The next save writes over this text: it starts from the snapshot this one read back.
+    if (report.snapshot !== null) this.keepSnapshot(body, report.snapshot)
     // The document reads as the file does: nothing to write (a CRLF note stays CRLF).
     if (body === sourceOf(base.body) && !changesFrontmatter(base, edits)) {
       this.forgetEdits(edits)
@@ -593,7 +615,9 @@ export class NoteBuffer {
     this.generation++
     this.edits.clear()
     this.note = note
-    this.doc = docFromBody(note.body)
+    const opened = openBody(note.body)
+    this.doc = opened.doc
+    this.keepSnapshot(note.body, opened.snapshot)
     this.version++
     this.savedVersion = this.version
     this.revision++
@@ -627,10 +651,18 @@ export class NoteBuffer {
 
   private snapshotOf(body: string): NoteSnapshot {
     const source = sourceOf(body)
-    if (this.snapshot?.source !== source) {
-      this.snapshot = { source, value: openNote(source).snapshot }
-    }
-    return this.snapshot.value
+    const kept = this.snapshots.find((entry) => entry.source === source)
+    if (kept) return kept.value
+    const value = openNote(source).snapshot
+    this.keepSnapshot(source, value)
+    return value
+  }
+
+  /** Remembers the snapshot of a body, keeping the one before it (the file a save writes over). */
+  private keepSnapshot(body: string, value: NoteSnapshot): void {
+    const source = sourceOf(body)
+    const others = this.snapshots.filter((entry) => entry.source !== source)
+    this.snapshots = [{ source, value }, ...others.slice(0, 1)]
   }
 
   // ---- device copy --------------------------------------------------------------------------
@@ -711,7 +743,7 @@ export async function openNoteBuffer(
   options: NoteBufferOptions,
 ): Promise<NoteBuffer> {
   const note = await readNote(fs, path)
-  return new NoteBuffer(fs, note, docFromBody(note.body), options.drafts, options)
+  return new NoteBuffer(fs, note, openBody(note.body), options.drafts, options)
 }
 
 /**
@@ -735,7 +767,7 @@ export async function recoverNoteBuffer(
     if (!isVaultFsError(error, 'not-found')) throw error
   }
   if (current !== null && sameStat(current.stat, draft.base)) {
-    const buffer = new NoteBuffer(fs, current, docFromBody(current.body), options.drafts, options)
+    const buffer = new NoteBuffer(fs, current, openBody(current.body), options.drafts, options)
     buffer.edit(draft.doc)
     buffer.adoptFrontmatterEdits(draft.frontmatter ?? [])
     return buffer
@@ -747,7 +779,7 @@ export async function recoverNoteBuffer(
     body: current?.body ?? '',
     stat: draft.base,
   }
-  const buffer = new NoteBuffer(fs, base, docFromBody(base.body), options.drafts, options)
+  const buffer = new NoteBuffer(fs, base, openBody(base.body), options.drafts, options)
   buffer.edit(draft.doc)
   buffer.adoptFrontmatterEdits(draft.frontmatter ?? [])
   await buffer.checkDisk()

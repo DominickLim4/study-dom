@@ -14,7 +14,9 @@
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
     "test:e2e": "playwright test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "perf": "node scripts/perf/bundle.ts && playwright test -c e2e/perf/perf.config.ts && node scripts/perf/report.ts",
+    "perf:profile": "vite build --minify false --outDir node_modules/.cache/perf-dist-nomin --emptyOutDir && playwright test -c e2e/perf/profile.config.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

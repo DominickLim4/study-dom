@@ -1,4 +1,12 @@
-import { Marked, Tokenizer, type TokenizerExtension, type Tokens } from 'marked'
+import {
+  Lexer,
+  Marked,
+  Tokenizer,
+  type Token,
+  type TokenizerExtension,
+  type Tokens,
+  type TokensList,
+} from 'marked'
 
 /**
  * Token types produced by the note lexer on top of CommonMark + GFM.
@@ -207,8 +215,11 @@ function commentBlockLength(src: string): number {
   return lineEnd === -1 ? src.length : lineEnd
 }
 
+/** How far a comment opener may be indented: 1 after a list (more is the item's), 3 elsewhere. */
+type OpenerIndent = 1 | 3
+
 /** Offset of the first line after the first that opens a comment block, or -1. */
-function nextCommentOpener(src: string, maxIndent: number): number {
+function scanCommentOpener(src: string, maxIndent: OpenerIndent): number {
   for (const match of src.matchAll(new RegExp(`\\n {0,${String(maxIndent)}}%%`, 'g'))) {
     const at = match.index + 1
     if (commentBlockLength(src.slice(at)) > 0) return at
@@ -216,9 +227,145 @@ function nextCommentOpener(src: string, maxIndent: number): number {
   return -1
 }
 
+/** The lines of a text that open a comment block, as offsets of their starts, in order. */
+interface CommentOpeners {
+  /** Openers indented by at most one space. */
+  readonly indent1: readonly number[]
+  /** Openers indented by at most three spaces (all of them). */
+  readonly indent3: readonly number[]
+}
+
+/**
+ * Every line of `text` after the first that opens a comment block, found in one pass: the same
+ * lines scanCommentOpener finds, since whether a line opens a block depends only on the text from
+ * that line on.
+ */
+function commentOpenersOf(text: string): CommentOpeners {
+  const indent1: number[] = []
+  const indent3: number[] = []
+  for (let at = text.indexOf('%%'); at !== -1; at = text.indexOf('%%', at + 1)) {
+    let start = at
+    while (start > 0 && at - start < 4 && text.charCodeAt(start - 1) === 0x20) start--
+    // Only spaces, at most three, between a line break and the %%.
+    if (start === 0 || at - start > 3 || text.charCodeAt(start - 1) !== 0x0a) continue
+    if (commentBlockLength(text.slice(start)) === 0) continue
+    indent3.push(start)
+    if (at - start <= 1) indent1.push(start)
+  }
+  return { indent1, indent3 }
+}
+
+/** The first of `sorted` that is at least `from`, or undefined. */
+function firstFrom(sorted: readonly number[], from: number): number | undefined {
+  let low = 0
+  let high = sorted.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if ((sorted[middle] ?? Infinity) < from) low = middle + 1
+    else high = middle
+  }
+  return sorted[low]
+}
+
+/** A text a NoteLexer is reading block by block; its comment openers are found on first use. */
+interface Reading {
+  /** The lexer reading it; only its tokenizers read the rest of this text. */
+  readonly lexer: object
+  readonly text: string
+  openers: CommentOpeners | null
+}
+
+/**
+ * The texts being read, innermost last: a quote's or a list item's content is read while the text
+ * holding it is. Lexing is synchronous, so the innermost entry is the reading whose tokenizers run.
+ */
+const readings: Reading[] = []
+
+/**
+ * Lexes note bodies, remembering which text each of its block passes reads. marked hands every
+ * block tokenizer the rest of that text; looking for the next comment opener in the rest at every
+ * block made a note's reading quadratic in its length (over a second for 300 KB). The openers of
+ * each text are found once instead, and a tokenizer looks up the first one in the rest.
+ */
+class NoteLexer<ParserOutput = string, RendererOutput = string> extends Lexer<
+  ParserOutput,
+  RendererOutput
+> {
+  override blockTokens(src: string, tokens?: Token[], lastParagraphClipped?: boolean): Token[]
+  override blockTokens(src: string, tokens?: TokensList, lastParagraphClipped?: boolean): TokensList
+  override blockTokens(
+    src: string,
+    tokens?: Token[] | TokensList,
+    lastParagraphClipped?: boolean,
+  ): Token[] | TokensList {
+    // In pedantic mode marked rewrites the text before reading it; the tokenizers then scan.
+    const text = this.options.pedantic === true ? '' : src
+    readings.push({ lexer: this, text, openers: null })
+    try {
+      return super.blockTokens(src, tokens as Token[], lastParagraphClipped)
+    } finally {
+      readings.pop()
+    }
+  }
+}
+
+/** The reader of the texts a tokenizer of the library makes itself: no lexer. */
+const OWN_TEXTS = {}
+
+/**
+ * Runs a tokenizer of the library that may call the codec's tokenizers again on a text of its own
+ * (marked's quote tokenizer does, on the quote rebuilt with a lazy line): no lexer reads the rest
+ * of the text meanwhile, so those calls scan. Texts read by nested passes are still looked up.
+ */
+function withOwnTexts<T>(run: () => T): T {
+  readings.push({ lexer: OWN_TEXTS, text: '', openers: null })
+  try {
+    return run()
+  } finally {
+    readings.pop()
+  }
+}
+
+/**
+ * For tests: the text plain scans for comment openers looked through, and, when `checkRest` is
+ * set, a check at full cost that every text looked up is the rest of the text being read (a marked
+ * version that reads otherwise would make the lookups wrong, not only slow).
+ */
+export const commentOpenerLookups = { scans: 0, scannedLength: 0, checkRest: false }
+
+/**
+ * Offset of the first line after the first of `src` that opens a comment block, or -1. `src` is
+ * the rest of the text the innermost NoteLexer pass reads when `lexer` is that pass's lexer; its
+ * openers are then looked up. Otherwise (another lexer, a text of its own) `src` is scanned.
+ */
+function nextCommentOpener(lexer: Lexer, src: string, maxIndent: OpenerIndent): number {
+  const reading = readings[readings.length - 1]
+  const offset = reading === undefined ? -1 : reading.text.length - src.length
+  if (
+    reading?.lexer !== lexer ||
+    offset < 0 ||
+    // Cheap checks that `src` is the end of the text (it always is, the way marked reads).
+    (src !== '' &&
+      (reading.text.charCodeAt(offset) !== src.charCodeAt(0) ||
+        reading.text.charCodeAt(reading.text.length - 1) !== src.charCodeAt(src.length - 1)))
+  ) {
+    commentOpenerLookups.scans++
+    commentOpenerLookups.scannedLength += src.length
+    return scanCommentOpener(src, maxIndent)
+  }
+  if (commentOpenerLookups.checkRest && !reading.text.endsWith(src)) {
+    throw new Error('A comment opener was looked up for a text that is not the rest being read.')
+  }
+  reading.openers ??= commentOpenersOf(reading.text)
+  const openers = maxIndent === 1 ? reading.openers.indent1 : reading.openers.indent3
+  // The opener must follow a line break inside `src`.
+  const at = firstFrom(openers, offset + 1)
+  return at === undefined ? -1 : at - offset
+}
+
 /** `src` up to a comment block that a list, quote or table would otherwise take in lazily. */
-function beforeCommentBlock(src: string, maxIndent: number): string {
-  const at = nextCommentOpener(src, maxIndent)
+function beforeCommentBlock(lexer: Lexer, src: string, maxIndent: OpenerIndent): string {
+  const at = nextCommentOpener(lexer, src, maxIndent)
   return at === -1 ? src : src.slice(0, at)
 }
 
@@ -226,8 +373,8 @@ const commentBlockExtension: TokenizerExtension = {
   name: 'obsidianCommentBlock',
   level: 'block',
   // Lets the block end a paragraph, as Obsidian reads it.
-  start: (src) => {
-    const at = nextCommentOpener(src, 3)
+  start(src) {
+    const at = nextCommentOpener(this.lexer, src, 3)
     return at === -1 ? undefined : at
   },
   tokenizer(src, tokens) {
@@ -334,7 +481,7 @@ export function createNoteMarked(): Marked {
       // GFM ignores cells beyond the header's count, so the text in them would vanish on save.
       // Such a table is kept verbatim instead.
       table(this: Tokenizer, src: string) {
-        const token = base.table.call(this, beforeCommentBlock(src, 3))
+        const token = base.table.call(this, beforeCommentBlock(this.lexer, src, 3))
         if (!token) return false
         if (!hasCellsBeyondHeader(token)) return token
         const block = { type: TOKEN.rawBlock, raw: token.raw, text: token.raw.replace(/\n+$/, '') }
@@ -351,16 +498,19 @@ export function createNoteMarked(): Marked {
       html(this: Tokenizer, src: string) {
         const enclosing =
           /^ {0,3}<(?:!--|\?|![A-Za-z]|!\[CDATA\[|(?:script|pre|style|textarea)(?:[\s>]|$))/i
-        const limited = enclosing.test(src) ? src : beforeCommentBlock(src, 3)
+        const limited = enclosing.test(src) ? src : beforeCommentBlock(this.lexer, src, 3)
         return base.html.call(this, limited) ?? false
       },
       // A comment block right after a quote stays a block of its own (see the comment block).
       blockquote(this: Tokenizer, src: string) {
-        return base.blockquote.call(this, beforeCommentBlock(src, 3)) ?? false
+        const limited = beforeCommentBlock(this.lexer, src, 3)
+        // On a lazy line of a nested quote, marked calls this tokenizer (or the list one) again
+        // on the quote's text rebuilt without its markers, which is not the rest being read.
+        return withOwnTexts(() => base.blockquote.call(this, limited)) ?? false
       },
       // Lists are parsed by CommonMark rules and handed to the codec's own list handler.
       list(this: Tokenizer, src: string) {
-        const token = base.list.call(this, beforeCommentBlock(src, 1))
+        const token = base.list.call(this, beforeCommentBlock(this.lexer, src, 1))
         if (token) (token as { type: string }).type = TOKEN.noteList
         return token ?? false
       },
@@ -374,6 +524,9 @@ export function createNoteMarked(): Marked {
       ...rawInlineExtensions,
     ],
   })
+  // Every lexer of this instance is a NoteLexer: the editor library creates its own from `Lexer`.
+  marked.Lexer = NoteLexer
+  marked.lexer = (src, options) => new NoteLexer(options ?? marked.defaults).lex(src)
   return marked
 }
 
