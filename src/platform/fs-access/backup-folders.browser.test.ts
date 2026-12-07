@@ -342,10 +342,19 @@ describe('directory handle folder', () => {
     expect(await listing(dir)).toEqual({})
   })
 
-  it('takes its name from the folder and says when the folder is gone', async () => {
+  it('takes its name from the folder', async () => {
+    const dir = await freshDirectory()
+    expect(wrapDirectoryHandle(dir).name).toBe(dir.name)
+  })
+
+  // WebKit keeps listing a removed directory of the origin's own storage as empty instead of
+  // failing. That does not reach the app: the copy to a folder exists only where the browser
+  // offers the folder picker (Chromium), whose real folders do fail once gone.
+  const keepsRemovedDirectories =
+    !navigator.userAgent.includes('Chrome') && !navigator.userAgent.includes('Firefox')
+  it.skipIf(keepsRemovedDirectories)('says when the folder is gone', async () => {
     const dir = await freshDirectory()
     const folder = wrapDirectoryHandle(dir)
-    expect(folder.name).toBe(dir.name)
 
     await (await navigator.storage.getDirectory()).removeEntry(dir.name, { recursive: true })
 

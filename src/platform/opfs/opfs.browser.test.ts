@@ -1,7 +1,7 @@
 // Type-only: brings in the Playwright typing of cdp().send.
 import type {} from '@vitest/browser-playwright'
 import { ulid } from 'ulid'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cdp, server } from 'vitest/browser'
 import { platformContract } from '@/platform/testing/platform-contract'
 import {
@@ -107,6 +107,21 @@ describe('OPFS adapter', { timeout: 30_000 }, () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     const [loser] = results.filter((result) => result.status === 'rejected')
     expect((loser?.reason as VaultFsError).code).toBe('changed')
+  })
+
+  it('writes at once when the clock is behind the file, as after the clock was set back', async () => {
+    const fs = await restore(createOpfsPlatform({ namespace: freshNamespace() }))
+    const first = await fs.write('late.md', 'one')
+    const now = vi.spyOn(Date, 'now').mockReturnValue(first.mtime - 3 * 60 * 60 * 1000)
+    try {
+      const started = performance.now()
+      const second = await fs.write('late.md', 'two', { ifUnchanged: first })
+      expect(performance.now() - started).toBeLessThan(5_000)
+      expect(second).not.toEqual(first)
+      expect((await fs.readText('late.md')).text).toBe('two')
+    } finally {
+      now.mockRestore()
+    }
   })
 
   it('never returns bytes from one version with the stat of another', async () => {
