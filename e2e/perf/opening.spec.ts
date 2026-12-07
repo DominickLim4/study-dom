@@ -57,6 +57,8 @@ interface Load {
   fcp: number
   firstScreen: number
   tree: number
+  /** The first file tree row in the DOM. */
+  treeRows: number
   indexReady: number
   homeSettled: number
   /** Main-thread tasks over 50 ms until the index was ready (chromium only). */
@@ -76,6 +78,14 @@ async function measureLoad(app: AppFixture): Promise<Load> {
   await page.goto(app.server.url)
   const indexReady = await waitForIndexReady(page)
   const settled = await homeSettled(page)
+  // The sidebar's rows can come after Início settles; NaN if they never do.
+  await page
+    .waitForFunction(
+      () => (window as unknown as { __perf?: PerfState }).__perf?.marks['treeRows'],
+      undefined,
+      { timeout: 30_000, polling: 50 },
+    )
+    .catch(() => undefined)
   const state: PerfState = await perfState(page)
   const r = (value: number) => Math.round(value)
   lastTimeline = {
@@ -89,6 +99,7 @@ async function measureLoad(app: AppFixture): Promise<Load> {
     fcp: state.marks['first-contentful-paint'] ?? Number.NaN,
     firstScreen: state.marks['firstScreen'] ?? Number.NaN,
     tree: state.marks['treeReady'] ?? Number.NaN,
+    treeRows: state.marks['treeRows'] ?? Number.NaN,
     indexReady,
     homeSettled: settled,
     longTaskMs: tasks.reduce((sum, task) => sum + task.ms, 0),

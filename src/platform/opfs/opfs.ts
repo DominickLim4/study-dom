@@ -45,6 +45,35 @@ const WRITE_SLICE = 1024 * 1024
 const directoryStat: Stat = { size: 0, mtime: 0 }
 const changeMessage = z.object({ paths: z.array(z.string()).max(10_000) })
 
+/**
+ * File stats the listings of one vault handle read at once. Storage answers each file's stat
+ * separately; read one at a time, listing a large folder or the whole vault waits on each in turn.
+ * More at once is no faster (measured 2026-12-06: Chromium gains nothing past 4, Firefox answers
+ * them one by one), and eight is what the index's eight folder listings already had in flight.
+ */
+export const LIST_STAT_CONCURRENCY = 8
+
+/** Runs at most `max` tasks at a time; the others wait, in the order they came. */
+class Limit {
+  private active = 0
+  private readonly waiting: (() => void)[] = []
+
+  constructor(private readonly max: number) {}
+
+  async run<T>(task: () => Promise<T>): Promise<T> {
+    if (this.active < this.max) this.active++
+    // A finishing task hands its place over, so `active` already counts this one.
+    else await new Promise<void>((resolve) => this.waiting.push(resolve))
+    try {
+      return await task()
+    } finally {
+      const next = this.waiting.shift()
+      if (next === undefined) this.active--
+      else next()
+    }
+  }
+}
+
 /** `name` is the NFC form used in vault paths; `stored` is the spelling the browser reports. */
 interface Child {
   name: string
@@ -323,6 +352,7 @@ class OpfsVaultFS implements VaultFS {
    * nobody else writes there. Shared vaults list folders on every mutation.
    */
   private cache: Map<VaultPath, Child[]> | undefined
+  private readonly statLimit = new Limit(LIST_STAT_CONCURRENCY)
 
   constructor(
     private readonly store: OpfsStore,
@@ -516,9 +546,28 @@ class OpfsVaultFS implements VaultFS {
   // list and stat take no locks: they read no content, and a stat seen while a write closes (the
   // old one, the final one early, or on WebKit one no finished version has) only tells a caller
   // whether to read. No engine was seen to hide or drop a file while it was being rewritten.
+  //
+  // The files' stats are read several at once while the folders are walked, within one limit for
+  // all the listings of this handle (the index lists several folders at once). Nothing else
+  // changes: each stat is read the same way, and the entries come back sorted by path.
   async list(dir: VaultPath, opts?: { recursive?: boolean }): Promise<Entry[]> {
     const start = toPath(dir, true)
     const entries: Entry[] = []
+    // Never rejected, so a failure met while the walk goes on is not left unhandled.
+    const stats: Promise<VaultFsError | null>[] = []
+    let failed = false
+    const statFile = async (handle: FileSystemFileHandle, path: VaultPath) => {
+      if (failed) return null
+      try {
+        entries.push({ path, kind: 'file', ...statOf(await handle.getFile()) })
+      } catch (error) {
+        // Removed between listing and reading its size: it is no longer part of the vault.
+        if (isMissingError(error)) return null
+        failed = true
+        return toVaultFsError(error, path, 'read')
+      }
+      return null
+    }
     const visit = async (handle: FileSystemDirectoryHandle, path: VaultPath): Promise<void> => {
       for await (const [stored, child] of handle.entries()) {
         const name = vaultName(stored)
@@ -529,19 +578,17 @@ class OpfsVaultFS implements VaultFS {
           if (opts?.recursive === true) await visit(child, entryPath)
           continue
         }
-        try {
-          entries.push({ path: entryPath, kind: 'file', ...statOf(await child.getFile()) })
-        } catch (error) {
-          // Removed between listing and reading its size: it is no longer part of the vault.
-          if (!isMissingError(error)) throw toVaultFsError(error, entryPath, 'read')
-        }
+        stats.push(this.statLimit.run(() => statFile(child, entryPath)))
       }
     }
     try {
       await visit(await this.lookupDirectory(start), start)
     } catch (error) {
+      failed = true
       throw toVaultFsError(error, start, 'read')
     }
+    const failure = (await Promise.all(stats)).find((outcome) => outcome !== null)
+    if (failure !== undefined) throw failure
     return entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   }
 
