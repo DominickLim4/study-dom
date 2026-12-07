@@ -124,6 +124,14 @@ function probe(options: ProbeOptions): void {
   }
   requestAnimationFrame(watchScreen)
 
+  // The first row of the file tree in the DOM (the `tree` mark is only the index's answer).
+  const rows = new MutationObserver(() => {
+    if (document.querySelector('[role="tree"] [role="treeitem"]') === null) return
+    perf.marks['treeRows'] = performance.now()
+    rows.disconnect()
+  })
+  rows.observe(document, { childList: true, subtree: true })
+
   // Times the main thread was held: a 20 ms timer that fires over 50 ms late (Firefox has no
   // long-task entries; this works in every browser). A timer, not animation frames: a frame loop
   // would make the browser paint all the time and change the key-to-frame times.

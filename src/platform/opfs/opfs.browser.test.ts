@@ -15,7 +15,7 @@ import {
 import { expectVaultFsError, vaultFsContract } from '@/platform/testing/vaultfs-contract'
 import { VaultFsError, type Platform, type VaultFS, type VaultPath } from '@/platform/types'
 import { explainWriteFailure, toVaultFsError } from './errors'
-import { createOpfsPlatform } from './opfs'
+import { createOpfsPlatform, LIST_STAT_CONCURRENCY } from './opfs'
 
 const namespaces: string[] = []
 
@@ -264,6 +264,126 @@ describe('OPFS adapter', { timeout: 30_000 }, () => {
     await createOpfsPlatform({ namespace }).local.set('theme', 'dark')
 
     expect(await createOpfsPlatform({ namespace }).local.get('theme')).toBe('dark')
+  })
+})
+
+/**
+ * Counts the `getFile` calls in flight on every file handle of the page, each held a moment so
+ * that calls made together overlap; `fail` makes the calls for some names throw instead.
+ */
+function watchGetFile(fail: (name: string) => DOMException | undefined = () => undefined) {
+  const original = Object.getOwnPropertyDescriptor(FileSystemFileHandle.prototype, 'getFile')
+    ?.value as (this: FileSystemFileHandle) => Promise<File>
+  const seen = { inFlight: 0, max: 0, calls: 0 }
+  const spy = vi
+    .spyOn(FileSystemFileHandle.prototype, 'getFile')
+    .mockImplementation(async function (this: FileSystemFileHandle) {
+      seen.calls++
+      seen.inFlight++
+      seen.max = Math.max(seen.max, seen.inFlight)
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 2))
+        const error = fail(this.name)
+        if (error !== undefined) throw error
+        return await original.call(this)
+      } finally {
+        seen.inFlight--
+      }
+    })
+  return {
+    seen,
+    restore: () => {
+      spy.mockRestore()
+    },
+  }
+}
+
+describe('OPFS adapter: listing', { timeout: 60_000 }, () => {
+  const files = (folder: string, count: number) =>
+    Array.from({ length: count }, (_, at) => `${folder}/${String(at).padStart(3, '0')}.md`)
+
+  async function vaultWith(paths: VaultPath[]): Promise<VaultFS> {
+    const fs = await restore(createOpfsPlatform({ namespace: freshNamespace() }))
+    for (const path of paths) await fs.write(path, path)
+    return fs
+  }
+
+  it('reads the stats of a folder several at once, never more than its limit', async () => {
+    const paths = files('a', LIST_STAT_CONCURRENCY * 3)
+    const fs = await vaultWith(paths)
+    const getFile = watchGetFile()
+    try {
+      const listed = await fs.list('a')
+      expect(listed.map((entry) => entry.path)).toEqual(paths)
+      expect(listed.every((entry, at) => entry.size === paths[at]?.length)).toBe(true)
+    } finally {
+      getFile.restore()
+    }
+    expect(getFile.seen.calls).toBe(paths.length)
+    expect(getFile.seen.max).toBeGreaterThan(1)
+    expect(getFile.seen.max).toBeLessThanOrEqual(LIST_STAT_CONCURRENCY)
+  })
+
+  it('keeps to the limit across listings that run at once, as the index lists folders', async () => {
+    const paths = [...files('a', LIST_STAT_CONCURRENCY * 2), ...files('b/c', LIST_STAT_CONCURRENCY)]
+    const fs = await vaultWith(paths)
+    const getFile = watchGetFile()
+    try {
+      const [a, c, all] = await Promise.all([
+        fs.list('a'),
+        fs.list('b/c'),
+        fs.list('', { recursive: true }),
+      ])
+      expect(a).toHaveLength(LIST_STAT_CONCURRENCY * 2)
+      expect(c).toHaveLength(LIST_STAT_CONCURRENCY)
+      expect(all.filter((entry) => entry.kind === 'file').map((entry) => entry.path)).toEqual(paths)
+      expect(all.filter((entry) => entry.kind === 'dir').map((entry) => entry.path)).toEqual([
+        'a',
+        'b',
+        'b/c',
+      ])
+    } finally {
+      getFile.restore()
+    }
+    expect(getFile.seen.max).toBeGreaterThan(1)
+    expect(getFile.seen.max).toBeLessThanOrEqual(LIST_STAT_CONCURRENCY)
+  })
+
+  it('leaves out a file removed before its stat was read', async () => {
+    const paths = files('a', 20)
+    const fs = await vaultWith(paths)
+    const getFile = watchGetFile((name) =>
+      name === '007.md' ? new DOMException('gone', 'NotFoundError') : undefined,
+    )
+    try {
+      const listed = await fs.list('a')
+      expect(listed.map((entry) => entry.path)).toEqual(paths.filter((path) => path !== 'a/007.md'))
+    } finally {
+      getFile.restore()
+    }
+  })
+
+  it('fails with the path of a stat that could not be read, and nothing left unhandled', async () => {
+    const paths = files('a', 40)
+    const fs = await vaultWith(paths)
+    const getFile = watchGetFile((name) =>
+      name === '003.md' || name === '030.md'
+        ? new DOMException('broken', 'NotReadableError')
+        : undefined,
+    )
+    try {
+      const failure = await fs.list('a').then(
+        () => null,
+        (error: unknown) => error,
+      )
+      expect(failure).toBeInstanceOf(VaultFsError)
+      expect((failure as VaultFsError).code).toBe('io')
+      expect(['a/003.md', 'a/030.md']).toContain((failure as VaultFsError).path)
+      // The other stats end before this test does: a second failure must not go unhandled.
+      await expect.poll(() => getFile.seen.inFlight).toBe(0)
+    } finally {
+      getFile.restore()
+    }
   })
 })
 
