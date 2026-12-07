@@ -39,6 +39,7 @@ import { strings } from '@/app/strings'
 import { useTasksHost } from '@/app/tasks-host'
 import { useThemeController } from '@/app/theme/ThemeContext'
 import { UpdateNotice } from '@/app/offline/OfflineContext'
+import { AppUpdateNotice } from '@/app/updates/AppUpdateContext'
 import { MusicDockSlot, MusicTopBarSlot } from '@/app/music-host'
 import { GuideButton } from '@/app/guides/guides-host'
 import { AnnouncementLine, useAnnounce } from './Announcer'
@@ -323,6 +324,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         <div className="app-topbar-end">
           <AnnouncementLine />
           <UpdateNotice />
+          <AppUpdateNotice />
           <div className="app-module app-module-focus">
             <FocusSlot />
           </div>

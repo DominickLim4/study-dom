@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "study-dom",
+  "version": "../package.json",
+  "identifier": "io.github.dominicklim4.studydom",
+  "build": {
+    "beforeDevCommand": "npm run dev -- --mode desktop --port 1420 --strictPort",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build:desktop",
+    "frontendDist": "../dist-desktop"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": null,
+      "capabilities": ["main"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "category": "Education",
+    "publisher": "DominickLim4",
+    "shortDescription": "Plataforma pessoal de estudos de tecnologia.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["PortugueseBR"]
+      }
+    },
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlBOTlFNDFGM0FDQUE3NTcKUldSWHA4bzZIK1NabWkyUGlNVUptWDZONnhISUpyUGRYakp1R0cxbmZzT05Jb3FFTFdCVUozZ24K",
+      "endpoints": [
+        "https://github.com/DominickLim4/study-dom/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

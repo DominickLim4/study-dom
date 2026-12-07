@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The app window: its own vault folder, nothing else. The folder enters the file system scope only from the native folder dialog, in Rust. Updates: look for one and install it, from the address and with the key in tauri.conf.json.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "fs:allow-lstat",
+    "fs:allow-read-dir",
+    "fs:allow-read-file",
+    "fs:allow-write-file",
+    "fs:allow-mkdir",
+    "fs:allow-rename",
+    "fs:allow-remove",
+    "fs:allow-watch",
+    "fs:allow-unwatch",
+    "updater:allow-check",
+    "updater:allow-download-and-install"
+  ]
+}

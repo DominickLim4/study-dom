@@ -1,5 +1,5 @@
 import type { ActionFailure } from '@/session'
-import type { VaultFsErrorCode } from '@/platform/types'
+import type { PickedVaultFolder, VaultFsErrorCode } from '@/platform/types'
 import { ARCHIVE_LIMITS, type ArchiveProblem } from '@/vault'
 import { formatBytes } from './format'
 
@@ -27,6 +27,39 @@ const importStorage: Partial<Record<VaultFsErrorCode, string>> = {
 
 const busy = 'Já há uma cópia sendo feita ou restaurada. Espere ela terminar.'
 
+const folderProblems: Record<'not-empty' | 'unsaved' | 'unsupported', string> = {
+  'not-empty':
+    'Esta pasta já tem outros arquivos. Escolha uma pasta vazia, ou a pasta onde seus estudos já estão.',
+  unsaved:
+    'Há texto que ainda não foi salvo. Espere salvar, ou desfaça a última mudança, e tente de novo.',
+  unsupported: 'Neste aparelho seus estudos não ficam numa pasta.',
+}
+
+const folderStorage: Partial<Record<VaultFsErrorCode, string>> = {
+  quota: 'Não há espaço livre no disco dessa pasta. Nada foi alterado.',
+  unavailable:
+    'A pasta deixou de estar disponível (foi movida, ou o disco saiu). Nada foi alterado.',
+  io: 'O computador falhou ao gravar na pasta. Nenhuma outra pasta foi alterada.',
+}
+
+/** Why a vault folder could not be used (picked, switched to, or restored into). */
+export function folderFailureMessage(failure: ActionFailure): string {
+  switch (failure.kind) {
+    case 'folder':
+      return folderProblems[failure.problem]
+    case 'archive':
+      return archiveProblems[failure.problem]
+    case 'storage':
+      return folderStorage[failure.code] ?? `Não foi possível usar esta pasta (${failure.code}).`
+    case 'busy':
+      return 'O app ainda está terminando outra tarefa. Espere ela acabar e tente de novo.'
+    case 'not-ready':
+      return 'Seus dados ainda não foram abertos. Tente de novo em seguida.'
+    case 'unexpected':
+      return `Não foi possível usar esta pasta: ${failure.detail}.`
+  }
+}
+
 export function importFailureMessage(failure: ActionFailure): string {
   switch (failure.kind) {
     case 'archive':
@@ -42,6 +75,8 @@ export function importFailureMessage(failure: ActionFailure): string {
       return 'Seus dados ainda não foram abertos; não há o que substituir.'
     case 'unexpected':
       return `A restauração falhou: ${failure.detail}. Nada foi substituído.`
+    case 'folder':
+      return folderProblems[failure.problem]
   }
 }
 
@@ -56,6 +91,7 @@ export function exportFailureMessage(failure: ActionFailure): string {
     case 'not-ready':
       return 'Seus dados ainda não foram abertos; não há o que copiar.'
     case 'archive':
+    case 'folder':
     case 'unexpected':
       return 'A cópia falhou. Seus dados não foram alterados.'
   }
@@ -214,11 +250,22 @@ export const settingsStrings = {
     exportTitle: 'Cópia de segurança',
     exportText:
       'Um arquivo com tudo o que você guardou aqui. Guarde-o fora do navegador para não perder nada.',
+    exportTextFolder:
+      'Um arquivo com tudo o que está na pasta, para guardar em outro lugar ou abrir no study-dom do navegador.',
     exportAction: 'Fazer cópia de segurança',
     more: 'Mais opções de cópia de segurança',
     lastExport: 'Última cópia',
     never: 'Nunca',
     exported: (fileName: string) => `Cópia salva: ${fileName}`,
+    folderTitle: 'Pasta do cofre',
+    folderText: 'Uma pasta comum deste computador. Cada nota é um arquivo de texto dentro dela.',
+    folderLabel: 'Pasta em uso',
+    folderReading: 'Consultando…',
+    folderUnknown: 'O app não conseguiu dizer qual é.',
+    folderSwitch: 'Trocar pasta…',
+    folderNote:
+      'A pasta atual fica exatamente como está. Ao trocar, o app reinicia para abrir a outra.',
+    sizeText: 'O tamanho dos seus estudos, somando os arquivos da pasta.',
     vaultTitle: 'Detalhes técnicos',
     vaultText: 'Para conferir de qual cópia se trata. Gravado em .studydom/vault.json.',
     createdAt: 'Criado em',
@@ -241,6 +288,31 @@ export const settingsStrings = {
     busyNote: 'Arquivos grandes levam alguns segundos; não feche esta aba.',
     done: (files: string) => `Cópia restaurada: ${files}.`,
     readFailed: 'Não foi possível ler este arquivo.',
+    folder: {
+      confirmTitle: 'Restaurar numa pasta vazia?',
+      confirmBody:
+        'A cópia vai para uma pasta vazia que você escolhe a seguir, e o app passa a usar essa pasta. Nenhuma outra pasta é alterada.',
+      confirmAction: 'Escolher pasta vazia…',
+      notEmpty: (name: string) =>
+        `A pasta “${name}” não está vazia. Escolha uma pasta vazia para a cópia, ou crie uma nova no próprio diálogo.`,
+      busyNote: 'Arquivos grandes levam alguns segundos; não feche o app.',
+    },
+  },
+
+  vaultFolder: {
+    choose: 'Escolher pasta do cofre',
+    choosing: 'Esperando a pasta…',
+    pickFailed: 'A janela de escolher pasta não abriu. Tente de novo.',
+    other: (name: string) =>
+      `A pasta “${name}” já tem outros arquivos. Escolha uma pasta vazia, ou a pasta onde seus estudos já estão.`,
+    drive: (name: string) =>
+      `“${name}” é uma unidade inteira, como a de um pendrive. Escolha uma pasta dentro dela, ou crie uma nova no próprio diálogo.`,
+    unusable: (name: string) =>
+      `O app não consegue usar a pasta “${name}”: ela é um atalho para outra pasta, ou o Windows não deixa abri-la. Escolha a pasta de verdade, ou outra pasta.`,
+    emptyTitle: 'Começar do zero nesta pasta?',
+    emptyBody: (name: string) =>
+      `A pasta “${name}” está vazia: o app começa com tudo vazio nela. Seus estudos de agora continuam na pasta atual, e você volta a eles escolhendo aquela pasta de novo.`,
+    emptyAction: 'Começar nesta pasta',
   },
 
   about: {
@@ -254,3 +326,18 @@ export const settingsStrings = {
     ],
   },
 } as const
+
+/** Why a picked folder cannot hold the vault, in the person's words; null when it can. */
+export function folderRefusal(folder: PickedVaultFolder): string | null {
+  switch (folder.contents) {
+    case 'empty':
+    case 'vault':
+      return null
+    case 'other':
+      return settingsStrings.vaultFolder.other(folder.name)
+    case 'drive':
+      return settingsStrings.vaultFolder.drive(folder.name)
+    case 'unusable':
+      return settingsStrings.vaultFolder.unusable(folder.name)
+  }
+}

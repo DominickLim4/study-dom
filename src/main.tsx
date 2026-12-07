@@ -4,22 +4,24 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
-import { createPlatform } from '@/app/platform'
-import { createIndexClient } from '@/app/workers/index-client'
+import { createAppEnvironment } from '@/app/platform'
 import { startOffline } from '@/app/offline/controller'
+import { startAppUpdates } from '@/app/updates/controller'
 
 const container = document.getElementById('root')
 if (!container) {
   throw new Error('Missing #root element in index.html')
 }
 
-const props = await bootstrap(createPlatform(), {
-  createIndex: (vault) => createIndexClient({ vaultId: vault.info.vaultId }),
+const environment = await createAppEnvironment()
+const props = await bootstrap(environment.platform, {
+  createIndex: environment.createIndex,
   loginReturn: capturedLoginReturn,
 })
 
-// The service worker exists only in the published build (never in development or tests).
-const offline = import.meta.env.PROD
+// The service worker exists only in the published web build (never in development, tests or the
+// desktop app, whose files are already on the computer).
+const offline = environment.offline
   ? startOffline({
       flush: () => props.session.flushPending(),
       entryUrl: import.meta.url,
@@ -27,8 +29,19 @@ const offline = import.meta.env.PROD
     })
   : undefined
 
+// The app installed on the computer looks for its new versions in the published releases.
+const updates = environment.platform.updates
+const appUpdates =
+  updates === null
+    ? undefined
+    : startAppUpdates({ updates, flush: () => props.session.flushPending() })
+
 createRoot(container).render(
   <StrictMode>
-    <App {...props} {...(offline === undefined ? {} : { offline })} />
+    <App
+      {...props}
+      {...(offline === undefined ? {} : { offline })}
+      {...(appUpdates === undefined ? {} : { appUpdates })}
+    />
   </StrictMode>,
 )

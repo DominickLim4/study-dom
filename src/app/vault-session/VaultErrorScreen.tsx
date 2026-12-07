@@ -1,6 +1,6 @@
 import { Download, RotateCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { ImportVault } from '@/features/settings'
+import { ChooseVaultFolder, ImportVault } from '@/features/settings'
 import { useSession, useSessionSnapshot, type SessionProblem } from '@/session'
 import { Button, Notice } from '@/ui'
 import { SCHEMA_VERSION } from '@/vault'
@@ -31,7 +31,37 @@ function copyFor(problem: SessionProblem): {
       }
     case 'unexpected':
       return { ...text.unexpected, detail: problem.detail }
+    case 'folder-missing':
+      return { ...text.folderMissing, detail: null }
   }
+}
+
+/** The folder the computer looks for the vault in, as the person would recognize it. */
+function MissingFolder() {
+  const session = useSession()
+  const [path, setPath] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    session
+      .vaultFolders()
+      ?.current()
+      .then((folder) => {
+        if (live) setPath(folder?.path ?? null)
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [session])
+  if (path === null) return null
+  return (
+    <dl className="setup-facts">
+      <div>
+        <dt>{text.folderMissing.where}</dt>
+        <dd>{path}</dd>
+      </div>
+    </dl>
+  )
 }
 
 /** Each way the vault can fail to open, said plainly, with what the person can do about it. */
@@ -66,6 +96,7 @@ export function VaultErrorScreen({ problem }: { problem: SessionProblem }) {
           </h1>
           <p>{copy.body}</p>
         </header>
+        {problem.kind === 'folder-missing' ? <MissingFolder /> : null}
 
         <section className="setup-steps" aria-labelledby="setup-steps-title">
           <h2 id="setup-steps-title">{text.whatToDo}</h2>
@@ -91,6 +122,9 @@ export function VaultErrorScreen({ problem }: { problem: SessionProblem }) {
             </Button>
           ) : null}
           {problem.kind === 'corrupt' ? <ImportVault /> : null}
+          {problem.kind === 'folder-missing' ? (
+            <ChooseVaultFolder variant="secondary" label={text.folderMissing.choose} confirmEmpty />
+          ) : null}
           <Button
             variant={canExport ? 'secondary' : 'primary'}
             icon={<RotateCw aria-hidden="true" />}

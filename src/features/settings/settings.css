@@ -156,6 +156,15 @@
   align-items: stretch;
 }
 
+.settings-folder-name {
+  font-weight: 600;
+}
+
+.settings-folder .settings-fact-wrap {
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+}
+
 .settings-fact-wrap {
   overflow-wrap: anywhere;
 }

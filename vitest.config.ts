@@ -73,6 +73,7 @@ export default mergeConfig(
           'src/features/home/retention.ts',
           'src/service-worker/{routing,caches}.ts',
           'src/app/offline/update.ts',
+          'src/app/updates/{app-update,controller}.ts',
           'src/app/music-enabled.ts',
           'src/app/attention-state.ts',
           'src/app/reading-state.ts',

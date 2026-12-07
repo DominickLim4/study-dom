@@ -333,6 +333,41 @@ describe('storage failures during import', () => {
 
     expect(await target.list('')).toEqual([])
   })
+
+  it('removes only what it wrote, keeping files another program put there meanwhile', async () => {
+    const zip = await exportVault(await sampleVault())
+    const target = createMemoryVaultFS()
+    let writes = 0
+    const failing: VaultFS = {
+      ...target,
+      list: (dir, opts) => target.list(dir, opts),
+      stat: (path) => target.stat(path),
+      readText: (path) => target.readText(path),
+      readBytes: (path) => target.readBytes(path),
+      rename: (from, to) => target.rename(from, to),
+      remove: (path) => target.remove(path),
+      watch: (onChange) => target.watch(onChange),
+      async write(path, data, opts) {
+        writes += 1
+        // A sync service drops its own files into the folder while the copy is restored.
+        if (writes === 2) {
+          await target.write('notes/de-outro-programa.md', 'not the app')
+          await target.write('fotos/ferias.jpg', 'not the app')
+        }
+        if (writes === 4) throw new VaultFsError('quota', path)
+        return target.write(path, data, opts)
+      },
+    }
+
+    await expectVaultFsError(importVault(failing, zip), 'quota')
+
+    expect((await target.list('', { recursive: true })).map((entry) => entry.path)).toEqual([
+      'fotos',
+      'fotos/ferias.jpg',
+      'notes',
+      'notes/de-outro-programa.md',
+    ])
+  })
 })
 
 /** Wraps a platform so the staged vault's fs can be replaced. */

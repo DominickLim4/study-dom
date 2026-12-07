@@ -1,6 +1,8 @@
 export { SettingsScreen, type SettingsScreenProps } from './SettingsScreen'
 export { ImportVault } from './ImportVault'
+export { ChooseVaultFolder, VaultFolderRow } from './VaultFolderChooser'
 export { SETTINGS_SECTIONS, type SettingsSection } from './sections'
 export type { AppearanceControls, NavigationChoice, ThemeChoice } from './AppearanceSection'
 export { exportFailureMessage, settingsStrings } from './strings'
 export type { OfflineControls, OfflineDownload } from './OfflineRows'
+export type { AppUpdateControls } from './AppUpdateStatus'

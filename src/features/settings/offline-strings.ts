@@ -52,4 +52,13 @@ export const offlineSettingsStrings = {
     action: 'Atualizar',
     unsupported: 'Sem verificação de versão nova neste navegador.',
   },
+  /** The app installed on the computer, which updates from the published releases. */
+  appUpdate: {
+    look: 'Procurar atualização',
+    checking: 'Procurando versão nova…',
+    checkFailed: 'Não foi possível procurar versão nova (sem conexão?). Nada mudou.',
+    installFailed: (version: string) =>
+      `A versão ${version} não pôde ser instalada (download interrompido ou arquivo recusado). Nada mudou neste computador.`,
+    retry: 'Tentar de novo',
+  },
 } as const

@@ -2,6 +2,7 @@ import { ChangeListeners } from '@/platform/change-listeners'
 import { decodeText, encodeData } from '@/platform/text'
 import {
   VaultFsError,
+  type AppUpdates,
   type BackupFolders,
   type Entry,
   type LocalStore,
@@ -14,6 +15,7 @@ import {
   type WriteOptions,
 } from '@/platform/types'
 import { normalizePath, pathKey } from '@/vault/paths'
+import { createMemoryVaultFolders as foldersOver, type MemoryVaultFolders } from './vault-folders'
 
 export {
   createMemoryBackupFolder,
@@ -21,6 +23,7 @@ export {
   type MemoryBackupFolder,
   type MemoryBackupFolders,
 } from './backup-folders'
+export type { MemoryVaultFolders } from './vault-folders'
 
 export interface MemoryOptions {
   /** Clock used for mtimes; tests freeze it to prove writes still get distinct stats. */
@@ -29,6 +32,10 @@ export interface MemoryOptions {
   recoveryDevice?: MemoryRecoveryDevice
   /** Folders for automatic copies; without them the platform cannot write to a folder. */
   backupFolders?: BackupFolders
+  /** The vault as a folder of a pretend computer (the desktop flows); without it, kept here. */
+  vaultFolders?: MemoryVaultFolders
+  /** New versions of a pretend installed app (the desktop flows); without them, none. */
+  updates?: AppUpdates
 }
 
 type MemoryNode = { kind: 'file'; bytes: Uint8Array<ArrayBuffer>; mtime: number } | { kind: 'dir' }
@@ -248,6 +255,11 @@ export function createMemoryVaultFS(options: MemoryOptions = {}): VaultFS {
   return new MemoryVaultFS(new MemoryVault(options.now ?? Date.now))
 }
 
+/** The folders of a pretend computer, each a memory vault; see MemoryVaultFolders. */
+export function createMemoryVaultFolders(): MemoryVaultFolders {
+  return foldersOver(() => createMemoryVaultFS())
+}
+
 class MemoryLocalStore implements LocalStore {
   private readonly values = new Map<string, unknown>()
 
@@ -391,7 +403,12 @@ export function createMemoryPlatform(options: MemoryOptions = {}): Platform {
     kind: 'memory',
     local: new MemoryLocalStore(),
     backupFolders: options.backupFolders ?? null,
-    restoreVault: () => run(() => new MemoryVaultFS(active)),
+    vaultFolders: options.vaultFolders ?? null,
+    updates: options.updates ?? null,
+    restoreVault: () =>
+      options.vaultFolders === undefined
+        ? run(() => new MemoryVaultFS(active))
+        : options.vaultFolders.restore(),
     stageVault: () => run(stage),
     recovery: (vaultId) => recoveryPage.recovery(vaultId),
     storage: {

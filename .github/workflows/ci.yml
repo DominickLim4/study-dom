@@ -27,6 +27,38 @@ jobs:
       - run: npm run test:e2e
         timeout-minutes: 60
 
+  # The Windows app: its shell (Rust) and its build of the page, so a mistake there shows up here
+  # and not only when a release is built. No installer is packaged.
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            src-tauri/target
+          key: desktop-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: desktop-${{ runner.os }}-
+      - run: npm ci
+      # The shell embeds the built page: it must exist before the Rust code compiles.
+      - run: npm run build:desktop
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test
+        working-directory: src-tauri
+
   deploy:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
