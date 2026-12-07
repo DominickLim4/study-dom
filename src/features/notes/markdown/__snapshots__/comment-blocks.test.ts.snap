@@ -1,0 +1,486 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`comment blocks in lists, quotes and tables > writes CRLF line breaks as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "noteList",
+    "rawBlock:comment",
+  ],
+  "written": "a
+
+- b
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes a tab before the opener as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+  ],
+  "written": "a
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a footnote definition as before 1`] = `
+{
+  "blocks": [
+    "rawBlock:definition",
+    "rawBlock:comment",
+  ],
+  "written": "[^1]: nota
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a lazy continuation line of a list item as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+    "rawBlock:comment",
+  ],
+  "written": "- item
+  continuação
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a list as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+    "rawBlock:comment",
+  ],
+  "written": "- um
+- dois
+%%
+c
+- item
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a list, opener indented by one space as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+    "rawBlock:comment",
+  ],
+  "written": "- um
+ %%
+ c
+ %%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a list, opener indented by three spaces as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+  ],
+  "written": "- um
+   %%
+   c
+   %%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a math block as before 1`] = `
+{
+  "blocks": [
+    "rawBlock",
+    "rawBlock:comment",
+  ],
+  "written": "$$
+x
+$$
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a paragraph line as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "rawBlock:comment",
+    "paragraph",
+  ],
+  "written": "Texto.
+%%
+c com [[Nota]]
+%%
+Depois.
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a quote as before 1`] = `
+{
+  "blocks": [
+    "blockquote",
+    "rawBlock:comment",
+  ],
+  "written": "> citação
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a quote inside a list item as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+  ],
+  "written": "- item
+  > citação
+  %%
+  c
+  %%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a quote, opener indented as before 1`] = `
+{
+  "blocks": [
+    "blockquote",
+    "rawBlock:comment",
+  ],
+  "written": "> citação
+  %%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a table as before 1`] = `
+{
+  "blocks": [
+    "table",
+    "rawBlock:comment",
+  ],
+  "written": "| a   | b   |
+| --- | --- |
+| 1   | 2   |
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a table inside a list item as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+  ],
+  "written": "- item
+
+  | a   | b   |
+  | --- | --- |
+  | 1   | 2   |
+  %%
+  c
+  %%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after a table, opener indented as before 1`] = `
+{
+  "blocks": [
+    "table",
+    "rawBlock:comment",
+  ],
+  "written": "| a   | b   |
+| --- | --- |
+| 1   | 2   |
+   %%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after an HTML block as before 1`] = `
+{
+  "blocks": [
+    "html",
+    "rawBlock:comment",
+  ],
+  "written": "<div>
+x
+</div>
+%%
+c
+
+d
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes after an ordered list as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+    "rawBlock:comment",
+  ],
+  "written": "1. um
+2. dois
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes an opener closed on its own line, then a block as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "rawBlock:comment",
+  ],
+  "written": "texto
+%%inline%%
+mais
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes an opener with no closing anywhere as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+  ],
+  "written": "- a
+  %%
+  nunca fecha
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes an unclosed %% line, then a block as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "rawBlock:comment",
+    "paragraph",
+  ],
+  "written": "texto
+%%sem fechar
+
+%%
+c
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes at the very start as before 1`] = `
+{
+  "blocks": [
+    "rawBlock:comment",
+    "paragraph",
+  ],
+  "written": "%%
+c
+%%
+texto
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes closing on a line with text as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "rawBlock:comment",
+  ],
+  "written": "a
+%%
+b
+fim %% depois
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes indented by four spaces: code, not a comment as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "space",
+    "code",
+  ],
+  "written": "texto
+
+    %%
+    c
+    %%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes inline comment in a table cell as before 1`] = `
+{
+  "blocks": [
+    "table",
+  ],
+  "written": "| a %%[[b]]%% | c       |
+| ----------- | ------- |
+| 1           | 2 %%x%% |
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes inside a list item, indented by two spaces as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+  ],
+  "written": "- um
+  %%
+  c
+  %%
+- dois
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes inside a nested list as before 1`] = `
+{
+  "blocks": [
+    "noteList",
+  ],
+  "written": "- a
+  - b
+    %%
+    c
+    %%
+  - d
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes inside a quote as before 1`] = `
+{
+  "blocks": [
+    "blockquote",
+  ],
+  "written": "> a
+> %%
+> c com [[Nota]]
+> %%
+> b
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes inside an HTML comment as before 1`] = `
+{
+  "blocks": [
+    "html",
+  ],
+  "written": "<!--
+%%
+c
+%%
+-->
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes starting after several blocks as before 1`] = `
+{
+  "blocks": [
+    "heading",
+    "paragraph",
+    "space",
+    "noteList",
+    "space",
+    "blockquote",
+    "space",
+    "table",
+    "paragraph",
+    "rawBlock:comment",
+    "paragraph",
+  ],
+  "written": "# T
+
+para
+
+- a
+
+> q
+
+| a   |
+| --- |
+| 1   |
+
+para longo
+com duas linhas
+%%
+comentário que começa depois
+%%
+fim
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes three percent signs as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "rawBlock:comment",
+  ],
+  "written": "a
+%%%
+b
+%%
+",
+}
+`;
+
+exports[`comment blocks in lists, quotes and tables > writes two comment blocks in a row as before 1`] = `
+{
+  "blocks": [
+    "paragraph",
+    "rawBlock:comment",
+    "rawBlock:comment",
+  ],
+  "written": "a
+%%
+b
+%%
+%%
+c
+%%
+",
+}
+`;

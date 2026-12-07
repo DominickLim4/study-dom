@@ -64,6 +64,11 @@ export interface SaveReport {
   mode: 'preserved' | 'serialized'
   /** Number of top-level blocks written from their original text. */
   keptBlocks: number
+  /**
+   * The snapshot of `markdown`, the one `openNote(markdown)` makes, for the next save to start
+   * from; null when the save did not read its result back (everything was serialized).
+   */
+  snapshot: NoteSnapshot | null
 }
 
 export function saveWithReport(doc: JSONContent, snapshot: NoteSnapshot): SaveReport {
@@ -72,6 +77,7 @@ export function saveWithReport(doc: JSONContent, snapshot: NoteSnapshot): SaveRe
     markdown: serializeMarkdown(doc),
     mode: 'serialized',
     keptBlocks: 0,
+    snapshot: null,
   })
   const blocks = snapshot.blocks
   if (!blocks) return fallback()
@@ -121,8 +127,14 @@ export function saveWithReport(doc: JSONContent, snapshot: NoteSnapshot): SaveRe
   const markdown = withoutFrontmatterLookalike(joined === '' ? '' : `${joined}\n`)
 
   // Accept the result only if it reads back as the edited document.
-  if (semanticKey(parseMarkdown(markdown)) !== semanticKey(doc)) return fallback()
-  return { markdown, mode: 'preserved', keptBlocks }
+  const written = parseMarkdown(markdown)
+  if (semanticKey(written) !== semanticKey(doc)) return fallback()
+  return {
+    markdown,
+    mode: 'preserved',
+    keptBlocks,
+    snapshot: snapshotOf(markdown, written, isolatedKeys.get(snapshot)),
+  }
 }
 
 /**
@@ -149,7 +161,18 @@ function gapBetween(
 
 // ---------------------------------------------------------------------------------------------
 
-function snapshotOf(body: string, doc: JSONContent): NoteSnapshot {
+/**
+ * For each snapshot, the comparison keys of the nodes each of its blocks produces on its own, by
+ * the source parsed for them. The snapshot a save makes takes from the one before it the keys of
+ * every block they share: parsing each block of a long note again costs as much as the note.
+ */
+const isolatedKeys = new WeakMap<NoteSnapshot, ReadonlyMap<string, readonly string[]>>()
+
+function snapshotOf(
+  body: string,
+  doc: JSONContent,
+  known?: ReadonlyMap<string, readonly string[]>,
+): NoteSnapshot {
   const unmapped: NoteSnapshot = { body, leading: '', blocks: null }
   if (body.includes('\r')) return unmapped // saved as LF anyway; the whole file changes
   const tokens = lexTopLevel(body)
@@ -160,6 +183,7 @@ function snapshotOf(body: string, doc: JSONContent): NoteSnapshot {
     .filter((token) => token.kind === 'definition')
     .map((token) => token.raw)
   const blocks: SourceBlock[] = []
+  const keysBySource = new Map<string, readonly string[]>()
   let leading = ''
   let pendingAfter = ''
   let cursor = 0
@@ -169,11 +193,14 @@ function snapshotOf(body: string, doc: JSONContent): NoteSnapshot {
       else pendingAfter += token.raw
       continue
     }
-    const produced = isolatedNodes(token.raw, definitions)
+    const source = isolatedSource(token.raw, definitions)
+    const key = `${String(source.definitions)}:${source.text}`
+    const produced = keysBySource.get(key) ?? known?.get(key) ?? isolatedNodes(source).map(nodeKey)
+    keysBySource.set(key, produced)
     const mapped = nodes.slice(cursor, cursor + produced.length)
     if (mapped.length !== produced.length) return unmapped
     const mappedKeys = mapped.map(nodeKey)
-    if (produced.map(nodeKey).some((key, i) => key !== mappedKeys[i])) return unmapped
+    if (produced.some((key, i) => key !== mappedKeys[i])) return unmapped
     appendToLast(blocks, pendingAfter)
     pendingAfter = ''
     const text = token.raw.replace(/\n+$/, '')
@@ -182,7 +209,9 @@ function snapshotOf(body: string, doc: JSONContent): NoteSnapshot {
   }
   if (cursor !== nodes.length) return unmapped
   appendToLast(blocks, pendingAfter)
-  return { body, leading, blocks }
+  const snapshot = { body, leading, blocks }
+  isolatedKeys.set(snapshot, keysBySource)
+  return snapshot
 }
 
 function appendToLast(blocks: SourceBlock[], after: string): void {
@@ -190,12 +219,27 @@ function appendToLast(blocks: SourceBlock[], after: string): void {
   if (last) blocks[blocks.length - 1] = { ...last, after: last.after + after }
 }
 
-/** The nodes one block produces on its own; link definitions are supplied for references. */
-function isolatedNodes(raw: string, definitions: string[]): JSONContent[] {
+/** What one block is parsed from on its own; link definitions are supplied for references. */
+interface IsolatedSource {
+  readonly text: string
+  /** How many link definitions follow the block in `text`. */
+  readonly definitions: number
+}
+
+function isolatedSource(raw: string, definitions: string[]): IsolatedSource {
   const needsDefinitions = definitions.length > 0 && raw.includes('[') && !definitions.includes(raw)
-  const source = needsDefinitions ? `${raw.replace(/\n*$/, '')}\n\n${definitions.join('')}` : raw
-  const nodes = topLevel(parseMarkdown(source))
-  return needsDefinitions ? nodes.slice(0, nodes.length - definitions.length) : nodes
+  return needsDefinitions
+    ? {
+        text: `${raw.replace(/\n*$/, '')}\n\n${definitions.join('')}`,
+        definitions: definitions.length,
+      }
+    : { text: raw, definitions: 0 }
+}
+
+/** The nodes one block produces on its own (without the definitions supplied with it). */
+function isolatedNodes(source: IsolatedSource): JSONContent[] {
+  const nodes = topLevel(parseMarkdown(source.text))
+  return source.definitions > 0 ? nodes.slice(0, nodes.length - source.definitions) : nodes
 }
 
 function topLevel(doc: JSONContent): JSONContent[] {

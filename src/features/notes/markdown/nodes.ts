@@ -414,7 +414,28 @@ function releaseCellWhitespace(markdown: string): string {
   return result
 }
 
+const LIBRARY_TABLE_TOKENIZER = Table.config.markdownTokenizer
+const TABLE_DELIMITER_ROW = /^[ \t|:]*-[ \t|:-]*$/
+
+/**
+ * Where a table may start, as the library's table tokenizer tells it: 0 when the first line has a
+ * pipe and the second is a delimiter row, else -1. The library splits the whole rest of the text
+ * into lines to look at those two, at every paragraph, which made reading a long note quadratic in
+ * its length; this reads the first two lines only.
+ */
+export function tableStart(src: string): number {
+  const firstEnd = src.indexOf('\n')
+  if (firstEnd === -1) return -1
+  const secondEnd = src.indexOf('\n', firstEnd + 1)
+  const delimiter = src.slice(firstEnd + 1, secondEnd === -1 ? src.length : secondEnd)
+  if (!TABLE_DELIMITER_ROW.test(delimiter) || !delimiter.includes('|')) return -1
+  return src.slice(0, firstEnd).includes('|') ? 0 : -1
+}
+
 export const NoteTable = Table.extend({
+  ...(LIBRARY_TABLE_TOKENIZER
+    ? { markdownTokenizer: { ...LIBRARY_TABLE_TOKENIZER, start: tableStart } }
+    : {}),
   renderMarkdown: (node, h) => {
     const holding: MarkdownRendererHelpers = {
       ...h,
