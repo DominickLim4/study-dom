@@ -662,7 +662,8 @@ class OpfsVaultFS implements VaultFS {
         before !== null && this.shared && after.mtime === before.mtime && retry < 3;
         retry++
       ) {
-        await sleep(Math.max(1, mtimeWait(before.mtime)))
+        // The stat did not change: wait for the clock, but never longer than a tick of it.
+        await sleep(Math.min(MTIME_WAIT_MS, Math.max(1, nextMtime(before.mtime) - Date.now())))
         await writeFile(handle, bytes)
         after = statOf(await handle.getFile())
       }
