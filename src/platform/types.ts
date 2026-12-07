@@ -186,6 +186,23 @@ export interface VaultFolders {
   stage(folder: PickedVaultFolder): Promise<StagedVault>
 }
 
+/** A newer version of the installed app, found by `AppUpdates.check()`. */
+export interface AppUpdate {
+  version: string
+  /**
+   * Downloads it, checks its signature against the app's own key and installs it; the app closes
+   * and opens again in the new version. Rejects when the download, the signature or the installer
+   * fails: then nothing changed and the version still waits.
+   */
+  install(): Promise<void>
+}
+
+/** Updates of the app installed on the computer (desktop), from its published releases. */
+export interface AppUpdates {
+  /** The newer version published, or null when this one is the latest; rejects when it cannot tell. */
+  check(): Promise<AppUpdate | null>
+}
+
 export interface Platform {
   kind: 'web' | 'memory' | 'desktop'
   /** Device state; never stored inside the vault. */
@@ -194,6 +211,8 @@ export interface Platform {
   backupFolders: BackupFolders | null
   /** The vault as a folder the person chooses (desktop); null where the platform keeps it. */
   vaultFolders: VaultFolders | null
+  /** New versions of the installed app (desktop); null where the app updates otherwise (web). */
+  updates: AppUpdates | null
   /**
    * Web: always the vault kept in this browser. Desktop: the vault in the folder in use; null
    * before one is chosen; VaultFsError('not-found') when that folder cannot be found.

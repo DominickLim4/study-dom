@@ -29,6 +29,19 @@
         "installMode": "currentUser",
         "languages": ["PortugueseBR"]
       }
+    },
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlBOTlFNDFGM0FDQUE3NTcKUldSWHA4bzZIK1NabWkyUGlNVUptWDZONnhISUpyUGRYakp1R0cxbmZzT05Jb3FFTFdCVUozZ24K",
+      "endpoints": [
+        "https://github.com/DominickLim4/study-dom/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

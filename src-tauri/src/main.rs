@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod folder_checks;
+mod updates;
 mod vault_folder;
 mod vault_move;
 
@@ -45,6 +46,7 @@ fn main() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(updates::plugin())
         .manage(vault_folder::VaultFolderState::default())
         .invoke_handler(tauri::generate_handler![
             vault_folder::vault_folder_current,

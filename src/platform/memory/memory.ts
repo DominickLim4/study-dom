@@ -2,6 +2,7 @@ import { ChangeListeners } from '@/platform/change-listeners'
 import { decodeText, encodeData } from '@/platform/text'
 import {
   VaultFsError,
+  type AppUpdates,
   type BackupFolders,
   type Entry,
   type LocalStore,
@@ -33,6 +34,8 @@ export interface MemoryOptions {
   backupFolders?: BackupFolders
   /** The vault as a folder of a pretend computer (the desktop flows); without it, kept here. */
   vaultFolders?: MemoryVaultFolders
+  /** New versions of a pretend installed app (the desktop flows); without them, none. */
+  updates?: AppUpdates
 }
 
 type MemoryNode = { kind: 'file'; bytes: Uint8Array<ArrayBuffer>; mtime: number } | { kind: 'dir' }
@@ -401,6 +404,7 @@ export function createMemoryPlatform(options: MemoryOptions = {}): Platform {
     local: new MemoryLocalStore(),
     backupFolders: options.backupFolders ?? null,
     vaultFolders: options.vaultFolders ?? null,
+    updates: options.updates ?? null,
     restoreVault: () =>
       options.vaultFolders === undefined
         ? run(() => new MemoryVaultFS(active))

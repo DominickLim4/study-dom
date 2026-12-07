@@ -52,6 +52,7 @@ import { usePaneScope, usePanes } from './panes/panes-host'
 import { useProblemsHost, type LoadedProblems } from './problems-host'
 import { routeForFile, routeHref, type Route } from './router'
 import { OfflineHint, useOfflineControls } from './offline/OfflineContext'
+import { useAppUpdateControls } from './updates/AppUpdateContext'
 import { useAnnounce } from './shell/Announcer'
 import { FirstSteps } from './start/FirstSteps'
 import { strings } from './strings'
@@ -80,6 +81,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
   const theme = useThemeController()
   const { setting, theme: shown, systemDark, custom } = useTheme()
   const offline = useOfflineControls()
+  const appUpdates = useAppUpdateControls()
   // On the computer the vault is a folder the person picks; linking a music account there would
   // need the window to leave for the provider's page, which the desktop app does not allow.
   const desktop = useSession().vaultFolders() !== null
@@ -174,6 +176,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
           healthHref={routeHref({ name: 'health' })}
           headingRef={headingRef}
           offline={offline}
+          appUpdates={appUpdates}
           music={musicSettingsSlots({ accounts: !desktop })}
           accessibility={{
             attention: <AttentionSettingsSlot />,

@@ -47,6 +47,7 @@
     "@lezer/highlight": "1.2.5",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-fs": "2.8.0",
+    "@tauri-apps/plugin-updater": "2.14.1",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-blockquote": "^3.35.1",
     "@tiptap/extension-bold": "^3.35.1",

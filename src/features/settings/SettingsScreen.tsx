@@ -3,6 +3,7 @@ import { SETTINGS_SECTIONS, type SettingsSection } from './sections'
 import { AboutSection } from './AboutSection'
 import { AppearanceSection, type AppearanceControls } from './AppearanceSection'
 import { DataSection } from './DataSection'
+import type { AppUpdateControls } from './AppUpdateStatus'
 import { NO_OFFLINE, type OfflineControls } from './OfflineRows'
 import { ReviewSection } from './ReviewSection'
 import { SettingRow } from './SettingRow'
@@ -15,6 +16,8 @@ export interface SettingsScreenProps {
   appearance: AppearanceControls
   /** Offline use and updates; without it the settings say they are unavailable. */
   offline?: OfflineControls
+  /** Sobre: the installed app's updates (on the computer); without them, the web's. */
+  appUpdates?: AppUpdateControls | null
   /**
    * Acessibilidade: the attention mode's settings, from the attention feature, and Leitura e
    * visão's choices on this device.
@@ -36,6 +39,7 @@ export function SettingsScreen({
   sectionHref,
   appearance,
   offline = NO_OFFLINE,
+  appUpdates = null,
   music,
   accessibility,
   study,
@@ -131,7 +135,7 @@ export function SettingsScreen({
       {section === 'dados' ? (
         <DataSection offline={offline} {...(healthHref === undefined ? {} : { healthHref })} />
       ) : null}
-      {section === 'sobre' ? <AboutSection offline={offline} /> : null}
+      {section === 'sobre' ? <AboutSection offline={offline} appUpdates={appUpdates} /> : null}
     </div>
   )
 }

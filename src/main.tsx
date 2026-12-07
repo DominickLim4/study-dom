@@ -6,6 +6,7 @@ import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
 import { createAppEnvironment } from '@/app/platform'
 import { startOffline } from '@/app/offline/controller'
+import { startAppUpdates } from '@/app/updates/controller'
 
 const container = document.getElementById('root')
 if (!container) {
@@ -28,8 +29,19 @@ const offline = environment.offline
     })
   : undefined
 
+// The app installed on the computer looks for its new versions in the published releases.
+const updates = environment.platform.updates
+const appUpdates =
+  updates === null
+    ? undefined
+    : startAppUpdates({ updates, flush: () => props.session.flushPending() })
+
 createRoot(container).render(
   <StrictMode>
-    <App {...props} {...(offline === undefined ? {} : { offline })} />
+    <App
+      {...props}
+      {...(offline === undefined ? {} : { offline })}
+      {...(appUpdates === undefined ? {} : { appUpdates })}
+    />
   </StrictMode>,
 )

@@ -13,6 +13,7 @@ import {
   type VaultFolder,
   type VaultFolders,
 } from '@/platform/types'
+import { createTauriAppUpdates } from './app-updates'
 import { createFolderVaultFS, type FolderVaultFS } from './folder-vault'
 import { createTauriDisk } from './tauri-disk'
 
@@ -106,6 +107,7 @@ export function createTauriPlatform(): Platform {
     // The vault already is a folder of the computer: no copies into another one from here.
     backupFolders: null,
     vaultFolders,
+    updates: createTauriAppUpdates(),
     restoreVault,
     stageVault: () =>
       Promise.reject(

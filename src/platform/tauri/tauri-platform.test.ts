@@ -31,6 +31,9 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 vi.mock('./tauri-disk', () => ({ createTauriDisk: () => createNodeDisk() }))
 
+const appUpdates = vi.hoisted(() => ({ check: () => Promise.resolve(null) }))
+vi.mock('./app-updates', () => ({ createTauriAppUpdates: () => appUpdates }))
+
 const { createTauriPlatform } = await import('./tauri-platform')
 
 const roots: string[] = []
@@ -53,6 +56,10 @@ beforeEach(() => {
 })
 
 describe('desktop platform', () => {
+  it('looks for new versions of the installed app through the updater', () => {
+    expect(createTauriPlatform().updates).toBe(appUpdates)
+  })
+
   it('passes on every kind of folder the dialog reports, refused ones included', async () => {
     const folders = createTauriPlatform().vaultFolders
     for (const contents of ['empty', 'vault', 'other', 'drive', 'unusable']) {

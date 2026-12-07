@@ -122,7 +122,42 @@ export function OfflineHint({ onOnline }: { onOnline?: () => void }) {
   return <p className="app-offline-hint">{text.notDownloaded}</p>
 }
 
-/** The status line's notice of a new version, with the action that applies it. */
+/**
+ * The top bar's notice of a new version, with the action that applies it: the web app's (from its
+ * service worker) and the installed app's share it.
+ */
+export function UpdateNoticeView({
+  message,
+  action,
+  busy,
+  negative = false,
+  onAction,
+}: {
+  message: string
+  action: string
+  busy: boolean
+  negative?: boolean
+  onAction: () => void
+}) {
+  return (
+    <div className="app-update" data-tone={negative ? 'negative' : undefined}>
+      <p className="app-update-message" role="status" title={message}>
+        {message}
+      </p>
+      <Button
+        size="sm"
+        className="app-update-action"
+        busy={busy}
+        disabled={busy}
+        onClick={onAction}
+      >
+        {action}
+      </Button>
+    </div>
+  )
+}
+
+/** The web app's notice of a new version, from its service worker. */
 export function UpdateNotice() {
   const { snapshot, controller } = useOffline()
   const { update } = snapshot
@@ -135,23 +170,15 @@ export function UpdateNotice() {
           ? text.update.blockedHere
           : text.update.blockedElsewhere
         : text.update.applying
-  const busy = update.status === 'applying' || update.status === 'reloading'
   return (
-    <div className="app-update" data-tone={update.status === 'blocked' ? 'negative' : undefined}>
-      <p className="app-update-message" role="status" title={message}>
-        {message}
-      </p>
-      <Button
-        size="sm"
-        className="app-update-action"
-        busy={busy}
-        disabled={busy}
-        onClick={() => {
-          void controller.applyUpdate()
-        }}
-      >
-        {text.update.action}
-      </Button>
-    </div>
+    <UpdateNoticeView
+      message={message}
+      action={text.update.action}
+      busy={update.status === 'applying' || update.status === 'reloading'}
+      negative={update.status === 'blocked'}
+      onAction={() => {
+        void controller.applyUpdate()
+      }}
+    />
   )
 }

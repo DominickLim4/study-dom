@@ -1,22 +1,26 @@
-import { useSession } from '@/session'
-import { offlineSettingsStrings } from './offline-strings'
+import { AppUpdateStatus, type AppUpdateControls } from './AppUpdateStatus'
 import { UpdateStatus, type OfflineControls } from './OfflineRows'
 import { SettingRow } from './SettingRow'
 import { settingsStrings } from './strings'
 
 const text = settingsStrings.about
 
-export function AboutSection({ offline }: { offline: OfflineControls }) {
-  // The computer's app has no service worker: a new version comes as a new installer.
-  const onComputer = useSession().vaultFolders() !== null
+export function AboutSection({
+  offline,
+  appUpdates = null,
+}: {
+  offline: OfflineControls
+  /** The installed app's updates (on the computer); null where the service worker updates it. */
+  appUpdates?: AppUpdateControls | null
+}) {
   return (
     <>
       <SettingRow title={text.versionTitle} text={text.versionText}>
         <p className="settings-figure ui-num">{__APP_VERSION__}</p>
-        {onComputer ? (
-          <p className="settings-muted">{offlineSettingsStrings.update.computer}</p>
-        ) : (
+        {appUpdates === null ? (
           <UpdateStatus controls={offline} />
+        ) : (
+          <AppUpdateStatus controls={appUpdates} />
         )}
       </SettingRow>
       <SettingRow title={text.privacyTitle} text={text.privacyText}>
