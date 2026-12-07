@@ -1,9 +1,11 @@
 import {
   isVaultFsError,
+  type PickedVaultFolder,
   type Platform,
   type RecoveryStore,
   type VaultFS,
   type VaultFsErrorCode,
+  type VaultFolders,
   type VaultPath,
 } from '@/platform/types'
 import {
@@ -11,6 +13,7 @@ import {
   createVault,
   exportFileName,
   exportVault,
+  importVault,
   inspectArchive,
   openVault,
   replaceVault,
@@ -32,11 +35,13 @@ export type SessionProblem =
   | { kind: 'pointer' }
   | { kind: 'corrupt'; reason: string }
   | { kind: 'newer-schema'; found: number }
+  /** Desktop: the folder in use cannot be found (moved, renamed, or the Drive is not running). */
+  | { kind: 'folder-missing' }
   | { kind: 'unexpected'; detail: string }
 
 export type SessionState =
   | { status: 'loading' }
-  /** Storage works and holds no vault yet. */
+  /** Storage works and holds no vault yet; on a computer, also before a folder is chosen. */
   | { status: 'first-run' }
   | { status: 'ready'; vault: Vault }
   | { status: 'error'; problem: SessionProblem }
@@ -61,6 +66,11 @@ export type ActionFailure =
   | { kind: 'not-ready' }
   | { kind: 'archive'; problem: ArchiveProblem }
   | { kind: 'storage'; code: VaultFsErrorCode }
+  /**
+   * A vault folder refused: it holds other files ('not-empty'), some text could not be saved
+   * before leaving the folder in use ('unsaved'), or there are no folders here ('unsupported').
+   */
+  | { kind: 'folder'; problem: 'not-empty' | 'unsaved' | 'unsupported' }
   | { kind: 'unexpected'; detail: string }
 
 export type ActionResult<T extends object = object> =
@@ -90,6 +100,16 @@ export interface Session {
   inspect: (zip: Uint8Array) => Promise<ActionResult<{ report: ArchiveReport }>>
   /** Replaces the whole vault with the archive; the current one is untouched if anything fails. */
   importArchive: (zip: Uint8Array) => Promise<ActionResult>
+  /** Desktop: the vault folder of this computer; null where the platform keeps the vault. */
+  vaultFolders: () => VaultFolders | null
+  /**
+   * Desktop: makes a picked folder this computer's vault folder and opens it. An empty folder
+   * becomes a new vault; a folder with a vault opens as it is; any other folder is refused.
+   * Unsaved text is saved first. The folder used before is left as it is.
+   */
+  useFolder: (folder: PickedVaultFolder) => Promise<ActionResult>
+  /** Desktop: writes an exported vault into a picked empty folder, then uses that folder. */
+  importArchiveToFolder: (folder: PickedVaultFolder, zip: Uint8Array) => Promise<ActionResult>
   /** The open vault as a zip, handed to `save`; also works on a vault that opened with a problem. */
   exportArchive: () => Promise<ActionResult<{ fileName: string; at: Date }>>
   /**
@@ -141,8 +161,10 @@ function toFailure(error: unknown): ActionFailure {
   return { kind: 'unexpected', detail: describe(error) }
 }
 
-function restoreProblem(error: unknown): SessionProblem {
-  if (isVaultFsError(error, 'unavailable')) return { kind: 'unavailable' }
+function restoreProblem(error: unknown, folders: boolean): SessionProblem {
+  if (folders && isVaultFsError(error, 'not-found')) return { kind: 'folder-missing' }
+  if (isVaultFsError(error, 'unavailable'))
+    return { kind: folders ? 'folder-missing' : 'unavailable' }
   if (isVaultFsError(error, 'io')) return { kind: 'pointer' }
   return { kind: 'unexpected', detail: describe(error) }
 }
@@ -176,6 +198,7 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
   let generation = 0
   let disposed = false
   const pending = createPendingWrites()
+  const folders = platform.vaultFolders
   const indexes =
     options.createIndex === undefined
       ? null
@@ -225,16 +248,20 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
     try {
       nextFs = await platform.restoreVault()
     } catch (error) {
-      next = { status: 'error', problem: restoreProblem(error) }
+      next = { status: 'error', problem: restoreProblem(error, folders !== null) }
     }
     if (nextFs !== null) {
       try {
         next = stateOf(await openVault(nextFs))
       } catch (error) {
-        next = { status: 'error', problem: restoreProblem(error) }
+        next = { status: 'error', problem: restoreProblem(error, folders !== null) }
       }
     }
-    next ??= { status: 'error', problem: { kind: 'unavailable' } }
+    // On a computer, no vault yet means no folder chosen yet: the first run asks for one.
+    next ??=
+      folders === null
+        ? { status: 'error', problem: { kind: 'unavailable' } }
+        : { status: 'first-run' }
     if (mine !== generation || disposed) return
 
     stopWatching?.()
@@ -292,6 +319,39 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
     }
   }
 
+  /**
+   * Stages a picked folder, lets `fill` write into it, then makes it the folder in use. Text the
+   * editor holds is saved first; a folder that cannot take a vault is refused before anything.
+   */
+  function switchFolder(
+    task: 'creating' | 'importing',
+    folder: PickedVaultFolder,
+    accepts: (contents: PickedVaultFolder['contents']) => boolean,
+    fill: (staged: VaultFS) => Promise<unknown>,
+  ): Promise<ActionResult> {
+    if (folders === null) {
+      return Promise.resolve({ ok: false, failure: { kind: 'folder', problem: 'unsupported' } })
+    }
+    if (!accepts(folder.contents)) {
+      return Promise.resolve({ ok: false, failure: { kind: 'folder', problem: 'not-empty' } })
+    }
+    return runTask(task, async (): Promise<ActionResult> => {
+      if (!(await pending.flush())) {
+        return { ok: false, failure: { kind: 'folder', problem: 'unsaved' } }
+      }
+      const staged = await folders.stage(folder)
+      try {
+        await fill(staged.fs)
+        await staged.commit()
+      } catch (error) {
+        await staged.discard().catch(() => undefined)
+        throw error
+      }
+      await load()
+      return { ok: true }
+    })
+  }
+
   return {
     getSnapshot: () => snapshot,
 
@@ -325,6 +385,26 @@ export function createSession(platform: Platform, options: SessionOptions): Sess
         return { ok: true }
       })
     },
+
+    vaultFolders: () => folders,
+
+    useFolder: (folder) =>
+      switchFolder(
+        'creating',
+        folder,
+        (contents) => contents !== 'other',
+        async (staged) => {
+          if (folder.contents === 'empty') await createVault(staged, now())
+        },
+      ),
+
+    importArchiveToFolder: (folder, zip) =>
+      switchFolder(
+        'importing',
+        folder,
+        (contents) => contents === 'empty',
+        (staged) => importVault(staged, zip),
+      ),
 
     async inspect(zip) {
       try {

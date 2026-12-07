@@ -444,6 +444,20 @@ export const strings = {
     createFailed: (reason: string) => `Não foi possível começar: ${reason}`,
   },
 
+  /** The first run on the computer, where the vault is a folder the person picks. */
+  firstRunFolder: {
+    title: 'Seus estudos ficam numa pasta deste computador',
+    lead: 'Cada nota vira um arquivo de texto comum dentro dela, que você pode abrir, copiar e guardar onde quiser. Nada é enviado para servidor nenhum.',
+    chooseTitle: 'Escolher a pasta',
+    chooseText:
+      'Uma pasta vazia começa do zero. A pasta onde seus estudos já estão abre do jeito que está.',
+    importTitle: 'Trazer do navegador',
+    importText:
+      'Tem uma cópia de segurança feita no study-dom do navegador? Restaure-a numa pasta vazia.',
+    caution:
+      'O app nunca apaga uma pasta. Se você mover ou renomear a pasta, ele pergunta onde ela está da próxima vez que abrir.',
+  },
+
   errors: {
     retry: 'Tentar de novo',
     reload: 'Recarregar a página',
@@ -484,6 +498,16 @@ export const strings = {
         'Recarregue a página para receber a versão mais recente do app.',
         'Se ainda assim aparecer esta tela, baixe uma cópia como está e guarde-a.',
       ],
+    },
+    folderMissing: {
+      title: 'A pasta dos seus estudos não foi encontrada',
+      body: 'Ela pode ter sido movida ou renomeada, ou estar num disco ou numa pasta sincronizada que não está disponível agora. Nada foi apagado.',
+      where: 'Pasta procurada',
+      steps: [
+        'Se a pasta está num disco externo ou numa pasta sincronizada (como a do Google Drive), deixe-a disponível e tente de novo.',
+        'Se você moveu ou renomeou a pasta, escolha-a no lugar novo.',
+      ],
+      choose: 'Escolher a pasta…',
     },
     unexpected: {
       title: 'Não foi possível abrir seus dados',

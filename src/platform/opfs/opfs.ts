@@ -892,6 +892,7 @@ export function createOpfsPlatform(options: OpfsOptions = {}): Platform {
     local: createIndexedDbLocalStore(`${namespace}-local`),
     // Chrome and Edge only: copies into a folder of the computer, kept apart from the vault.
     backupFolders: createFsAccessBackupFolders({ namespace }),
+    vaultFolders: null,
     restoreVault: () => vaults.restore(),
     stageVault: () => vaults.stage(),
     recovery: (vaultId) =>

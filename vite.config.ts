@@ -2,7 +2,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { build, defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+import { DESKTOP_MODE, desktopShell } from './build/desktop-shell.ts'
+import { sandboxScripts } from './build/sandbox-scripts.ts'
 import { serviceWorker } from './build/service-worker.ts'
 
 const packageVersion = (
@@ -64,75 +66,20 @@ function excalidrawFonts(): Plugin {
 
 const src = fileURLToPath(new URL('./src', import.meta.url))
 
-/**
- * `import source from './x.ts?sandbox-script'` gives the module bundled on its own, dependencies
- * included, as the text of one classic script. The code runner's sandbox has an opaque origin and
- * no network, so it cannot load scripts from the app: the page hands it these texts instead. The
- * same bundling runs in the dev server, the tests and the build.
- */
-function sandboxScripts(): Plugin {
-  const suffix = '?sandbox-script'
-  const prefix = '\0sandbox-script:'
-  let production = false
-  return {
-    name: 'study-dom-sandbox-scripts',
-    enforce: 'pre',
-    configResolved(config) {
-      production = config.command === 'build'
-    },
-    async resolveId(source, importer) {
-      if (!source.endsWith(suffix)) return null
-      const resolved = await this.resolve(source.slice(0, -suffix.length), importer, {
-        skipSelf: true,
-      })
-      return resolved === null ? null : prefix + resolved.id
-    },
-    async load(id) {
-      if (!id.startsWith(prefix)) return null
-      const entry = id.slice(prefix.length)
-      const result = await build({
-        configFile: false,
-        logLevel: 'warn',
-        publicDir: false,
-        resolve: { alias: { '@': src } },
-        build: {
-          write: false,
-          minify: production,
-          sourcemap: false,
-          reportCompressedSize: false,
-          lib: { entry, formats: ['iife'], name: 'sandbox' },
-          rolldownOptions: {
-            // Node-only branches of Pyodide's loader; never taken in a browser.
-            external: [/^node:/u, 'ws'],
-          },
-        },
-      })
-      const outputs = (Array.isArray(result) ? result : [result]) as {
-        output: { type: string; code?: string; moduleIds?: string[] }[]
-      }[]
-      const chunks = outputs
-        .flatMap((output) => output.output)
-        .filter((item) => item.type === 'chunk')
-      const chunk = chunks[0]
-      if (chunks.length !== 1 || chunk?.code === undefined) {
-        this.error(`${entry} must bundle into exactly one script`)
-      }
-      for (const moduleId of chunk.moduleIds ?? []) {
-        if (!moduleId.startsWith('\0')) this.addWatchFile(moduleId)
-      }
-      // The frame's script is placed inside a <script> element of its document.
-      if (/<\/script|<!--/iu.test(chunk.code)) {
-        this.error(`${entry} contains text that would end its <script> element`)
-      }
-      return `export default ${JSON.stringify(chunk.code)}`
-    },
-  }
-}
-
 export default defineConfig({
-  // Relative asset URLs let one build run under any subpath (GitHub Pages) or a desktop shell.
+  // Relative asset URLs let one build run under any subpath (GitHub Pages). The desktop build
+  // (`--mode desktop`) is served at '/' of its shell, and has no service worker.
   base: './',
-  plugins: [react(), excalidrawFonts(), sandboxScripts(), serviceWorker({ version })],
+  plugins: [
+    react(),
+    excalidrawFonts(),
+    sandboxScripts(),
+    desktopShell(),
+    {
+      ...serviceWorker({ version }),
+      apply: (_config, env) => env.command === 'build' && env.mode !== DESKTOP_MODE,
+    },
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },

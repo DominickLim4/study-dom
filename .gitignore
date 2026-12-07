@@ -31,6 +31,7 @@ study-dom-export*.zip
 node_modules/
 dist/
 dist-e2e/
+dist-desktop/
 dist-ssr/
 coverage/
 playwright-report/

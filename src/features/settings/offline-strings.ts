@@ -51,5 +51,6 @@ export const offlineSettingsStrings = {
     blocked: 'A atualização esperou: há texto não salvo.',
     action: 'Atualizar',
     unsupported: 'Sem verificação de versão nova neste navegador.',
+    computer: 'Para atualizar, instale a versão nova do study-dom neste computador.',
   },
 } as const

@@ -119,6 +119,23 @@
   gap: 8px;
 }
 
+.setup-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setup-facts dt {
+  color: var(--muted);
+}
+
+/* A path is read character by character: the code face, wrapped anywhere. */
+.setup-facts dd {
+  font-family: var(--font-code);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
 .setup-loading {
   min-height: 200px;
 }

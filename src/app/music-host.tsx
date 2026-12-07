@@ -185,15 +185,15 @@ export function MusicDockSlot() {
   return <MusicDock />
 }
 
-/** Configurações › Música: the switch, the linked accounts and the saved list. */
-export function musicSettingsSlots(): {
+/** Configurações › Música: the switch, the linked accounts (where they can work) and the saved list. */
+export function musicSettingsSlots({ accounts }: { accounts: boolean }): {
   player: ReactNode
-  accounts: ReactNode
+  accounts?: ReactNode
   library: ReactNode
 } {
   return {
     player: <MusicSwitchSlot />,
-    accounts: <MusicAccountSettings />,
+    ...(accounts ? { accounts: <MusicAccountSettings /> } : {}),
     library: <MusicLibrarySetting />,
   }
 }

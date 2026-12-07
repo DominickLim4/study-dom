@@ -13,6 +13,7 @@ import { formatBytes, formatCount, formatDate, formatDateTime } from './format'
 import { ImportVault, type ImportVaultHandle } from './ImportVault'
 import { OfflineRow, type OfflineControls } from './OfflineRows'
 import { SettingRow } from './SettingRow'
+import { VaultFolderRow } from './VaultFolderChooser'
 import { exportFailureMessage, settingsStrings } from './strings'
 
 const text = settingsStrings.data
@@ -25,21 +26,45 @@ export function DataSection({
   /** The address of Saúde dos dados; without it the row is left out. */
   healthHref?: string
 }) {
+  // On the computer the vault is a folder the person picked: no browser storage to explain, no
+  // copies into another folder and no offline download (the app's files are already there).
+  const onComputer = useSession().vaultFolders() !== null
+  const health =
+    healthHref === undefined ? null : (
+      <SettingRow title={text.healthTitle} text={text.healthText}>
+        <div>
+          <a className="ui-button" data-variant="secondary" href={healthHref}>
+            <span className="ui-button-label">{text.healthOpen}</span>
+          </a>
+        </div>
+      </SettingRow>
+    )
+  if (onComputer) {
+    return (
+      <>
+        <SettingRow title={text.folderTitle} text={text.folderText}>
+          <VaultFolderRow />
+        </SettingRow>
+        <SettingRow title={text.exportTitle} text={text.exportTextFolder}>
+          <ExportVault />
+        </SettingRow>
+        {health}
+        <SettingRow title={text.usageTitle} text={text.sizeText}>
+          <Usage site={false} />
+        </SettingRow>
+        <SettingRow title={text.vaultTitle} text={text.vaultText}>
+          <VaultFacts />
+        </SettingRow>
+      </>
+    )
+  }
   return (
     <>
       <SettingRow title={text.exportTitle} text={text.exportText}>
         <ExportVault />
       </SettingRow>
       <FolderCopy />
-      {healthHref === undefined ? null : (
-        <SettingRow title={text.healthTitle} text={text.healthText}>
-          <div>
-            <a className="ui-button" data-variant="secondary" href={healthHref}>
-              <span className="ui-button-label">{text.healthOpen}</span>
-            </a>
-          </div>
-        </SettingRow>
-      )}
+      {health}
       <SettingRow title={text.whereTitle} text={text.whereText}>
         <p>{text.whereBody}</p>
         <Notice tone="warning" role="none">
@@ -47,7 +72,7 @@ export function DataSection({
         </Notice>
       </SettingRow>
       <SettingRow title={text.usageTitle} text={text.usageText}>
-        <Usage />
+        <Usage site />
       </SettingRow>
       <SettingRow title={text.vaultTitle} text={text.vaultText}>
         <VaultFacts />
@@ -57,7 +82,8 @@ export function DataSection({
   )
 }
 
-function Usage() {
+/** The vault's size and, in the browser (`site`), the site's storage and its persistence. */
+function Usage({ site }: { site: boolean }) {
   const stats = useVaultStats()
   // A change to the vault changes the site's usage too.
   const estimate = useStorageEstimate(stats)
@@ -77,51 +103,56 @@ function Usage() {
               : null}
           </dd>
         </div>
-        <div className="settings-fact-block">
-          <dt>{text.siteUsage}</dt>
-          <dd>
-            {estimate.status === 'loading' ? text.measuring : null}
-            {estimate.status === 'error' || (estimate.status === 'ready' && estimate.value === null)
-              ? text.usageUnknown
-              : null}
-            {estimate.status === 'ready' && estimate.value !== null ? (
-              <>
-                <span className="ui-num">
-                  {text.usageOf(
-                    formatBytes(estimate.value.usage),
-                    formatBytes(estimate.value.quota),
-                  )}
-                </span>
-                <Meter
-                  label={text.siteUsage}
-                  value={estimate.value.usage}
-                  max={estimate.value.quota}
-                  valueText={text.usageOf(
-                    formatBytes(estimate.value.usage),
-                    formatBytes(estimate.value.quota),
-                  )}
-                />
-              </>
-            ) : null}
-          </dd>
-        </div>
-        <div>
-          <dt>{text.persistence}</dt>
-          <dd>
-            <span>{text.persistenceStates[persistence]}</span>
-            {persistence === 'not-granted' ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  session.requestPersistence()
-                }}
-              >
-                {text.askPersistence}
-              </Button>
-            ) : null}
-          </dd>
-        </div>
+        {site ? (
+          <>
+            <div className="settings-fact-block">
+              <dt>{text.siteUsage}</dt>
+              <dd>
+                {estimate.status === 'loading' ? text.measuring : null}
+                {estimate.status === 'error' ||
+                (estimate.status === 'ready' && estimate.value === null)
+                  ? text.usageUnknown
+                  : null}
+                {estimate.status === 'ready' && estimate.value !== null ? (
+                  <>
+                    <span className="ui-num">
+                      {text.usageOf(
+                        formatBytes(estimate.value.usage),
+                        formatBytes(estimate.value.quota),
+                      )}
+                    </span>
+                    <Meter
+                      label={text.siteUsage}
+                      value={estimate.value.usage}
+                      max={estimate.value.quota}
+                      valueText={text.usageOf(
+                        formatBytes(estimate.value.usage),
+                        formatBytes(estimate.value.quota),
+                      )}
+                    />
+                  </>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt>{text.persistence}</dt>
+              <dd>
+                <span>{text.persistenceStates[persistence]}</span>
+                {persistence === 'not-granted' ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      session.requestPersistence()
+                    }}
+                  >
+                    {text.askPersistence}
+                  </Button>
+                ) : null}
+              </dd>
+            </div>
+          </>
+        ) : null}
       </dl>
       {stats.status === 'ready' && stats.value.exceedsImportLimits ? (
         <Notice tone="warning" role="none">

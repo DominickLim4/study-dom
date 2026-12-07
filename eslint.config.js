@@ -22,18 +22,23 @@ const platformAdapterInTests = {
   message:
     'Tests may use the memory adapter and @/platform/testing; only src/app chooses a real one.',
 }
+// The desktop shell is reached only through the platform port: one folder knows Tauri.
+const tauriOnly = {
+  regex: '^@tauri-apps/',
+  message: 'Only src/platform/tauri talks to Tauri; the rest of the app uses the Platform port.',
+}
 const appShell = {
   regex: '^@/app(/|$)',
   message: 'Only src/main.tsx and src/app itself may import the app shell.',
 }
 
-function restrictImports(files, patterns) {
+function restrictImports(files, patterns, { tauri = false } = {}) {
   return {
     files,
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [parentRelative, ...patterns] },
+        { patterns: [parentRelative, ...(tauri ? [] : [tauriOnly]), ...patterns] },
       ],
     },
   }
@@ -90,6 +95,7 @@ export default defineConfig(
 
   restrictImports(['src/**/*.{ts,tsx}'], []),
   restrictImports(['src/platform/**/*.{ts,tsx}'], [appShell]),
+  restrictImports(['src/platform/tauri/**/*.{ts,tsx}'], [appShell], { tauri: true }),
   {
     ...restrictImports(['src/**/*.{ts,tsx}'], [platformAdapter, appShell]),
     ignores: ['src/main.tsx', 'src/app/**', 'src/platform/**'],

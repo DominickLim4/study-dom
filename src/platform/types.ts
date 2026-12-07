@@ -145,13 +145,49 @@ export interface BackupFolders {
   exclusive(vaultId: string, task: () => Promise<void>): Promise<boolean>
 }
 
+/** What a folder picked for the vault holds. 'other': files that are not a vault; it is refused. */
+export type VaultFolderContents = 'empty' | 'vault' | 'other'
+
+/** A folder of the computer, as the person sees it. */
+export interface VaultFolder {
+  /** The full path, for the person to recognize; never parsed by the app. */
+  readonly path: string
+  readonly name: string
+}
+
+export interface PickedVaultFolder extends VaultFolder {
+  readonly contents: VaultFolderContents
+}
+
+/**
+ * On a computer (desktop) the vault is an ordinary folder the person chooses, which can sit
+ * inside a synced folder such as Google Drive's. Device state; the choice never enters the vault.
+ */
+export interface VaultFolders {
+  /** The folder in use on this computer; null before one is chosen. */
+  current(): Promise<VaultFolder | null>
+  /** The system's folder dialog (only in answer to a click); null when the person cancels. */
+  pick(): Promise<PickedVaultFolder | null>
+  /**
+   * A picked folder ('empty' or 'vault') as a staged vault: write into it, then commit() makes it
+   * this computer's vault folder. The folder used before is retired and left exactly as it is;
+   * nothing in any folder is ever deleted by commit() or discard().
+   */
+  stage(folder: PickedVaultFolder): Promise<StagedVault>
+}
+
 export interface Platform {
-  kind: 'web' | 'memory'
+  kind: 'web' | 'memory' | 'desktop'
   /** Device state; never stored inside the vault. */
   local: LocalStore
   /** Copies into a folder of the computer; null where the browser cannot write to one. */
   backupFolders: BackupFolders | null
-  /** Web: always the vault kept in this browser. */
+  /** The vault as a folder the person chooses (desktop); null where the platform keeps it. */
+  vaultFolders: VaultFolders | null
+  /**
+   * Web: always the vault kept in this browser. Desktop: the vault in the folder in use; null
+   * before one is chosen; VaultFsError('not-found') when that folder cannot be found.
+   */
   restoreVault(): Promise<VaultFS | null>
   /** An empty area to build a new vault in; commit() switches the active vault at once and deletes the old one. */
   stageVault(): Promise<StagedVault>

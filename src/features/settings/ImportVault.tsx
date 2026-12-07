@@ -3,7 +3,7 @@ import { useImperativeHandle, useRef, useState, type ChangeEvent, type Ref } fro
 import { useSession, useSessionSnapshot } from '@/session'
 import { Button, ConfirmDialog, Notice, type ButtonVariant } from '@/ui'
 import { formatBytes, formatCount, formatDate } from './format'
-import { importFailureMessage, settingsStrings } from './strings'
+import { folderFailureMessage, importFailureMessage, settingsStrings } from './strings'
 import './settings.css'
 
 const text = settingsStrings.import
@@ -30,7 +30,11 @@ export interface ImportVaultProps {
   ref?: Ref<ImportVaultHandle>
 }
 
-/** Pick a .zip, see what it holds, confirm, replace the vault. Nothing is written before the confirmation. */
+/**
+ * Pick a .zip, see what it holds, confirm, replace the vault. Nothing is written before the
+ * confirmation. On the computer nothing is replaced: the copy goes into an empty folder the person
+ * picks after confirming, which becomes the folder in use.
+ */
 export function ImportVault({ variant = 'secondary', hideButton = false, ref }: ImportVaultProps) {
   const session = useSession()
   const { task } = useSessionSnapshot()
@@ -38,6 +42,10 @@ export function ImportVault({ variant = 'secondary', hideButton = false, ref }: 
   const [reading, setReading] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [outcome, setOutcome] = useState<Outcome>(null)
+  /** On the computer: why the folder picked could not take the copy (the dialog stays open). */
+  const [folderProblem, setFolderProblem] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const folders = session.vaultFolders()
   const importing = task === 'importing'
   useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), [])
 
@@ -73,8 +81,43 @@ export function ImportVault({ variant = 'secondary', hideButton = false, ref }: 
     }
   }
 
+  function finish(result: Awaited<ReturnType<typeof session.importArchive>>, fileCount: number) {
+    setPending(null)
+    setFolderProblem(null)
+    setOutcome(
+      result.ok
+        ? { tone: 'positive', message: text.done(formatCount(fileCount, 'arquivo', 'arquivos')) }
+        : { tone: 'negative', message: folderFailureMessage(result.failure) },
+    )
+  }
+
+  async function confirmIntoFolder(chosen: Pending) {
+    if (folders === null) return
+    setFolderProblem(null)
+    setPicking(true)
+    let folder
+    try {
+      folder = await folders.pick()
+    } catch {
+      setFolderProblem(settingsStrings.vaultFolder.pickFailed)
+      return
+    } finally {
+      setPicking(false)
+    }
+    if (folder === null) return
+    if (folder.contents !== 'empty') {
+      setFolderProblem(text.folder.notEmpty(folder.name))
+      return
+    }
+    finish(await session.importArchiveToFolder(folder, chosen.bytes), chosen.fileCount)
+  }
+
   async function confirm() {
     if (pending === null) return
+    if (folders !== null) {
+      await confirmIntoFolder(pending)
+      return
+    }
     const result = await session.importArchive(pending.bytes)
     const fileCount = pending.fileCount
     setPending(null)
@@ -120,12 +163,23 @@ export function ImportVault({ variant = 'secondary', hideButton = false, ref }: 
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPending(null)
+          if (picking) return
+          if (!open) {
+            setPending(null)
+            setFolderProblem(null)
+          }
         }}
-        title={text.confirmTitle}
-        description={<p>{text.confirmBody}</p>}
-        confirmLabel={importing ? text.importing : text.confirmAction}
-        busy={importing}
+        {...(folders === null ? {} : { tone: 'primary' as const })}
+        title={folders === null ? text.confirmTitle : text.folder.confirmTitle}
+        description={<p>{folders === null ? text.confirmBody : text.folder.confirmBody}</p>}
+        confirmLabel={
+          importing
+            ? text.importing
+            : folders === null
+              ? text.confirmAction
+              : text.folder.confirmAction
+        }
+        busy={importing || picking}
         onConfirm={() => {
           void confirm()
         }}
@@ -149,7 +203,16 @@ export function ImportVault({ variant = 'secondary', hideButton = false, ref }: 
             </div>
           </dl>
         )}
-        {importing ? <p className="settings-muted">{text.busyNote}</p> : null}
+        {folderProblem === null ? null : (
+          <Notice tone="negative" role="alert">
+            {folderProblem}
+          </Notice>
+        )}
+        {importing ? (
+          <p className="settings-muted">
+            {folders === null ? text.busyNote : text.folder.busyNote}
+          </p>
+        ) : null}
       </ConfirmDialog>
     </div>
   )
