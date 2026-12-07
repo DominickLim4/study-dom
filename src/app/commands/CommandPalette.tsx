@@ -174,6 +174,12 @@ function PaletteBody({
   /** The row the person moved to (arrows, pointer) for this query; otherwise the first row. */
   const [choice, setChoice] = useState<{ query: string; id: string } | null>(null)
   const moved = useRef(false)
+  // cmdk keeps its own copy of the selected row and may move it when rows mount or leave; the
+  // palette's choice is the truth, and toggling a trailing space (cmdk trims the value) makes
+  // cmdk take it again.
+  const [resync, setResync] = useState(false)
+  /** Where the pointer was last seen: a move to the same place is the page shifting under it. */
+  const pointer = useRef<{ x: number; y: number } | null>(null)
   const runner = useRef<SearchRunner | null>(null)
   const [seen, setSeen] = useState(opening)
   if (seen !== opening) {
@@ -319,13 +325,27 @@ function PaletteBody({
       // Ctrl+K and Ctrl+J would move the selection; Ctrl+K must reach the palette's own toggle.
       vimBindings={false}
       shouldFilter={false}
-      value={selected}
+      value={resync ? `${selected} ` : selected}
       onValueChange={(id) => {
         if (moved.current) setChoice({ query, id })
+        else if (id !== selected) setResync((flag) => !flag)
       }}
       onKeyDown={onKeyDown}
-      onPointerMoveCapture={() => {
+      // Browsers report a move when the rows shift under a still pointer (results arriving), so
+      // the palette, not cmdk, picks the row under the pointer, and only when it really moved.
+      disablePointerSelection
+      onPointerMoveCapture={(event) => {
+        const last = pointer.current
+        pointer.current = { x: event.clientX, y: event.clientY }
+        if (last === null || (last.x === event.clientX && last.y === event.clientY)) return
+        const row =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])')
+            : null
+        const id = row?.dataset['value']
+        if (id === undefined || !byId.has(id)) return
         moved.current = true
+        setChoice({ query, id })
       }}
     >
       <Cmdk.Input
