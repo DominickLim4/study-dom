@@ -41,6 +41,7 @@ async function mount(
   wrapLocal: (local: LocalStore) => LocalStore = (local) => local,
   view: TreeView = 'all',
   prepare: (fs: VaultFS) => Promise<void> = () => Promise.resolve(),
+  shownFirst: VaultPath | null = null,
 ) {
   const platform = createMemoryPlatform()
   const fs = await platform.restoreVault()
@@ -82,23 +83,28 @@ async function mount(
   document.body.append(container)
   root = createRoot(container)
   const started = performance.now()
-  root.render(
-    <SessionProvider session={current} storage={platform.storage}>
-      <TooltipProvider>
-        <FileTree
-          vaultId={vault.info.vaultId}
-          local={wrapLocal(platform.local)}
-          actions={actions}
-          current={null}
-          onOpen={(path) => opened.push(path)}
-          apple={false}
-          formatShortcut={(shortcut) => shortcut.replace('Mod', 'Ctrl')}
-          view={view}
-          onViewChange={() => undefined}
-        />
-      </TooltipProvider>
-    </SessionProvider>,
-  )
+  const tree = root
+  const treeLocal = wrapLocal(platform.local)
+  const render = (shown: VaultPath | null) => {
+    tree.render(
+      <SessionProvider session={current} storage={platform.storage}>
+        <TooltipProvider>
+          <FileTree
+            vaultId={vault.info.vaultId}
+            local={treeLocal}
+            actions={actions}
+            current={shown}
+            onOpen={(path) => opened.push(path)}
+            apple={false}
+            formatShortcut={(shortcut) => shortcut.replace('Mod', 'Ctrl')}
+            view={view}
+            onViewChange={() => undefined}
+          />
+        </TooltipProvider>
+      </SessionProvider>,
+    )
+  }
+  render(shownFirst)
   return {
     opened,
     reports,
@@ -106,6 +112,8 @@ async function mount(
     fs: vault.fs,
     local: platform.local,
     vaultId: vault.info.vaultId,
+    /** The screen shows another note (or none): the tree reveals it. */
+    show: render,
   }
 }
 
@@ -297,6 +305,120 @@ describe('the file tree in a browser', () => {
     await expect
       .poll(async () => (await readNotesTreeLayout(fs)).sections[0]?.folders)
       .toEqual(['notes/Álgebra'])
+  })
+
+  describe('revealing the note on screen', () => {
+    const FILES = {
+      'notes/estruturas/árvores/AVL.md': 'Rotações.\n',
+      'notes/estruturas/Pilhas.md': 'LIFO.\n',
+      'notes/algoritmos/Busca.md': 'Binária.\n',
+      'notes/cozinha/Pão.md': 'Farinha.\n',
+    }
+    const AVL = 'notes/estruturas/árvores/AVL.md'
+    const BUSCA = 'notes/algoritmos/Busca.md'
+    const folder = (name: string) => page.getByRole('treeitem', { name, exact: true })
+    const remembered = async (local: LocalStore, vaultId: string) =>
+      ((await local.get<string[]>(`file-tree-expanded:${vaultId}`)) ?? []).slice().sort()
+
+    it('opens its folders without remembering them, and closes them for the next note', async () => {
+      const { local, vaultId, show } = await mount(
+        FILES,
+        'none',
+        (base) => base,
+        'notes',
+        () => Promise.resolve(),
+        AVL,
+      )
+      await expect.element(page.getByRole('treeitem', { name: 'AVL' })).toBeVisible()
+      await expect.element(folder('estruturas')).toHaveAttribute('aria-expanded', 'true')
+      await expect.element(folder('árvores')).toHaveAttribute('aria-expanded', 'true')
+
+      show(BUSCA)
+      await expect.element(page.getByRole('treeitem', { name: 'Busca' })).toBeVisible()
+      // The folders opened only to show AVL close again: the tree is back to what was chosen.
+      await expect.element(folder('estruturas')).toHaveAttribute('aria-expanded', 'false')
+      await expect.element(page.getByRole('treeitem', { name: 'AVL' })).not.toBeInTheDocument()
+      expect(await remembered(local, vaultId)).toEqual([])
+    })
+
+    it('keeps the folders the person opened, and only those, after another note', async () => {
+      const { local, vaultId, show } = await mount(
+        FILES,
+        'none',
+        (base) => base,
+        'notes',
+        () => Promise.resolve(),
+        AVL,
+      )
+      await expect.element(folder('árvores')).toHaveAttribute('aria-expanded', 'true')
+      await folder('cozinha').click()
+      await expect.element(page.getByRole('treeitem', { name: 'Pão' })).toBeVisible()
+
+      show(BUSCA)
+      await expect.element(folder('algoritmos')).toHaveAttribute('aria-expanded', 'true')
+      await expect.element(folder('estruturas')).toHaveAttribute('aria-expanded', 'false')
+      await expect.element(folder('cozinha')).toHaveAttribute('aria-expanded', 'true')
+      expect(await remembered(local, vaultId)).toEqual(['notes/cozinha'])
+    })
+
+    it("counts a revealed folder as the person's once a folder inside it is opened", async () => {
+      const { local, vaultId, show } = await mount(
+        { ...FILES, 'notes/estruturas/grafos/BFS.md': 'Largura.\n' },
+        'none',
+        (base) => base,
+        'notes',
+        () => Promise.resolve(),
+        'notes/estruturas/Pilhas.md',
+      )
+      await expect.element(folder('estruturas')).toHaveAttribute('aria-expanded', 'true')
+      await folder('grafos').click()
+      await expect.element(page.getByRole('treeitem', { name: 'BFS' })).toBeVisible()
+
+      show(BUSCA)
+      await expect.element(folder('algoritmos')).toHaveAttribute('aria-expanded', 'true')
+      // "estruturas" was open for Pilhas; opening "grafos" inside it made it the person's.
+      await expect.element(folder('estruturas')).toHaveAttribute('aria-expanded', 'true')
+      await expect.element(folder('grafos')).toHaveAttribute('aria-expanded', 'true')
+      await expect.element(folder('árvores')).toHaveAttribute('aria-expanded', 'false')
+      expect(await remembered(local, vaultId)).toEqual([
+        'notes/estruturas',
+        'notes/estruturas/grafos',
+      ])
+    })
+
+    it('closes a revealed folder by hand without remembering anything', async () => {
+      const { local, vaultId } = await mount(
+        FILES,
+        'none',
+        (base) => base,
+        'notes',
+        () => Promise.resolve(),
+        AVL,
+      )
+      await expect.element(folder('árvores')).toHaveAttribute('aria-expanded', 'true')
+      await folder('estruturas').click()
+      await expect.element(folder('estruturas')).toHaveAttribute('aria-expanded', 'false')
+      await expect.element(page.getByRole('treeitem', { name: 'AVL' })).not.toBeInTheDocument()
+      // Opened again by hand, it is the person's; what was revealed inside stays closed.
+      await folder('estruturas').click()
+      await expect.element(folder('árvores')).toHaveAttribute('aria-expanded', 'false')
+      expect(await remembered(local, vaultId)).toEqual(['notes/estruturas'])
+    })
+
+    it('closes the revealed folders too on "Recolher pastas"', async () => {
+      await mount(
+        FILES,
+        'none',
+        (base) => base,
+        'notes',
+        () => Promise.resolve(),
+        AVL,
+      )
+      await expect.element(folder('árvores')).toHaveAttribute('aria-expanded', 'true')
+      await page.getByRole('button', { name: 'Opções de Minhas notas' }).click()
+      await page.getByRole('menuitem', { name: 'Recolher pastas' }).click()
+      await expect.element(folder('estruturas')).toHaveAttribute('aria-expanded', 'false')
+    })
   })
 
   it('renders the 2,000-note vault and answers the keyboard (measured)', async () => {

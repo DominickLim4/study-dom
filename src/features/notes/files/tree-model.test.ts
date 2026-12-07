@@ -9,6 +9,8 @@ import {
   isHiddenIn,
   notesViewFolderName,
   placeIn,
+  claimedByHand,
+  closedByHand,
   revealFolders,
   typeAhead,
   viewRoot,
@@ -382,6 +384,33 @@ describe('the notes view', () => {
       'courses',
       'courses/grafos',
     ])
+  })
+
+  it('hands over to the person a revealed folder they open, or open something inside', () => {
+    const revealed = new Set(['notes/estruturas', 'notes/estruturas/árvores'])
+    // Opening a folder inside a revealed one: the revealed folders above it are claimed with it.
+    expect(claimedByHand(revealed, 'notes/estruturas/grafos')).toEqual([
+      'notes/estruturas',
+      'notes/estruturas/grafos',
+    ])
+    expect(claimedByHand(revealed, 'notes/estruturas/árvores')).toEqual([
+      'notes/estruturas',
+      'notes/estruturas/árvores',
+    ])
+    // Elsewhere, only the folder itself.
+    expect(claimedByHand(revealed, 'notes/cozinha')).toEqual(['notes/cozinha'])
+    expect(claimedByHand(new Set(), 'notes/a/b')).toEqual(['notes/a/b'])
+  })
+
+  it('closes a revealed folder by hand with what was revealed inside it', () => {
+    const revealed = new Set(['notes/estruturas', 'notes/estruturas/árvores', 'notes/cozinha'])
+    expect([...closedByHand(revealed, 'notes/estruturas')]).toEqual(['notes/cozinha'])
+    expect([...closedByHand(revealed, 'notes/estruturas/árvores')]).toEqual([
+      'notes/estruturas',
+      'notes/cozinha',
+    ])
+    // Nothing revealed there: the same set, so nothing renders again.
+    expect(closedByHand(revealed, 'notes/algoritmos')).toBe(revealed)
   })
 
   it('creates and drops at the top of the notes view into notes/', () => {

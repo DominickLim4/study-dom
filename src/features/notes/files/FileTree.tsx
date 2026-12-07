@@ -90,6 +90,8 @@ import { useExpandedFolders, useTreeData } from './tree-data'
 import { isTypeAheadKey, treeKeyAction } from './tree-keys'
 import {
   NOTES_DIR,
+  claimedByHand,
+  closedByHand,
   isHiddenIn,
   isWithin,
   parentPath,
@@ -122,6 +124,7 @@ const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
 const DRAWING = /\.excalidraw$/i
 const TREE_VIEWS: readonly TreeView[] = ['notes', 'all']
 const EMPTY_LAYOUT: NotesTreeLayout = { sections: [], loose: [] }
+const NONE: ReadonlySet<VaultPath> = new Set()
 /** The share of a top-level folder's row, at its top and bottom, that drops before or after it. */
 const EDGE = 0.3
 const NO_LEVEL = 'none'
@@ -344,6 +347,17 @@ const RowView = memo(function RowView({
   )
 })
 
+/** The folders opened to show `note`, the note on screen when they were. */
+interface Reveal {
+  note: VaultPath | null
+  view: TreeView
+  folders: ReadonlySet<VaultPath>
+}
+
+function sameSet(a: ReadonlySet<VaultPath>, b: ReadonlySet<VaultPath>): boolean {
+  return a.size === b.size && [...a].every((path) => b.has(path))
+}
+
 /**
  * The vault's files in the sidebar: an ARIA tree with one tab stop. Notes open on Enter or click;
  * folders open with the arrows; names are typed in place (F2, new note, new folder); rows move by
@@ -378,6 +392,35 @@ export function FileTree({
     local,
     vaultId,
     'notes-tree-collapsed',
+  )
+  /**
+   * The folders open only to reveal the note on screen (unless the view leaves it out: a lesson, a
+   * problem's statement): shown open, never kept on the device, and closed again when another
+   * note is revealed (see claimedByHand for when they become kept).
+   */
+  const [reveal, setReveal] = useState<Reveal>({ note: null, view, folders: NONE })
+  if (current !== null && (reveal.note !== current || reveal.view !== view)) {
+    // Another note on screen: its folders replace the ones revealed for the note before.
+    const next = new Set(revealFolders(view, current))
+    setReveal({
+      note: current,
+      view,
+      folders: sameSet(reveal.folders, next) ? reveal.folders : next,
+    })
+  }
+  const revealed = reveal.folders
+  const setRevealed = useCallback(
+    (update: (now: ReadonlySet<VaultPath>) => ReadonlySet<VaultPath>) => {
+      setReveal((now) => {
+        const folders = update(now.folders)
+        return folders === now.folders ? now : { ...now, folders }
+      })
+    },
+    [],
+  )
+  const open = useMemo(
+    () => (revealed.size === 0 ? expanded : new Set<VaultPath>([...expanded, ...revealed])),
+    [expanded, revealed],
   )
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -435,8 +478,8 @@ export function FileTree({
   )
   const rows = useMemo(() => {
     if (root === null) return []
-    return important ? visibleRows(root, openFolders(root)) : visibleRows(root, expanded, collapsed)
-  }, [root, expanded, collapsed, important])
+    return important ? visibleRows(root, openFolders(root)) : visibleRows(root, open, collapsed)
+  }, [root, open, collapsed, important])
   const indexOf = useMemo(() => {
     const map = new Map<string, number>()
     rows.forEach((row, at) => map.set(row.key, at))
@@ -498,16 +541,7 @@ export function FileTree({
     else element.focus({ preventScroll: true })
   })
 
-  // The note on screen is revealed: its folders open and its row scrolls into view (unless the
-  // view leaves it out: a lesson, a problem's statement).
-  useEffect(() => {
-    if (current === null) return
-    const ancestors = revealFolders(view, current)
-    setExpanded((open) =>
-      ancestors.every((path) => open.has(path)) ? open : new Set([...open, ...ancestors]),
-    )
-  }, [current, setExpanded, view])
-
+  // The note on screen scrolls into view once its folders are open (above).
   useEffect(() => {
     if (current === null) return
     const frame = requestAnimationFrame(() => {
@@ -526,7 +560,7 @@ export function FileTree({
           if (variant !== 'sidebar') return
           const opening = revealFolders(view, request.path)
           if (request.open === true && !isHiddenIn(view, request.path)) opening.push(request.path)
-          setExpanded((open) => new Set([...open, ...opening]))
+          setExpanded((now) => new Set([...now, ...opening]))
           focusRow(request.path)
           return
         }
@@ -539,28 +573,48 @@ export function FileTree({
               ? placeIn(view, request.parent)
               : request.parent
         const opening = [...revealFolders(view, parent), ...(parent === top ? [] : [parent])]
-        if (opening.length > 0) setExpanded((open) => new Set([...open, ...opening]))
+        if (opening.length > 0) setExpanded((now) => new Set([...now, ...opening]))
         setEditing({ mode: 'create', parent, kind: request.kind })
       }),
     [actions, focusRow, setExpanded, top, variant, view],
   )
 
-  const toggle = (path: VaultPath, open: boolean) => {
+  const toggle = (path: VaultPath, opening: boolean) => {
     // A separator or "Fixadas" is open unless remembered as closed.
-    const grouped = isGroupPath(path)
-    const update = grouped ? setCollapsed : setExpanded
-    const wanted = grouped ? !open : open
-    update((now) => {
-      if (now.has(path) === wanted) return now
-      // Closing a folder keeps what was open inside it, for when it opens again.
+    if (isGroupPath(path)) {
+      setCollapsed((now) => {
+        if (now.has(path) !== opening) return now
+        const next = new Set(now)
+        if (opening) next.delete(path)
+        else next.add(path)
+        return next
+      })
+      return
+    }
+    if (opening) {
+      // The person's now, with the folders above it that were open only for a reveal.
+      const claimed = claimedByHand(revealed, path)
+      setExpanded((now) =>
+        claimed.every((folder) => now.has(folder)) ? now : new Set([...now, ...claimed]),
+      )
+      setRevealed((now) => {
+        const left = [...now].filter((folder) => !claimed.includes(folder))
+        return left.length === now.size ? now : new Set(left)
+      })
+      return
+    }
+    // Closing a folder keeps what the person opened inside it, for when it opens again; what was
+    // open inside only for a reveal closes with it.
+    setRevealed((now) => closedByHand(now, path))
+    setExpanded((now) => {
+      if (!now.has(path)) return now
       const next = new Set(now)
-      if (wanted) next.add(path)
-      else next.delete(path)
+      next.delete(path)
       return next
     })
   }
 
-  const open = (node: TreeNode, background: boolean) => {
+  const openNode = (node: TreeNode, background: boolean) => {
     onOpen(node.path, node.kind, { background })
     if (!background) onNavigate?.()
   }
@@ -750,7 +804,7 @@ export function FileTree({
         break
       case 'open': {
         const row = rows[focusedIndex]
-        if (row !== undefined) open(row.node, action.background)
+        if (row !== undefined) openNode(row.node, action.background)
         break
       }
       case 'rename':
@@ -787,7 +841,7 @@ export function FileTree({
     const { node } = row
     setFocusKey(row.key)
     if (node.kind === 'dir') toggle(node.path, !row.expanded)
-    else open(node, event.metaKey || event.ctrlKey)
+    else openNode(node, event.metaKey || event.ctrlKey)
   }
 
   // ---- dragging -----------------------------------------------------------------------------
@@ -1201,7 +1255,7 @@ export function FileTree({
               afterMenu.current = run
             }}
             onOpen={(node, background) => {
-              open(node, background)
+              openNode(node, background)
             }}
             onOpenBeside={(node) => {
               onOpen(node.path, node.kind, { background: false, beside: true })
@@ -1302,8 +1356,9 @@ export function FileTree({
             </MenuItem>
             <MenuItem
               icon={<ChevronsDownUp aria-hidden="true" />}
-              disabled={expanded.size === 0}
+              disabled={open.size === 0}
               onSelect={() => {
+                setRevealed(() => NONE)
                 setExpanded(() => new Set())
               }}
             >
