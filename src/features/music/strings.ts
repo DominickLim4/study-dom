@@ -61,6 +61,9 @@ export const musicStrings = {
       'YouTube parado: ele só toca com o player à vista. Abra o player para continuar.',
     offline: 'Sem conexão. O player volta a carregar quando a internet voltar.',
     loaded: (name: string) => `Carregado no player: ${name}.`,
+    youtubeRefused:
+      'O YouTube não toca dentro do app no Mac: o player dele só aceita tocar em páginas da web. Ouça no navegador, ou use um link do Spotify.',
+    openOnYoutube: 'Abrir no YouTube',
   },
 
   library: {

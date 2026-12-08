@@ -15,6 +15,7 @@ import {
 } from '@/platform/types'
 import { createTauriAppUpdates } from './app-updates'
 import { createFolderVaultFS, type FolderVaultFS } from './folder-vault'
+import { createTauriShell, currentSystem } from './shell'
 import { createTauriDisk } from './tauri-disk'
 
 // The desktop platform. The vault is an ordinary folder the person picks in the system's dialog;
@@ -26,7 +27,7 @@ const NAMESPACE = 'study-dom'
 
 const folderSchema = z.object({ path: z.string().min(1), name: z.string() })
 const pickedSchema = folderSchema.extend({
-  contents: z.enum(['empty', 'vault', 'other', 'drive', 'unusable']),
+  contents: z.enum(['empty', 'vault', 'other', 'drive', 'system', 'unusable']),
 })
 
 async function currentFolder(): Promise<VaultFolder | null> {
@@ -34,7 +35,8 @@ async function currentFolder(): Promise<VaultFolder | null> {
 }
 
 export function createTauriPlatform(): Platform {
-  const disk = createTauriDisk()
+  const system = currentSystem()
+  const disk = createTauriDisk(system)
   /** Handles on the folder in use; retired when another folder takes its place. */
   let active: FolderVaultFS[] = []
   let recoveryPage: WebRecoveryPage | null = null
@@ -72,6 +74,7 @@ export function createTauriPlatform(): Platform {
   }
 
   const vaultFolders: VaultFolders = {
+    system,
     current: currentFolder,
     async pick() {
       return pickedSchema.nullable().parse(await invoke('vault_folder_pick'))
@@ -107,7 +110,8 @@ export function createTauriPlatform(): Platform {
     // The vault already is a folder of the computer: no copies into another one from here.
     backupFolders: null,
     vaultFolders,
-    updates: createTauriAppUpdates(),
+    updates: createTauriAppUpdates(system),
+    desktop: createTauriShell(system),
     restoreVault,
     stageVault: () =>
       Promise.reject(

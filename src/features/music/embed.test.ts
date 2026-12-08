@@ -6,6 +6,7 @@ import {
   embedUrl,
   handshakeMessage,
   readPlayerMessage,
+  youtubePageUrl,
 } from './embed'
 
 const APP = 'https://dominicklim4.github.io'
@@ -124,5 +125,29 @@ describe('player messages', () => {
     })
     expect(commandMessage('spotify', 'play')).toEqual({ command: 'resume' })
     expect(commandMessage('spotify', 'pause')).toEqual({ command: 'pause' })
+  })
+})
+
+describe("a YouTube source's own page", () => {
+  it('is the video or the playlist on youtube.com, from the checked id only', () => {
+    expect(youtubePageUrl({ provider: 'youtube', kind: 'video', id: 'M7lc1UVf-VE' })).toBe(
+      'https://www.youtube.com/watch?v=M7lc1UVf-VE',
+    )
+    expect(
+      youtubePageUrl({
+        provider: 'youtube',
+        kind: 'playlist',
+        id: 'PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG',
+      }),
+    ).toBe('https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG')
+  })
+
+  it('is refused for an id that did not pass the checks, and for another service', () => {
+    expect(() => youtubePageUrl({ provider: 'youtube', kind: 'video', id: 'x"><script>' })).toThrow(
+      TypeError,
+    )
+    expect(() =>
+      youtubePageUrl({ provider: 'spotify', kind: 'track', id: '4uLU6hMCjMI75M1A2tKUQC' }),
+    ).toThrow(TypeError)
   })
 })

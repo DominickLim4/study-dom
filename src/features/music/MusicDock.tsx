@@ -6,6 +6,7 @@ import { AccountPlaylists } from './AccountPlaylists'
 import { AddByLink } from './AddByLink'
 import { MusicLibraryList } from './MusicLibraryList'
 import { useMusic } from './MusicContext'
+import { youtubePageUrl } from './embed'
 import { PlayerFrame } from './PlayerFrame'
 import { musicStrings } from './strings'
 import './music.css'
@@ -98,7 +99,14 @@ export function MusicDock() {
           )}
         </div>
       ) : null}
-      {frameShown ? (
+      {frameShown && current.provider === 'youtube' && !music.youtubePlays ? (
+        <div className="music-dock-refused" role="note">
+          <p>{musicStrings.dock.youtubeRefused}</p>
+          <a href={youtubePageUrl(current)} target="_blank" rel="noreferrer">
+            {musicStrings.dock.openOnYoutube}
+          </a>
+        </div>
+      ) : frameShown ? (
         <div className="music-dock-player" data-provider={current.provider}>
           <PlayerFrame
             key={musicKey(current)}

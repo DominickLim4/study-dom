@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  noteRanFromKeyboard,
+  ranFromKeyboardWithin,
   getCommands,
   isAvailable,
   registerCommands,
@@ -92,5 +94,14 @@ describe('command registry', () => {
     open = true
     expect(runCommand('menu.closed')).toBe(true)
     expect(ran).toEqual(['new', 'closed'])
+  })
+})
+
+describe('commands run from the keyboard', () => {
+  it('remembers which command a key press ran, and when', () => {
+    noteRanFromKeyboard('palette.toggle', 1_000)
+    expect(ranFromKeyboardWithin('palette.toggle', 500, 1_300)).toBe(true)
+    expect(ranFromKeyboardWithin('palette.toggle', 500, 1_600)).toBe(false)
+    expect(ranFromKeyboardWithin('nav.settings', 500, 1_300)).toBe(false)
   })
 })

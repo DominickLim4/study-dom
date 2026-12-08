@@ -4,6 +4,7 @@ import {
   VaultFsError,
   type AppUpdates,
   type BackupFolders,
+  type DesktopShell,
   type Entry,
   type LocalStore,
   type Platform,
@@ -36,6 +37,8 @@ export interface MemoryOptions {
   vaultFolders?: MemoryVaultFolders
   /** New versions of a pretend installed app (the desktop flows); without them, none. */
   updates?: AppUpdates
+  /** The window of a pretend installed app (the desktop flows); without it, a browser's. */
+  desktop?: DesktopShell
 }
 
 type MemoryNode = { kind: 'file'; bytes: Uint8Array<ArrayBuffer>; mtime: number } | { kind: 'dir' }
@@ -405,6 +408,7 @@ export function createMemoryPlatform(options: MemoryOptions = {}): Platform {
     backupFolders: options.backupFolders ?? null,
     vaultFolders: options.vaultFolders ?? null,
     updates: options.updates ?? null,
+    desktop: options.desktop ?? null,
     restoreVault: () =>
       options.vaultFolders === undefined
         ? run(() => new MemoryVaultFS(active))

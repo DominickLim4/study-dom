@@ -1,6 +1,9 @@
+import type { DesktopSystem } from '@/platform/types'
 import { DiskError, type DiskErrorCode } from './disk'
 
-// Windows system error numbers, as Rust reports them inside the plugin's messages: "(os error 2)".
+// The system's error numbers, as Rust reports them inside the plugin's messages: "(os error 2)".
+// Each system numbers them its own way.
+
 const windowsCodes: Record<number, DiskErrorCode> = {
   2: 'not-found',
   3: 'not-found',
@@ -15,11 +18,29 @@ const windowsCodes: Record<number, DiskErrorCode> = {
   112: 'no-space',
 }
 
+/** macOS (errno): ENOENT, ENOTDIR, EEXIST, ENOTEMPTY, EACCES, EPERM, EBUSY, ENOSPC, EDQUOT. */
+const macosCodes: Record<number, DiskErrorCode> = {
+  2: 'not-found',
+  20: 'not-found',
+  17: 'exists',
+  66: 'exists',
+  13: 'denied',
+  1: 'denied',
+  16: 'busy',
+  28: 'no-space',
+  69: 'no-space',
+}
+
+const codesOf: Record<DesktopSystem, Record<number, DiskErrorCode>> = {
+  windows: windowsCodes,
+  macos: macosCodes,
+}
+
 /** The plugin's errors are text; the system's number in it, or the scope's refusal, says what. */
-export function diskErrorFromMessage(error: unknown): DiskError {
+export function diskErrorFromMessage(error: unknown, system: DesktopSystem): DiskError {
   const message = typeof error === 'string' ? error : error instanceof Error ? error.message : ''
   if (/forbidden path/iu.test(message)) return new DiskError('denied', message, { cause: error })
   const number = /\(os error (\d+)\)/u.exec(message)?.[1]
-  const code = number === undefined ? 'other' : (windowsCodes[Number(number)] ?? 'other')
+  const code = number === undefined ? 'other' : (codesOf[system][Number(number)] ?? 'other')
   return new DiskError(code, message || 'the file system refused', { cause: error })
 }

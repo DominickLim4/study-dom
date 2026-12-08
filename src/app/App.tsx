@@ -28,6 +28,7 @@ import type { MusicAccounts } from '@/features/music'
 import { createAppMusicAccounts } from './music-accounts'
 import { createMusicEnabledState, type MusicEnabledState } from './music-enabled'
 import { MusicHostProvider } from './music-host'
+import { DesktopWindowProvider } from './desktop-shell/DesktopShellHost'
 import { NavModeProvider } from './NavModeContext'
 import { NoteFacesProvider } from './NoteFacesContext'
 import type { NavModeState } from './shell/nav-mode'
@@ -114,84 +115,94 @@ export function App({
   })
   return (
     <ErrorBoundary>
-      <ThemeProvider controller={theme}>
-        <ReadingProvider state={reading}>
-          <NavModeProvider state={navMode}>
-            <NoteFacesProvider state={noteFaces}>
-              <SessionProvider
-                session={session}
-                storage={platform.storage}
-                folderBackup={folderBackup}
-              >
-                <TooltipProvider>
-                  <AnnouncerProvider>
-                    <VaultGate local={platform.local}>
-                      <PanesProvider local={platform.local}>
-                        <EventsHostProvider local={platform.local}>
-                          <DrawingsHostProvider>
-                            <CoursesHostProvider local={platform.local} apple={apple}>
-                              <TracksHostProvider local={platform.local}>
-                                <DecksHostProvider>
-                                  <BlogHostProvider>
-                                    <NotesHostProvider local={platform.local}>
-                                      <FilesHostProvider local={platform.local}>
-                                        <TasksHostProvider local={platform.local}>
-                                          <ProblemsHostProvider local={platform.local}>
-                                            <FocusHostProvider local={platform.local}>
-                                              <MusicHostProvider
-                                                state={musicState}
-                                                accounts={accounts}
-                                              >
-                                                <OfflineProvider
-                                                  controller={offline ?? inactiveOffline}
+      <DesktopWindowProvider desktop={platform.desktop}>
+        <ThemeProvider controller={theme}>
+          <ReadingProvider state={reading}>
+            <NavModeProvider state={navMode}>
+              <NoteFacesProvider state={noteFaces}>
+                <SessionProvider
+                  session={session}
+                  storage={platform.storage}
+                  folderBackup={folderBackup}
+                >
+                  <TooltipProvider>
+                    <AnnouncerProvider>
+                      <VaultGate local={platform.local}>
+                        <PanesProvider local={platform.local}>
+                          <EventsHostProvider local={platform.local}>
+                            <DrawingsHostProvider>
+                              <CoursesHostProvider local={platform.local} apple={apple}>
+                                <TracksHostProvider local={platform.local}>
+                                  <DecksHostProvider>
+                                    <BlogHostProvider>
+                                      <NotesHostProvider local={platform.local}>
+                                        <FilesHostProvider local={platform.local}>
+                                          <TasksHostProvider local={platform.local}>
+                                            <ProblemsHostProvider local={platform.local}>
+                                              <FocusHostProvider local={platform.local}>
+                                                <MusicHostProvider
+                                                  state={musicState}
+                                                  accounts={accounts}
+                                                  youtubePlays={
+                                                    platform.desktop?.youtubePlays ?? true
+                                                  }
                                                 >
-                                                  <AppUpdateProvider
-                                                    controller={appUpdates ?? null}
+                                                  <OfflineProvider
+                                                    controller={offline ?? inactiveOffline}
                                                   >
-                                                    <ProfileHostProvider local={platform.local}>
-                                                      <AttentionHostProvider
-                                                        state={attention}
-                                                        sidebar={sidebar}
-                                                        local={platform.local}
-                                                      >
-                                                        <GuidesHostProvider local={platform.local}>
-                                                          <Shell sidebar={sidebar} apple={apple} />
-                                                        </GuidesHostProvider>
-                                                      </AttentionHostProvider>
-                                                      {/* After the shell, so its commands come first in the palette. */}
-                                                      <ThemeCommands />
-                                                      <CustomThemesSync />
-                                                      {/* Over the shell, once, after a vault is created here. */}
-                                                      <Opening local={platform.local} />
-                                                      {SampleCommands === null ? null : (
-                                                        <Suspense fallback={null}>
-                                                          <SampleCommands />
-                                                        </Suspense>
-                                                      )}
-                                                    </ProfileHostProvider>
-                                                  </AppUpdateProvider>
-                                                </OfflineProvider>
-                                              </MusicHostProvider>
-                                            </FocusHostProvider>
-                                          </ProblemsHostProvider>
-                                        </TasksHostProvider>
-                                      </FilesHostProvider>
-                                    </NotesHostProvider>
-                                  </BlogHostProvider>
-                                </DecksHostProvider>
-                              </TracksHostProvider>
-                            </CoursesHostProvider>
-                          </DrawingsHostProvider>
-                        </EventsHostProvider>
-                      </PanesProvider>
-                    </VaultGate>
-                  </AnnouncerProvider>
-                </TooltipProvider>
-              </SessionProvider>
-            </NoteFacesProvider>
-          </NavModeProvider>
-        </ReadingProvider>
-      </ThemeProvider>
+                                                    <AppUpdateProvider
+                                                      controller={appUpdates ?? null}
+                                                    >
+                                                      <ProfileHostProvider local={platform.local}>
+                                                        <AttentionHostProvider
+                                                          state={attention}
+                                                          sidebar={sidebar}
+                                                          local={platform.local}
+                                                        >
+                                                          <GuidesHostProvider
+                                                            local={platform.local}
+                                                          >
+                                                            <Shell
+                                                              sidebar={sidebar}
+                                                              apple={apple}
+                                                            />
+                                                          </GuidesHostProvider>
+                                                        </AttentionHostProvider>
+                                                        {/* After the shell, so its commands come first in the palette. */}
+                                                        <ThemeCommands />
+                                                        <CustomThemesSync />
+                                                        {/* Over the shell, once, after a vault is created here. */}
+                                                        <Opening local={platform.local} />
+                                                        {SampleCommands === null ? null : (
+                                                          <Suspense fallback={null}>
+                                                            <SampleCommands />
+                                                          </Suspense>
+                                                        )}
+                                                      </ProfileHostProvider>
+                                                    </AppUpdateProvider>
+                                                  </OfflineProvider>
+                                                </MusicHostProvider>
+                                              </FocusHostProvider>
+                                            </ProblemsHostProvider>
+                                          </TasksHostProvider>
+                                        </FilesHostProvider>
+                                      </NotesHostProvider>
+                                    </BlogHostProvider>
+                                  </DecksHostProvider>
+                                </TracksHostProvider>
+                              </CoursesHostProvider>
+                            </DrawingsHostProvider>
+                          </EventsHostProvider>
+                        </PanesProvider>
+                      </VaultGate>
+                    </AnnouncerProvider>
+                  </TooltipProvider>
+                </SessionProvider>
+              </NoteFacesProvider>
+            </NavModeProvider>
+          </ReadingProvider>
+        </ThemeProvider>
+      </DesktopWindowProvider>
     </ErrorBoundary>
   )
 }

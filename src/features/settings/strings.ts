@@ -1,5 +1,5 @@
 import type { ActionFailure } from '@/session'
-import type { PickedVaultFolder, VaultFsErrorCode } from '@/platform/types'
+import type { DesktopSystem, PickedVaultFolder, VaultFsErrorCode } from '@/platform/types'
 import { ARCHIVE_LIMITS, type ArchiveProblem } from '@/vault'
 import { formatBytes } from './format'
 
@@ -307,8 +307,10 @@ export const settingsStrings = {
       `A pasta “${name}” já tem outros arquivos. Escolha uma pasta vazia, ou a pasta onde seus estudos já estão.`,
     drive: (name: string) =>
       `“${name}” é uma unidade inteira, como a de um pendrive. Escolha uma pasta dentro dela, ou crie uma nova no próprio diálogo.`,
-    unusable: (name: string) =>
-      `O app não consegue usar a pasta “${name}”: ela é um atalho para outra pasta, ou o Windows não deixa abri-la. Escolha a pasta de verdade, ou outra pasta.`,
+    system: (name: string) =>
+      `“${name}” é uma pasta do sistema, ou a sua pasta pessoal inteira. Escolha uma pasta dentro dela, como Documentos, ou crie uma nova no próprio diálogo.`,
+    unusable: (name: string, system: DesktopSystem) =>
+      `O app não consegue usar a pasta “${name}”: ela é um atalho para outra pasta, ou o ${systemNames[system]} não deixa abri-la. Escolha a pasta de verdade, ou outra pasta.`,
     emptyTitle: 'Começar do zero nesta pasta?',
     emptyBody: (name: string) =>
       `A pasta “${name}” está vazia: o app começa com tudo vazio nela. Seus estudos de agora continuam na pasta atual, e você volta a eles escolhendo aquela pasta de novo.`,
@@ -327,8 +329,10 @@ export const settingsStrings = {
   },
 } as const
 
+const systemNames: Record<DesktopSystem, string> = { windows: 'Windows', macos: 'macOS' }
+
 /** Why a picked folder cannot hold the vault, in the person's words; null when it can. */
-export function folderRefusal(folder: PickedVaultFolder): string | null {
+export function folderRefusal(folder: PickedVaultFolder, system: DesktopSystem): string | null {
   switch (folder.contents) {
     case 'empty':
     case 'vault':
@@ -337,7 +341,9 @@ export function folderRefusal(folder: PickedVaultFolder): string | null {
       return settingsStrings.vaultFolder.other(folder.name)
     case 'drive':
       return settingsStrings.vaultFolder.drive(folder.name)
+    case 'system':
+      return settingsStrings.vaultFolder.system(folder.name)
     case 'unusable':
-      return settingsStrings.vaultFolder.unusable(folder.name)
+      return settingsStrings.vaultFolder.unusable(folder.name, system)
   }
 }

@@ -11,6 +11,7 @@
     "build:desktop": "vite build --mode desktop",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
+    "desktop:build:mac": "CI=true tauri build --target universal-apple-darwin",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0 && prettier --check .",
     "typecheck": "tsc -b",

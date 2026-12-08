@@ -955,6 +955,7 @@ export function createOpfsPlatform(options: OpfsOptions = {}): Platform {
     vaultFolders: null,
     // The web app's new versions come through its service worker (app/offline).
     updates: null,
+    desktop: null,
     restoreVault: () => vaults.restore(),
     stageVault: () => vaults.stage(),
     recovery: (vaultId) =>

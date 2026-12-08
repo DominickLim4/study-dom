@@ -47,6 +47,8 @@ export interface MusicController {
   enabled: boolean
   online: boolean
   appOrigin: string
+  /** Whether YouTube's player plays in this window (not in the app on a Mac). */
+  youtubePlays: boolean
   library: LibraryState
   current: MusicItem | null
   /** A YouTube player taken down when minimized (it could not be paused): reopening reloads it. */
@@ -84,6 +86,8 @@ export interface MusicProviderProps {
   online: boolean
   /** The app's origin, for the YouTube player's `origin` parameter. */
   appOrigin: string
+  /** Whether YouTube's player plays in this window (not in the app on a Mac). */
+  youtubePlays?: boolean
   announce: (message: string, tone: MusicTone) => void
   children: ReactNode
 }
@@ -98,6 +102,7 @@ export function MusicProvider({
   enabled,
   online,
   appOrigin,
+  youtubePlays = true,
   announce,
   children,
 }: MusicProviderProps) {
@@ -289,6 +294,7 @@ export function MusicProvider({
       enabled,
       online,
       appOrigin,
+      youtubePlays,
       library,
       current,
       parked,
@@ -315,6 +321,7 @@ export function MusicProvider({
     [
       adding,
       appOrigin,
+      youtubePlays,
       change,
       closeDock,
       current,

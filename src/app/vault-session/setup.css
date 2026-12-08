@@ -13,6 +13,10 @@
   padding: 0 18px;
 }
 
+.setup-frame[data-titlebar='integrated'] .setup-topbar {
+  padding-left: var(--window-buttons);
+}
+
 .setup-sheet {
   display: flex;
   min-height: 0;

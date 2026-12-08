@@ -64,6 +64,25 @@ export function runCommand(id: string): boolean {
   return true
 }
 
+let lastKeyboardRun: { id: string; at: number } | null = null
+
+/** A key press ran the command `id` (the global shortcuts note it). */
+export function noteRanFromKeyboard(id: string, at: number = performance.now()): void {
+  lastKeyboardRun = { id, at }
+}
+
+/**
+ * Whether a key press ran the command `id` within the last `ms`: the system's menu bar, whose
+ * items carry the same keys, then knows the press was already taken.
+ */
+export function ranFromKeyboardWithin(
+  id: string,
+  ms: number,
+  now: number = performance.now(),
+): boolean {
+  return lastKeyboardRun?.id === id && now - lastKeyboardRun.at <= ms
+}
+
 /** Every registered command; re-renders when commands are added or removed. */
 export function useCommands(): Command[] {
   return useSyncExternalStore(subscribeCommands, getCommands, getCommands) as Command[]

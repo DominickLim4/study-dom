@@ -23,6 +23,18 @@ url = "2"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# renamex_np: a move that never replaces, in one step; statfs: a read-only volume.
+libc = "0.2"
+# Quitting that waits for the page (applicationShouldTerminate), the title bar's double click.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSUserDefaults"] }
+
+[features]
+# A check of the built app driven from a script (scripts/macos-probe.sh); never in a release.
+probe = ["objc2-app-kit/NSEvent", "objc2-app-kit/NSGraphicsContext"]
+
 [profile.release]
 codegen-units = 1
 lto = true

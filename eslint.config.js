@@ -92,6 +92,28 @@ export default defineConfig(
     files: ['src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat['recommended-latest']],
   },
+  // Scripts the Mac app's probe build runs inside its window (scripts/macos-probe).
+  {
+    files: ['scripts/macos-probe/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: Object.fromEntries(
+        [
+          'window',
+          'document',
+          'location',
+          'performance',
+          'setTimeout',
+          'getComputedStyle',
+          'URL',
+          'URLSearchParams',
+          'Blob',
+          'Image',
+          'atob',
+        ].map((name) => [name, 'readonly']),
+      ),
+    },
+  },
 
   restrictImports(['src/**/*.{ts,tsx}'], []),
   restrictImports(['src/platform/**/*.{ts,tsx}'], [appShell]),

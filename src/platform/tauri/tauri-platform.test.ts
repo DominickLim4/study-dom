@@ -31,6 +31,12 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 vi.mock('./tauri-disk', () => ({ createTauriDisk: () => createNodeDisk() }))
 
+const desktopShell = vi.hoisted(() => ({ system: 'windows' }))
+vi.mock('./shell', () => ({
+  currentSystem: () => 'windows',
+  createTauriShell: () => desktopShell,
+}))
+
 const appUpdates = vi.hoisted(() => ({ check: () => Promise.resolve(null) }))
 vi.mock('./app-updates', () => ({ createTauriAppUpdates: () => appUpdates }))
 
@@ -60,9 +66,15 @@ describe('desktop platform', () => {
     expect(createTauriPlatform().updates).toBe(appUpdates)
   })
 
+  it('tells the page about its window and the system it runs on', () => {
+    const platform = createTauriPlatform()
+    expect(platform.desktop).toBe(desktopShell)
+    expect(platform.vaultFolders?.system).toBe('windows')
+  })
+
   it('passes on every kind of folder the dialog reports, refused ones included', async () => {
     const folders = createTauriPlatform().vaultFolders
-    for (const contents of ['empty', 'vault', 'other', 'drive', 'unusable']) {
+    for (const contents of ['empty', 'vault', 'other', 'drive', 'system', 'unusable']) {
       shell.picked = { path: 'D:\\', name: 'D:\\', contents }
 
       expect(await folders?.pick()).toEqual({ path: 'D:\\', name: 'D:\\', contents })

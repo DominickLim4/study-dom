@@ -146,12 +146,12 @@ export interface BackupFolders {
 }
 
 /**
- * What a folder picked for the vault holds: 'empty' (the files Windows keeps in folders by itself
- * do not count) or 'vault'. Refused: 'other' (files that are not a vault), 'drive' (a whole drive,
- * such as a pen drive's), 'unusable' (a link or junction to another folder, or a folder the app
- * cannot read).
+ * What a folder picked for the vault holds: 'empty' (the files the systems keep in folders by
+ * themselves do not count) or 'vault'. Refused: 'other' (files that are not a vault), 'drive' (a
+ * whole drive, such as a pen drive's), 'system' (the person's home folder itself, or a folder of
+ * the system), 'unusable' (a link or junction to another folder, or a folder the app cannot read).
  */
-export type VaultFolderContents = 'empty' | 'vault' | 'other' | 'drive' | 'unusable'
+export type VaultFolderContents = 'empty' | 'vault' | 'other' | 'drive' | 'system' | 'unusable'
 
 /** Whether a vault can live in a folder holding `contents`. */
 export function isUsableFolder(contents: VaultFolderContents): boolean {
@@ -174,6 +174,8 @@ export interface PickedVaultFolder extends VaultFolder {
  * inside a synced folder such as Google Drive's. Device state; the choice never enters the vault.
  */
 export interface VaultFolders {
+  /** The computer's system, named when it refuses a folder. */
+  readonly system: DesktopSystem
   /** The folder in use on this computer; null before one is chosen. */
   current(): Promise<VaultFolder | null>
   /** The system's folder dialog (only in answer to a click); null when the person cancels. */
@@ -203,6 +205,55 @@ export interface AppUpdates {
   check(): Promise<AppUpdate | null>
 }
 
+/** The system of the computer the app is installed on. */
+export type DesktopSystem = 'windows' | 'macos'
+
+/** The app's commands the system's menu bar offers (macOS). */
+export type ShellMenuCommand = 'settings' | 'new-note' | 'palette' | 'check-update' | 'shortcuts'
+
+/**
+ * Where the installed app runs from. 'installed': a place an update can replace it in.
+ * 'disk-image': straight from the disk image it came in, which is read-only. 'translocated': macOS
+ * runs a copy downloaded from the internet from a hidden read-only place, until the person moves
+ * it to Aplicativos.
+ */
+export type AppLocation = 'installed' | 'disk-image' | 'translocated'
+
+/** The window and the system around the page of the app installed on a computer. */
+export interface DesktopShell {
+  readonly system: DesktopSystem
+  /**
+   * The page draws the window's title bar: the system's window buttons sit over the left end of
+   * its top bar, and `buttonsWidth` px there are theirs (macOS). null: the system draws a title
+   * bar of its own above the page (Windows).
+   */
+  readonly titleBar: { readonly buttonsWidth: number } | null
+  /** Calls back when the window enters or leaves full screen, where the buttons leave the bar. */
+  onFullScreen(listener: (fullScreen: boolean) => void): () => void
+  /**
+   * Makes `element` the title bar: dragging it moves the window, and a double click does what the
+   * system's settings say (zoom, by default). Controls inside it keep their own clicks.
+   */
+  dragRegion(element: HTMLElement): () => void
+  /** The commands the person chooses in the system's menu bar. */
+  onMenuCommand(listener: (command: ShellMenuCommand) => void): () => void
+  /**
+   * Asked before the app quits (the person quits, closes its window, or the computer shuts down
+   * or logs out): resolves whether it may quit now. One handler at a time; with none, or if it
+   * never answers, the app quits.
+   */
+  onQuit(handler: () => Promise<boolean>): () => void
+  /**
+   * Whether YouTube's embedded player plays in this window. On a Mac it does not: the window's
+   * page is not served over http(s), and the player refuses such a page (its error 153).
+   */
+  readonly youtubePlays: boolean
+  /** Where the app runs from. */
+  location(): Promise<AppLocation>
+  /** The color the window shows before the page paints (the theme's frame), kept for next time. */
+  setBackground(color: string): void
+}
+
 export interface Platform {
   kind: 'web' | 'memory' | 'desktop'
   /** Device state; never stored inside the vault. */
@@ -213,6 +264,8 @@ export interface Platform {
   vaultFolders: VaultFolders | null
   /** New versions of the installed app (desktop); null where the app updates otherwise (web). */
   updates: AppUpdates | null
+  /** The window and system of the installed app (desktop); null in a browser. */
+  desktop: DesktopShell | null
   /**
    * Web: always the vault kept in this browser. Desktop: the vault in the folder in use; null
    * before one is chosen; VaultFsError('not-found') when that folder cannot be found.

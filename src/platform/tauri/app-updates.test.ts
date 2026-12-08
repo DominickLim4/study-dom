@@ -11,11 +11,12 @@ interface FakeUpdate {
 
 const plugin = vi.hoisted(() => {
   const state: {
-    answer: { version: string } | null | Error
+    answer: { version: string } | null | Error | string
     checks: unknown[]
     made: FakeUpdate[]
     failInstall: Error | null
-  } = { answer: null, checks: [], made: [], failInstall: null }
+    shellCalls: string[]
+  } = { answer: null, checks: [], made: [], failInstall: null, shellCalls: [] }
   return state
 })
 
@@ -24,6 +25,9 @@ vi.mock('@tauri-apps/plugin-updater', () => ({
     plugin.checks.push(options)
     const answer = plugin.answer
     if (answer instanceof Error) return Promise.reject(answer)
+    // The plugin itself rejects with its error's text, not an Error.
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+    if (typeof answer === 'string') return Promise.reject(answer)
     if (answer === null) return Promise.resolve(null)
     const update: FakeUpdate = {
       version: answer.version,
@@ -46,6 +50,13 @@ vi.mock('@tauri-apps/plugin-updater', () => ({
   },
 }))
 
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: (command: string) => {
+    plugin.shellCalls.push(command)
+    return Promise.resolve(null)
+  },
+}))
+
 const { createTauriAppUpdates } = await import('./app-updates')
 
 beforeEach(() => {
@@ -53,15 +64,16 @@ beforeEach(() => {
   plugin.checks = []
   plugin.made = []
   plugin.failInstall = null
+  plugin.shellCalls = []
 })
 
 describe('updates of the installed app', () => {
   it('answers null when this is the latest version', async () => {
-    expect(await createTauriAppUpdates().check()).toBeNull()
+    expect(await createTauriAppUpdates('windows').check()).toBeNull()
   })
 
   it('gives up on a look that takes too long', async () => {
-    await createTauriAppUpdates().check()
+    await createTauriAppUpdates('windows').check()
     expect(plugin.checks).toEqual([{ timeout: expect.any(Number) as number }])
     const { timeout } = plugin.checks[0] as { timeout: number }
     expect(timeout).toBeGreaterThan(0)
@@ -70,7 +82,7 @@ describe('updates of the installed app', () => {
 
   it('finds the new version and installs it through the plugin', async () => {
     plugin.answer = { version: '0.25.0' }
-    const update = await createTauriAppUpdates().check()
+    const update = await createTauriAppUpdates('windows').check()
     expect(update?.version).toBe('0.25.0')
     await update?.install()
     expect(plugin.made[0]?.installs).toHaveLength(1)
@@ -81,15 +93,48 @@ describe('updates of the installed app', () => {
 
   it('reports a failed look and a failed installation to the caller', async () => {
     plugin.answer = new Error('network')
-    await expect(createTauriAppUpdates().check()).rejects.toThrow('network')
+    await expect(createTauriAppUpdates('windows').check()).rejects.toThrow('network')
     plugin.answer = { version: '0.25.0' }
     plugin.failInstall = new Error('signature')
-    const update = await createTauriAppUpdates().check()
+    const update = await createTauriAppUpdates('windows').check()
     await expect(update?.install()).rejects.toThrow('signature')
   })
 
+  it.each(['windows', 'macos'] as const)(
+    'takes a release without a build for this computer (%s) for no new version',
+    async (system) => {
+      // A release whose build for one system failed is published for the other one alone.
+      plugin.answer =
+        'None of the fallback platforms `["darwin-aarch64-app", "darwin-aarch64"]` were found in the response `platforms` object'
+      expect(await createTauriAppUpdates(system).check()).toBeNull()
+      plugin.answer =
+        'the platform `windows-x86_64` was not found in the response `platforms` object'
+      expect(await createTauriAppUpdates(system).check()).toBeNull()
+    },
+  )
+
+  it('opens the app again once the new version is in place on a Mac', async () => {
+    plugin.answer = { version: '0.26.0' }
+    await (await createTauriAppUpdates('macos').check())?.install()
+    expect(plugin.shellCalls).toEqual(['app_restart'])
+  })
+
+  it('leaves opening the app again to the installer on Windows', async () => {
+    plugin.answer = { version: '0.26.0' }
+    await (await createTauriAppUpdates('windows').check())?.install()
+    expect(plugin.shellCalls).toEqual([])
+  })
+
+  it('does not open the app again when the installation failed', async () => {
+    plugin.answer = { version: '0.26.0' }
+    plugin.failInstall = new Error('signature')
+    const update = await createTauriAppUpdates('macos').check()
+    await expect(update?.install()).rejects.toThrow('signature')
+    expect(plugin.shellCalls).toEqual([])
+  })
+
   it('lets go of the version found before when it looks again', async () => {
-    const updates = createTauriAppUpdates()
+    const updates = createTauriAppUpdates('windows')
     plugin.answer = { version: '0.25.0' }
     await updates.check()
     plugin.answer = { version: '0.25.1' }

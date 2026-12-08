@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isVaultFsError } from '@/platform/types'
-import { fromSystemPath, toSystemPath } from './disk-paths'
+import { fromSystemPath, isSystemClutter, toSystemPath } from './disk-paths'
 
 describe('vault paths on a Windows disk', () => {
   const root = 'C:\\Users\\Ana\\Google Drive\\Estudos'
@@ -61,5 +61,44 @@ describe('vault paths on a POSIX disk', () => {
       'notes/a.md',
     )
     expect(fromSystemPath('/home/ana/estudos', '/HOME/ana/estudos/notes/a.md', '/')).toBeNull()
+  })
+})
+
+describe('vault paths on a Mac disk', () => {
+  const root = '/Users/ana/Library/CloudStorage/GoogleDrive-ana@example.com/Meu Drive/Avançado'
+
+  it('finds the folder whatever Unicode form the watcher reports it in', () => {
+    const decomposed = root.normalize('NFD')
+    expect(fromSystemPath(root, `${decomposed}/notes/a.md`, '/')).toBe('notes/a.md')
+    expect(fromSystemPath(decomposed, `${root}/notes/${'Árvore.md'.normalize('NFD')}`, '/')).toBe(
+      'notes/Árvore.md',
+    )
+  })
+
+  it('leaves out the files macOS makes in folders by itself', () => {
+    for (const name of ['.DS_Store', '.localized', '._a.md', 'Icon\r']) {
+      expect(fromSystemPath(root, `${root}/notes/${name}`, '/')).toBeNull()
+    }
+    expect(fromSystemPath(root, `${root}/notes/.studydom-like.md`, '/')).toBe(
+      'notes/.studydom-like.md',
+    )
+  })
+})
+
+describe('files the systems make in folders by themselves', () => {
+  it.each([
+    'desktop.ini',
+    'Thumbs.db',
+    '.DS_Store',
+    '.ds_store',
+    '.localized',
+    '._Árvore.md',
+    'Icon\r',
+  ])('%s is not part of the vault', (name) => {
+    expect(isSystemClutter(name)).toBe(true)
+  })
+
+  it.each(['a.md', '.studydom', 'Icon.md', '_a.md', '.config'])('%s is', (name) => {
+    expect(isSystemClutter(name)).toBe(false)
   })
 })

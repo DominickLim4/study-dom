@@ -1,12 +1,15 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useDesktopTitleBar } from '@/app/desktop-shell/DesktopShellHost'
 import { strings } from '@/app/strings'
 import './setup.css'
 
 /** The window before a vault is open: the same tinted frame and sheet, without navigation. */
 export function SetupFrame({ children }: { children: ReactNode }) {
+  const topBar = useRef<HTMLElement>(null)
+  const titleBar = useDesktopTitleBar([topBar])
   return (
-    <div className="setup-frame">
-      <header className="setup-topbar">
+    <div className="setup-frame" {...titleBar}>
+      <header className="setup-topbar" ref={topBar}>
         <span className="app-brand-name">{strings.appName}</span>
       </header>
       <main className="setup-sheet">

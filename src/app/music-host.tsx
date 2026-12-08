@@ -36,10 +36,13 @@ const MusicSwitchContext = createContext<MusicEnabledState | null>(null)
 export function MusicHostProvider({
   state,
   accounts,
+  youtubePlays = true,
   children,
 }: {
   state: MusicEnabledState
   accounts: MusicAccounts
+  /** Whether YouTube's player plays in this window (from the platform; not in the Mac app). */
+  youtubePlays?: boolean
   children: ReactNode
 }) {
   const enabled = useSyncExternalStore(state.subscribe, state.getSnapshot)
@@ -53,7 +56,13 @@ export function MusicHostProvider({
   )
   return (
     <MusicSwitchContext value={state}>
-      <MusicProvider enabled={enabled} online={online} appOrigin={location.origin} announce={say}>
+      <MusicProvider
+        enabled={enabled}
+        online={online}
+        appOrigin={location.origin}
+        youtubePlays={youtubePlays}
+        announce={say}
+      >
         <MusicAccountsProvider
           accounts={accounts}
           redirectUri={appRedirectUri()}

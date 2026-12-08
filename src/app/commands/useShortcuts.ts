@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react'
-import { getCommands, isAvailable } from './registry'
+import { getCommands, isAvailable, noteRanFromKeyboard } from './registry'
 import { findByShortcut } from './shortcuts'
 
 /**
@@ -16,6 +16,7 @@ export function useGlobalShortcuts(apple: boolean): void {
       const command = findByShortcut(event, getCommands().filter(isAvailable), apple)
       if (command === undefined) return
       event.preventDefault()
+      noteRanFromKeyboard(command.id)
       void command.run()
     }
     window.addEventListener('keydown', onKeyDown)

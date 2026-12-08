@@ -112,8 +112,10 @@ export function ImportVault({ variant = 'secondary', hideButton = false, ref }: 
     if (folder === null) return
     if (folder.contents !== 'empty') {
       setFolderProblem(
-        folder.contents === 'drive' || folder.contents === 'unusable'
-          ? folderRefusal(folder)
+        folder.contents === 'drive' ||
+          folder.contents === 'system' ||
+          folder.contents === 'unusable'
+          ? folderRefusal(folder, folders.system)
           : text.folder.notEmpty(folder.name),
       )
       return

@@ -64,6 +64,16 @@ mod tests {
     }
 
     #[test]
+    fn the_vault_folder_scope_holds_its_hidden_entries_and_nothing_dropped_on_the_window() {
+        let fs = &parsed(CONFIG)["plugins"]["fs"];
+        // The vault's own folder (.studydom) and the temporary files of writes start with a dot:
+        // on macOS the scope leaves such names out unless told otherwise (Windows never did).
+        assert_eq!(fs["requireLiteralLeadingDot"], json!(false));
+        // A file dropped on the window never widens the scope (the drop handler is off anyway).
+        assert_eq!(fs["scopeDroppedPaths"], json!(false));
+    }
+
+    #[test]
     fn the_build_never_needs_the_signing_key() {
         // The installer is signed after the build, by a job that never runs the build's code.
         assert_eq!(

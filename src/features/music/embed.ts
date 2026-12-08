@@ -61,6 +61,25 @@ export function embedUrl(source: MusicSource, appOrigin: string): string {
   return url.href
 }
 
+/**
+ * A YouTube source's own page on YouTube, for the browser: where the app cannot play it (the app
+ * on a Mac). Built from the checked id only, as the player's address is.
+ */
+export function youtubePageUrl(source: MusicSource): string {
+  if (source.provider !== 'youtube' || !isValidSourceId(source)) {
+    throw new TypeError('invalid YouTube source')
+  }
+  const url = new URL('https://www.youtube.com/')
+  if (source.kind === 'playlist') {
+    url.pathname = '/playlist'
+    url.searchParams.set('list', source.id)
+  } else {
+    url.pathname = '/watch'
+    url.searchParams.set('v', source.id)
+  }
+  return url.href
+}
+
 export type PlayerState = 'idle' | 'playing' | 'paused' | 'buffering' | 'ended'
 
 export type PlayerEvent = { type: 'ready' } | { type: 'state'; state: PlayerState }

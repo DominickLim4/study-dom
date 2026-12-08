@@ -930,3 +930,17 @@
   height: calc(var(--touch-target) + 2px);
   min-width: var(--touch-target);
 }
+
+/*
+ * The app installed on a Mac draws the window's title bar: the system's three buttons sit over the
+ * frame's top left corner (the sidebar's name row, or the top bar's start when no sidebar is
+ * there), and the frame keeps that room free. In full screen the buttons leave, and so does it.
+ */
+.app-shell[data-titlebar='integrated'] .app-brand {
+  padding-left: var(--window-buttons);
+}
+
+.app-shell[data-titlebar='integrated']:is([data-sidebar='collapsed'], [data-nav='menubar'])
+  .app-topbar {
+  padding-left: var(--window-buttons);
+}

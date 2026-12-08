@@ -59,6 +59,7 @@ import { MenuBarStandIn } from './MenuBarStandIn'
 import { NewMenu } from './NewMenu'
 import { PhoneMenu } from './PhoneMenu'
 import { SidebarFiles } from './SidebarFiles'
+import { DesktopShellHost, useDesktopTitleBar } from '@/app/desktop-shell/DesktopShellHost'
 import type { SidebarState } from './sidebar-state'
 import './shell.css'
 
@@ -137,6 +138,9 @@ export function Shell({ sidebar, apple }: ShellProps) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const paletteOpener = useRef<HTMLElement | null>(null)
   const sidebarId = useId()
+  const topBar = useRef<HTMLElement>(null)
+  const brand = useRef<HTMLDivElement>(null)
+  const titleBar = useDesktopTitleBar([topBar, brand])
 
   // A layout effect, like the global shortcut listener: a shortcut pressed as soon as the screen
   // appears must find its command already registered.
@@ -259,9 +263,10 @@ export function Shell({ sidebar, apple }: ShellProps) {
       data-nav-sidebar={sidebarHidden ? 'hidden' : 'shown'}
       data-menubar-row={menubar && !menuBarRow ? 'hidden' : undefined}
       data-lean={attention.lean ? '' : undefined}
+      {...titleBar}
     >
       <aside className="app-sidebar" id={sidebarId} inert={collapsed || sidebarHidden}>
-        <div className="app-brand">
+        <div className="app-brand" ref={brand}>
           <span className="app-brand-name">{strings.appName}</span>
         </div>
         <nav aria-label={strings.nav.label} className="app-nav" data-tour="nav">
@@ -274,7 +279,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         </nav>
       </aside>
 
-      <header className="app-topbar">
+      <header className="app-topbar" ref={topBar}>
         <div className="app-topbar-start">
           <IconButton
             className="app-desktop-only app-sidebar-toggle"
@@ -325,6 +330,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           <AnnouncementLine />
           <UpdateNotice />
           <AppUpdateNotice />
+          <DesktopShellHost />
           <div className="app-module app-module-focus">
             <FocusSlot />
           </div>

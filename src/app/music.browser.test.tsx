@@ -2,6 +2,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createMemoryPlatform } from '@/platform/memory/memory'
+import type { DesktopShell } from '@/platform/types'
 import { createSession } from '@/session'
 import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
@@ -41,8 +42,21 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mount() {
-  const platform = createMemoryPlatform()
+/** The window of the app on a Mac, as far as the dock cares: YouTube's player refuses it. */
+const macWindow: DesktopShell = {
+  system: 'macos',
+  titleBar: null,
+  youtubePlays: false,
+  onFullScreen: () => () => undefined,
+  dragRegion: () => () => undefined,
+  onMenuCommand: () => () => undefined,
+  onQuit: () => () => undefined,
+  location: () => Promise.resolve('installed'),
+  setBackground: () => undefined,
+}
+
+async function mount(desktop?: DesktopShell) {
+  const platform = createMemoryPlatform(desktop === undefined ? {} : { desktop })
   // No opening or guide over the screens these tests drive (as in the end-to-end fixture).
   await platform.local.set(GUIDES_KEY, 'off')
   const session = createSession(platform, {
@@ -128,6 +142,25 @@ describe('the music dock', () => {
     expect(document.querySelector('iframe.music-frame')).toBe(frame)
     expect(frame?.isConnected).toBe(true)
     expect(removed.some((node) => node.contains(frame))).toBe(false)
+  })
+
+  it('says plainly where YouTube cannot play, and offers it in the browser instead', async () => {
+    await mount(macWindow)
+    navigate({ name: 'settings', section: 'musica' })
+    await userEvent.click(page.getByRole('button', { name: 'Adicionar por link…' }))
+    await userEvent.fill(
+      page.getByRole('textbox', { name: 'Link' }),
+      'https://www.youtube.com/watch?v=M7lc1UVf-VE',
+    )
+    await userEvent.fill(page.getByRole('textbox', { name: 'Nome' }), 'Estudo')
+    await userEvent.click(page.getByRole('button', { name: 'Salvar', exact: true }))
+    await userEvent.click(page.getByRole('button', { name: 'Tocar Estudo' }))
+
+    await expect.element(page.getByText(/O YouTube não toca dentro do app no Mac/)).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Abrir no YouTube' }))
+      .toHaveAttribute('href', 'https://www.youtube.com/watch?v=M7lc1UVf-VE')
+    expect(document.querySelector('iframe.music-frame')).toBeNull()
   })
 
   it('takes the frame down when the player is turned off on the device', async () => {

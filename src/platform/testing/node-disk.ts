@@ -10,7 +10,7 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises'
-import { join, sep } from 'node:path'
+import { basename, join, sep } from 'node:path'
 import {
   DiskError,
   type Disk,
@@ -58,8 +58,9 @@ function kindOf(entry: {
 
 /**
  * The Disk port over Node's file system: the same system calls the desktop app makes through
- * Tauri (on Windows both end in the same Win32 functions), so the folder vault can be tested on a
- * real folder. Watching batches what Node reports for 30 ms, as the desktop watcher debounces.
+ * Tauri (on Windows both end in the same Win32 functions, on macOS in the same POSIX ones), so the
+ * folder vault can be tested on a real folder. Watching batches what Node reports for 30 ms, as
+ * the desktop watcher batches.
  */
 export function createNodeDisk(): Disk {
   return {
@@ -114,6 +115,9 @@ export function createNodeDisk(): Disk {
       let timer: ReturnType<typeof setTimeout> | undefined
       const watcher = watchFolder(path, { recursive: true }, (type, name) => {
         if (name === null) return
+        // On macOS Node reports the watched folder's own changes under the folder's own name (as
+        // if it were inside itself); the shell's watcher reports nothing of the kind.
+        if (process.platform === 'darwin' && name === basename(path)) return
         batch.push({ kind: type === 'change' ? 'modify' : 'other', paths: [join(path, name)] })
         timer ??= setTimeout(() => {
           timer = undefined

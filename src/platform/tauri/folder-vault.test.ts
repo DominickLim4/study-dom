@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -377,6 +377,44 @@ describe('folder vault, racing other programs', () => {
   })
 })
 
+describe('folder vault, events as FSEvents sends them', () => {
+  // Recorded on macOS 27 (APFS) through the file system plugin's watcher, without its debouncer.
+  it('reports a folder another program creates, then renames, under every name', async () => {
+    const root = await freshFolder()
+    const system: { deliver?: (events: DiskEvent[]) => void } = {}
+    const disk: Disk = {
+      ...createNodeDisk(),
+      watch(_path, onEvents) {
+        system.deliver = onEvents
+        return Promise.resolve(() => undefined)
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+    const { seen, stop } = recordChanges(fs)
+    await settle(50)
+    const at = (path: string) => join(root, path)
+
+    await mkdir(at('pasta'))
+    await writeFile(at('pasta/x.md'), 'x')
+    system.deliver?.([
+      { kind: 'create', paths: [at('pasta')] },
+      { kind: 'create', paths: [at('pasta/x.md')] },
+      { kind: 'modify', paths: [at('pasta/x.md')] },
+    ])
+    await expect.poll(() => seen.flat().sort(), { timeout: 3000 }).toEqual(['pasta', 'pasta/x.md'])
+
+    seen.length = 0
+    await rename(at('pasta'), at('pasta-nova'))
+    system.deliver?.([
+      { kind: 'create', paths: [at('pasta')] },
+      { kind: 'rename', paths: [at('pasta')] },
+      { kind: 'rename', paths: [at('pasta-nova')] },
+    ])
+    await expect.poll(() => seen.flat().sort(), { timeout: 3000 }).toEqual(['pasta', 'pasta-nova'])
+    stop()
+  })
+})
+
 describe('folder vault, housekeeping', () => {
   it('removes temporary files of its writes left over an hour ago, and nothing else', async () => {
     const root = await freshFolder()
@@ -419,15 +457,19 @@ describe('folder vault, housekeeping', () => {
     for (const name of temporaries) expect(name).toMatch(/^\.[0-9a-f]{12}\.crswap$/u)
   })
 
-  it('leaves the files Windows keeps in folders out of the vault', async () => {
+  it('leaves the files the systems keep in folders out of the vault', async () => {
     const root = await freshFolder()
     await mkdir(join(root, 'notes'))
     for (const path of [
       join(root, 'desktop.ini'),
       join(root, 'notes', 'Thumbs.db'),
       join(root, 'notes', 'Desktop.ini'),
+      join(root, '.DS_Store'),
+      join(root, 'notes', '.DS_Store'),
+      join(root, 'notes', '.localized'),
+      join(root, 'notes', '._a.md'),
     ]) {
-      await writeFile(path, 'kept by Windows')
+      await writeFile(path, 'kept by the system')
     }
     await writeFile(join(root, 'notes', 'a.md'), 'a')
     const fs = createFolderVaultFS(createNodeDisk(), root)
@@ -436,5 +478,50 @@ describe('folder vault, housekeeping', () => {
       'notes',
       'notes/a.md',
     ])
+  })
+})
+
+// The same names in other letter case are one name on a Mac's disk (APFS, as it comes) and on
+// Windows; the vault keeps them apart only by refusing the second one.
+describe('folder vault, names that differ only by case', () => {
+  it('renames a note to the same name in other letter case', async () => {
+    const root = await freshFolder()
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+    await fs.write('notas/nota.md', 'n')
+
+    await fs.rename('notas/nota.md', 'notas/Nota.md')
+    await fs.rename('notas', 'Notas')
+
+    expect(await readdir(root)).toEqual(['Notas'])
+    expect(await readdir(join(root, 'Notas'))).toEqual(['Nota.md'])
+    expect((await fs.readText('Notas/Nota.md')).text).toBe('n')
+  })
+
+  it('refuses a second note whose name differs only by case, and keeps the first', async () => {
+    const root = await freshFolder()
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+    await fs.write('Nota.md', 'first')
+
+    await expectVaultFsError(fs.write('nota.md', 'second'), 'exists')
+    await fs.write('outra.md', 'other')
+    await expectVaultFsError(fs.rename('outra.md', 'NOTA.md'), 'exists')
+
+    expect((await fs.readText('Nota.md')).text).toBe('first')
+    expect((await readdir(root)).sort()).toEqual(['Nota.md', 'outra.md'])
+  })
+
+  it('reports both names of a folder another program renames', async () => {
+    const root = await freshFolder()
+    const fs = createFolderVaultFS(createNodeDisk(), root)
+    await fs.write('notes/a.md', 'a')
+    const { seen, stop } = recordChanges(fs)
+    await settle(150)
+
+    await rename(join(root, 'notes'), join(root, 'arquivo'))
+
+    await expect
+      .poll(() => seen.flat(), { timeout: 3000 })
+      .toEqual(expect.arrayContaining(['notes', 'arquivo']))
+    stop()
   })
 })

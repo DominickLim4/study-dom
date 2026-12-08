@@ -40,6 +40,8 @@ export function runnerFrameDocument(script: string): string {
   )
 }
 
+const ZOD_WITHOUT_EVAL = 'globalThis.__zod_globalConfig = { jitless: true }'
+
 export function desktopShell(): Plugin {
   let production = false
   let frameScript: Promise<string> | null = null
@@ -81,7 +83,14 @@ export function desktopShell(): Plugin {
     },
     transformIndexHtml: {
       order: 'post',
-      handler(html, context) {
+      handler(source, context) {
+        // Before any module: Zod is told the policy allows no eval, so it never tries (a try the
+        // policy reports as a violation, though Zod falls back without it). Zod reads this object
+        // when it loads; the web build has no policy and keeps Zod's compiled parsers.
+        const html = source.replace(
+          /<\/head>/u,
+          `  <script>${ZOD_WITHOUT_EVAL}</script>\n  </head>`,
+        )
         const port = context.server?.config.server.port
         const policy = desktopContentPolicy({
           scripts: inlineScripts(html).map(sha256),

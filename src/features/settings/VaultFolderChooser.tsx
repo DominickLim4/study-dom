@@ -65,8 +65,8 @@ export function ChooseVaultFolder({
   async function choose() {
     setFailure(null)
     const folder = await pick()
-    if (folder === null) return
-    const refusal = folderRefusal(folder)
+    if (folder === null || folders === null) return
+    const refusal = folderRefusal(folder, folders.system)
     if (refusal !== null) {
       setFailure(refusal)
       return

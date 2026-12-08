@@ -7,8 +7,20 @@ import type { AppEnvironment } from './platform'
 
 export function createDesktopEnvironment(): AppEnvironment {
   const cache = createIndexedDbIndexCache(createIndexCacheName())
+  const platform = createTauriPlatform()
+  // A build checked by scripts/macos-probe.sh (VITE_STUDY_DOM_PROBE=1) hands its script what it
+  // checks; in every other build this is false at build time and nothing of it is left.
+  if (import.meta.env.VITE_STUDY_DOM_PROBE === '1') {
+    Object.assign(window, {
+      __studyDomProbe: {
+        platform,
+        runner: () => import('@/runner'),
+        seed: () => import('./samples/seed'),
+      },
+    })
+  }
   return {
-    platform: createTauriPlatform(),
+    platform,
     createIndex: (vault) => createIndex(vault.fs, vault.info.vaultId, cache),
     offline: false,
   }

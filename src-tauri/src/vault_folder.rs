@@ -39,7 +39,8 @@ pub struct PickedFolder {
     path: String,
     name: String,
     /// "empty", "vault" (has .studydom/vault.json); refused: "other" (other files), "drive" (a
-    /// whole drive), "unusable" (a link, a junction, a folder that cannot be read).
+    /// whole drive), "system" (the home folder itself or a system folder of a Mac), "unusable" (a
+    /// link, a junction, a folder that cannot be read).
     contents: &'static str,
 }
 
@@ -89,6 +90,22 @@ fn write_pointer<R: Runtime>(app: &AppHandle<R>, path: &Path) -> Result<(), Stri
     let temp = dir.join(format!("{POINTER_FILE}.tmp"));
     fs::write(&temp, text).map_err(|error| error.to_string())?;
     fs::rename(&temp, &target).map_err(|error| error.to_string())
+}
+
+/// On a Mac, the folder under its real path: the one the system's watcher reports changes under
+/// (/var/… is reported as /private/var/…), so the page and the watcher name it alike. Only the
+/// folders above it can be links: the folder itself, if a link, is refused by check_folder.
+/// Windows keeps the path the dialog gave, as it always has.
+fn real_path(path: PathBuf) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        let lexical_ok = path
+            .components()
+            .all(|part| !matches!(part, std::path::Component::ParentDir));
+        if lexical_ok && !fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_symlink()) {
+            return fs::canonicalize(&path).unwrap_or(path);
+        }
+    }
+    path
 }
 
 fn allow<R: Runtime>(app: &AppHandle<R>, path: &Path) -> Result<(), String> {
@@ -148,19 +165,30 @@ pub async fn vault_folder_pick<R: Runtime>(
     window: tauri::Window<R>,
     state: State<'_, VaultFolderState>,
 ) -> Result<Option<PickedFolder>, String> {
-    let picked = app
-        .dialog()
-        .file()
-        .set_title("Escolher pasta do cofre")
-        .set_parent(&window)
-        .blocking_pick_folder();
-    let Some(picked) = picked else {
-        return Ok(None);
+    #[cfg(feature = "probe")]
+    let probe_pick = crate::probe::picked_folder();
+    #[cfg(not(feature = "probe"))]
+    let probe_pick: Option<PathBuf> = None;
+    let path = match probe_pick {
+        Some(path) => path,
+        None => {
+            let picked = app
+                .dialog()
+                .file()
+                .set_title("Escolher pasta do cofre")
+                .set_parent(&window)
+                .blocking_pick_folder();
+            let Some(picked) = picked else {
+                return Ok(None);
+            };
+            picked.into_path().map_err(|error| error.to_string())?
+        }
     };
-    let path = picked.into_path().map_err(|error| error.to_string())?;
+    let path = real_path(path);
     let contents = match check_folder(&path) {
         Ok(()) => contents(&path).unwrap_or("unusable"),
         Err(Refusal::Drive) => "drive",
+        Err(Refusal::System) => "system",
         Err(_) => "unusable",
     };
     if contents == "empty" || contents == "vault" {

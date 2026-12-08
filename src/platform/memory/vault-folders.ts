@@ -1,6 +1,7 @@
 import {
   VaultFsError,
   isUsableFolder,
+  type DesktopSystem,
   type PickedVaultFolder,
   type StagedVault,
   type VaultFS,
@@ -17,7 +18,7 @@ export interface MemoryVaultFolders extends VaultFolders {
    * `refused` kind stands for a folder the real dialog would report as such (a whole drive, a
    * link to another folder).
    */
-  nextPick(name: string | null, refused?: 'drive' | 'unusable'): void
+  nextPick(name: string | null, refused?: 'drive' | 'system' | 'unusable'): void
   /** A folder's files, as another program sees them; made empty if new. */
   folder(name: string): VaultFS
   /** The folder goes away (moved, or the Drive is not running). */
@@ -75,11 +76,14 @@ async function contentsOf(fs: VaultFS): Promise<VaultFolderContents> {
   return (await fs.stat('.studydom/vault.json')) === null ? 'other' : 'vault'
 }
 
-export function createMemoryVaultFolders(makeFs: () => VaultFS): MemoryVaultFolders {
+export function createMemoryVaultFolders(
+  makeFs: () => VaultFS,
+  system: DesktopSystem = 'windows',
+): MemoryVaultFolders {
   const folders = new Map<string, VaultFS>()
   const lost = new Set<string>()
   let pickNext: string | null = null
-  let pickRefused: 'drive' | 'unusable' | undefined
+  let pickRefused: 'drive' | 'system' | 'unusable' | undefined
   let current: string | null = null
   /** Handles given out for the folder in use; retired when another folder takes its place. */
   let active: Handle[] = []
@@ -96,6 +100,7 @@ export function createMemoryVaultFolders(makeFs: () => VaultFS): MemoryVaultFold
   const describe = (name: string): VaultFolder => ({ path: `C:\\Pastas\\${name}`, name })
 
   return {
+    system,
     nextPick(name, refused) {
       pickNext = name
       pickRefused = refused
