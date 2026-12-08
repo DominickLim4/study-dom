@@ -123,6 +123,25 @@ describe('export and import', () => {
     expect((await target.readText('notes/a.md')).text).toBe('a')
   })
 
+  it('leaves out the files a system added to the folder before it was zipped', async () => {
+    // A vault folder compressed in the Finder or the Explorer carries them along.
+    const zip = zipSync({
+      '.studydom': { 'vault.json': strToU8(vaultJson) },
+      notes: { 'a.md': strToU8('a'), '.DS_Store': strToU8('x'), '._a.md': strToU8('x') },
+      'Thumbs.db': strToU8('x'),
+    })
+    const target = createMemoryVaultFS()
+
+    await importVault(target, zip)
+
+    expect(Object.keys(await contents(target)).sort()).toEqual([
+      '.studydom',
+      '.studydom/vault.json',
+      'notes',
+      'notes/a.md',
+    ])
+  })
+
   it('refuses to import into a folder that is not empty', async () => {
     const zip = await exportVault(await sampleVault())
     const target = createMemoryVaultFS()

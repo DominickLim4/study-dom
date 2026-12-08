@@ -53,6 +53,7 @@ const macWindow: DesktopShell = {
   onQuit: () => () => undefined,
   location: () => Promise.resolve('installed'),
   setBackground: () => undefined,
+  openInBrowser: () => undefined,
 }
 
 async function mount(desktop?: DesktopShell) {

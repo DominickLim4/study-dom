@@ -69,14 +69,18 @@ export function AppUpdateNotice() {
         ? offlineStrings.update.applying
         : found.step === 'blocked'
           ? appUpdateStrings.blocked
-          : appUpdateStrings.failed
+          : found.step === 'installed'
+            ? appUpdateStrings.installed
+            : appUpdateStrings.failed
+  const retry = found.step === 'failed' || found.step === 'installed'
   return (
     <UpdateNoticeView
       message={message}
-      action={found.step === 'failed' ? appUpdateStrings.retry : offlineStrings.update.action}
+      // A version in place: trying again saves, then opens it.
+      action={retry ? appUpdateStrings.retry : offlineStrings.update.action}
       // A failed installation looks again before it tries again.
       busy={found.step === 'installing' || (found.step === 'failed' && state.check === 'checking')}
-      negative={found.step === 'blocked'}
+      negative={found.step === 'blocked' || found.step === 'installed'}
       onAction={() => {
         void controller.apply()
       }}

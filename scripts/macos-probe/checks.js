@@ -353,6 +353,19 @@ console.log(JSON.stringify({ seen, fetched, parent }))`,
           : 'no message'
     })
 
+    // The window asks the same question as a frame, and wry does not say which asks: the players'
+    // sites are allowed at their embed addresses only, so the window never shows a page of theirs
+    // (a link dropped on it). Nothing opens in the browser either: on a Mac no navigation does.
+    await check('the window does not leave the app for a page of a player site', async () => {
+      const marker = `probe-${Date.now()}`
+      window.__probeStillHere = marker
+      location.assign('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC')
+      await sleep(2000)
+      return window.__probeStillHere === marker && location.protocol === 'tauri:'
+        ? true
+        : `the window is at ${location.href}`
+    })
+
     // WebKit reports every source of a font face when the face is made, even one it never loads:
     // Excalidraw lists a CDN after the app's own copy of each font (see the drawing check).
     const fallback = (entry) => entry.startsWith('font-src https://esm.sh/@excalidraw/')

@@ -123,6 +123,29 @@ describe('the state of the update', () => {
     expect(other.found).toEqual({ version: '0.25.1', step: 'available' })
   })
 
+  it('a version in place while text typed meanwhile stays unsaved waits for the next start', () => {
+    const installed = run(
+      { type: 'found', version: '0.25.0' },
+      { type: 'accept' },
+      { type: 'installed-unsaved' },
+    )
+    expect(installed.found).toEqual({ version: '0.25.0', step: 'installed' })
+    // It is on the disk already: no later look or answer takes it back.
+    for (const event of [
+      { type: 'checking' },
+      { type: 'found', version: '0.26.0' },
+      { type: 'latest' },
+      { type: 'check-failed' },
+      { type: 'accept' },
+      { type: 'unsaved' },
+      { type: 'install-failed' },
+      { type: 'installed-unsaved' },
+    ] satisfies AppUpdateEvent[]) {
+      expect(nextAppUpdateState(installed, event)).toBe(installed)
+    }
+    expect(run({ type: 'installed-unsaved' })).toBe(NOTHING_CHECKED)
+  })
+
   it('nothing interrupts an installation under way', () => {
     const installing = run({ type: 'found', version: '0.25.0' }, { type: 'accept' })
     for (const event of [

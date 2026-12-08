@@ -67,6 +67,25 @@ describe('the window of the app on a Mac', () => {
     expect(chosen).toEqual(['palette'])
   })
 
+  it('says at once that it is saving, before the save ends', async () => {
+    const desktop = createTauriShell('macos')
+    desktop.onQuit(() => new Promise<boolean>(() => undefined))
+    send({ kind: 'quit' })
+    await settle()
+    const commands = shell.calls.map((call) => call.command)
+    expect(commands).toContain('shell_quit_saving')
+    expect(commands).not.toContain('shell_quit_answer')
+  })
+
+  it('opens a web address in the browser through the shell', () => {
+    const desktop = createTauriShell('macos')
+    desktop.openInBrowser('https://accounts.spotify.com/authorize?client_id=x')
+    expect(shell.calls.at(-1)).toEqual({
+      command: 'open_in_browser',
+      args: { url: 'https://accounts.spotify.com/authorize?client_id=x' },
+    })
+  })
+
   it('answers a request to quit with what saving answered', async () => {
     const desktop = createTauriShell('macos')
     desktop.onQuit(() => Promise.resolve(true))

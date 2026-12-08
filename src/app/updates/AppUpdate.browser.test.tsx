@@ -24,7 +24,8 @@ afterEach(() => {
 /** Published versions, one answer per look: a version, null (latest) or an error. */
 function releases(...answers: (string | null | Error)[]) {
   const installs: string[] = []
-  const state = { installError: null as Error | null }
+  const restarts: string[] = []
+  const state = { installError: null as Error | null, installReturns: false }
   const check = vi.fn((): Promise<AppUpdate | null> => {
     const answer = answers.length > 1 ? answers.shift() : answers[0]
     if (answer === undefined || answer === null) return Promise.resolve(null)
@@ -33,15 +34,18 @@ function releases(...answers: (string | null | Error)[]) {
       version: answer,
       install: () => {
         installs.push(answer)
-        // Success closes the app; here it just never comes back.
-        return state.installError === null
-          ? new Promise<void>(() => undefined)
-          : Promise.reject(state.installError)
+        if (state.installError !== null) return Promise.reject(state.installError)
+        // Success on Windows closes the app; here it just never comes back. On a Mac it returns.
+        return state.installReturns ? Promise.resolve() : new Promise<void>(() => undefined)
+      },
+      restart: () => {
+        restarts.push(answer)
+        return Promise.resolve()
       },
     })
   })
   const updates: AppUpdates = { check }
-  return { updates, check, installs, state }
+  return { updates, check, installs, restarts, state }
 }
 
 function About() {
@@ -116,6 +120,26 @@ describe('the top bar notice of a new version', () => {
     await expect.element(bar().getByText(/texto não salvo/u)).toBeVisible()
     await expect.element(bar().getByRole('button', { name: 'Atualizar' })).toBeEnabled()
     expect(published.installs).toEqual([])
+  })
+
+  it('stays open when what was typed during the download cannot be saved, and says so', async () => {
+    const published = releases('0.25.0')
+    published.state.installReturns = true
+    const saves = [true, false, true]
+    const app = mount(published.updates, () => Promise.resolve(saves.shift() ?? true))
+    await app?.checkNow()
+    await userEvent.click(bar().getByRole('button', { name: 'Atualizar' }))
+    await expect
+      .element(bar().getByText(/a versão nova abre na próxima vez que o app abrir/u))
+      .toBeVisible()
+    await expect
+      .element(about().getByText(/versão 0\.25\.0 já está instalada, mas há texto não salvo/u))
+      .toBeVisible()
+    expect(published.restarts).toEqual([])
+
+    await userEvent.click(bar().getByRole('button', { name: 'Tentar de novo' }))
+    await expect.poll(() => published.restarts).toEqual(['0.25.0'])
+    expect(published.installs).toEqual(['0.25.0'])
   })
 
   it('a failed download or signature says so quietly, with Tentar de novo', async () => {

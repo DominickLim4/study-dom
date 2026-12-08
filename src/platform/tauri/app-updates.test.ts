@@ -113,15 +113,21 @@ describe('updates of the installed app', () => {
     },
   )
 
-  it('opens the app again once the new version is in place on a Mac', async () => {
+  it('opens the app again on a Mac only when asked, after the new version is in place', async () => {
+    // The page saves what was typed during the download between the two.
     plugin.answer = { version: '0.26.0' }
-    await (await createTauriAppUpdates('macos').check())?.install()
+    const update = await createTauriAppUpdates('macos').check()
+    await update?.install()
+    expect(plugin.shellCalls).toEqual([])
+    await update?.restart()
     expect(plugin.shellCalls).toEqual(['app_restart'])
   })
 
   it('leaves opening the app again to the installer on Windows', async () => {
     plugin.answer = { version: '0.26.0' }
-    await (await createTauriAppUpdates('windows').check())?.install()
+    const update = await createTauriAppUpdates('windows').check()
+    await update?.install()
+    await update?.restart()
     expect(plugin.shellCalls).toEqual([])
   })
 

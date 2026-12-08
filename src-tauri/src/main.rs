@@ -30,23 +30,52 @@ fn is_app_file(url: &Url) -> bool {
     url.scheme() == "blob" && Url::parse(url.path()).is_ok_and(|inner| is_app_page(&inner))
 }
 
-/// The music players' own pages. The window's content policy lets them load in frames only.
-const PLAYER_HOSTS: [&str; 2] = ["open.spotify.com", "www.youtube-nocookie.com"];
+/// The kinds of Spotify page the app embeds (SPOTIFY_KINDS in src/vault/music.ts).
+const SPOTIFY_KINDS: [&str; 6] = ["playlist", "album", "track", "artist", "episode", "show"];
+
+fn id_of(text: &str, lengths: std::ops::RangeInclusive<usize>, extra: &[char]) -> bool {
+    lengths.contains(&text.len())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || extra.contains(&c))
+}
+
+/// A music player, at exactly an address the app builds for one (embedUrl in
+/// src/features/music/embed.ts): Spotify's `/embed/<kind>/<id>`, YouTube's `/embed/<id>` or
+/// `/embed?list=…` on its privacy-enhanced host. Nothing else of those sites.
+fn is_player(url: &Url) -> bool {
+    if url.scheme() != "https"
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return false;
+    }
+    let parts: Vec<&str> = url.path().split('/').skip(1).collect();
+    match (url.host_str(), parts.as_slice()) {
+        (Some("open.spotify.com"), ["embed", kind, id]) => {
+            url.query().is_none() && SPOTIFY_KINDS.contains(kind) && id_of(id, 22..=22, &[])
+        }
+        (Some("www.youtube-nocookie.com"), ["embed"]) => true,
+        (Some("www.youtube-nocookie.com"), ["embed", id]) => id_of(id, 11..=11, &['-', '_']),
+        _ => false,
+    }
+}
 
 /// What may load, asked for every navigation of the window and, on a Mac, of every frame in it:
-/// WebKit asks about frames too, where WebView2 asks about the window only. A frame may show a
-/// player (any other origin is already kept out of frames by the content policy); a frame's
-/// navigation never opens the browser. The window itself only ever shows the app: its links to the
-/// web all open a new window, which the browser takes (on_new_window).
+/// WebKit asks about frames too, where WebView2 asks about the window only, and wry does not say
+/// which of the two is asking. So on a Mac the players' addresses are allowed for the window too:
+/// they are kept to the exact addresses of the players (above), and the page keeps a link dropped
+/// on it from loading there (src/app/stray-drops.ts). A frame may show a player (any other origin
+/// is already kept out of frames by the content policy). On a Mac no navigation opens the browser,
+/// because a frame inside a player could ask for any address as often as it likes; the app's own
+/// trips to the web go through a new window (on_new_window) or the shell's open_in_browser.
 fn may_load(url: &Url, frames_too: bool) -> bool {
     if is_app_page(url) {
         return true;
     }
     if frames_too {
-        return url.scheme() == "https"
-            && url
-                .host_str()
-                .is_some_and(|host| PLAYER_HOSTS.contains(&host));
+        return is_player(url);
     }
     open_outside(url);
     false
@@ -117,7 +146,9 @@ fn main() {
             vault_folder::vault_move,
             vault_folder::app_restart,
             shell::shell_listen,
+            shell::shell_quit_saving,
             shell::shell_quit_answer,
+            shell::open_in_browser,
             shell::app_location,
             shell::window_title_double_click,
             shell::window_background,
@@ -162,17 +193,11 @@ fn main() {
                     });
             #[cfg(feature = "probe")]
             let window = window.initialization_script(probe::INIT_SCRIPT);
-            #[cfg(any(target_os = "macos", feature = "probe"))]
+            // No guard after the fact: by the time the window says it started loading another
+            // page, the app's page is already being replaced (seen on macOS). What it may load
+            // is decided before, in may_load, and the page keeps drops from loading (stray-drops).
+            #[cfg(feature = "probe")]
             let window = window.on_page_load(|webview, payload| {
-                // The window starting to show a page that is not the app (only a frame may show a
-                // player): the app's page is still there, and stops that load.
-                #[cfg(target_os = "macos")]
-                if payload.event() == tauri::webview::PageLoadEvent::Started
-                    && !is_app_page(payload.url())
-                {
-                    let _ = webview.eval("window.stop()");
-                }
-                #[cfg(feature = "probe")]
                 probe::on_page_load(webview.as_ref(), payload.url(), payload.event());
             });
             // On a Mac the page's top bar is the title bar: the system's buttons sit over it, and
@@ -234,5 +259,41 @@ mod tests {
         assert!(!may_load(&url("https://www.youtube.com/embed/x"), true));
         assert!(!may_load(&url("https://accounts.google.com/"), true));
         assert!(!may_load(&url("about:blank"), true));
+    }
+
+    #[test]
+    fn lets_the_players_load_at_the_addresses_the_app_builds_for_them_only() {
+        // What embedUrl (src/features/music/embed.ts) builds, for each kind.
+        for kind in ["playlist", "album", "track", "artist", "episode", "show"] {
+            let address = format!("https://open.spotify.com/embed/{kind}/37i9dQZF1DXcBWIGoYBM5M");
+            assert!(may_load(&url(&address), true), "{address}");
+        }
+        assert!(may_load(
+            &url("https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?enablejsapi=1&origin=tauri%3A%2F%2Flocalhost&playsinline=1"),
+            true
+        ));
+        assert!(may_load(
+            &url("https://www.youtube-nocookie.com/embed?listType=playlist&list=PLBCF2DAC6FFB574DE&enablejsapi=1&playsinline=1"),
+            true
+        ));
+        // Nothing else of those sites: WebKit asks the same question for the window itself, and a
+        // page of theirs there would replace the app's (a link or a file dropped on the window).
+        for address in [
+            "https://open.spotify.com/",
+            "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+            "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC/extra",
+            "https://open.spotify.com/embed/track/short",
+            "https://open.spotify.com/embed/user/4uLU6hMCjMI75M1A2tKUQC",
+            "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC?go=elsewhere",
+            "https://open.spotify.com:8443/embed/track/4uLU6hMCjMI75M1A2tKUQC",
+            "https://user@open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC",
+            "https://www.youtube-nocookie.com/",
+            "https://www.youtube-nocookie.com/watch?v=aqz-KE-bpKQ",
+            "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ/more",
+            "https://www.youtube-nocookie.com/embed/too-long-for-an-id",
+            "https://www.youtube-nocookie.com/embed/",
+        ] {
+            assert!(!may_load(&url(address), true), "{address}");
+        }
     }
 }

@@ -1,24 +1,10 @@
 import type { VaultPath } from '@/platform/types'
-import { isValidName, normalizePath } from '@/vault/paths'
+import { isSystemClutter, isValidName, normalizePath } from '@/vault/paths'
+
+export { isSystemClutter }
 
 function trimSeparator(root: string, separator: string): string {
   return root.length > 1 && root.endsWith(separator) ? root.slice(0, -1) : root
-}
-
-/**
- * Files the systems keep in folders on their own. Windows: Explorer's settings and picture
- * previews. macOS: Finder's settings and a folder's localized name. Compared without case. The
- * same rule on every computer: a vault synced from a Mac to a PC carries them along.
- */
-const SYSTEM_CLUTTER = new Set(['desktop.ini', 'thumbs.db', '.ds_store', '.localized'])
-
-/**
- * A file a system makes in folders by itself: never part of the vault, never its content. Also
- * the attributes macOS keeps beside each file on a disk that cannot hold them ("._name", on a pen
- * drive or a network folder), and a folder's custom icon ("Icon" and a carriage return).
- */
-export function isSystemClutter(name: string): boolean {
-  return SYSTEM_CLUTTER.has(name.toLowerCase()) || name.startsWith('._') || name === 'Icon\r'
 }
 
 /**

@@ -61,6 +61,8 @@ export function startAppUpdates({
   let stopped = false
   /** The version found by the last look, ready to install; null after an installation failed. */
   let pending: AppUpdate | null = null
+  /** The version put in place but not opened yet: text typed during the download stayed unsaved. */
+  let installed: AppUpdate | null = null
 
   function dispatch(event: AppUpdateEvent): void {
     const next = nextAppUpdateState(state, event)
@@ -107,10 +109,28 @@ export function startAppUpdates({
     }
   }
 
+  /**
+   * Saves what was typed while the new version downloaded, then opens it; when that cannot be
+   * saved, the app stays open and the new version opens at its next start.
+   */
+  async function open(update: AppUpdate): Promise<void> {
+    const saved = await flush().catch(() => false)
+    if (!saved) {
+      installed = update
+      dispatch({ type: 'installed-unsaved' })
+      return
+    }
+    await update.restart()
+  }
+
   async function apply(): Promise<void> {
     if (applying || stopped || found() === null || installing()) return
     applying = true
     try {
+      if (installed !== null) {
+        await open(installed).catch(() => undefined)
+        return
+      }
       // After a failed installation, look again: the release may have been fixed or replaced.
       if (pending === null) await checkNow()
       const update = pending
@@ -123,12 +143,15 @@ export function startAppUpdates({
         return
       }
       try {
-        // On success the app closes here and the installer opens it again in the new version.
+        // On Windows, success ends here: the installer closes the app and opens the new version.
         await update.install()
       } catch {
         pending = null
         dispatch({ type: 'install-failed' })
+        return
       }
+      // On a Mac the new version is in place, and the person may have typed during the download.
+      await open(update).catch(() => undefined)
     } finally {
       applying = false
     }

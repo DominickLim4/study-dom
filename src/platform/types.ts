@@ -192,11 +192,15 @@ export interface VaultFolders {
 export interface AppUpdate {
   version: string
   /**
-   * Downloads it, checks its signature against the app's own key and installs it; the app closes
-   * and opens again in the new version. Rejects when the download, the signature or the installer
-   * fails: then nothing changed and the version still waits.
+   * Downloads it, checks its signature against the app's own key and installs it. Rejects when
+   * the download, the signature or the installer fails: then nothing changed and the version still
+   * waits. Windows: the installer closes the app and opens it again in the new version, so on
+   * success this never resolves. macOS: resolves once the new version is in place, which opens at
+   * the next start of the app, or now through `restart()`.
    */
   install(): Promise<void>
+  /** Opens the app again, in the version `install()` put in place (macOS; Windows: nothing). */
+  restart(): Promise<void>
 }
 
 /** Updates of the app installed on the computer (desktop), from its published releases. */
@@ -252,6 +256,11 @@ export interface DesktopShell {
   location(): Promise<AppLocation>
   /** The color the window shows before the page paints (the theme's frame), kept for next time. */
   setBackground(color: string): void
+  /**
+   * Opens a web address (http or https) in the person's browser. The app's window itself never
+   * leaves the app: on a Mac it cannot tell its own navigation from a frame's and loads neither.
+   */
+  openInBrowser(url: string): void
 }
 
 export interface Platform {

@@ -8,7 +8,10 @@ export interface AppUpdateControls {
   /** The last look for a new version: never, under way, answered, or without an answer. */
   check: 'idle' | 'checking' | 'done' | 'failed'
   /** The newer version found, and how far its installation went. */
-  found: { version: string; step: 'available' | 'installing' | 'blocked' | 'failed' } | null
+  found: {
+    version: string
+    step: 'available' | 'installing' | 'blocked' | 'failed' | 'installed'
+  } | null
   checkNow: () => void
   apply: () => void
 }
@@ -44,14 +47,18 @@ export function AppUpdateStatus({ controls }: { controls: AppUpdateControls }) {
         ? text.update.applying
         : found.step === 'blocked'
           ? text.update.blocked
-          : text.appUpdate.installFailed(found.version)
+          : found.step === 'installed'
+            ? text.appUpdate.installedUnsaved(found.version)
+            : text.appUpdate.installFailed(found.version)
   // A failed installation looks again before it tries again.
   const busy = found.step === 'installing' || (found.step === 'failed' && checking)
   return (
     <>
       <p role="status">{message}</p>
       <Button variant="primary" busy={busy} disabled={busy} onClick={controls.apply}>
-        {found.step === 'failed' ? text.appUpdate.retry : text.update.action}
+        {found.step === 'failed' || found.step === 'installed'
+          ? text.appUpdate.retry
+          : text.update.action}
       </Button>
     </>
   )

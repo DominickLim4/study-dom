@@ -8,7 +8,7 @@ import {
   type VaultPath,
   type WriteOptions,
 } from '@/platform/types'
-import { isValidName, normalizePath, pathKey } from '@/vault/paths'
+import { isValidName, normalizeNewPath, normalizePath, pathKey } from '@/vault/paths'
 import { isDiskError, type Disk, type DiskStat } from './disk'
 import { isSystemClutter, toSystemPath } from './disk-paths'
 import { isTemporaryName, replaceFile, whileBusy } from './folder-write'
@@ -40,8 +40,9 @@ const LIST_CONCURRENCY = 16
 /** A temporary file this old belongs to no write still running. */
 const STALE_TEMPORARY_MS = 3_600_000
 
-function toPath(input: VaultPath, allowRoot: boolean): VaultPath {
-  const path = normalizePath(input)
+/** A checked path; `fresh` for something new (a write, a move's target), which takes fewer names. */
+function toPath(input: VaultPath, allowRoot: boolean, fresh = false): VaultPath {
+  const path = fresh ? normalizeNewPath(input) : normalizePath(input)
   if (path === '' && !allowRoot) {
     throw new VaultFsError('invalid-path', input, { detail: 'the vault root itself' })
   }
@@ -184,7 +185,7 @@ class FolderVault implements FolderVaultFS {
   // ---- changing -------------------------------------------------------------------------
 
   async write(path: VaultPath, data: string | Uint8Array, opts?: WriteOptions): Promise<Stat> {
-    const target = toPath(path, false)
+    const target = toPath(path, false, true)
     const bytes = encodeData(data)
     const stat = await this.mutate(target, async () => {
       const at = await this.resolver.resolve(target, 'create')
@@ -219,7 +220,7 @@ class FolderVault implements FolderVaultFS {
 
   async rename(from: VaultPath, to: VaultPath): Promise<void> {
     const source = toPath(from, false)
-    const target = toPath(to, false)
+    const target = toPath(to, false, true)
     const changed = await this.mutate(target, async () => {
       const at = await this.resolver.resolve(source, 'existing')
       if (source === target) return false
@@ -342,6 +343,11 @@ class FolderVault implements FolderVaultFS {
         return new VaultFsError('exists', path, { cause: error })
       case 'no-space':
         return new VaultFsError('quota', path, { detail: 'the disk is full', cause: error })
+      case 'unsupported':
+        return new VaultFsError('io', path, {
+          detail: 'the disk of the vault folder does not support this',
+          cause: error,
+        })
       default:
         return new VaultFsError('io', path, { detail: error.message, cause: error })
     }

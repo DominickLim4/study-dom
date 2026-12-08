@@ -109,6 +109,7 @@ export function App({
       local: platform.local,
       music: musicState,
       flush: () => session.flushPending(),
+      desktop: platform.desktop,
     })
     void made.load()
     return made

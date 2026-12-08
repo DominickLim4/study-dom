@@ -4,7 +4,7 @@ import {
   type LoginReturn,
   type MusicAccounts,
 } from '@/features/music'
-import type { LocalStore } from '@/platform/types'
+import type { DesktopShell, LocalStore } from '@/platform/types'
 import type { MusicEnabledState } from './music-enabled'
 
 // The linked music accounts with the browser's own pieces: the device store, the tab's session
@@ -15,6 +15,25 @@ export interface MusicAccountsWiring {
   local: LocalStore
   music: MusicEnabledState
   flush: () => Promise<boolean>
+  /** The installed app's window, or null in a browser. */
+  desktop: Pick<DesktopShell, 'openInBrowser'> | null
+}
+
+/**
+ * How the page leaves for the provider's login: this tab goes there in a browser; the installed
+ * app opens it in the person's browser, because its window only ever shows the app.
+ */
+export function leaveForLogin(
+  desktop: Pick<DesktopShell, 'openInBrowser'> | null,
+): (url: string) => void {
+  if (desktop !== null) {
+    return (url) => {
+      desktop.openInBrowser(url)
+    }
+  }
+  return (url) => {
+    location.assign(url)
+  }
 }
 
 function tabSessionStorage(): Storage | null {
@@ -34,6 +53,7 @@ export function createAppMusicAccounts({
   local,
   music,
   flush,
+  desktop,
 }: MusicAccountsWiring): MusicAccounts {
   return createMusicAccounts({
     local,
@@ -44,9 +64,7 @@ export function createAppMusicAccounts({
     isEnabled: music.getSnapshot,
     redirectUri: appRedirectUri(),
     flush,
-    leave: (url) => {
-      location.assign(url)
-    },
+    leave: leaveForLogin(desktop),
     schedule: (callback, delayMs) => {
       const timer = setTimeout(callback, delayMs)
       return () => {

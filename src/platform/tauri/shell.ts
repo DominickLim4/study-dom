@@ -107,7 +107,12 @@ export function createTauriShell(system: DesktopSystem): DesktopShell {
     if (event.kind === 'menu') for (const listener of menuListeners) listener(event.command)
     else if (event.kind === 'full-screen') {
       for (const listener of fullScreenListeners) listener(event.value)
-    } else void answerQuit()
+    } else {
+      // At once, before saving: a save to a slow disk may take longer than the shell waits for a
+      // page that does not answer at all.
+      void invoke('shell_quit_saving').catch(() => undefined)
+      void answerQuit()
+    }
   }
 
   if (system === 'macos') {
@@ -186,6 +191,9 @@ export function createTauriShell(system: DesktopSystem): DesktopShell {
       lastBackground = key
       const [red, green, blue] = rgb
       void invoke('window_background', { red, green, blue }).catch(() => undefined)
+    },
+    openInBrowser(url) {
+      void invoke('open_in_browser', { url }).catch(() => undefined)
     },
   }
 }

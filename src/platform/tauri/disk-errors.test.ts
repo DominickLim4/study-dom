@@ -46,6 +46,9 @@ describe('file system plugin errors on a Mac', () => {
     ['Resource busy (os error 16)', 'busy'],
     ['failed to write file with error: No space left on device (os error 28)', 'no-space'],
     ['Disc quota exceeded (os error 69)', 'no-space'],
+    // A pen drive (FAT32, exFAT) lacks some of what APFS does.
+    ['failed to rename with error: Operation not supported (os error 45)', 'unsupported'],
+    ['Operation not supported on socket (os error 102)', 'unsupported'],
     ['forbidden path: /etc/hosts', 'denied'],
     // The numbers Windows gives other meanings to: 5 is an input/output error here, 32 a broken
     // pipe, 3 no such process.

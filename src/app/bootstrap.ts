@@ -83,6 +83,7 @@ export async function bootstrap(
     local: platform.local,
     music,
     flush: () => session.flushPending(),
+    desktop: platform.desktop,
   })
   void startMusicAccounts(musicAccounts, options.loginReturn ?? null)
   // The menu bar's code is apart from the first load; fetched now when it is the one shown.

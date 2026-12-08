@@ -28,9 +28,11 @@ export type CheckStatus = 'idle' | 'checking' | 'done' | 'failed'
 
 /**
  * What happened to the version found: waiting for the person, being saved and installed, stopped
- * by text that could not be saved, or stopped by a failed download or signature (nothing changed).
+ * by text that could not be saved, stopped by a failed download or signature (nothing changed), or
+ * in place but not opened, because text typed during the download could not be saved (it opens at
+ * the next start of the app).
  */
-export type InstallStep = 'available' | 'installing' | 'blocked' | 'failed'
+export type InstallStep = 'available' | 'installing' | 'blocked' | 'failed' | 'installed'
 
 export interface AppUpdateState {
   check: CheckStatus
@@ -47,11 +49,15 @@ export type AppUpdateEvent =
   /** The open edits could not be saved: nothing was downloaded. */
   | { type: 'unsaved' }
   | { type: 'install-failed' }
+  /** The new version is in place, but what was typed during the download could not be saved. */
+  | { type: 'installed-unsaved' }
 
 export const NOTHING_CHECKED: AppUpdateState = { check: 'idle', found: null }
 
 export function nextAppUpdateState(state: AppUpdateState, event: AppUpdateEvent): AppUpdateState {
   const found = state.found
+  // A version in place stays so: it opens at the next start, whatever a look answers meanwhile.
+  if (found?.step === 'installed') return state
   // Once the installation starts, the app closes into the new version or reports why not.
   if (found?.step === 'installing') {
     switch (event.type) {
@@ -59,6 +65,8 @@ export function nextAppUpdateState(state: AppUpdateState, event: AppUpdateEvent)
         return { ...state, found: { ...found, step: 'blocked' } }
       case 'install-failed':
         return { ...state, found: { ...found, step: 'failed' } }
+      case 'installed-unsaved':
+        return { ...state, found: { ...found, step: 'installed' } }
       default:
         return state
     }
@@ -80,6 +88,7 @@ export function nextAppUpdateState(state: AppUpdateState, event: AppUpdateEvent)
       return found === null ? state : { ...state, found: { ...found, step: 'installing' } }
     case 'unsaved':
     case 'install-failed':
+    case 'installed-unsaved':
       return state
   }
 }

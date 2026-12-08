@@ -17,7 +17,9 @@ export interface DiskEntry {
   kind: DiskKind
 }
 
-export type DiskErrorCode = 'not-found' | 'exists' | 'denied' | 'busy' | 'no-space' | 'other'
+/** 'unsupported': the disk cannot do what was asked at all (a pen drive formatted FAT32 or exFAT). */
+export type DiskErrorCode =
+  'not-found' | 'exists' | 'denied' | 'busy' | 'no-space' | 'unsupported' | 'other'
 
 export class DiskError extends Error {
   readonly code: DiskErrorCode

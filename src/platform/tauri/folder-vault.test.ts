@@ -164,6 +164,31 @@ describe('folder vault', () => {
     expect(second.mtime).toBeLessThan(Date.now() + 1000)
   })
 
+  it('rewrites a file again and again on a disk that keeps times in two-second steps', async () => {
+    // FAT32 (a pen drive) keeps a file's time in steps of two seconds, rounded down: a rewrite
+    // within the same two seconds gets the time of the version it replaces, while the clock is
+    // already past it.
+    const root = await freshFolder()
+    const base = createNodeDisk()
+    const disk: Disk = {
+      ...base,
+      async lstat(path) {
+        const stat = await base.lstat(path)
+        return stat === null ? null : { ...stat, mtime: Math.floor(stat.mtime / 2000) * 2000 }
+      },
+    }
+    const fs = createFolderVaultFS(disk, root)
+
+    let stat = await fs.write('a.md', 'one')
+    for (const text of ['two', 'three', 'four']) {
+      const next = await fs.write('a.md', text, { ifUnchanged: stat })
+      expect(next).not.toEqual(stat)
+      stat = next
+    }
+
+    expect(await fs.readText('a.md')).toEqual({ text: 'four', stat })
+  }, 15_000)
+
   it('answers unavailable when its folder is gone', async () => {
     const root = await freshFolder()
     const fs = createFolderVaultFS(createNodeDisk(), root)

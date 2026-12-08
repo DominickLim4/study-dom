@@ -6,7 +6,11 @@ import { startAppUpdates, type AppUpdateController } from './controller'
 /** Published versions, one answer per check: a version, null (latest) or an error. */
 function fakeUpdates(...answers: (string | null | Error)[]) {
   const installs: string[] = []
+  const restarts: string[] = []
   let installError: Error | null = null
+  // As on Windows by default: the installer closes the app, and the installation never returns.
+  // As on a Mac when set: the new version is in place, and the app may open it.
+  let installsReturn = false
   const check = vi.fn((): Promise<AppUpdate | null> => {
     const answer = answers.length > 1 ? answers.shift() : answers[0]
     if (answer === undefined || answer === null) return Promise.resolve(null)
@@ -15,9 +19,12 @@ function fakeUpdates(...answers: (string | null | Error)[]) {
       version: answer,
       install: () => {
         installs.push(answer)
-        return installError === null
-          ? new Promise<void>(() => undefined)
-          : Promise.reject(installError)
+        if (installError !== null) return Promise.reject(installError)
+        return installsReturn ? Promise.resolve() : new Promise<void>(() => undefined)
+      },
+      restart: () => {
+        restarts.push(answer)
+        return Promise.resolve()
       },
     })
   })
@@ -26,8 +33,12 @@ function fakeUpdates(...answers: (string | null | Error)[]) {
     updates,
     check,
     installs,
+    restarts,
     failInstalls(error: Error | null) {
       installError = error
+    },
+    returnFromInstalls() {
+      installsReturn = true
     },
   }
 }
@@ -208,6 +219,52 @@ describe('installing the version found', () => {
     await again.apply()
     await again.apply()
     expect(again.getSnapshot().found).toEqual({ version: '0.25.0', step: 'failed' })
+  })
+
+  it('saves again once the new version is in place, then opens it', async () => {
+    // The download takes minutes, and the person may keep typing meanwhile.
+    const fake = fakeUpdates('0.25.0')
+    fake.returnFromInstalls()
+    const order: string[] = []
+    const app = start(fake.updates, () => {
+      order.push(`flush after ${String(fake.installs.length)} installs`)
+      return Promise.resolve(true)
+    })
+    await app.checkNow()
+    await app.apply()
+    expect(order).toEqual(['flush after 0 installs', 'flush after 1 installs'])
+    expect(fake.restarts).toEqual(['0.25.0'])
+  })
+
+  it('stays open when the text typed during the download cannot be saved', async () => {
+    const fake = fakeUpdates('0.25.0')
+    fake.returnFromInstalls()
+    const saves = [true, false, false, true]
+    const app = start(fake.updates, () => Promise.resolve(saves.shift() ?? true))
+    await app.checkNow()
+    await app.apply()
+    expect(fake.restarts).toEqual([])
+    expect(app.getSnapshot().found).toEqual({ version: '0.25.0', step: 'installed' })
+
+    // Trying again saves and opens the version already in place, without installing it again.
+    await app.apply()
+    expect(fake.restarts).toEqual([])
+    expect(app.getSnapshot().found).toEqual({ version: '0.25.0', step: 'installed' })
+    await app.apply()
+    expect(fake.installs).toEqual(['0.25.0'])
+    expect(fake.restarts).toEqual(['0.25.0'])
+  })
+
+  it('keeps the version in place when a later look finds it again', async () => {
+    const fake = fakeUpdates('0.25.0')
+    fake.returnFromInstalls()
+    const saves = [true, false]
+    const app = start(fake.updates, () => Promise.resolve(saves.shift() ?? true))
+    await app.checkNow()
+    await app.apply()
+    await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS)
+    expect(fake.check).toHaveBeenCalledTimes(2)
+    expect(app.getSnapshot().found).toEqual({ version: '0.25.0', step: 'installed' })
   })
 
   it('does not look again while installing', async () => {

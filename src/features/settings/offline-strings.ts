@@ -59,6 +59,8 @@ export const offlineSettingsStrings = {
     checkFailed: 'Não foi possível procurar versão nova (sem conexão?). Nada mudou.',
     installFailed: (version: string) =>
       `A versão ${version} não pôde ser instalada (download interrompido ou arquivo recusado). Nada mudou neste computador.`,
+    installedUnsaved: (version: string) =>
+      `A versão ${version} já está instalada, mas há texto não salvo: o app continua aberto e a versão nova abre na próxima vez que ele abrir.`,
     retry: 'Tentar de novo',
   },
 } as const

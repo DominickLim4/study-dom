@@ -391,6 +391,26 @@ export function vaultFsContract(name: string, make: () => Promise<VaultFS>): voi
         expect(await snapshot(fs)).toEqual([{ path: 'ok.md', kind: 'file', text: 'ok' }])
       })
 
+      // Files the systems make in folders by themselves: the desktop app leaves them out of the
+      // vault on every system, so a note given such a name would vanish once written.
+      const systemNames = [
+        '.DS_Store',
+        'notes/.ds_store',
+        '.localized',
+        '._a.md',
+        'notes/._pasta/a.md',
+        'Thumbs.db',
+        'notes/desktop.ini',
+      ]
+
+      it.each(systemNames)('refuses to create or move anything to %s', async (path) => {
+        await fs.write('ok.md', 'ok')
+
+        await expectVaultFsError(fs.write(path, 'x'), 'invalid-path')
+        await expectVaultFsError(fs.rename('ok.md', path), 'invalid-path')
+        expect(await snapshot(fs)).toEqual([{ path: 'ok.md', kind: 'file', text: 'ok' }])
+      })
+
       it('refuses to write, move or remove the root', async () => {
         await fs.write('ok.md', 'ok')
 

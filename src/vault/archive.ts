@@ -12,6 +12,7 @@ import {
   type Vault,
   type VaultInfo,
 } from './vault'
+import { isSystemClutter } from './paths'
 import {
   ZipFormatError,
   extractBytes,
@@ -99,7 +100,11 @@ function analyze(zip: Uint8Array, limits: ArchiveLimits): Analysis {
   return {
     ok: true,
     info: parsed.info,
-    files: entries.filter((entry) => entry.kind === 'file'),
+    // Files a system added to the folder before it was zipped (the Finder's, the Explorer's): no
+    // part of the vault, and no vault takes them (normalizeNewPath).
+    files: entries.filter(
+      (entry) => entry.kind === 'file' && !entry.path.split('/').some(isSystemClutter),
+    ),
     totalBytes,
   }
 }

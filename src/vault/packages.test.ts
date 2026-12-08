@@ -268,9 +268,11 @@ describe('importPackage: what goes in (C1)', () => {
       { path: 'courses/heap/assets/figura.png', bytes: png, mtime: 0 },
       { path: '__MACOSX/courses/._x', bytes: encode('x'), mtime: 0 },
       { path: 'courses/heap/.DS_Store', bytes: encode('x'), mtime: 0 },
+      { path: 'courses/heap/._01-intro.md', bytes: encode('x'), mtime: 0 },
+      { path: 'courses/heap/.localized', bytes: encode('x'), mtime: 0 },
     ])
     const result = await imported(fs, { kind: 'zip', bytes: zip })
-    expect(result.notices).toHaveLength(2)
+    expect(result.notices).toHaveLength(4)
     const listed = await fs.list('', { recursive: true })
     expect(
       listed

@@ -178,9 +178,10 @@ pub fn ask_before_quitting(app: &AppHandle<Wry>) {
 }
 
 /// After the page's answer: quit, or stay, answering the system when it asked itself.
-pub fn end_quit<R: Runtime>(app: &AppHandle<R>, end: QuitEnd) {
-    match end {
+pub fn end_quit<R: Runtime>(app: &AppHandle<R>, end: &QuitEnd) {
+    match *end {
         QuitEnd::Ignore
+        | QuitEnd::Wait
         | QuitEnd::Stay {
             system_waits: false,
         } => {}
@@ -188,7 +189,7 @@ pub fn end_quit<R: Runtime>(app: &AppHandle<R>, end: QuitEnd) {
             system_waits: false,
         } => app.exit(0),
         QuitEnd::Quit { system_waits: true } | QuitEnd::Stay { system_waits: true } => {
-            let quit = matches!(end, QuitEnd::Quit { .. });
+            let quit = matches!(*end, QuitEnd::Quit { .. });
             let _ = app.run_on_main_thread(move || {
                 if let Some(mtm) = MainThreadMarker::new() {
                     NSApplication::sharedApplication(mtm).replyToApplicationShouldTerminate(quit);

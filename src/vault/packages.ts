@@ -21,7 +21,15 @@ import {
   parseBundle,
   type PackageLimits,
 } from './package-format'
-import { basename, dirname, isValidName, joinPath, normalizePath, pathKey } from './paths'
+import {
+  basename,
+  dirname,
+  isSystemClutter,
+  isValidName,
+  joinPath,
+  normalizePath,
+  pathKey,
+} from './paths'
 import {
   PROBLEMS_DIR,
   PROBLEM_FILE,
@@ -206,7 +214,8 @@ function readZip(bytes: Uint8Array, limits: PackageLimits): ReadPackage {
   }
   const files = entries.filter((entry) => {
     if (entry.kind !== 'file') return false
-    if (pathKey(entry.path).startsWith('__macosx/') || JUNK.test(basename(entry.path))) {
+    const junk = JUNK.test(basename(entry.path)) || entry.path.split('/').some(isSystemClutter)
+    if (pathKey(entry.path).startsWith('__macosx/') || junk) {
       read.notices.push({
         path: entry.path,
         message: 'a file the system adds to archives; ignored',

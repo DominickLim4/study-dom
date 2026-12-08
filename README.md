@@ -32,11 +32,13 @@ O mesmo app, feito a partir do mesmo código da versão web, com os arquivos num
 
 ### Instalar no Mac
 
-Um só arquivo serve para Macs com Apple Silicon e com Intel.
+Um só arquivo serve para Macs com Apple Silicon e com Intel, com macOS 13 (Ventura) ou mais novo.
 
 1. Baixe `study-dom_<versão>_universal.dmg`, abra e arraste o study-dom para a pasta Aplicativos. Deixe o app lá: fora de Aplicativos, a atualização automática não consegue trocar o app.
 2. O app não é autenticado pela Apple, então o macOS bloqueia a primeira abertura. Tente abrir uma vez, feche o aviso e vá em Ajustes do Sistema › Privacidade e Segurança: perto do fim, em Segurança, clique em "Abrir Mesmo Assim" e confirme (os nomes podem variar com a versão do macOS; procure o equivalente).
    - Alternativa pelo Terminal: `xattr -dr com.apple.quarantine /Applications/study-dom.app` e abra o app normalmente.
+
+No Mac, o Spotify toca dentro do app; os links do YouTube abrem no navegador, porque o YouTube não deixa tocar dentro do app.
 
 ### Onde ficam os dados e como atualiza
 

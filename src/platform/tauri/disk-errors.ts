@@ -18,7 +18,10 @@ const windowsCodes: Record<number, DiskErrorCode> = {
   112: 'no-space',
 }
 
-/** macOS (errno): ENOENT, ENOTDIR, EEXIST, ENOTEMPTY, EACCES, EPERM, EBUSY, ENOSPC, EDQUOT. */
+/**
+ * macOS (errno): ENOENT, ENOTDIR, EEXIST, ENOTEMPTY, EACCES, EPERM, EBUSY, ENOSPC, EDQUOT, ENOTSUP,
+ * EOPNOTSUPP.
+ */
 const macosCodes: Record<number, DiskErrorCode> = {
   2: 'not-found',
   20: 'not-found',
@@ -29,6 +32,8 @@ const macosCodes: Record<number, DiskErrorCode> = {
   16: 'busy',
   28: 'no-space',
   69: 'no-space',
+  45: 'unsupported',
+  102: 'unsupported',
 }
 
 const codesOf: Record<DesktopSystem, Record<number, DiskErrorCode>> = {

@@ -307,8 +307,8 @@ export const settingsStrings = {
       `A pasta “${name}” já tem outros arquivos. Escolha uma pasta vazia, ou a pasta onde seus estudos já estão.`,
     drive: (name: string) =>
       `“${name}” é uma unidade inteira, como a de um pendrive. Escolha uma pasta dentro dela, ou crie uma nova no próprio diálogo.`,
-    system: (name: string) =>
-      `“${name}” é uma pasta do sistema, ou a sua pasta pessoal inteira. Escolha uma pasta dentro dela, como Documentos, ou crie uma nova no próprio diálogo.`,
+    system: (name: string, system: DesktopSystem) =>
+      `“${name}” é uma pasta do sistema, ou a sua pasta pessoal inteira, e o cofre não pode ficar nela. Escolha uma pasta em Documentos, ${desktopNames[system]} ou no Google Drive, ou crie uma nova lá pelo próprio diálogo.`,
     unusable: (name: string, system: DesktopSystem) =>
       `O app não consegue usar a pasta “${name}”: ela é um atalho para outra pasta, ou o ${systemNames[system]} não deixa abri-la. Escolha a pasta de verdade, ou outra pasta.`,
     emptyTitle: 'Começar do zero nesta pasta?',
@@ -331,6 +331,12 @@ export const settingsStrings = {
 
 const systemNames: Record<DesktopSystem, string> = { windows: 'Windows', macos: 'macOS' }
 
+/** The desktop folder as each system names it in Portuguese, with its article. */
+const desktopNames: Record<DesktopSystem, string> = {
+  windows: 'na Área de Trabalho',
+  macos: 'na Mesa',
+}
+
 /** Why a picked folder cannot hold the vault, in the person's words; null when it can. */
 export function folderRefusal(folder: PickedVaultFolder, system: DesktopSystem): string | null {
   switch (folder.contents) {
@@ -342,7 +348,7 @@ export function folderRefusal(folder: PickedVaultFolder, system: DesktopSystem):
     case 'drive':
       return settingsStrings.vaultFolder.drive(folder.name)
     case 'system':
-      return settingsStrings.vaultFolder.system(folder.name)
+      return settingsStrings.vaultFolder.system(folder.name, system)
     case 'unusable':
       return settingsStrings.vaultFolder.unusable(folder.name, system)
   }

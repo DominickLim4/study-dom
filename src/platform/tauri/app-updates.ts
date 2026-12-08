@@ -6,7 +6,8 @@ import type { AppUpdates, DesktopSystem } from '@/platform/types'
 // manifest (the address and the public key are in tauri.conf.json), downloads the new version,
 // refuses it unless its signature matches the app's key and the version it was signed for, and
 // puts it in place. On Windows the app closes as the installer starts and the installer opens it
-// again; on a Mac the new app replaces this one in its folder, and this one opens it again.
+// again; on a Mac the new app replaces this one in its folder, and this one opens it again when
+// the page says so (after saving what was typed during the download).
 
 /** A look for a new version that takes longer than this counts as failed. */
 const CHECK_TIMEOUT_MS = 30_000
@@ -44,6 +45,8 @@ export function createTauriAppUpdates(system: DesktopSystem): AppUpdates {
         version: update.version,
         async install() {
           await update.downloadAndInstall(undefined, { timeout: DOWNLOAD_TIMEOUT_MS })
+        },
+        async restart() {
           if (system === 'macos') await invoke('app_restart')
         },
       }

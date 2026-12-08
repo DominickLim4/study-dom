@@ -15,7 +15,7 @@ import {
   type VaultPath,
   type WriteOptions,
 } from '@/platform/types'
-import { normalizePath, pathKey } from '@/vault/paths'
+import { normalizeNewPath, normalizePath, pathKey } from '@/vault/paths'
 import { createMemoryVaultFolders as foldersOver, type MemoryVaultFolders } from './vault-folders'
 
 export {
@@ -130,8 +130,9 @@ class MemoryVault {
   }
 }
 
-function toPath(input: VaultPath, allowRoot: boolean): VaultPath {
-  const path = normalizePath(input)
+/** A checked path; `fresh` for something new (a write, a move's target), which takes fewer names. */
+function toPath(input: VaultPath, allowRoot: boolean, fresh = false): VaultPath {
+  const path = fresh ? normalizeNewPath(input) : normalizePath(input)
   if (path === '' && !allowRoot) {
     throw new VaultFsError('invalid-path', input, { detail: 'the vault root itself' })
   }
@@ -192,7 +193,7 @@ class MemoryVaultFS implements VaultFS {
 
   write(path: VaultPath, data: string | Uint8Array, opts?: WriteOptions): Promise<Stat> {
     return run(() => {
-      const normalized = toPath(path, false)
+      const normalized = toPath(path, false, true)
       this.vault.assertLive()
       const existing = this.vault.nodes.get(normalized)
       if (existing?.kind === 'dir')
@@ -220,7 +221,7 @@ class MemoryVaultFS implements VaultFS {
   rename(from: VaultPath, to: VaultPath): Promise<void> {
     return run(() => {
       const source = toPath(from, false)
-      const target = toPath(to, false)
+      const target = toPath(to, false, true)
       this.vault.assertLive()
       if (this.vault.nodes.get(source) === undefined) throw new VaultFsError('not-found', source)
       if (source === target) return

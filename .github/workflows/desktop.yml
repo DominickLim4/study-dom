@@ -40,7 +40,10 @@ permissions:
 env:
   # What is built: the tag of the release, or the ref asked for in a dry run.
   SOURCE_REF: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.ref }}
-  RETENTION_DAYS: ${{ github.event_name == 'release' && 1 || 7 }}
+  # How long the builds stay as artifacts. A release's files end up in the release itself, but
+  # "re-run failed jobs" days later still needs both builds: `sign` takes the Windows and the macOS
+  # one together, and a build that expired fails it.
+  RETENTION_DAYS: ${{ github.event_name == 'release' && 5 || 7 }}
 
 jobs:
   preflight:

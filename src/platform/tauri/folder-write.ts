@@ -5,8 +5,13 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** Waits between tries while another program (antivirus, indexer, the Drive) holds the file. */
 const BUSY_DELAYS = [10, 25, 50, 100, 200, 400]
-/** Tries to give a rewrite a newer time than the version it replaces. */
+/**
+ * Tries to give a rewrite a newer time than the version it replaces. With the wait below, about
+ * three seconds: more than the two-second step of FAT32 (a pen drive).
+ */
 const NEWER_ATTEMPTS = 60
+/** The wait between those tries once the clock is past the old time and the disk's time is not. */
+const COARSE_DISK_WAIT_MS = 50
 /** A time this far ahead of the clock came from elsewhere; waiting for it is not an option. */
 const FUTURE_SLACK_MS = 1000
 
@@ -101,7 +106,12 @@ export async function replaceFile(disk: Disk, job: Replacement): Promise<Replace
       if (attempt === NEWER_ATTEMPTS) {
         throw new VaultFsError('io', job.path, { detail: 'the clock did not move forward' })
       }
-      await sleep(Math.min(50, Math.max(1, before.mtime + 1 - job.now())))
+      // The clock not yet past the old time: wait for it. Already past it: the disk keeps times
+      // in coarser steps than the clock (FAT32: two seconds), and only waiting moves its time.
+      const clockBehind = before.mtime + 1 - job.now()
+      await sleep(
+        clockBehind > 0 ? Math.min(COARSE_DISK_WAIT_MS, clockBehind) : COARSE_DISK_WAIT_MS,
+      )
       await disk.writeFile(temp, job.bytes)
       written = await fileStat(disk, temp)
     }
