@@ -14,6 +14,7 @@ import {
 import { useCallback, useMemo, type ReactNode } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { MenuBar } from '@/ui/MenuBar'
+import { useToday } from '@/features/tasks'
 import { useLogVersion } from '@/app/events-host'
 import { useFilesHost } from '@/app/files-host'
 import { navigate, type Route } from '@/app/router'
@@ -47,6 +48,7 @@ export interface AppMenuBarProps {
 /** The menu bar across the top, on a device that chose it over the sidebar. */
 export function AppMenuBar({ route, counts, showSidebar }: AppMenuBarProps) {
   const data = useMenuData(useLogVersion())
+  const today = useToday()
   const { actions } = useFilesHost()
 
   const revealFolder = useCallback(
@@ -66,6 +68,7 @@ export function AppMenuBar({ route, counts, showSidebar }: AppMenuBarProps) {
     () =>
       buildMenus(data, {
         route,
+        today,
         counts,
         icons,
         go: (next) => {
@@ -76,7 +79,7 @@ export function AppMenuBar({ route, counts, showSidebar }: AppMenuBarProps) {
         },
         revealFolder,
       }),
-    [actions, counts, data, revealFolder, route],
+    [actions, counts, data, revealFolder, route, today],
   )
 
   return <MenuBar label={strings.menubar.label} menus={menus} className="app-menubar" />

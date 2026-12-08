@@ -183,6 +183,19 @@ h1.bl-post-title {
   padding-left: 1.5em;
 }
 
+/* The app's reset takes every list's markers away: a post's lists get theirs back. */
+.bl-post-body ul {
+  list-style: disc;
+}
+
+.bl-post-body ul ul {
+  list-style: circle;
+}
+
+.bl-post-body ol {
+  list-style: decimal;
+}
+
 .bl-post-body li > p {
   margin: 0;
 }

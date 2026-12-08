@@ -4,7 +4,7 @@ import { settingsStrings } from '@/features/settings/strings'
 import { TASK_VIEWS } from '@/features/tasks/views'
 import type { VaultPath } from '@/platform/types'
 import type { MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
-import { categoryTree, formatCourseCategory, type CategoryNode } from '@/vault'
+import { categoryTree, formatCourseCategory, shownNoteTitle, type CategoryNode } from '@/vault'
 import { routeHref, type Route } from '@/app/router'
 import {
   NAV_GROUPS,
@@ -31,6 +31,8 @@ export const FEW_COURSES = 6
 export interface MenuContext {
   /** The route on screen (the pane in focus). */
   route: Route
+  /** Today's date, 'AAAA-MM-DD': a daily note is listed by its day in words. */
+  today: string
   counts: NavCounts
   go: (route: Route) => void
   openDaily: () => void
@@ -151,7 +153,10 @@ function notesEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
     }
   })
   const recent = notes.recent.map((note) =>
-    placeItem(context, `note:${note.path}`, note.title, { name: 'note', path: note.path }),
+    placeItem(context, `note:${note.path}`, shownNoteTitle(note, context.today), {
+      name: 'note',
+      path: note.path,
+    }),
   )
   const entries: MenuBarEntry[] = []
   if (folders.length > 0) {

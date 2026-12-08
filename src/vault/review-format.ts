@@ -66,7 +66,7 @@ export interface ReviewPreview {
 /** A note a card is written in. */
 export interface CardSource {
   path: VaultPath
-  /** The note's title: its file name without '.md'. */
+  /** The note's title: its file name without '.md'; for a pack's deck.md, the pack's title. */
   title: string
   /** 0-based line of the block's opening fence in the note's body. */
   line: number

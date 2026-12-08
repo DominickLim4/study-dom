@@ -174,6 +174,11 @@ describe('a lesson read on its course’s screen', () => {
     await inQuiz.getByRole('button', { name: 'Verificar' }).click()
     await expect.element(inQuiz.getByText('Certo.')).toBeVisible()
     expect(recordActivity).toHaveBeenCalledTimes(2)
+    // Right: nothing to try again; answering once more stays a quiet choice.
+    await expect
+      .element(inQuiz.getByRole('button', { name: 'Tentar de novo' }))
+      .not.toBeInTheDocument()
+    await expect.element(inQuiz.getByRole('button', { name: 'Responder de novo' })).toBeVisible()
 
     // The card turns.
     const cardElement = host.querySelector<HTMLElement>('.crs-act[data-kind="card"]')

@@ -20,8 +20,11 @@ import { notesStrings } from '@/features/notes/strings'
 
 export type TreeKind = 'dir' | 'note' | 'file'
 
-/** Folders the app writes to on its own (the daily notes, new drawings), shown by a name of theirs. */
-export type FixedFolder = 'daily' | 'drawings'
+/**
+ * Folders the app writes to on its own (the daily notes, new drawings, the reading list), shown
+ * by a name of theirs.
+ */
+export type FixedFolder = 'daily' | 'drawings' | 'readings'
 
 export interface TreeNode {
   path: VaultPath
@@ -78,6 +81,9 @@ const DECKS_DIR = 'flashcards'
 /** The blog's folder (BLOG_DIR), written out for the same reason. */
 const BLOG_DIR = 'blog'
 
+/** The reading list's folder (READING_DIR), written out for the same reason. */
+const READING_DIR = 'reading'
+
 /** Top-level folders the notes view leaves out: each has screens of its own (or its note). */
 const OWN_AREAS = new Set(
   [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, DECKS_DIR, BLOG_DIR, ATTACHMENTS_DIR].map((dir) =>
@@ -88,7 +94,10 @@ const OWN_AREAS = new Set(
 const FIXED: Readonly<Record<string, FixedFolder>> = {
   [pathKey(DAILY_DIR)]: 'daily',
   [pathKey(DRAWINGS_DIR)]: 'drawings',
+  [pathKey(READING_DIR)]: 'readings',
 }
+
+const FIXED_ORDER: readonly FixedFolder[] = ['daily', 'drawings', 'readings']
 
 const DRAWING_FILE = /\.excalidraw$/i
 
@@ -137,7 +146,9 @@ export function viewTree(root: TreeNode, view: TreeView): TreeNode {
     }
     rest.push(asNotesNode(child))
   }
-  fixed.sort((a, b) => (a.fixed === 'daily' ? -1 : b.fixed === 'daily' ? 1 : 0))
+  fixed.sort(
+    (a, b) => FIXED_ORDER.indexOf(a.fixed ?? 'daily') - FIXED_ORDER.indexOf(b.fixed ?? 'daily'),
+  )
   rest.sort(compareNodes)
   return emptyFolder('', '', [...fixed, ...rest])
 }
@@ -414,15 +425,21 @@ export function findNode(root: TreeNode, path: VaultPath): TreeNode | null {
   return current
 }
 
-/** Notes, files and folders counted under a folder (not the folder itself). */
-export function countWithin(node: TreeNode): { notes: number; files: number; folders: number } {
-  const count = { notes: 0, files: 0, folders: 0 }
+/** Notes, drawings, other files and folders counted under a folder (not the folder itself). */
+export function countWithin(node: TreeNode): {
+  notes: number
+  drawings: number
+  files: number
+  folders: number
+} {
+  const count = { notes: 0, drawings: 0, files: 0, folders: 0 }
   const walk = (current: TreeNode) => {
     for (const child of current.children) {
       if (child.kind === 'dir') {
         count.folders++
         walk(child)
       } else if (child.kind === 'note') count.notes++
+      else if (DRAWING_FILE.test(child.path)) count.drawings++
       else count.files++
     }
   }

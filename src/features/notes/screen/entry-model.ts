@@ -1,11 +1,13 @@
 import type { VaultPath } from '@/platform/types'
 import { compareMarked, isImportant, type NoteListItem } from '@/vault'
 import {
+  countWithin,
   isWithin,
   parentPath,
   type TreeKind,
   type TreeNode,
 } from '@/features/notes/files/tree-model'
+import { notesStrings } from '@/features/notes/strings'
 
 // What the Notas entry shows, read from the arranged notes tree (folders, separators, counts) and
 // the index's notes (titles, changes, markers). Pure: the screen only lays it out.
@@ -99,4 +101,9 @@ export function canDropInto(
   if (parentPath(entry.path) === folder) return false
   if (entry.kind === 'dir' && isWithin(folder, entry.path)) return false
   return true
+}
+
+/** What a folder's card says it holds: everything the tree shows inside it, at any depth. */
+export function folderSummary(folder: TreeNode): string {
+  return notesStrings.entry.contents(countWithin(folder))
 }

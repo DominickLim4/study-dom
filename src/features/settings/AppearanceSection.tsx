@@ -65,7 +65,7 @@ export function Sample({ theme }: { theme: ThemeChoice }) {
         <span className="theme-sample-nav" />
       </span>
       <span className="theme-sample-sheet">
-        <span className="theme-sample-greeting">{text.sampleGreeting}</span>
+        <span className="theme-sample-greeting">{text.sampleGreeting(new Date())}</span>
         <span className="theme-sample-line">{text.sampleLine}</span>
         <span className="theme-sample-marks">
           {[3, 6, 4, 8, 5].map((height, index) => (

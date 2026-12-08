@@ -159,12 +159,17 @@ describe('visibleRows', () => {
 
 describe('helpers', () => {
   it('finds ancestors, folders and counts', () => {
-    const root = buildTree([file('a/b/c.md'), file('a/d.png'), dir('a/e')])
+    const root = buildTree([file('a/b/c.md'), file('a/d.png'), file('a/f.excalidraw'), dir('a/e')])
     expect(ancestorsOf('a/b/c.md')).toEqual(['a', 'a/b'])
     expect(allFolders(root).map((node) => node.path)).toEqual(['a', 'a/b', 'a/e'])
     const a = findNode(root, 'A')
     expect(a?.path).toBe('a')
-    expect(a === null ? null : countWithin(a)).toEqual({ notes: 1, files: 1, folders: 2 })
+    expect(a === null ? null : countWithin(a)).toEqual({
+      notes: 1,
+      drawings: 1,
+      files: 1,
+      folders: 2,
+    })
     expect(findNode(root, 'a/zz.md')).toBeNull()
   })
 
@@ -349,6 +354,19 @@ describe('the notes view', () => {
       'tracks',
       'Leia-me',
     ])
+  })
+
+  it("names the app's reading folder Leituras, with the other folders the app keeps", () => {
+    const shown = viewTree(
+      buildTree([file('reading/Artigo.md'), file('drawings/D.excalidraw'), file('notes/A.md')]),
+      'notes',
+    )
+    expect(shown.children.map((node) => [node.name, node.path, node.fixed])).toEqual([
+      ['Desenhos', 'drawings', 'drawings'],
+      ['Leituras', 'reading', 'readings'],
+      ['A', 'notes/A.md', undefined],
+    ])
+    expect(notesViewFolderName('reading')).toBe('Leituras')
   })
 
   it('hides a folder holding only areas, and an empty vault shows nothing', () => {

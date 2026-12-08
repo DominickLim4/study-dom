@@ -384,7 +384,8 @@ function reviewSources(picture: Picture): ReviewSources {
   for (const path of [...picture.notes.keys()].sort(byPath)) {
     const record = picture.notes.get(path)?.record
     if (record === undefined) continue
-    const title = titleOf(path)
+    // A pack's cards are all in its deck.md: name them by the pack, not by that file.
+    const title = isDeckPath(path) ? (record.deck?.title ?? basename(dirname(path))) : titleOf(path)
     for (const card of record.cards ?? []) {
       const list = cards.get(card.id) ?? []
       list.push({ path, title, line: card.line, ...cardSides(card, dirname(path), lookup) })

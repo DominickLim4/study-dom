@@ -289,6 +289,29 @@ describe('pack cards in the review queue (K1)', () => {
     }
   })
 
+  it("names a pack's cards in the queue by the pack's title, or its folder when it has none", async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(
+      'flashcards/Idiomas/verbos/deck.md',
+      '---\ntype: deck\ntitle: Verbos irregulares\n---\n```card\nid: c-go\nfront: go\nback: went\n```\n',
+    )
+    await fs.write(
+      'flashcards/Idiomas/Sem título/deck.md',
+      '---\ntype: deck\n---\n```card\nid: c-see\nfront: see\nback: saw\n```\n',
+    )
+    await fs.write('notes/Verbos.md', '```card\nid: c-go\nfront: go\nback: went\n```\n')
+    const index = await start(fs)
+    const queue = await index.reviewQueue(NOW, ZONE)
+    const titles = (id: string) =>
+      queue.fresh.find((item) => item.id === id)?.card?.sources.map((source) => source.title)
+    expect(titles('c-go')).toEqual(['Verbos irregulares', 'Verbos'])
+    expect(titles('c-see')).toEqual(['Sem título'])
+    expect(queue.duplicates[0]?.sources.map((source) => source.title)).toEqual([
+      'Verbos irregulares',
+      'Verbos',
+    ])
+  })
+
   it('keeps a card in its pack and in the queue once when a note has the same card', async () => {
     const fs = createMemoryVaultFS()
     await seedDeckSample(fs)

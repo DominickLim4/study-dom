@@ -1,4 +1,13 @@
-import { CalendarDays, ChevronLeft, FilePlus2, FileText, Search, Shapes, X } from 'lucide-react'
+import {
+  BookMarked,
+  CalendarDays,
+  ChevronLeft,
+  FilePlus2,
+  FileText,
+  Search,
+  Shapes,
+  X,
+} from 'lucide-react'
 import {
   useEffect,
   useId,
@@ -38,6 +47,7 @@ import {
   canDropInto,
   folderContents,
   folderShelves,
+  folderSummary,
   markedNotes,
   recentNotes,
   type Shelf,
@@ -210,6 +220,7 @@ function NoteRow({ path, title, href, marker, when, excerpt, folder = true }: No
 function CardIcon({ node }: { node: TreeNode }) {
   if (node.fixed === 'daily') return <CalendarDays aria-hidden="true" />
   if (node.fixed === 'drawings') return <Shapes aria-hidden="true" />
+  if (node.fixed === 'readings') return <BookMarked aria-hidden="true" />
   return <FolderGlyph appearance={node.appearance} className="entry-card-glyph" />
 }
 
@@ -295,7 +306,7 @@ function FolderCards({
               </span>
               <span className="entry-card-name">{folder.name}</span>
               <span className="entry-card-meta">
-                <span>{folder.notes === 0 ? words.emptyFolder : text.count(folder.notes)}</span>
+                <span>{folderSummary(folder)}</span>
                 {folder.latest > 0 ? (
                   <span>{words.lastChange(changedWhen(folder.latest, now))}</span>
                 ) : null}
@@ -567,7 +578,7 @@ export function NotesEntry({
               {folder.name}
             </h2>
             <p className="entry-folder-meta">
-              {folder.notes === 0 ? words.emptyFolder : text.count(folder.notes)}
+              {folderSummary(folder)}
               {folder.latest > 0 ? `. ${words.lastChange(changedWhen(folder.latest, now))}.` : ''}
             </p>
           </div>
@@ -698,9 +709,7 @@ export function NotesEntry({
             {notesStrings.title}
           </h1>
           <p className="notes-recent-lead">
-            {total === null || total === 0
-              ? text.lead
-              : `${text.count(total)} no vault. ${text.lead}`}
+            {total === null || total === 0 ? text.lead : `${text.count(total)}. ${text.lead}`}
           </p>
         </div>
         <div className="notes-recent-actions">

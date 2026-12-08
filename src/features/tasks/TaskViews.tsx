@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, EmptyState, Spinner, TaskGroup, TaskRow, TaskScope } from '@/ui'
-import type { IndexedTask } from '@/vault'
+import { shownNoteSource, type IndexedTask } from '@/vault'
 import type { TaskData } from './data'
 import { dayHeading } from './format'
 import { useTaskRows, type RowOptions, type TaskActions } from './rows'
@@ -126,14 +126,14 @@ function ByNoteList({ tasks: source, today, actions, refresh }: ViewProps) {
               <a
                 className="tasks-note-link"
                 href={actions.noteHref(group.path)}
-                title={text.row.openNote(group.title)}
+                title={text.row.openNote(shownNoteSource(group, today))}
                 onClick={(event) => {
                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
                   event.preventDefault()
                   actions.openNote(group.path)
                 }}
               >
-                {group.title}
+                {shownNoteSource(group, today)}
               </a>
             }
             aside={text.counts.open(group.open)}

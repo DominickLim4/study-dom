@@ -20,6 +20,7 @@ function context(route: Route = { name: 'home' }) {
   let daily = 0
   const ctx: MenuContext = {
     route,
+    today: '2026-12-02',
     counts: { tasks: 3, review: 0 },
     go: (next) => went.push(next),
     openDaily: () => {
@@ -210,6 +211,14 @@ describe('menu bar: Notas', () => {
     expect(revealed).toEqual(['notes/estruturas', 'notes/estruturas/arvores'])
     expect(went).toEqual([{ name: 'note', path: 'notes/Grafos.md' }])
     expect(item(entries, 'Diário').children).toBeUndefined()
+    // A daily note is listed by its day in words, and still opens its file.
+    expect(
+      items(entries)
+        .slice(-3)
+        .map((entry) => entry.label),
+    ).toEqual(['Grafos', 'Ontem, terça-feira, 1 de dezembro', 'Heap'])
+    item(entries, 'Ontem, terça-feira, 1 de dezembro').onActivate?.()
+    expect(went.at(-1)).toEqual({ name: 'note', path: 'daily/2026-12-01.md' })
   })
 })
 

@@ -22,7 +22,7 @@ export function isGroupPath(path: string): boolean {
   return path.startsWith(':')
 }
 
-const FIXED_DIRS = new Set(['daily', 'drawings'].map((dir) => pathKey(dir)))
+const FIXED_DIRS = new Set(['daily', 'drawings', 'reading'].map((dir) => pathKey(dir)))
 
 /**
  * A folder of the first level of the notes view, which a separator can hold: a folder right

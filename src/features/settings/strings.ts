@@ -142,7 +142,13 @@ export const settingsStrings = {
     groups: { classic: 'Prontos', cozy: 'Aconchegantes', mine: 'Seus temas' },
     customDescription: (scheme: 'light' | 'dark') =>
       scheme === 'light' ? 'Claro, criado por você.' : 'Escuro, criado por você.',
-    sampleGreeting: 'Boa noite.',
+    /** The sample's greeting, by the time of day as Início's (features/home/greeting.ts). */
+    sampleGreeting: (now: Date) => {
+      const hour = now.getHours()
+      if (hour >= 5 && hour < 12) return 'Bom dia.'
+      if (hour >= 12 && hour < 18) return 'Boa tarde.'
+      return 'Boa noite.'
+    },
     sampleLine: 'Doze revisões hoje',
     sampleButton: 'Revisar',
     pairTitle: 'Claro e escuro do sistema',

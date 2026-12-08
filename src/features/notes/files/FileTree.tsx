@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  BookMarked,
   CalendarDays,
   ChevronRight,
   ChevronsDownUp,
@@ -185,6 +186,7 @@ function rowId(key: string): string {
 function NodeIcon({ node, expanded }: { node: TreeNode; expanded: boolean }) {
   if (node.fixed === 'daily') return <CalendarDays className="files-icon" aria-hidden="true" />
   if (node.fixed === 'drawings') return <Shapes className="files-icon" aria-hidden="true" />
+  if (node.fixed === 'readings') return <BookMarked className="files-icon" aria-hidden="true" />
   if (node.group?.type === 'pinned') return <Pin className="files-icon" aria-hidden="true" />
   if (node.kind === 'dir') {
     return <FolderGlyph appearance={node.appearance} open={expanded} className="files-icon" />

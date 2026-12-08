@@ -10,7 +10,8 @@ const text = coursesStrings.activity
 
 /**
  * A quiz: its options (radio buttons, or checkboxes when more than one is right), "Verificar",
- * then right or wrong with the explanation. Every check is recorded; it can be tried again.
+ * then right or wrong with the explanation. Every check is recorded. A wrong answer offers
+ * "Tentar de novo"; a right one only a quiet "Responder de novo", for practice.
  */
 export function QuizActivityView({ quiz, record }: { quiz: QuizActivity; record: RecordAnswer }) {
   const id = useId()
@@ -68,12 +69,13 @@ export function QuizActivityView({ quiz, record }: { quiz: QuizActivity; record:
         {checked ? (
           <Button
             size="sm"
+            variant={result === 'right' ? 'ghost' : 'secondary'}
             onClick={() => {
               setSelected([])
               setResult(null)
             }}
           >
-            {text.retry}
+            {result === 'right' ? text.answerAgain : text.retry}
           </Button>
         ) : (
           <Button size="sm" variant="primary" disabled={selected.length === 0} onClick={check}>

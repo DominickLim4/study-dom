@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { NoteMarker, NoteMeta, NotesTreeLayout, TreeEntry } from '@/vault'
 import { arrangeNotesTree } from '@/features/notes/files/tree-arrange'
 import { buildTree, viewTree, visibleRows, type TreeNode } from '@/features/notes/files/tree-model'
-import { canDropInto, folderContents, folderShelves, markedNotes, recentNotes } from './entry-model'
+import {
+  canDropInto,
+  folderContents,
+  folderShelves,
+  folderSummary,
+  markedNotes,
+  recentNotes,
+} from './entry-model'
 
 function file(path: string, mtime = 1): TreeEntry {
   return { path, kind: 'file', size: 10, mtime }
@@ -73,6 +80,46 @@ describe('folderShelves', () => {
     }
     const shelves = folderShelves(arranged(layout))
     expect(shelves.map((shelf) => shelf.section?.name ?? null)).toEqual([null])
+  })
+})
+
+describe('folderSummary', () => {
+  const card = (entries: TreeEntry[], path: string) => {
+    const folder = folderShelves(
+      arrangeNotesTree(viewTree(buildTree(entries), 'notes'), LAYOUT, {
+        pinned: 'Fixadas',
+      }),
+    )
+      .flatMap((shelf) => shelf.folders)
+      .find((node) => node.path === path)
+    if (folder === undefined) throw new Error(`no card for ${path}`)
+    return folderSummary(folder)
+  }
+
+  it('counts the drawings and other files the tree shows, not only the notes', () => {
+    expect(
+      card([file('drawings/Grafo.excalidraw'), file('drawings/Fila.excalidraw')], 'drawings'),
+    ).toBe('2 desenhos')
+    expect(
+      card(
+        [
+          file('notes/Aula/Resumo.md'),
+          file('notes/Aula/Quadro.excalidraw'),
+          file('notes/Aula/slides.pdf'),
+        ],
+        'notes/Aula',
+      ),
+    ).toBe('1 nota, 1 desenho e 1 arquivo')
+    expect(card([file('notes/Aula/a.md'), file('notes/Aula/sub/b.md')], 'notes/Aula')).toBe(
+      '2 notas',
+    )
+  })
+
+  it('says a folder is empty only when nothing is in it', () => {
+    expect(card([dir('notes/Vazia')], 'notes/Vazia')).toBe('Pasta vazia')
+    expect(card([dir('notes/Só pastas/a'), dir('notes/Só pastas/b')], 'notes/Só pastas')).toBe(
+      '2 pastas',
+    )
   })
 })
 

@@ -148,6 +148,7 @@ export const coursesStrings = {
     >,
     check: 'Verificar',
     retry: 'Tentar de novo',
+    answerAgain: 'Responder de novo',
     right: 'Certo.',
     wrong: 'Ainda não.',
     pickOne: 'Escolha uma opção.',

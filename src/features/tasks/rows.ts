@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
-import type { IndexedTask, TaskMetaPatch, TaskPriority } from '@/vault'
+import { shownNoteSource, type IndexedTask, type TaskMetaPatch, type TaskPriority } from '@/vault'
 import type { TaskMenuGroup, TaskRowProps } from '@/ui'
 import { dueLabel, fullDateLabel, overdueLabel } from './format'
 import { tasksStrings as text } from './strings'
@@ -97,6 +97,7 @@ export function useTaskRows(
       const busy = override?.busy === true
       const checked = override?.checked ?? task.checked
       const words = shown.text.trim() === '' ? text.row.untitled : shown.text
+      const source = shownNoteSource(task, today)
       const setMeta = (patch: TaskMetaPatch) => {
         if (busy) return
         run(task, patch, () => actions.writer.setMeta(task, patch))
@@ -179,7 +180,7 @@ export function useTaskRows(
           ],
         },
         {
-          label: task.title,
+          label: source,
           items: [
             {
               label: text.menu.open,
@@ -214,9 +215,9 @@ export function useTaskRows(
         ...(options.source === true
           ? {
               source: {
-                label: task.title,
+                label: source,
                 href: actions.noteHref(task.path),
-                title: text.row.openNote(task.title),
+                title: text.row.openNote(source),
                 onOpen: () => {
                   actions.openNote(task.path, task.line)
                 },

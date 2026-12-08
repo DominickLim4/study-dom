@@ -19,6 +19,7 @@ import { Panel, Spinner } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import {
   arrangeHomeBlocks,
+  shownNoteTitle,
   type ArrangedBlock,
   type NoteListItem,
   type StudyActivity,
@@ -302,7 +303,7 @@ export function HomeScreen({
                     openNote(note.path)
                   }}
                 >
-                  <span className="home-recent-title">{note.title}</span>
+                  <span className="home-recent-title">{shownNoteTitle(note, today)}</span>
                   <span className="home-recent-meta">
                     <span className="home-recent-folder">{place}</span>
                     <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>

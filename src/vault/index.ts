@@ -68,6 +68,7 @@ export {
   type DayCloseFacts,
 } from './day-close'
 export { isCalendarDate, localDate } from './dates'
+export { dailyNoteDate, shownNoteSource, shownNoteTitle } from './daily-title'
 export {
   TASK_PRIORITIES,
   TaskCaptureError,

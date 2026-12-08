@@ -1,5 +1,5 @@
 import { Command as Cmdk } from 'cmdk'
-import { CalendarDays, Folder, House, NotebookPen, Shapes } from 'lucide-react'
+import { BookMarked, CalendarDays, Folder, House, NotebookPen, Shapes } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { Dialog, DialogContent } from '@/ui'
@@ -25,7 +25,7 @@ const text = notesStrings.files.move
 interface FolderOption {
   path: VaultPath
   label: string
-  /** The notes view's own folders (Diário, Desenhos) and its top, drawn by their icons. */
+  /** The notes view's own folders (Diário, Desenhos, Leituras) and its top, drawn by their icons. */
   icon: 'notes' | FixedFolder | 'root' | 'folder'
 }
 
@@ -37,6 +37,8 @@ function OptionIcon({ icon }: { icon: FolderOption['icon'] }) {
       return <CalendarDays aria-hidden="true" />
     case 'drawings':
       return <Shapes aria-hidden="true" />
+    case 'readings':
+      return <BookMarked aria-hidden="true" />
     case 'root':
       return <House aria-hidden="true" />
     case 'folder':

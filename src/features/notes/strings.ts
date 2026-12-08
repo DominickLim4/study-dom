@@ -18,7 +18,7 @@ export const notesStrings = {
       all: 'Todos os arquivos',
       allHint: 'Tudo o que está guardado, com cursos, problemas, roadmaps e anexos',
     },
-    fixed: { daily: 'Diário', drawings: 'Desenhos' },
+    fixed: { daily: 'Diário', drawings: 'Desenhos', readings: 'Leituras' },
     collapseAll: 'Recolher pastas',
     newFolder: 'Nova pasta',
     openTrash: 'Abrir lixeira',
@@ -345,7 +345,19 @@ export const notesStrings = {
     marked: 'Fixadas e importantes',
     recent: 'Notas recentes',
     noFolders: 'Nenhuma pasta ainda. Crie uma pela árvore, no botão de nova pasta.',
-    emptyFolder: 'Pasta vazia',
+    /** What a folder holds, at any depth: '1 nota, 2 desenhos e 1 arquivo'. */
+    contents: (count: { notes: number; drawings: number; files: number; folders: number }) => {
+      const parts = [
+        count.notes === 0 ? null : plural(count.notes, 'nota', 'notas'),
+        count.drawings === 0 ? null : plural(count.drawings, 'desenho', 'desenhos'),
+        count.files === 0 ? null : plural(count.files, 'arquivo', 'arquivos'),
+      ].filter((part) => part !== null)
+      const last = parts.pop()
+      if (last === undefined) {
+        return count.folders === 0 ? 'Pasta vazia' : plural(count.folders, 'pasta', 'pastas')
+      }
+      return parts.length === 0 ? last : `${parts.join(', ')} e ${last}`
+    },
     lastChange: (when: string) => `Alterada ${when}`,
     open: (name: string) => `Abrir a pasta ${name}`,
     back: 'Voltar para Notas',
@@ -446,6 +458,7 @@ export const notesStrings = {
       notes: 'Notas',
       daily: 'Diário',
       drawings: 'Desenhos',
+      reading: 'Leituras',
       courses: 'Cursos',
       problems: 'Problemas',
       tracks: 'Roadmaps',

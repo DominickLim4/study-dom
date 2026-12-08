@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatBytes, formatCount } from './format'
-import { exportFailureMessage, importFailureMessage } from './strings'
+import { exportFailureMessage, importFailureMessage, settingsStrings } from './strings'
 
 describe('formatBytes', () => {
   it('writes sizes in pt-BR, 1024-based', () => {
@@ -48,5 +48,16 @@ describe('failure messages', () => {
     expect(exportFailureMessage({ kind: 'storage', code: 'io' })).toContain('não foram alterados')
     expect(exportFailureMessage({ kind: 'busy' })).toContain('Espere ela terminar')
     expect(exportFailureMessage({ kind: 'not-ready' })).toContain('ainda não foram abertos')
+  })
+})
+
+describe('the theme sample', () => {
+  it('greets by the time of day, as Início does', () => {
+    const at = (hour: number) =>
+      settingsStrings.appearance.sampleGreeting(new Date(2026, 11, 8, hour))
+    expect(at(9)).toBe('Bom dia.')
+    expect(at(15)).toBe('Boa tarde.')
+    expect(at(21)).toBe('Boa noite.')
+    expect(at(3)).toBe('Boa noite.')
   })
 })

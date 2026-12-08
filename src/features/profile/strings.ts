@@ -188,7 +188,7 @@ export const profileStrings = {
     count: (shown: number, total: number) => `${n(shown)} de ${n(total)}`,
     focusMinutes: (minutes: number) => `${n(minutes)} min`,
     attempt: (passed: number, total: number) => `${n(passed)} de ${n(total)} casos`,
-    missing: 'item que não está mais no vault',
+    missing: 'item que não existe mais',
   },
 
   banner: {
