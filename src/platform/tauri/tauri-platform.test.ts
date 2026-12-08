@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createNodeDisk } from '@/platform/testing/node-disk'
+import { createNodeDisk } from '@/platform/node/node-disk'
 import { createVault } from '@/vault'
 import { createFolderVaultFS } from './folder-vault'
 

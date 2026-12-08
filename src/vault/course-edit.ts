@@ -245,6 +245,38 @@ export async function addCourseLesson(
 }
 
 /**
+ * Adds a pending lesson: only its item in the outline (`[[NN-slug|title]]`, NN the lesson's
+ * number in the outline, a name no file in the course folder has), with no file yet. course.md is
+ * written over exactly the version read; a change in between is a `conflict` and nothing is
+ * written. Its file can be written afterwards (writeCourseLessonFile, or a package with that one
+ * lesson); until then the course shows it as pending, as any lesson not written yet.
+ */
+export async function addPendingCourseLesson(
+  fs: VaultFS,
+  dir: VaultPath,
+  lesson: NewCourseLesson,
+  options: CourseEditOptions = {},
+): Promise<CourseEditResult<{ target: string }>> {
+  const course = await readCourseFile(fs, dir, options)
+  if ('kind' in course) return course
+  if (frontmatterKeyValue(course.text, 'id') === null)
+    return { kind: 'refused', reason: 'course-id' }
+  const count = readOutline(splitFrontmatter(course.text).body).lessons.length + 1
+  const name = splitExtension(lessonFileName(count, count, lesson.title))
+  const target = lessonTarget(await firstFreeName(fs, dirname(course.path), name))
+  const edited = editOutline(course.text, {
+    op: 'insert-lesson',
+    target,
+    title: lesson.title,
+    module: lesson.module,
+    position: lesson.position,
+  })
+  if (!edited.ok) return { kind: 'refused', reason: edited.reason }
+  const stat = await writeOver(fs, course.path, edited.text, course.stat)
+  return isFailure(stat) ? stat : { kind: 'saved', stat, target }
+}
+
+/**
  * Writes the file of a lesson the outline names but that has none yet (a pending lesson):
  * '<target>.md' in the course folder, from the lesson template, titled `title`. The outline is not
  * touched: its link now resolves to the new file. Refused ('invalid') for a target that is not a

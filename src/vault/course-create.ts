@@ -1,6 +1,13 @@
 import { ulid } from 'ulid'
 import { formatCourseCategory, parseCourseCategory } from './course-category'
-import { COURSES_DIR, COURSE_FILE, COURSE_LIMITS, COURSE_TYPE, LESSON_TYPE } from './course-format'
+import {
+  COURSES_DIR,
+  COURSE_FILE,
+  COURSE_LIMITS,
+  COURSE_TYPE,
+  LANGUAGE_PATTERN,
+  LESSON_TYPE,
+} from './course-format'
 import { folderName } from './names'
 import type { FolderPlan, PlannedFile } from './planned'
 import { strings } from './strings'
@@ -17,6 +24,13 @@ export interface NewCourse {
   category?: string
   /** A short presentation: what the course teaches and for whom. One paragraph. */
   description?: string
+  /** The language of the content, as a tag: 'pt', 'en', 'pt-BR'. Absent: not written. */
+  language?: string
+  /**
+   * Who made the course and when, for a course written by someone else ({ by: 'generated' } for
+   * a model): the course screen then says it may hold mistakes. Absent for a course written by hand.
+   */
+  origin?: { by: string; at: string }
   /** In order; each with its lessons in order. */
   modules: readonly { title: string; lessons: readonly { title: string }[] }[]
 }
@@ -99,6 +113,24 @@ export function planCourse(input: NewCourse, now: Date = new Date()): CoursePlan
   if (level.length > COURSE_LIMITS.maxLevelLength) {
     throw new CourseInputError(`the level is longer than ${String(COURSE_LIMITS.maxLevelLength)}`)
   }
+  const language = (input.language ?? '').trim()
+  if (language !== '' && !LANGUAGE_PATTERN.test(language)) {
+    throw new CourseInputError('the language is not a tag such as "pt" or "pt-BR"')
+  }
+  const origin =
+    input.origin === undefined
+      ? null
+      : { by: oneLine(input.origin.by), at: oneLine(input.origin.at) }
+  if (
+    origin !== null &&
+    (origin.by === '' ||
+      origin.by.length > COURSE_LIMITS.maxOriginLength ||
+      origin.at.length > COURSE_LIMITS.maxOriginLength)
+  ) {
+    throw new CourseInputError(
+      `the origin needs a "by" of 1 to ${String(COURSE_LIMITS.maxOriginLength)} characters`,
+    )
+  }
   const categoryText = (input.category ?? '').trim()
   const category = categoryText === '' ? null : parseCourseCategory(categoryText)
   if (categoryText !== '' && category === null) {
@@ -143,6 +175,13 @@ export function planCourse(input: NewCourse, now: Date = new Date()): CoursePlan
     ['title', JSON.stringify(title)],
   ]
   if (level !== '') courseFields.push(['level', JSON.stringify(level)])
+  if (language !== '') courseFields.push(['language', JSON.stringify(language)])
+  if (origin !== null) {
+    courseFields.push([
+      'origin',
+      `{ by: ${JSON.stringify(origin.by)}, at: ${JSON.stringify(origin.at)} }`,
+    ])
+  }
   if (category !== null)
     courseFields.push(['category', JSON.stringify(formatCourseCategory(category))])
   const presentation = presentationText(input.description ?? '')

@@ -175,8 +175,35 @@ describe('planCourse', () => {
     expect(lessonFileName(7, 120, 'Heap')).toBe('007-heap.md')
   })
 
+  it('writes a language and a generated origin when given, in the order the app writes fields', async () => {
+    const fs = createMemoryVaultFS()
+    const planned = planCourse(
+      {
+        ...input,
+        category: 'Algoritmos',
+        language: 'pt-BR',
+        origin: { by: 'generated', at: '2026-12-08' },
+      },
+      NOW,
+    )
+    const courseText = planned.plan.files[0]?.text ?? ''
+    expect(splitFrontmatter(courseText).frontmatterRaw).toBe(
+      `---\ntype: course\nid: ${planned.id}\ntitle: "Grafos do zero"\nlevel: "iniciante"\nlanguage: "pt-BR"\norigin: { by: "generated", at: "2026-12-08" }\ncategory: "Algoritmos"\n---\n`,
+    )
+    const created = await createPlannedFolder(fs, planned.plan)
+    const course = await readCourse(fs, created.dir)
+    expect(course).toMatchObject({
+      language: 'pt-BR',
+      origin: { by: 'generated', at: '2026-12-08' },
+      category: ['Algoritmos'],
+      issues: [],
+    })
+  })
+
   it('refuses what it cannot write, before anything is written', () => {
     const bad = [
+      { ...input, language: 'português' },
+      { ...input, origin: { by: 'x'.repeat(101), at: '2026-12-08' } },
       { ...input, title: '???' },
       { ...input, title: '' },
       { ...input, modules: [] },

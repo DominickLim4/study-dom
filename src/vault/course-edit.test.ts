@@ -4,6 +4,7 @@ import type { Stat, VaultFS, VaultPath } from '@/platform/types'
 import {
   addCourseLesson,
   addCourseModule,
+  addPendingCourseLesson,
   linkCourseLesson,
   moveCourseLesson,
   moveCourseModule,
@@ -235,6 +236,63 @@ describe('addCourseLesson', () => {
         position: 0,
       }),
     ).toEqual({ kind: 'refused', reason: 'invalid' })
+  })
+})
+
+describe('addPendingCourseLesson', () => {
+  it('links a new lesson at its place without writing a file: the lesson is pending', async () => {
+    const fs = await seed()
+    const before = (await fs.list(DIR)).map((entry) => entry.path).sort()
+    const result = await addPendingCourseLesson(fs, DIR, {
+      title: 'Filas [extra]',
+      module: 0,
+      position: 1,
+    })
+    expect(result).toMatchObject({ kind: 'saved', target: '05-filas-extra' })
+    expect(await text(fs, COURSE)).toBe(
+      COURSE_TEXT.replace(
+        '- [[02-heap|Heap]]',
+        '- [[05-filas-extra|Filas extra]]\r\n- [[02-heap|Heap]]',
+      ),
+    )
+    expect((await fs.list(DIR)).map((entry) => entry.path).sort()).toEqual(before)
+    const course = await readCourse(fs, DIR)
+    expect(course.pending.map((entry) => entry.target)).toContain('05-filas-extra')
+  })
+
+  it('takes a name no file has', async () => {
+    const fs = await seed()
+    await fs.write(`${DIR}/05-filas.md`, 'outro arquivo\n')
+    const result = await addPendingCourseLesson(fs, DIR, { title: 'Filas', module: 1, position: 1 })
+    expect(result).toMatchObject({ kind: 'saved', target: '05-filas 2' })
+    expect(await text(fs, `${DIR}/05-filas.md`)).toBe('outro arquivo\n')
+  })
+
+  it('writes nothing over a course that changed after it was read', async () => {
+    const base = await seed()
+    const fs = changingAfterRead(base, COURSE, () =>
+      base.write(COURSE, `${COURSE_TEXT}Mais texto.\r\n`),
+    )
+    expect(
+      await addPendingCourseLesson(fs, DIR, { title: 'Filas', module: 1, position: 0 }),
+    ).toEqual({ kind: 'conflict', path: COURSE })
+    expect(await text(base, COURSE)).toBe(`${COURSE_TEXT}Mais texto.\r\n`)
+  })
+
+  it('refuses what the outline cannot take, and a course without an id', async () => {
+    const fs = await seed()
+    expect(await addPendingCourseLesson(fs, DIR, { title: 'X', module: 5, position: 0 })).toEqual({
+      kind: 'refused',
+      reason: 'not-found',
+    })
+    const bare = createMemoryVaultFS()
+    await bare.write(COURSE, '---\ntype: course\ntitle: Sem id\n---\n## Um\n')
+    expect(await addPendingCourseLesson(bare, DIR, { title: 'X', module: 0, position: 0 })).toEqual(
+      { kind: 'refused', reason: 'course-id' },
+    )
+    expect(
+      await addPendingCourseLesson(fs, 'courses/Nada', { title: 'X', module: -1, position: 0 }),
+    ).toEqual({ kind: 'missing', path: 'courses/Nada/course.md' })
   })
 })
 
