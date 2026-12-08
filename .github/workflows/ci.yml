@@ -59,6 +59,38 @@ jobs:
       - run: cargo test
         working-directory: src-tauri
 
+  # The macOS app, on Apple Silicon: the same checks, with the Rust code also linted for Intel,
+  # since the released app is universal. No app is packaged.
+  desktop-macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            src-tauri/target
+          key: desktop-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: desktop-${{ runner.os }}-${{ runner.arch }}-
+      - run: npm ci
+      # The shell embeds the built page: it must exist before the Rust code compiles.
+      - run: npm run build:desktop
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets --target aarch64-apple-darwin --target x86_64-apple-darwin -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test
+        working-directory: src-tauri
+
   deploy:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

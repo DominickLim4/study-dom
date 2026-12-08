@@ -21,16 +21,33 @@ Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de alg
 - **Instalável e offline:** depois da primeira visita o app abre sem rede; uma versão nova só entra quando você aceita, depois de salvar o que está aberto.
 - Tema claro e escuro; tudo operável pelo teclado.
 
-## O que está previsto
+## App para computador
 
-- App de desktop para macOS e Windows, com os arquivos numa pasta sincronizada.
+O mesmo app, feito a partir do mesmo código da versão web, com os arquivos numa pasta comum do computador. Os instaladores ficam na [versão mais recente](https://github.com/DominickLim4/study-dom/releases/latest), em "Assets".
 
-O app é construído primeiro para o navegador e depois portado para desktop a partir do mesmo código.
+### Instalar no Windows
+
+1. Baixe `study-dom_<versão>_x64-setup.exe` e abra. A instalação é só para o seu usuário.
+2. O instalador não tem certificado de código, então o Windows pode avisar na primeira vez: em "Mais informações", escolha "Executar assim mesmo" (ou equivalente).
+
+### Instalar no Mac
+
+Um só arquivo serve para Macs com Apple Silicon e com Intel.
+
+1. Baixe `study-dom_<versão>_universal.dmg`, abra e arraste o study-dom para a pasta Aplicativos. Deixe o app lá: fora de Aplicativos, a atualização automática não consegue trocar o app.
+2. O app não é autenticado pela Apple, então o macOS bloqueia a primeira abertura. Tente abrir uma vez, feche o aviso e vá em Ajustes do Sistema › Privacidade e Segurança: perto do fim, em Segurança, clique em "Abrir Mesmo Assim" e confirme (os nomes podem variar com a versão do macOS; procure o equivalente).
+   - Alternativa pelo Terminal: `xattr -dr com.apple.quarantine /Applications/study-dom.app` e abra o app normalmente.
+
+### Onde ficam os dados e como atualiza
+
+- Na primeira abertura, o app pede a pasta do cofre: os seus arquivos ficam nela, fora do app. Pode ser uma pasta do Google Drive.
+- Reinstalar ou atualizar o app não mexe nessa pasta.
+- Versões novas chegam pelo próprio app: ele avisa, salva o que está aberto e instala quando você aceita.
 
 ## Seus dados ficam com você
 
 - No navegador, tudo é guardado no armazenamento do próprio navegador, com exportação e importação para cópia de segurança.
-- No desktop, os dados serão arquivos comuns numa pasta que você escolhe, que pode estar no Google Drive.
+- No computador, os dados são arquivos comuns numa pasta que você escolhe, que pode estar no Google Drive.
 - O app não tem servidor, não tem conta e não envia nenhuma informação de uso.
 - Este repositório contém apenas o código. Dados de estudo nunca fazem parte dele, então atualizar o app não altera o que você guardou.
 
