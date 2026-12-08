@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { createNodeDisk } from '@/platform/testing/node-disk'
+import { createNodeDisk } from '@/platform/node/node-disk'
 import { expectVaultFsError, vaultFsContract } from '@/platform/testing/vaultfs-contract'
 import type { VaultFS, VaultPath } from '@/platform/types'
 import { DiskError, type Disk, type DiskEvent } from './disk'

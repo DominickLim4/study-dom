@@ -46,6 +46,42 @@ No Mac, o Spotify toca dentro do app; os links do YouTube abrem no navegador, po
 - Reinstalar ou atualizar o app não mexe nessa pasta.
 - Versões novas chegam pelo próprio app: ele avisa, salva o que está aberto e instala quando você aceita.
 
+## Usar com o Claude
+
+Um servidor MCP local deixa o Claude (o app de desktop ou o Claude Code) montar roadmaps e cursos direto no seu cofre: "usando o study-dom, monte um roadmap destes tópicos: …". O que ele cria aparece no app em seguida.
+
+- Ele só lê e cria: nunca apaga, renomeia nem reescreve o que já existe. Título repetido vira "Nome 2". Para mudar algo, edite no app.
+- Roda só no seu computador, sem rede. Usa a pasta escolhida no app de computador; para outra pasta, passe `--vault <pasta>` (ou a variável `STUDY_DOM_VAULT`).
+- Cursos criados assim ficam marcados no app como conteúdo gerado.
+
+Para montar, com o repositório clonado:
+
+```
+npm ci
+npm run build:mcp   # gera dist-mcp/study-dom-mcp.js
+```
+
+Descubra o caminho completo do Node (`which node` no Mac, `where node` no Windows) e do arquivo gerado. No **Claude desktop**, abra Configurações › Desenvolvedor › Editar configuração e acrescente em `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "study-dom": {
+      "command": "/caminho/completo/do/node",
+      "args": ["/caminho/completo/do/study-dom/dist-mcp/study-dom-mcp.js"]
+    }
+  }
+}
+```
+
+No Windows os caminhos levam barras duplas (`"C:\\Program Files\\nodejs\\node.exe"`). Feche o Claude por completo e abra de novo. No **Claude Code**:
+
+```
+claude mcp add --scope user --transport stdio study-dom -- /caminho/completo/do/node /caminho/completo/do/study-dom/dist-mcp/study-dom-mcp.js
+```
+
+Depois de atualizar o repositório, rode `npm run build:mcp` de novo.
+
 ## Seus dados ficam com você
 
 - No navegador, tudo é guardado no armazenamento do próprio navegador, com exportação e importação para cópia de segurança.

@@ -47,6 +47,8 @@ export default mergeConfig(
         include: [
           'src/vault/**/*.ts',
           'src/platform/memory/**/*.ts',
+          'src/platform/node/**/*.ts',
+          'src/mcp/**/*.ts',
           'src/session/**/*.ts',
           'src/app/commands/{registry,shortcuts,palette-results}.ts',
           'src/app/theme/theme.ts',
@@ -87,7 +89,14 @@ export default mergeConfig(
           'src/app/guides/{guides,seen,start,tours}.ts',
           'src/app/guides/tour/geometry.ts',
         ],
-        exclude: ['**/*.test.ts', 'src/vault/testing/**', 'src/session/index.ts'],
+        // src/mcp/main.ts only wires the process; the stdio test runs it as a built file.
+        exclude: [
+          '**/*.test.ts',
+          'src/vault/testing/**',
+          'src/session/index.ts',
+          'src/mcp/main.ts',
+          'src/mcp/testing/**',
+        ],
         reporter: ['text'],
         thresholds: { lines: 90 },
       },

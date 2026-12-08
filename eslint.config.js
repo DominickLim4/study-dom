@@ -31,14 +31,33 @@ const appShell = {
   regex: '^@/app(/|$)',
   message: 'Only src/main.tsx and src/app itself may import the app shell.',
 }
+// The MCP server is a program of its own (`npm run build:mcp`), run by Node: nothing of the app
+// imports it, and its SDK stays in it.
+const mcpOnly = [
+  { regex: '^@/mcp(/|$)', message: 'src/mcp is the MCP server; the app does not import it.' },
+  { regex: '^@modelcontextprotocol/', message: 'Only src/mcp uses the MCP SDK.' },
+]
+// The Node adapter uses Node's file system: only the server (and platform's own tests) take it.
+const nodeOnly = {
+  regex: '^@/platform/node(/|$)',
+  message: 'Only src/mcp and src/platform use the Node adapter; it does not run in a page.',
+}
 
-function restrictImports(files, patterns, { tauri = false } = {}) {
+function restrictImports(files, patterns, { tauri = false, mcp = false, node = false } = {}) {
   return {
     files,
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [parentRelative, ...(tauri ? [] : [tauriOnly]), ...patterns] },
+        {
+          patterns: [
+            parentRelative,
+            ...(tauri ? [] : [tauriOnly]),
+            ...(mcp ? [] : mcpOnly),
+            ...(mcp || node ? [] : [nodeOnly]),
+            ...patterns,
+          ],
+        },
       ],
     },
   }
@@ -116,11 +135,39 @@ export default defineConfig(
   },
 
   restrictImports(['src/**/*.{ts,tsx}'], []),
-  restrictImports(['src/platform/**/*.{ts,tsx}'], [appShell]),
-  restrictImports(['src/platform/tauri/**/*.{ts,tsx}'], [appShell], { tauri: true }),
+  restrictImports(['src/platform/**/*.{ts,tsx}'], [appShell], { node: true }),
+  restrictImports(['src/platform/tauri/**/*.{ts,tsx}'], [appShell], { tauri: true, node: true }),
   {
     ...restrictImports(['src/**/*.{ts,tsx}'], [platformAdapter, appShell]),
-    ignores: ['src/main.tsx', 'src/app/**', 'src/platform/**'],
+    ignores: ['src/main.tsx', 'src/app/**', 'src/platform/**', 'src/mcp/**'],
+  },
+  // The MCP server: the vault's domain code over the Node adapter, and nothing of the app.
+  restrictImports(
+    ['src/mcp/**/*.{ts,tsx}'],
+    [
+      {
+        regex: '^@/(?!mcp(/|$)|vault(/|$)|platform/(types|node/[^/]+)$)',
+        message:
+          'src/mcp may only import from itself, @/vault, @/platform/types and @/platform/node.',
+      },
+      {
+        regex: '^react(-dom)?(/|$)',
+        message: 'src/mcp has no UI and must not depend on React.',
+      },
+    ],
+    { mcp: true },
+  ),
+  {
+    ...restrictImports(
+      ['src/mcp/**/*.test.ts', 'src/mcp/testing/**/*.ts'],
+      [
+        {
+          regex: '^@/(?!mcp(/|$)|vault(/|$)|platform/(types|node/[^/]+|memory/memory)$)',
+          message: 'Tests of src/mcp may also use the memory adapter, nothing else of the app.',
+        },
+      ],
+      { mcp: true },
+    ),
   },
   restrictImports(
     ['src/ui/**/*.{ts,tsx}'],
@@ -275,6 +322,7 @@ export default defineConfig(
     files: [
       'src/ui/**/*.{ts,tsx}',
       'src/vault/**/*.{ts,tsx}',
+      'src/mcp/**/*.{ts,tsx}',
       'src/session/**/*.{ts,tsx}',
       'src/features/**/*.{ts,tsx}',
     ],

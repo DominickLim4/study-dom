@@ -32,6 +32,7 @@ node_modules/
 dist/
 dist-e2e/
 dist-desktop/
+dist-mcp/
 dist-ssr/
 coverage/
 playwright-report/

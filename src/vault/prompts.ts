@@ -63,7 +63,7 @@ const FIELD_HELP: Record<string, string> = {
 }
 
 /** How activity blocks are written, each kind with its fields and an example. */
-function activitiesSection(): string {
+export function activitiesSection(): string {
   const parts = ACTIVITY_KINDS.map((kind) => {
     const fields = ACTIVITY_FIELDS[kind]
       .filter((field) => field !== 'id')
@@ -78,7 +78,7 @@ function activitiesSection(): string {
   ].join('\n')
 }
 
-function rulesSection(language: string): string {
+export function rulesSection(language: string): string {
   return [
     'Regras:',
     `- Escreva em ${languageName(language)}.`,
