@@ -112,6 +112,7 @@ const THEME_NAMES: Record<string, string> = {
   aurora: 'Aurora',
   geada: 'Geada',
   dark: 'Grafite',
+  ardosia: 'Ardósia',
   madrugada: 'Madrugada',
   cerrado: 'Cerrado',
 }
@@ -226,7 +227,17 @@ const full: Shot[] = [
     screen: 'Cursos › lista',
     theme: 'light',
     hash: '/courses',
-    description: 'Lista de cursos por categoria, com o progresso de cada um, “Continuar” e o botão de mover o curso para a lixeira.',
+    description:
+      'Lista de cursos: “Continuar de onde parei” com o curso mexido por último e o passo seguinte, a busca, os filtros “Todos”, “Em andamento”, “Não começados” e “Concluídos”, a ordem “Mexidos por último” e os cartões por categoria com o progresso de cada curso.',
+  },
+  {
+    file: 'roadmaps-lista--light.png',
+    screen: 'Roadmaps › lista',
+    theme: 'light',
+    hash: '/tracks',
+    wait: 2500,
+    description:
+      'Lista de roadmaps: “Continuar de onde parei” com o roadmap aberto por último e os cartões por categoria, cada um com um mapa em miniatura dos blocos e o progresso.',
   },
   {
     file: 'roadmap--light.png',
@@ -428,6 +439,15 @@ const themed: Shot[] = THEMES.filter((theme) => theme !== 'light').flatMap((them
     description: `Nota aberta no editor, com a árvore de pastas, no tema ${THEME_NAMES[theme] ?? theme}.`,
   },
 ])
+// Ardósia, the dark theme of "Sistema" for a device that never chose: only the note editor, for
+// the themes section of the site's home.
+themed.push({
+  file: 'notas-editor--ardosia.png',
+  screen: 'Notas › nota aberta',
+  theme: 'ardosia',
+  hash: NOTE,
+  description: 'Nota aberta no editor, com a árvore de pastas, no tema Ardósia.',
+})
 
 const dark: Shot[] = [
   {
@@ -556,7 +576,7 @@ const crops: Shot[] = [
     screen: 'Configurações › temas',
     theme: 'light',
     hash: '/configuracoes/aparencia',
-    viewport: { width: 1440, height: 1600 },
+    viewport: { width: 1440, height: 2000 },
     description: 'Seletor de temas com amostras dos temas claros, escuros e aconchegantes.',
     run: async (page) => {
       // The picker's own box, down to the bottom of its last theme (it is taller than its themes).
@@ -1298,12 +1318,262 @@ const courseMarks: Shot[] = [
   mcpTrash('dark', 'claude-lixeira--dark.png', ', no tema escuro Grafite'),
 ]
 
+/** The category section and the course whose card menu is opened in the course list. */
+const MENU_SECTION = 'Fundamentos'
+const MENU_COURSE = 'Estruturas de dados essenciais'
+
+/**
+ * The course list with the "⋯" of a card open: what is done to one course, the trash among it
+ * (since v0.29.0 the trash is no longer a button on the row). Nothing is chosen. The section's
+ * other card stays whole beside it, with its lesson still "a gerar".
+ */
+const courseCardMenu = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Cursos › lista, menu de um curso',
+  theme,
+  hash: '/courses',
+  wait: 2500,
+  mouse: null,
+  description: `A seção Fundamentos da lista de cursos, com dois cartões, e o menu “⋯” de um deles aberto: “Abrir”, “Escrever”, “Mover para categoria…” e “Mover para a lixeira”${suffix}.`,
+  run: async (page) => {
+    const section = page.locator('.crs-section').filter({ hasText: MENU_SECTION }).first()
+    await section.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' })
+    })
+    await page.waitForTimeout(400)
+    const card = section.locator('li.crs-card').filter({ hasText: MENU_COURSE }).first()
+    await card.getByRole('button', { name: `Mais ações de ${MENU_COURSE}` }).click()
+    const menu = page.getByRole('menu').first()
+    await menu.waitFor()
+    await page.waitForTimeout(500)
+    await settled(page)
+    // The section's title and its cards (the grid runs wider than the two cards), and the menu.
+    const box = await section.evaluate((el) => {
+      const parts = [el.querySelector('.crs-section-toggle'), ...el.querySelectorAll('li.crs-card')]
+      const rects = parts.flatMap((part) => (part === null ? [] : [part.getBoundingClientRect()]))
+      const left = Math.min(...rects.map((r) => r.left))
+      const top = Math.min(...rects.map((r) => r.top))
+      return {
+        x: left,
+        y: top,
+        width: Math.max(...rects.map((r) => r.right)) - left,
+        height: Math.max(...rects.map((r) => r.bottom)) - top,
+      }
+    })
+    const menuBox = await menu.boundingBox()
+    if (menuBox === null) throw new Error('no menu')
+    const bottom = Math.max(box.y + box.height, menuBox.y + menuBox.height)
+    return framed(page, { ...box, height: bottom - box.y }, { x: 28, y: 24 }, 0)
+  },
+})
+
+/** The vault's shared settings file: where "Áreas do app" saves the order and the hidden areas. */
+const SETTINGS_FILE = '.studydom/settings.json'
+let areasVault = ''
+let areasSettings = ''
+
+async function readVaultFile(page: Page, vaultId: string, path: string): Promise<string> {
+  return page.evaluate(
+    async ([id, wanted]) => {
+      const root = await navigator.storage.getDirectory()
+      let dir = await (
+        await (await root.getDirectoryHandle('study-dom')).getDirectoryHandle('vaults')
+      ).getDirectoryHandle(id)
+      const parts = wanted.split('/')
+      const name = parts.pop() ?? ''
+      for (const part of parts) dir = await dir.getDirectoryHandle(part)
+      return (await (await dir.getFileHandle(name)).getFile()).text()
+    },
+    [vaultId, path] as const,
+  )
+}
+
+/**
+ * "Áreas do app" in Configurações › Aparência, used as a person would: Flashcards and Leituras
+ * hidden by their switches. The choice is saved in the vault's settings; `undo` writes the file
+ * back as it was.
+ */
+const appAreas: Shot = {
+  file: 'configuracoes-areas--light.png',
+  screen: 'Configurações › Aparência › Áreas do app',
+  theme: 'light',
+  hash: '/configuracoes/aparencia',
+  viewport: { width: 1440, height: 1500 },
+  mouse: null,
+  description:
+    'Configurações › Aparência › “Áreas do app”: as áreas e os grupos em ordem, cada um com a alça de arrastar, a chave que mostra ou oculta e as setas, com Flashcards e Leituras ocultas.',
+  run: async (page, demo) => {
+    areasVault = ''
+    areasSettings = await readVaultFile(page, demo.vaultId, SETTINGS_FILE)
+    areasVault = demo.vaultId
+    const areas = page.getByRole('group', { name: 'Áreas do app' })
+    await areas.scrollIntoViewIfNeeded()
+    for (const area of ['Flashcards', 'Leituras']) {
+      await areas.getByRole('switch', { name: `Mostrar ${area}` }).click()
+      await page.waitForTimeout(400)
+    }
+    await page.waitForTimeout(600)
+    // In the middle of the tall window: well below the menu bar, which stays at the top.
+    const row = page.locator('.settings-row').filter({ has: areas }).first()
+    await row.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' })
+    })
+    await page.waitForTimeout(400)
+    await settled(page)
+    return framed(page, await unionOf(page, ['.settings-row:has(.nav-areas)']), { x: 24, y: 16 }, 0)
+  },
+  undo: async (page) => {
+    if (areasVault === '') return
+    const origin = new URL(page.url()).origin
+    await page.goto(`${origin}/blank`)
+    await writeVaultTexts(page, areasVault, { [SETTINGS_FILE]: areasSettings })
+    areasVault = ''
+  },
+}
+
+/** What the practice captures answer, in file order: the keys pressed for each question. */
+const REDES_KEYS: readonly (readonly string[])[] = [
+  ['b'], // HTTP: 201 Created
+  ['a', 'b', 'c'], // HTTP: GET, PUT, DELETE
+  ['1'], // HTTP: no-store — "Certo", wrong on purpose
+  ['b'], // HTTP: 429
+  ['1'], // HTTP: Host — "Certo"
+  ['b'], // TCP: three segments
+  ['2'], // UDP order — "Errado"
+  ['a'], // UDP by default: DNS only, QUIC left out — wrong on purpose
+  ['a'], // receive window
+]
+let practiceVault = ''
+let practiceLog: Record<string, string> = {}
+
+/** Chooses the subject "Redes" (both its topics) in the bank and starts a practice, one topic at a time. */
+async function startRedes(page: Page): Promise<void> {
+  await page.getByRole('checkbox', { name: 'Escolher tudo em Redes', exact: true }).check()
+  const panel = page.getByRole('complementary', { name: 'Montar a prática' })
+  await panel.waitFor()
+  await page.waitForTimeout(400)
+  await panel.getByRole('button', { name: /^Começar/u }).click()
+  await page.getByRole('progressbar').waitFor()
+  await page.waitForTimeout(600)
+}
+
+/** Answers question `at` (0-based) by its keys and waits for the verdict. */
+async function answerRedes(page: Page, at: number): Promise<void> {
+  for (const key of REDES_KEYS[at] ?? []) {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(120)
+  }
+  await page.keyboard.press('Enter')
+  await page.locator('.qz-feedback').waitFor()
+  await page.waitForTimeout(300)
+}
+
+/** Keeps the event log as it is before a practice writes its answers; `undo` puts it back. */
+async function keepLog(demo: Demo): Promise<void> {
+  practiceVault = ''
+  const reader = await demo.context.newPage()
+  await reader.goto(`${demo.server.origin}/blank`)
+  practiceLog = await readLog(reader, demo.vaultId)
+  await reader.close()
+  practiceVault = demo.vaultId
+}
+
+async function putLogBack(page: Page): Promise<void> {
+  if (practiceVault === '') return
+  const origin = new URL(page.url()).origin
+  await page.goto(`${origin}/blank`)
+  await restoreLog(page, practiceVault, practiceLog)
+  practiceVault = ''
+}
+
+const questionsBank = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Questões › temas e Montar a prática',
+  theme,
+  hash: '/questions',
+  wait: 2500,
+  mouse: null,
+  description: `Questões: os temas de “Meus temas” por matéria e os “Dos cursos”, cada um com questões, respondidas, % de acerto e erradas, e o painel “Montar a prática” aberto com três temas escolhidos e “Misturar temas” ligado${suffix}.`,
+  run: async (page) => {
+    await page.getByRole('checkbox', { name: 'Escolher tudo em Redes', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Escolher Índices e transações', exact: true }).check()
+    const panel = page.getByRole('complementary', { name: 'Montar a prática' })
+    await panel.waitFor()
+    await panel.getByRole('switch', { name: 'Misturar temas' }).click()
+    await page.waitForTimeout(600)
+    // Choosing scrolled the list to the boxes: back to the top, title and search in view.
+    await page.evaluate(() => {
+      for (const element of document.querySelectorAll('*')) {
+        if (element.scrollTop > 0) element.scrollTop = 0
+      }
+    })
+    await page.waitForTimeout(300)
+    await settled(page)
+  },
+})
+
+const questionsPractice = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Questões › prática',
+  theme,
+  hash: '/questions',
+  wait: 2500,
+  description: `Uma questão de múltipla escolha na prática, “Questão 2 de 9”, com mais de uma alternativa certa, já respondida: as marcas nas alternativas, “Você acertou.” e a explicação${suffix}.`,
+  run: async (page, demo) => {
+    await keepLog(demo)
+    await startRedes(page)
+    await answerRedes(page, 0)
+    await page.keyboard.press('Enter')
+    await page.getByRole('progressbar', { name: 'Questão 2 de 9' }).waitFor()
+    await page.waitForTimeout(300)
+    await answerRedes(page, 1)
+    await page.waitForTimeout(400)
+    await settled(page)
+  },
+  undo: putLogBack,
+})
+
+const questionsResult = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Questões › resultado',
+  theme,
+  hash: '/questions',
+  wait: 2500,
+  description: `O resultado de uma prática de Redes: 7 de 9 certas, os acertos por tema e “As que você errou”, cada uma com a resposta certa e a explicação, e “Refazer as que errei”${suffix}.`,
+  run: async (page, demo) => {
+    await keepLog(demo)
+    await startRedes(page)
+    for (let at = 0; at < REDES_KEYS.length; at++) {
+      await answerRedes(page, at)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(250)
+    }
+    await page.getByRole('heading', { level: 1, name: 'Resultado' }).waitFor()
+    await page.waitForTimeout(800)
+    await settled(page)
+  },
+  undo: putLogBack,
+})
+
+const lists: Shot[] = [
+  courseCardMenu('light', 'cursos-lista-menu--light.png'),
+  courseCardMenu('dark', 'cursos-lista-menu--dark.png', ', no tema escuro Grafite'),
+  appAreas,
+  questionsBank('light', 'questoes--light.png'),
+  questionsBank('dark', 'questoes--dark.png', ', no tema escuro Grafite'),
+  questionsPractice('light', 'questoes-pratica--light.png'),
+  questionsPractice('dark', 'questoes-pratica--dark.png', ', no tema escuro Grafite'),
+  questionsResult('light', 'questoes-resultado--light.png'),
+  questionsResult('dark', 'questoes-resultado--dark.png', ', no tema escuro Grafite'),
+]
+
 const darkMore: Shot[] = [
   ...[
     'curso-ler--light.png',
     'estudar-agora--light.png',
     'revisao-verso--light.png',
     'cursos-lista--light.png',
+    'roadmaps-lista--light.png',
     'tarefas--light.png',
     'paleta--light.png',
     'diagrama--light.png',
@@ -1396,6 +1666,7 @@ export const SHOTS: Shot[] = [
   ...more,
   ...tiles,
   ...courseMarks,
+  ...lists,
   ...darkMore,
   ...writing,
 ]

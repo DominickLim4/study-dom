@@ -4,7 +4,9 @@
  * The highlighter and "Notas ao lado" (v0.27.0): captures curso-marcas and curso-notas-ao-lado,
  * made through the app's interface by tools/shots (the marks are undone after the capture). The
  * course bar keeps only the path, "Notas ao lado" and "⋯": the mode and the text width are in
- * that menu (the app's src/features/courses/reader/CourseReader.tsx).
+ * that menu (the app's src/features/courses/reader/CourseReader.tsx). The list (v0.29.0):
+ * "Continuar de onde parei", cards by category and the card's "⋯" with "Mover para a lixeira"
+ * (src/features/courses/list/); captures cursos-lista and cursos-lista-menu.
  * The excerpt is the real course.md of the course in the screenshots
  * (tools/shots/demo-vault/courses/estruturas-de-dados-essenciais/course.md), in the format the app
  * writes; the id line (generated per vault) and the end of the summary are left out.
@@ -161,15 +163,35 @@ const limits = [
     title="Todos os cursos, por categoria"
     shot="cursos-lista--light.png"
     side="right"
-    region={[0.18, 0.13, 0.64, 0.26]}
+    region={[0.125, 0.135, 0.75, 0.63]}
   >
     <p>
-      A lista agrupa os cursos por categoria e mostra quantas aulas você já fez e qual é a próxima.
-      “Continuar” abre o curso onde você parou.
+      No alto, “Continuar de onde parei” traz o curso que você mexeu por último e o passo seguinte:
+      a próxima aula e o módulo dela. Ao lado, até três outros “Também em andamento”.
     </p>
     <p>
-      O ícone de lixeira no fim da linha move o curso inteiro para a Lixeira, depois de confirmar.
-      “Desfazer” ou “Restaurar” o trazem de volta com o progresso, as revisões e as marcas.
+      Abaixo, um cartão por curso, agrupados por categoria, cada um com a sua cor, o progresso e a
+      próxima aula. Busque pelo nome ou pela categoria, mostre só os em andamento, os não começados
+      ou os concluídos, e ordene por “Mexidos por último”, pelo nome ou pelo progresso.
+    </p>
+    <p>O filtro e a ordem ficam guardados no aparelho.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="lixeira"
+    title="Um curso inteiro para a lixeira"
+    shot="cursos-lista-menu--light.png"
+    side="left"
+    natural
+  >
+    <p>
+      No “⋯” de cada cartão, “Mover para a lixeira” leva o curso inteiro para a Lixeira do cofre,
+      depois de uma confirmação que diz o que vai junto. O “⋯” do próprio curso e a paleta de
+      comandos também têm “Mover curso para a lixeira”.
+    </p>
+    <p>
+      “Desfazer”, logo depois, ou “Restaurar”, em Notas › Lixeira, trazem o curso de volta ao mesmo
+      lugar, com o progresso, as revisões e as marcas.
     </p>
   </ClaimRow>
 

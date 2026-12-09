@@ -49,6 +49,16 @@ export const features = [
     outline: [],
   },
   {
+    slug: 'questoes',
+    tint: 'papel',
+    name: 'Questões',
+    title: 'Questões para treinar, por tema',
+    summary:
+      'Múltipla escolha e certo ou errado, em temas e matérias, com a prática montada por você e o resultado de cada tema.',
+    status: 'complete',
+    outline: [],
+  },
+  {
     slug: 'cursos',
     tint: 'cha',
     name: 'Cursos',
@@ -114,7 +124,7 @@ export const features = [
     name: 'Temas e fontes',
     title: 'Temas, fontes e leitura do seu jeito',
     summary:
-      '13 temas prontos, um criador de temas que garante contraste e ajustes de leitura e visão.',
+      '14 temas prontos, um criador de temas que garante contraste e ajustes de leitura e visão.',
     status: 'complete',
     outline: [],
   },

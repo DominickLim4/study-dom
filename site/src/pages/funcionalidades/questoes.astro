@@ -1,0 +1,137 @@
+---
+/**
+ * Questões (v0.29.0). Complete page. Facts: docs/site/fatos.md › Questões, Perfil (points),
+ * Dados (readable files). Labels from the app: src/features/questions/strings.ts. The captures
+ * are made through the app's interface by tools/shots (the practice's answers are undone after
+ * each capture). The excerpt is the real topic in the screenshots
+ * (tools/shots/demo-vault/questions/Redes/HTTP.md), in the format the app writes; the topic's
+ * other three questions and the end of one explanation are left out.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+import { href } from '@/config'
+
+const topic = `# HTTP
+
+\`\`\`quiz
+id: q-http-1
+question: "Qual código de status diz que o recurso foi criado?"
+options: ["200 OK", "201 Created", "204 No Content", "301 Moved Permanently"]
+answer: 1
+explanation: "201 é a resposta de um POST que criou algo; …"
+\`\`\`
+
+\`\`\`quiz
+id: q-http-3
+question: "O cabeçalho \`Cache-Control: no-store\` deixa o navegador guardar a resposta, desde que ele a revalide antes de usar."
+options: [Certo, Errado]
+answer: 1
+explanation: "Quem pede revalidação é o \`no-cache\`. O \`no-store\` proíbe guardar a resposta."
+\`\`\`
+…`
+
+const more = [
+  {
+    name: 'Dos cursos',
+    text: 'As perguntas das aulas aparecem sozinhas em “Dos cursos”, por curso, módulo e aula. Para mudar uma delas, abra a aula.',
+  },
+  {
+    name: 'Do seu jeito',
+    text: '“Misturar temas” embaralha as questões ou segue um tema por vez. “Quais” escolhe todas, as não respondidas ou as que você errou.',
+  },
+  {
+    name: 'Continuar depois',
+    text: 'Uma prática interrompida fica guardada no aparelho. Na volta, “Você parou na questão 3 de 10”, com “Continuar” ou “Descartar”.',
+  },
+  {
+    name: 'Nova questão',
+    text: 'Um formulário para o enunciado, as alternativas e a explicação. “Novo tema” cria o arquivo do tema.',
+  },
+  {
+    name: 'Importar ou gerar',
+    text: '“Importar questões…” lê o texto colado e mostra o que não leu. “Gerar com IA” monta um pedido para colar no assistente que você preferir.',
+  },
+  {
+    name: 'Pontos no Perfil',
+    text: 'A primeira resposta certa de cada questão vale 3\u00a0pontos, como as atividades das aulas.',
+  },
+]
+
+const limits = [
+  'Só múltipla escolha e certo ou errado. Não há questões discursivas.',
+  'As questões não entram na revisão espaçada: elas se treinam na prática.',
+  'O app não chama nenhum modelo de IA. “Gerar com IA” só monta o pedido; quem responde é o assistente que você escolher.',
+  'Não há etiquetas por questão: a organização é o tema e a matéria.',
+  'Os temas não se renomeiam nem se movem pelo app, e não aparecem na busca da paleta de comandos.',
+  'O servidor local do Claude não lê nem cria questões.',
+]
+---
+
+<FeatureLayout
+  slug="questoes"
+  description="Um banco de questões de múltipla escolha e de certo ou errado, por tema e matéria, com prática, correção na hora e o resultado de cada tema."
+>
+  <FeatureHero
+    title="Questões para treinar"
+    lead={'Questões de múltipla escolha, de 2 a 10\u00a0alternativas, e de certo ou errado, em temas e matérias. Marque os temas, monte a prática e veja em quais você erra mais.'}
+    shot="questoes--light.png"
+    dark="questoes--dark.png"
+  />
+
+  <ClaimRow
+    id="pratica"
+    title="Uma questão por vez"
+    shot="questoes-pratica--light.png"
+    side="right"
+    region={[0.25, 0.13, 0.5, 0.68]}
+  >
+    <p>
+      A prática mostra uma questão de cada vez, com a posição no alto: “2 de 9”. Marque com o
+      mouse ou pelo teclado: 1&nbsp;a&nbsp;9 ou A, B, C… marcam, e Enter responde.
+    </p>
+    <p>
+      Com a correção “Na hora”, a resposta vem logo, com a explicação. Quando mais de uma alternativa
+      é certa, a questão avisa: “Marque todas as certas.”
+    </p>
+    <p>As de certo ou errado têm só dois botões grandes, “Certo” e “Errado”.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="resultado"
+    title="O que você errou, tema a tema"
+    shot="questoes-resultado--light.png"
+    side="left"
+    region={[0.25, 0.12, 0.5, 0.76]}
+  >
+    <p>
+      No fim, o “Resultado” conta os acertos e mostra cada tema com a sua parte. Em “As que você
+      errou”, cada questão volta com a resposta certa, a que você marcou e a explicação.
+    </p>
+    <p>“Refazer as que errei” começa outra prática só com elas.</p>
+  </ClaimRow>
+
+  <FileExcerpt
+    id="arquivo"
+    title="Um tema é um arquivo"
+    path="questions/Redes/HTTP.md (as outras três questões e o fim de uma explicação foram omitidos)"
+    code={topic}
+  >
+    <p>
+      Cada tema é um arquivo Markdown na pasta <code translate="no">questions/</code>, e as matérias
+      são as pastas: aqui, Redes › HTTP. Cada questão é um bloco <code translate="no">quiz</code>,
+      o mesmo das perguntas das <a href={href('funcionalidades/cursos/')}>aulas dos cursos</a>.
+    </p>
+    <p>
+      Uma questão de certo ou errado é um bloco com as alternativas “Certo” e “Errado”. Dá para ler
+      e editar o arquivo sem o app.
+    </p>
+  </FileExcerpt>
+
+  <FactList id="mais" title="Montar, criar e voltar" items={more} />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>
