@@ -5,6 +5,10 @@
  * "Conteúdo gerado" mark: the app's src/mcp/courses.ts and src/features/courses/strings.ts.
  * There is no screen of Claude: the pictures are what its result looks like in the app, and the
  * request is written out as text, as on the home page. No Anthropic logo or brand asset.
+ * Editing (update_lesson, update_course, update_roadmap): architecture › Servidor MCP › Edição pelo
+ * servidor. The capture claude-lixeira is a real edit: tools/shots runs the built server on a copy
+ * of the demo vault, update_lesson from the revision get_course gave, and photographs the app's
+ * Lixeira with the previous version it kept.
  */
 import FeatureLayout from '@/layouts/FeatureLayout.astro'
 import FeatureHero from '@/components/feature/FeatureHero.astro'
@@ -33,12 +37,20 @@ const rules = [
     text: 'Grava arquivos novos, no formato do app. Se o título já existe, o novo vira “Nome 2”.',
   },
   {
-    name: 'Nunca apagar',
-    text: 'Não apaga, não renomeia e não reescreve nada. A única mudança num arquivo que já existe é ligar uma aula nova ao sumário do curso.',
+    name: 'Editar o que leu',
+    text: 'Muda o texto de uma aula, o sumário e os dados de um curso e os blocos de um roadmap, sempre sobre a versão que acabou de ler. Se você mudou o arquivo no app depois, a edição é recusada.',
   },
   {
-    name: 'Dez ferramentas',
-    text: 'Seis só de leitura e quatro de escrita: criar um roadmap, criar um curso, escrever uma aula e acrescentar uma aula.',
+    name: 'Nunca apagar de vez',
+    text: 'Antes de trocar um arquivo, guarda a versão anterior na Lixeira do cofre, de onde o app a restaura. Aula tirada de um curso também vai para a Lixeira. Não renomeia pastas nem arquivos.',
+  },
+  {
+    name: 'Progresso mantido',
+    text: 'As perguntas e os exercícios que ficam na aula guardam o mesmo id, então o progresso e a revisão espaçada continuam. Uma atividade só sai se o pedido disser qual.',
+  },
+  {
+    name: 'Treze ferramentas',
+    text: 'Seis de leitura, quatro de criação e três de edição: uma para aulas, uma para cursos e uma para roadmaps.',
   },
   {
     name: 'Sem rede',
@@ -54,17 +66,19 @@ const limits = [
   'O uso real com o Claude ainda não foi conferido: o servidor foi testado por conta própria, não numa conversa de verdade.',
   'A instalação é manual. Pede o repositório clonado, o Node e a configuração do Claude editada à mão; o servidor não vem com o app.',
   'Funciona com um cofre numa pasta, como o do app de computador. O cofre guardado dentro do navegador fica fora do alcance dele.',
+  'Na Lixeira, a versão anterior de um arquivo editado aparece como “Excluído”, como um arquivo apagado.',
+  'Ele não mexe nas suas notas comuns: só em roadmaps, cursos e aulas.',
   'O app em si não tem IA. É o seu Claude, com a sua conta: o que ele lê do cofre entra na conversa com ele.',
 ]
 ---
 
 <FeatureLayout
   slug="claude"
-  description="Um servidor MCP local deixa o Claude do seu computador ler o seu cofre do study-dom e criar roadmaps e cursos nele, quando você pede numa conversa."
+  description="Um servidor MCP local deixa o Claude do seu computador ler o seu cofre do study-dom, criar roadmaps e cursos nele e editar os que já existem, quando você pede numa conversa."
 >
   <FeatureHero
     title="Peça ao Claude um roadmap"
-    lead="Um servidor MCP local deixa o Claude do seu computador ler o seu cofre e criar roadmaps e cursos nele, quando você pede numa conversa. O que ele cria abre no app."
+    lead="Um servidor MCP local deixa o Claude do seu computador ler o seu cofre, criar roadmaps e cursos nele e editar os que já existem, quando você pede numa conversa. O resultado abre no app."
     shot="roadmap--light.png"
     dark="roadmap--dark.png"
     note="O app abre no navegador, sem conta. Para o Claude, use o app de computador."
@@ -101,8 +115,8 @@ const limits = [
       que você escreve no app.
     </p>
     <p>
-      Para mudar alguma coisa, abra a aula no modo “Escrever”: o texto é seu, como em qualquer outro
-      curso.
+      Para mudar alguma coisa, peça ao Claude ou abra a aula no app, no modo “Escrever”: o texto é
+      seu, como em qualquer outro curso.
     </p>
   </ClaimRow>
 
@@ -116,9 +130,28 @@ const limits = [
   >
     <p>
       Uma aula que ainda não tem texto aparece como “a gerar”, e o Claude pode escrevê-la depois. Uma
-      aula que já tem texto ele recusa: o servidor nunca reescreve aulas.
+      aula que já tem texto ele só muda pela edição, com a versão anterior guardada.
     </p>
     <p>No app, um curso criado assim fica marcado como “Conteúdo gerado”, com a data.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="editar"
+    title="Ele edita sem perder nada"
+    shot="claude-lixeira--light.png"
+    side="left"
+    natural
+    caption="A Lixeira depois de uma edição feita pelo servidor numa cópia do cofre de exemplo: a versão anterior da aula, pronta para restaurar."
+  >
+    <p>
+      Peça “reescreva a aula 3 com mais exemplos” ou “junte os módulos 2 e 3”. O Claude lê a aula ou
+      o curso e edita a partir dessa leitura. Se você mudou o arquivo no app depois, a edição é
+      recusada e nada muda.
+    </p>
+    <p>
+      Antes de trocar um arquivo, o servidor guarda a versão anterior na Lixeira do cofre.
+      “Restaurar” a põe de volta ao lado da atual. Nada é apagado de vez.
+    </p>
   </ClaimRow>
 
   <FileExcerpt

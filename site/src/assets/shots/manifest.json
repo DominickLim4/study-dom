@@ -740,6 +740,26 @@
     "crop": false
   },
   {
+    "file": "claude-lixeira--light.png",
+    "screen": "Notas › Lixeira depois de uma edição pelo servidor MCP",
+    "theme": "light",
+    "width": 1648,
+    "height": 382,
+    "scale": 2,
+    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”.",
+    "crop": true
+  },
+  {
+    "file": "claude-lixeira--dark.png",
+    "screen": "Notas › Lixeira depois de uma edição pelo servidor MCP",
+    "theme": "dark",
+    "width": 1648,
+    "height": 382,
+    "scale": 2,
+    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
     "file": "curso-ler--dark.png",
     "screen": "Cursos › aula no modo Ler",
     "theme": "dark",

@@ -134,7 +134,7 @@ export const features = [
     name: 'Claude',
     title: 'Peça ao Claude um roadmap ou um curso',
     summary:
-      'Um servidor MCP local deixa o Claude ler o seu cofre e criar roadmaps e cursos nele, a seu pedido.',
+      'Um servidor MCP local deixa o Claude ler o seu cofre, criar roadmaps e cursos nele e editar os que já existem, a seu pedido.',
     status: 'complete',
     outline: [],
   },

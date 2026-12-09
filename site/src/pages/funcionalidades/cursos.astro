@@ -2,7 +2,9 @@
 /**
  * Cursos. Complete page. Facts: docs/site/fatos.md › Cursos, Integração com o Claude.
  * The highlighter and "Notas ao lado" (v0.27.0): captures curso-marcas and curso-notas-ao-lado,
- * made through the app's interface by tools/shots (the marks are undone after the capture).
+ * made through the app's interface by tools/shots (the marks are undone after the capture). The
+ * course bar keeps only the path, "Notas ao lado" and "⋯": the mode and the text width are in
+ * that menu (the app's src/features/courses/reader/CourseReader.tsx).
  * The excerpt is the real course.md of the course in the screenshots
  * (tools/shots/demo-vault/courses/estruturas-de-dados-essenciais/course.md), in the format the app
  * writes; the id line (generated per vault) and the end of the summary are left out.
@@ -37,7 +39,7 @@ Um curso curto sobre as estruturas que aparecem em quase todo programa: …
 const more = [
   {
     name: 'Modo Ler',
-    text: 'Uma aula por vez, centrada e sem edição, com “Anterior”, “Próxima” e “Concluir aula”. A largura pode ser “Confortável” ou “Ampla”.',
+    text: 'Uma aula por vez, centrada e sem edição, com “Anterior”, “Próxima” e “Concluir aula”. A largura, “Confortável” ou “Ampla”, fica no menu “⋯”.',
   },
   {
     name: 'Barra de tópicos',
@@ -127,7 +129,12 @@ const limits = [
       a aula e a nota ficam lado a lado, no meio da tela.
     </p>
     <p>
-      “Trocar de lado” põe as notas à esquerda. O lado e a largura ficam guardados no aparelho.
+      A nota que você escolhe abre no painel das notas, sem cobrir a aula. Os tópicos do curso e a
+      árvore das notas se recolhem cada um por si, quando você quer mais espaço.
+    </p>
+    <p>
+      “Trocar de lado” põe as notas à esquerda. O lado, a largura e as colunas ficam guardados no
+      aparelho.
     </p>
   </ClaimRow>
 
@@ -136,12 +143,12 @@ const limits = [
     title="Escrever como num blog"
     shot="curso-escrever--light.png"
     side="left"
-    region={[0.006, 0.115, 0.819, 0.53]}
+    region={[0.006, 0.11, 0.988, 0.6]}
   >
     <p>
-      No modo “Escrever”, a barra de formatação fica fixa no alto, e as imagens vão para a pasta do
-      curso. Perguntas, exercícios e cartões entram pelo menu “Atividade” e se preenchem num
-      formulário.
+      Escolha “Escrever” no menu “⋯”: a barra de formatação fica fixa no alto, e as imagens vão
+      para a pasta do curso. Perguntas, exercícios e cartões entram pelo menu “Atividade” e se
+      preenchem num formulário. “Voltar a ler” mostra como ficou.
     </p>
     <p>
       Na lateral, “Nova aula” e “Novo módulo”. Renomeie, arraste para reordenar, use “Mover para…” ou
@@ -173,7 +180,7 @@ const limits = [
       módulo e cada linha é um link para uma aula.
     </p>
     <p>
-      O Claude, pelo servidor local, escreve cursos nesse mesmo formato.{' '}
+      O Claude, pelo servidor local, cria e edita cursos nesse mesmo formato.{' '}
       <a href={href('funcionalidades/claude/')}>Como pedir um curso ao Claude</a>
     </p>
   </FileExcerpt>

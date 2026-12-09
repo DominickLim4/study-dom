@@ -4,6 +4,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { settled, type Demo } from './lib/demo.ts'
+import { editWithServer, revisionIn, type TextFiles } from './lib/mcp.ts'
 
 export interface Shot {
   file: string
@@ -1044,10 +1045,6 @@ const lessonMarks = (theme: string, file: string, suffix = ''): Shot => ({
     }
     await page.getByRole('button', { name: `Marcas (${String(MARKS.length)})` }).waitFor()
 
-    // The page's clock is frozen: without a step forward the comment would carry the same time as
-    // the mark, and the log orders events of one moment by id, so it could come before its mark and
-    // be ignored. A person comments at least a moment later; the clock goes back afterwards.
-    await page.clock.setFixedTime(new Date(demo.now.getTime() + 60_000))
     const pink = marked.filter({ hasText: 'boa função' }).first()
     await pink.click()
     const card = page.getByRole('dialog', { name: 'Marca rosa' })
@@ -1057,7 +1054,6 @@ const lessonMarks = (theme: string, file: string, suffix = ''): Shot => ({
     await card.getByText(MARK_COMMENT).waitFor()
     await page.keyboard.press('Escape')
     await card.waitFor({ state: 'hidden' })
-    await page.clock.setFixedTime(demo.now)
 
     // The section in the middle of the window, so the heading, both paragraphs and the balloon fit.
     await page.evaluate(() => {
@@ -1149,6 +1145,148 @@ const notesBeside = (theme: string, side: 'right' | 'left', file: string, suffix
   },
 })
 
+/** The text files of the vault the built server reads (no event log, no trash, no images). */
+async function readVaultTexts(page: Page, vaultId: string): Promise<TextFiles> {
+  return page.evaluate(async (id) => {
+    const root = await navigator.storage.getDirectory()
+    const vault = await (
+      await (await root.getDirectoryHandle('study-dom')).getDirectoryHandle('vaults')
+    ).getDirectoryHandle(id)
+    const files: Record<string, string> = {}
+    async function walk(dir: FileSystemDirectoryHandle, prefix: string): Promise<void> {
+      for await (const [name, handle] of (
+        dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }
+      ).entries()) {
+        const path = prefix === '' ? name : `${prefix}/${name}`
+        if (path === '.studydom/log' || path === '.studydom/trash') continue
+        if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, path)
+        else if (/\.(md|json)$/u.test(name)) {
+          files[path] = await (await (handle as FileSystemFileHandle).getFile()).text()
+        }
+      }
+    }
+    await walk(vault, '')
+    return files
+  }, vaultId)
+}
+
+/** Writes `files` into the vault, and removes the folders `drop` (paths inside the vault). */
+async function writeVaultTexts(
+  page: Page,
+  vaultId: string,
+  files: TextFiles,
+  drop: readonly string[] = [],
+): Promise<void> {
+  await page.evaluate(
+    async ([id, wanted, gone]) => {
+      const root = await navigator.storage.getDirectory()
+      const vault = await (
+        await (await root.getDirectoryHandle('study-dom')).getDirectoryHandle('vaults')
+      ).getDirectoryHandle(id)
+      const folder = async (parts: string[]) => {
+        let dir = vault
+        for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true })
+        return dir
+      }
+      for (const path of gone) {
+        const parts = path.split('/')
+        const name = parts.pop() ?? ''
+        await (await folder(parts)).removeEntry(name, { recursive: true }).catch(() => undefined)
+      }
+      for (const [path, text] of Object.entries(wanted)) {
+        const parts = path.split('/')
+        const name = parts.pop() ?? ''
+        const writable = await (await (await folder(parts)).getFileHandle(name, { create: true })).createWritable()
+        await writable.write(text)
+        await writable.close()
+      }
+    },
+    [vaultId, files, drop] as const,
+  )
+}
+
+/** What a person might ask Claude: one more example in the lesson, before its activities. */
+const EDIT_COURSE = 'courses/estruturas-de-dados-essenciais'
+const EDIT_LESSON = '03-tabelas-hash'
+const EDIT_EXAMPLE = [
+  '## Um exemplo no Python',
+  '',
+  'Contar palavras é o caso clássico: `contagem[palavra] = contagem.get(palavra, 0) + 1` faz uma conta de hash por palavra e nenhuma procura pela lista inteira.',
+  '',
+  '',
+].join('\n')
+let editVault = ''
+let editBefore: TextFiles = {}
+let editAfter: TextFiles = {}
+let editClock = new Date(0)
+
+/**
+ * The safety net of the MCP server's edits: the built server rewrites the lesson "Tabelas hash" of
+ * a copy of the demo vault (read with get_course, edited with update_lesson from that revision);
+ * the edited lesson and the previous version it put in the trash are written to the app's vault,
+ * and the app's Lixeira lists that previous version (labelled "Excluído", a known limit). The
+ * page's clock is moved to just after the edit, so the age shown is the real one; `undo` puts the
+ * lesson back, removes the trash item and the clock.
+ */
+const mcpTrash = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Notas › Lixeira depois de uma edição pelo servidor MCP',
+  theme,
+  hash: '/notes?lixeira',
+  viewport: { width: 1440, height: 900 },
+  description: `A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”${suffix}.`,
+  run: async (page, demo) => {
+    editVault = ''
+    editClock = demo.now
+    const before = await readVaultTexts(page, demo.vaultId)
+    const changed = await editWithServer(before, async (call) => {
+      const read = await call('get_course', { course: EDIT_COURSE, lesson: EDIT_LESSON })
+      // The text the server showed is the lesson's body, after the head lines and a blank line.
+      const body = read.split('\n').slice(4).join('\n')
+      const at = body.indexOf('```quiz')
+      if (at < 0) throw new Error('no activity in the lesson')
+      await call('update_lesson', {
+        course: EDIT_COURSE,
+        lesson: EDIT_LESSON,
+        revision: revisionIn(read),
+        markdown: `${body.slice(0, at)}${EDIT_EXAMPLE}${body.slice(at)}`,
+      })
+    })
+    const trashed = Object.keys(changed).filter((path) => path.startsWith('.studydom/trash/'))
+    if (trashed.length === 0) throw new Error('the server kept no previous version')
+    editBefore = Object.fromEntries(
+      Object.keys(changed)
+        .filter((path) => path in before)
+        .map((path) => [path, before[path] ?? '']),
+    )
+    editAfter = changed
+    await page.goto(`${demo.server.origin}/blank`)
+    editVault = demo.vaultId
+    await writeVaultTexts(page, demo.vaultId, changed)
+    await page.clock.setFixedTime(new Date(Date.now() + 60_000))
+    await page.goto(`${demo.server.url}#/notes?lixeira`)
+    await page.locator('.trash-row').first().waitFor({ timeout: 30_000 })
+    await page.waitForTimeout(600)
+    await settled(page)
+    return framed(page, await unionOf(page, ['.notes-recent-head', '.trash-list']), { x: 32, y: 24 })
+  },
+  undo: async (page) => {
+    if (editVault === '') return
+    const origin = new URL(page.url()).origin
+    await page.goto(`${origin}/blank`)
+    const items = [
+      ...new Set(
+        Object.keys(editAfter)
+          .filter((path) => path.startsWith('.studydom/trash/'))
+          .map((path) => path.split('/').slice(0, 3).join('/')),
+      ),
+    ]
+    await writeVaultTexts(page, editVault, editBefore, items)
+    await page.clock.setFixedTime(editClock)
+    editVault = ''
+  },
+})
+
 const courseMarks: Shot[] = [
   lessonMarks('light', 'curso-marcas--light.png'),
   lessonMarks('dark', 'curso-marcas--dark.png', ', no tema escuro Grafite'),
@@ -1156,6 +1294,8 @@ const courseMarks: Shot[] = [
   notesBeside('dark', 'right', 'curso-notas-ao-lado--dark.png', ', no tema escuro Grafite'),
   notesBeside('light', 'left', 'curso-notas-ao-lado-esquerda--light.png'),
   notesBeside('dark', 'left', 'curso-notas-ao-lado-esquerda--dark.png', ', no tema escuro Grafite'),
+  mcpTrash('light', 'claude-lixeira--light.png'),
+  mcpTrash('dark', 'claude-lixeira--dark.png', ', no tema escuro Grafite'),
 ]
 
 const darkMore: Shot[] = [
