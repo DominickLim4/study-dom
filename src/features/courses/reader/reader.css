@@ -823,35 +823,57 @@
   text-wrap: pretty;
 }
 
+/* Where to go on, first: the step as a sentence, the progress and the one main action, on a tonal
+   panel with the course's colour along its top edge (as on its card in Cursos). */
 .crs-overview-progress {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 20px;
-  border-radius: var(--radius-panel);
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 24px 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
-.crs-overview-meter {
-  display: flex;
-  flex: 1 1 220px;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 360px;
+.crs-overview-progress::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--crs-hue, var(--muted));
+}
+
+.crs-overview-next-title {
+  color: var(--muted);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.crs-overview-next-title strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .crs-overview-next {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  justify-content: space-between;
+  gap: 12px 24px;
 }
 
-.crs-overview-next-title {
-  color: var(--muted);
-  overflow-wrap: anywhere;
+.crs-overview-meter {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+}
+
+.crs-overview-meter .ui-meter {
+  flex: 1;
 }
 
 .crs-overview-done {

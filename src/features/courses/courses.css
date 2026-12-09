@@ -42,7 +42,6 @@
 
 /* ---- list ---------------------------------------------------------------------------------- */
 
-.crs-list,
 .crs-course {
   display: flex;
   flex-direction: column;
@@ -59,7 +58,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--gap);
-  padding: 0 12px;
   user-select: none;
 }
 
@@ -94,74 +92,11 @@
   gap: 8px;
 }
 
-.crs-rows {
-  display: flex;
-  flex-direction: column;
-  list-style: none;
-}
-
-.crs-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px minmax(0, 260px) auto;
-  align-items: center;
-  gap: 8px 20px;
-  min-height: 63px;
-  padding: 10px 12px;
-  border-radius: var(--radius-row);
-  transition: background-color var(--duration-press) var(--ease-out);
-}
-
-.crs-row + .crs-row {
-  border-top: 1px solid var(--rule);
-}
-
-.crs-row:hover {
-  background: var(--hover-sheet);
-}
-
-.crs-row-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.crs-row-main:focus-visible {
-  border-radius: 4px;
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
-.crs-row-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .crs-row-alert {
   flex: none;
   width: 14px;
   height: 14px;
   color: var(--warning);
-}
-
-.crs-row-facts {
-  color: var(--muted);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
-}
-
-.crs-row-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .crs-row-count {
@@ -170,56 +105,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.crs-row-next {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  min-width: 0;
-}
-
-.crs-row-next-title {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--fs-small);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* "Mover para a lixeira" stays on every row (touch and keyboard find it the same way), quiet in
-   the muted ink; it takes the negative colour only when pointed at or reached. */
-.crs-row-trash.ui-icon-button {
-  color: var(--muted);
-}
-
-.crs-row-trash.ui-icon-button:hover,
-.crs-row-trash.ui-icon-button:focus-visible {
-  color: var(--negative);
-}
-
 @container pane (max-width: 666px) {
-  .crs-list,
   .crs-course {
     padding: 24px 12px 40px;
-  }
-
-  .crs-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .crs-row-trash {
-    grid-row: 1;
-    grid-column: 2;
-  }
-
-  .crs-row-progress {
-    grid-column: 1;
-  }
-
-  .crs-row-next {
-    grid-column: 1 / -1;
-    justify-content: space-between;
   }
 }
 
@@ -335,12 +223,46 @@
   gap: 20px;
 }
 
-.crs-module-title {
+/* A module's name with how much of it is done: "2/3" and a short bar in the course's colour. */
+.crs-module-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 4px;
-  color: var(--muted);
-  font-size: var(--fs-small);
-  font-weight: 600;
+  padding: 0 8px;
   user-select: none;
+}
+
+.crs-module-title {
+  min-width: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.crs-module-progress {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.crs-module-bar {
+  position: relative;
+  width: 72px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--active);
+}
+
+.crs-module-bar > span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--crs-hue, var(--muted));
+  transform-origin: left center;
 }
 
 .crs-lessons {
@@ -1079,7 +1001,6 @@ textarea.crs-input {
   gap: 8px;
 }
 
-:root[data-motion='reduce'] .crs-row,
 :root[data-motion='reduce'] .crs-quiz-option,
 :root[data-motion='reduce'] .crs-step {
   transition: none;
@@ -1207,7 +1128,6 @@ textarea.crs-input {
   align-items: center;
   gap: 4px;
   margin-bottom: -8px;
-  padding: 0 12px;
   color: var(--muted);
   font: var(--type-small);
   list-style: none;
@@ -1238,46 +1158,10 @@ textarea.crs-input {
   color: var(--text);
 }
 
-.crs-cats {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.crs-cat {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.crs-cat-title {
-  padding: 0 12px;
-  font: var(--type-heading);
-}
-
-.crs-cat-title a {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.crs-cat-title a:hover {
-  text-decoration: underline;
-}
-
-.crs-cat-count {
-  color: var(--muted);
-  font: var(--type-small);
-  font-variant-numeric: tabular-nums;
-}
-
 .crs-narrower {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 12px;
   list-style: none;
 }
 
@@ -1313,15 +1197,7 @@ textarea.crs-input {
   scroll-margin-top: 16px;
 }
 
-/* ---- moving a course to the trash ----------------------------------------------------------- */
-
-.crs-overview-foot {
-  display: flex;
-  justify-content: flex-start;
-  margin-top: 40px;
-  padding-top: 20px;
-  border-top: 1px solid var(--rule);
-}
+/* ---- write mode's presentation ------------------------------------------------------------ */
 
 .crs-write-actions {
   display: flex;

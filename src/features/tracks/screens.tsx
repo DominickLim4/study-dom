@@ -11,13 +11,20 @@ import {
 } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
-import { Button, EmptyState, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
+import { Button, EmptyState, ListTools, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
 import {
+  DEFAULT_LIST_PREFS,
+  LIST_FILTERS,
+  LIST_SORTS,
   groupByRoadmapCategory,
   isRoadmapCategoryError,
+  organizeList,
+  pickInProgress,
   readNote,
   readRoadmap,
+  roadmapCategoryKey,
   type IndexedTrack,
+  type ListPrefs,
   type RoadmapCategorySection,
   type RoadmapMark,
 } from '@/vault'
@@ -25,7 +32,16 @@ import { NONE_KEY, useCategoryList, useCollapsedCategories } from './categories'
 import { CategoryNameDialog, MoveToCategoryDialog, RemoveCategoryDialog } from './category-dialogs'
 import { categoryStrings as categoryText } from './category-strings'
 import { trackAt, useTracksData, type ItemTarget, type TracksData } from './data'
-import { RoadmapCards, RoadmapSection, type SectionActions } from './roadmap-list'
+import {
+  recordRoadmapOpened,
+  rememberSearch,
+  rememberedSearch,
+  roadmapKey,
+  useListPrefs,
+  useOpenedRoadmaps,
+} from './list-device'
+import { roadmapEntry, type RoadmapEntry } from './list-organize'
+import { RoadmapCards, RoadmapResume, RoadmapSection, type SectionActions } from './roadmap-list'
 import { roadmapStrings as text } from './roadmap-strings'
 import './roadmap-list.css'
 
@@ -148,9 +164,14 @@ type ListDialog =
   | { kind: 'remove'; section: RoadmapCategorySection<IndexedTrack> }
   | { kind: 'move'; track: IndexedTrack }
 
+/** The tools show from this many roadmaps on (fewer are seen at a glance). */
+const TOOLS_FROM = 4
+
 /**
- * Roadmaps: a compact card for each, filled as far as it is done; grouped by category (in the
- * order the person chose, empty ones included, then "Sem categoria") when there are categories.
+ * Roadmaps: where you stopped (the roadmap touched last, its next block, "Continuar"), then a
+ * card for each, with a small picture of its map; grouped by category (in the order the person
+ * chose, empty ones included, then "Sem categoria") when there are categories; a search, a filter
+ * by state and the order over them, remembered on this device.
  */
 export function TracksScreen({
   headingRef,
@@ -180,6 +201,30 @@ export function TracksScreen({
     if (newCategoryPending) onNewCategoryShown?.()
   }, [newCategoryPending, onNewCategoryShown])
 
+  const opened = useOpenedRoadmaps(local, vault.info.vaultId)
+  const [prefs, setPrefs] = useListPrefs(local)
+  const view: ListPrefs = prefs ?? DEFAULT_LIST_PREFS
+  const [query, setQueryState] = useState(() => rememberedSearch(vault.info.vaultId))
+  const setQuery = (next: string) => {
+    rememberSearch(vault.info.vaultId, next)
+    setQueryState(next)
+  }
+  const entries = useMemo(
+    () =>
+      tracks === null || opened === null
+        ? null
+        : tracks.map((track) => roadmapEntry(track, opened[roadmapKey(track.path)])),
+    [opened, tracks],
+  )
+  const visible = useMemo(
+    () => (entries === null ? null : organizeList(entries, { ...view, query })),
+    [entries, query, view],
+  )
+  const toolsActive = query !== '' || view.filter !== 'all' || view.sort !== 'touched'
+  const showTools = entries !== null && (entries.length >= TOOLS_FROM || toolsActive)
+  const resume = useMemo(() => (entries === null ? null : pickInProgress(entries)), [entries])
+
+  // Every roadmap, grouped: the sections, their order and their totals; then what the tools show.
   const grouped = useMemo(
     () =>
       tracks === null || listed === null
@@ -187,6 +232,15 @@ export function TracksScreen({
         : groupByRoadmapCategory(tracks, (track) => track.category, listed),
     [listed, tracks],
   )
+  const shownBySection = useMemo(() => {
+    const byKey = new Map<string, RoadmapEntry[]>()
+    for (const entry of visible ?? []) {
+      const key =
+        entry.track.category === undefined ? NONE_KEY : roadmapCategoryKey(entry.track.category)
+      byKey.set(key, [...(byKey.get(key) ?? []), entry])
+    }
+    return byKey
+  }, [visible])
   const names = grouped?.sections.map((section) => section.name) ?? []
   const announce = (message: string, tone: 'positive' | 'negative') => {
     services.announce(message, tone)
@@ -219,42 +273,64 @@ export function TracksScreen({
     },
   }
 
-  const ready = grouped !== null && collapsed !== null && tracks !== null
+  const ready = grouped !== null && collapsed !== null && tracks !== null && visible !== null
   let body: ReactNode
   if (tracks === null) body = <DataState data={data} refresh={refresh} />
   else if (!ready) body = null
-  else if (grouped.sections.length === 0) {
-    body =
-      tracks.length === 0 ? (
-        <EmptyState>{text.empty}</EmptyState>
-      ) : (
-        <RoadmapCards
-          tracks={tracks}
-          label={text.title}
-          descriptions={descriptions}
-          services={services}
-          onMove={onMove}
-        />
-      )
+  else if (tracks.length === 0) body = <EmptyState>{text.empty}</EmptyState>
+  else if (visible.length === 0 && toolsActive) {
+    body = (
+      <EmptyState
+        action={
+          <Button
+            onClick={() => {
+              setQuery('')
+              setPrefs((current) => ({ ...current, filter: 'all' }))
+            }}
+          >
+            {text.list.showAll}
+          </Button>
+        }
+      >
+        {text.list.noMatch(query)}
+      </EmptyState>
+    )
+  } else if (grouped.sections.length === 0) {
+    body = (
+      <RoadmapCards
+        entries={visible}
+        label={text.title}
+        descriptions={descriptions}
+        services={services}
+        onMove={onMove}
+      />
+    )
   } else {
     const shared = { actions, descriptions, services, onMove, onToggle: toggle }
+    // With the tools narrowing the list, a section with nothing to show steps aside.
+    const sections = grouped.sections
+      .map((section, index) => ({ section, index }))
+      .filter(({ section }) => !toolsActive || (shownBySection.get(section.key)?.length ?? 0) > 0)
+    const loose = shownBySection.get(NONE_KEY) ?? []
     body = (
       <div className="rml-sections">
-        {grouped.sections.map((section, index) => (
+        {sections.map(({ section, index }) => (
           <RoadmapSection
             key={section.key}
             section={section}
-            tracks={section.items}
+            entries={shownBySection.get(section.key) ?? []}
+            total={section.items.length}
             open={!collapsed.has(section.key)}
             first={index === 0}
             last={index === grouped.sections.length - 1}
             {...shared}
           />
         ))}
-        {grouped.uncategorized.length === 0 ? null : (
+        {loose.length === 0 ? null : (
           <RoadmapSection
             section={null}
-            tracks={grouped.uncategorized}
+            entries={loose}
+            total={grouped.uncategorized.length}
             open={!collapsed.has(NONE_KEY)}
             first
             last
@@ -277,7 +353,13 @@ export function TracksScreen({
           )}
         </div>
         <div className="rml-actions">
-          <Button variant="primary" icon={<Plus />} data-tour="tracks-new" onClick={onNew}>
+          {/* "Continuar" is the screen's one main action while there is a roadmap to go on with. */}
+          <Button
+            variant={resume?.main == null ? 'primary' : 'secondary'}
+            icon={<Plus />}
+            data-tour="tracks-new"
+            onClick={onNew}
+          >
             {text.newRoadmap}
           </Button>
           <MoreMenu label={text.listMore} data-tour="tracks-more">
@@ -295,6 +377,36 @@ export function TracksScreen({
           </MoreMenu>
         </div>
       </header>
+      {resume?.main == null ? null : (
+        <RoadmapResume main={resume.main} others={resume.others} services={services} />
+      )}
+      {showTools ? (
+        <ListTools
+          label={text.list.tools}
+          search={{
+            label: text.list.search,
+            placeholder: text.list.searchPlaceholder,
+            value: query,
+            onChange: setQuery,
+          }}
+          filter={{
+            label: text.list.filter,
+            value: view.filter,
+            options: LIST_FILTERS.map((value) => ({ value, label: text.list.filters[value] })),
+            onChange: (filter) => {
+              setPrefs((current) => ({ ...current, filter }))
+            },
+          }}
+          sort={{
+            label: text.list.sort,
+            value: view.sort,
+            options: LIST_SORTS.map((value) => ({ value, label: text.list.sorts[value] })),
+            onChange: (sort) => {
+              setPrefs((current) => ({ ...current, sort }))
+            },
+          }}
+        />
+      ) : null}
       <div className="rml-body" data-tour="tracks-list">
         {body}
       </div>
@@ -348,11 +460,24 @@ export interface TrackScreenProps {
   tracksHref: string
   onBack: () => void
   services: TracksServices
+  /** Where Roadmaps remembers, on this device, the roadmaps opened (for "Continuar"). */
+  local?: LocalStore
 }
 
 /** A roadmap: its map, loaded with the screen. */
-export function TrackScreen({ path, headingRef, tracksHref, onBack, services }: TrackScreenProps) {
+export function TrackScreen({
+  path,
+  headingRef,
+  tracksHref,
+  onBack,
+  services,
+  local,
+}: TrackScreenProps) {
   const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/iu, '')
+  const vaultId = useOpenVault().info.vaultId
+  useEffect(() => {
+    if (local !== undefined) recordRoadmapOpened(local, vaultId, path)
+  }, [local, path, vaultId])
   return (
     <Suspense
       fallback={

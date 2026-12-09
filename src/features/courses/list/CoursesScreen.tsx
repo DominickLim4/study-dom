@@ -1,21 +1,66 @@
-import { ChevronRight, CircleAlert, FileUp, Folder, Plus, Trash2 } from 'lucide-react'
-import { useId, useMemo, type MouseEvent, type ReactNode, type Ref } from 'react'
-import type { VaultPath } from '@/platform/types'
-import { Button, EmptyState, IconButton, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  FileUp,
+  Folder,
+  FolderInput,
+  PenLine,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
+import type { LocalStore, VaultPath } from '@/platform/types'
+import {
+  Button,
+  EmptyState,
+  ListTools,
+  MenuItem,
+  MenuSeparator,
+  Meter,
+  MoreMenu,
+  Spinner,
+} from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import {
+  DEFAULT_LIST_PREFS,
+  LIST_FILTERS,
+  LIST_SORTS,
   categoryTree,
   findCategory,
   formatCourseCategory,
   itemsBelow,
+  organizeList,
   parseCourseCategory,
-  type CategoryNode,
-  type IndexedCourse,
+  pickInProgress,
+  type ListPrefs,
 } from '@/vault'
-import { nextLesson, pendingCount, useCoursesData, type CoursesData } from '@/features/courses/data'
+import { CategoryDialog } from '@/features/courses/course/CategoryDialog'
+import { pendingCount, useCoursesData, type CoursesData } from '@/features/courses/data'
 import { coursesStrings } from '@/features/courses/strings'
+import {
+  rememberSearch,
+  rememberedSearch,
+  useCollapsedSections,
+  useListPrefs,
+  useOpenedCourses,
+} from './device'
+import { courseEntry, courseKey, type CourseEntry, type CourseStep } from './organize'
+import './course-list.css'
 
 const text = coursesStrings
+const list = coursesStrings.list
 
 export interface CoursesScreenProps {
   headingRef?: Ref<HTMLHeadingElement>
@@ -23,14 +68,21 @@ export interface CoursesScreenProps {
   noteHref: (path: VaultPath) => string
   /** Opens a course; `beside` when asked with a modifier. */
   onOpenCourse: (dir: VaultPath, beside: boolean) => void
+  /** Opens a course in write mode ("Escrever"). */
+  onWriteCourse: (dir: VaultPath) => void
   /** Opens a lesson note; `beside` when asked with a modifier. */
   onOpenLesson: (path: VaultPath, beside: boolean) => void
-  /** Asks for a pending lesson to be written ("Gerar esta aula"). */
+  /** Asks for a pending lesson to be written ("Gerar a próxima aula"). */
   onGenerate: (dir: VaultPath, target: string) => void
   onNew: () => void
   onImport: () => void
-  /** "Mover para a lixeira" on a course's row: asks to move its folder to the trash. */
+  /** "Mover para a lixeira" in a card's menu: asks to move its folder to the trash. */
   onTrash: (dir: VaultPath, opener: Element) => void
+  /** Says something in the app's status line (the category dialog's outcome). */
+  announce: (message: string, tone?: 'positive' | 'negative') => void
+  /** Where the list keeps its filter, order, closed sections and the courses opened. */
+  local: LocalStore
+  vaultId: string
   /**
    * The category shown ('Backend/Python'), with the courses filed in it and below; '' for the
    * courses without one; absent for every course, grouped by category.
@@ -43,34 +95,75 @@ export interface CoursesScreenProps {
   onOpenCategory: (category: string | null) => void
 }
 
-type Tree = ReturnType<typeof categoryTree<IndexedCourse>>
+type Tree = ReturnType<typeof categoryTree<CourseEntry>>
 
 /** What the screen shows: every course (grouped when some has a category), or one category. */
 type Shown =
   | { kind: 'all'; tree: Tree }
-  | { kind: 'category'; names: string[]; node: CategoryNode<IndexedCourse> | null }
-  | { kind: 'none'; courses: IndexedCourse[] }
+  | { kind: 'category'; names: string[]; node: ReturnType<typeof findCategory<CourseEntry>> }
+  | { kind: 'none'; entries: CourseEntry[] }
+
+/** The tools show from this many courses on (fewer are seen at a glance). */
+const TOOLS_FROM = 4
 
 function withModifier(event: MouseEvent): boolean {
   return event.metaKey || event.ctrlKey || event.shiftKey
 }
 
-/** Cursos: every course of the vault, with its progress and the lesson to go on with. */
+function hueStyle(entry: CourseEntry): CSSProperties {
+  return { '--crs-hue': `var(--${entry.hue})` } as CSSProperties
+}
+
+/** Cursos: where you stopped, then every course as a card, by category, to search and sort. */
 export function CoursesScreen(props: CoursesScreenProps) {
-  const { headingRef, onNew, onImport, category } = props
+  const { headingRef, onNew, onImport, category, local, vaultId } = props
   const { data, refresh } = useCoursesData()
-  const courses = data.status === 'ready' ? data.courses : null
+  const opened = useOpenedCourses(local, vaultId)
+  const [prefs, setPrefs] = useListPrefs(local)
+  const view: ListPrefs = prefs ?? DEFAULT_LIST_PREFS
+  const [query, setQueryState] = useState(() => rememberedSearch(vaultId))
+  const setQuery = (next: string) => {
+    rememberSearch(vaultId, next)
+    setQueryState(next)
+  }
+  const [categoryFor, setCategoryFor] = useState<CourseEntry | null>(null)
+
+  const entries = useMemo(
+    () =>
+      data.status !== 'ready' || opened === null
+        ? null
+        : data.courses.map((course) => courseEntry(course, opened[courseKey(course.dir)])),
+    [data, opened],
+  )
   const names = useMemo(
     () => (category === undefined || category === '' ? null : parseCourseCategory(category)),
     [category],
   )
+  const visible = useMemo(
+    () => (entries === null ? null : organizeList(entries, { ...view, query })),
+    [entries, query, view],
+  )
   const shown = useMemo((): Shown | null => {
-    if (courses === null) return null
-    const tree = categoryTree(courses, (course) => course.category)
-    if (category === '') return { kind: 'none', courses: tree.uncategorized }
+    if (visible === null) return null
+    const tree = categoryTree(visible, (entry) => entry.course.category)
+    if (category === '') return { kind: 'none', entries: tree.uncategorized }
     if (names === null) return { kind: 'all', tree }
     return { kind: 'category', names, node: findCategory(tree.root, names) }
-  }, [category, courses, names])
+  }, [category, names, visible])
+  // Every course of the place shown, whatever the tools say: the counts and the sections' totals.
+  const totals = useMemo(() => {
+    const all = entries ?? []
+    const tree = categoryTree(all, (entry) => entry.course.category)
+    const byKey = new Map<string, number>([['', tree.uncategorized.length]])
+    for (const node of tree.root.children) byKey.set(node.key, node.total)
+    return byKey
+  }, [entries])
+
+  const resume = useMemo(
+    () => (entries === null || category !== undefined ? null : pickInProgress(entries)),
+    [category, entries],
+  )
+  const resuming = resume?.main != null
 
   const title =
     category === undefined
@@ -80,14 +173,14 @@ export function CoursesScreen(props: CoursesScreenProps) {
         : ((shown?.kind === 'category' ? shown.node?.names.at(-1) : null) ??
           names?.at(-1) ??
           text.title)
-  const count =
-    shown === null
-      ? null
-      : shown.kind === 'all'
-        ? (courses?.length ?? 0)
-        : shown.kind === 'none'
-          ? shown.courses.length
-          : (shown.node?.total ?? 0)
+  const count = entries === null ? null : entries.length
+  const toolsActive = query !== '' || view.filter !== 'all' || view.sort !== 'touched'
+  const showTools = entries !== null && (entries.length >= TOOLS_FROM || toolsActive)
+
+  const actions: CardActions = {
+    ...props,
+    onSetCategory: setCategoryFor,
+  }
 
   return (
     <div className="crs-list">
@@ -103,12 +196,18 @@ export function CoursesScreen(props: CoursesScreenProps) {
           <h1 ref={headingRef} tabIndex={-1}>
             {title}
           </h1>
-          {count === null || (category === undefined && count === 0) ? null : (
+          {count === null || category !== undefined || count === 0 ? null : (
             <p className="crs-list-count">{text.count(count)}</p>
           )}
         </div>
         <div className="crs-list-actions">
-          <Button variant="primary" icon={<Plus />} data-tour="courses-new" onClick={onNew}>
+          {/* "Continuar" is the screen's one main action while there is a course to go on with. */}
+          <Button
+            variant={resuming ? 'secondary' : 'primary'}
+            icon={<Plus />}
+            data-tour="courses-new"
+            onClick={onNew}
+          >
             {text.newCourse}
           </Button>
           <MoreMenu label={text.more} data-tour="courses-more">
@@ -118,10 +217,40 @@ export function CoursesScreen(props: CoursesScreenProps) {
           </MoreMenu>
         </div>
       </header>
+      {resume?.main == null ? null : (
+        <Resume main={resume.main} others={resume.others} {...props} />
+      )}
+      {showTools ? (
+        <ListTools
+          label={list.tools}
+          search={{
+            label: list.search,
+            placeholder: list.searchPlaceholder,
+            value: query,
+            onChange: setQuery,
+          }}
+          filter={{
+            label: list.filter,
+            value: view.filter,
+            options: LIST_FILTERS.map((value) => ({ value, label: list.filters[value] })),
+            onChange: (filter) => {
+              setPrefs((current) => ({ ...current, filter }))
+            },
+          }}
+          sort={{
+            label: list.sort,
+            value: view.sort,
+            options: LIST_SORTS.map((value) => ({ value, label: list.sorts[value] })),
+            onChange: (sort) => {
+              setPrefs((current) => ({ ...current, sort }))
+            },
+          }}
+        />
+      ) : null}
       <div className="crs-list-body" data-tour="courses-list">
-        {courses === null || shown === null ? (
+        {entries === null || shown === null ? (
           <DataState data={data} refresh={refresh} />
-        ) : courses.length === 0 && category === undefined ? (
+        ) : entries.length === 0 && category === undefined ? (
           <EmptyState
             action={
               <Button icon={<Plus />} onClick={onNew}>
@@ -131,13 +260,141 @@ export function CoursesScreen(props: CoursesScreenProps) {
           >
             {text.empty}
           </EmptyState>
+        ) : (visible?.length ?? 0) === 0 && toolsActive && category === undefined ? (
+          <EmptyState
+            action={
+              <Button
+                onClick={() => {
+                  setQuery('')
+                  setPrefs((current) => ({ ...current, filter: 'all' }))
+                }}
+              >
+                {list.showAll}
+              </Button>
+            }
+          >
+            {list.noMatch(query)}
+          </EmptyState>
         ) : (
-          <ShownCourses shown={shown} {...props} />
+          <ShownCourses shown={shown} totals={totals} actions={actions} />
         )}
       </div>
+      {categoryFor === null ? null : (
+        <CategoryDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setCategoryFor(null)
+          }}
+          dir={categoryFor.course.dir}
+          current={categoryFor.course.category}
+          announce={props.announce}
+        />
+      )}
     </div>
   )
 }
+
+// ---- where you stopped ---------------------------------------------------------------------------
+
+/** "Próxima aula: Árvores binárias, no módulo Busca": the step as one sentence. */
+function StepLine({ step, className }: { step: CourseStep; className: string }) {
+  const lead =
+    step.path === null ? text.step.pending : step.first ? text.step.first : text.step.next
+  return (
+    <p className={className}>
+      {lead}: <strong>{step.title}</strong>
+      {step.module === undefined ? null : <>, {text.step.module(step.module)}</>}
+    </p>
+  )
+}
+
+function Resume({
+  main,
+  others,
+  courseHref,
+  onOpenCourse,
+  onOpenLesson,
+  onGenerate,
+}: CoursesScreenProps & { main: CourseEntry; others: CourseEntry[] }) {
+  const { course, step } = main
+  const titleId = useId()
+  return (
+    <section className="crs-resume" aria-label={list.resume} style={hueStyle(main)} data-rise="">
+      <div className="crs-resume-main">
+        <p className="crs-resume-label">{list.resume}</p>
+        <p className="crs-resume-title" id={titleId}>
+          <a
+            href={courseHref(course.dir)}
+            onClick={(event) => {
+              event.preventDefault()
+              onOpenCourse(course.dir, withModifier(event))
+            }}
+          >
+            {course.title}
+          </a>
+        </p>
+        {step === null ? null : <StepLine step={step} className="crs-resume-step" />}
+        <div className="crs-resume-foot">
+          <div className="crs-resume-meter">
+            <Meter
+              label={text.progressLabel(course.title)}
+              value={course.done}
+              max={course.total}
+              valueText={text.progress(course.done, course.total)}
+            />
+            <span className="crs-count">{text.progress(course.done, course.total)}</span>
+          </div>
+          {step === null ? null : step.path === null ? (
+            <Button
+              variant="primary"
+              icon={<Sparkles />}
+              onClick={() => {
+                onGenerate(course.dir, step.target)
+              }}
+            >
+              {list.generateAction}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              aria-describedby={titleId}
+              onClick={(event) => {
+                if (step.path !== null) onOpenLesson(step.path, withModifier(event))
+              }}
+            >
+              {list.resumeAction}
+            </Button>
+          )}
+        </div>
+      </div>
+      {others.length === 0 ? null : (
+        <div className="crs-resume-others">
+          <p className="crs-resume-others-title">{list.others}</p>
+          <ul aria-label={list.othersLabel}>
+            {others.map((other) => (
+              <li key={other.course.path} style={hueStyle(other)}>
+                <a
+                  href={courseHref(other.course.dir)}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    onOpenCourse(other.course.dir, withModifier(event))
+                  }}
+                >
+                  {other.course.title}
+                </a>
+                <span className="crs-count">
+                  {text.progress(other.course.done, other.course.total)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
+
+// ---- categories --------------------------------------------------------------------------------
 
 function categoryLink(
   props: CoursesScreenProps,
@@ -195,70 +452,117 @@ function CategoryPath(props: CoursesScreenProps & { names: string[] | null; none
   )
 }
 
-/** The names of a course's category below `depth` ('Python' under Backend), for its row. */
-function categoryBelow(course: IndexedCourse, depth: number): string | null {
-  const rest = course.category?.slice(depth) ?? []
-  return rest.length === 0 ? null : formatCourseCategory(rest)
+interface CardActions extends CoursesScreenProps {
+  onSetCategory: (entry: CourseEntry) => void
 }
 
-function Rows({
-  courses,
+/** The names of a course's category below `depth` ('Python' under Backend), for its card. */
+function categoryBelow(entry: CourseEntry, depth: number): string | null {
+  const rest = entry.course.category?.slice(depth) ?? []
+  return rest.length === 0 ? null : rest.join(' › ')
+}
+
+function Cards({
+  entries,
   depth,
   label,
-  ...props
-}: CoursesScreenProps & { courses: IndexedCourse[]; depth: number; label: string }) {
-  const entering = useEntrance()
+  actions,
+  hidden = false,
+  id,
+}: {
+  entries: CourseEntry[]
+  depth: number
+  label: string
+  actions: CardActions
+  hidden?: boolean
+  id?: string
+}) {
+  // The cards deal in when the grid first shows (the list opening, or a section opened); a filter
+  // or a search changes them at once.
+  const entering = useEntrance(!hidden)
   return (
-    <ul className="crs-rows" aria-label={label} data-stagger={entering ? '' : undefined}>
-      {courses.map((course) => (
-        <CourseRow
-          key={course.path}
-          course={course}
-          place={categoryBelow(course, depth)}
-          {...props}
+    <ul
+      className="crs-cards"
+      aria-label={label}
+      hidden={hidden}
+      {...(id === undefined ? {} : { id })}
+      data-stagger={entering ? '' : undefined}
+    >
+      {entries.map((entry) => (
+        <CourseCard
+          key={entry.course.path}
+          entry={entry}
+          place={categoryBelow(entry, depth)}
+          actions={actions}
         />
       ))}
     </ul>
   )
 }
 
-/** A group of courses under its category's name, the name a link to the category's page. */
-function Group({
+/** A top category's section: its name (a button that closes and opens it) and its cards. */
+function Section({
   heading,
-  category,
-  courses,
+  sectionKey,
+  entries,
+  total,
   depth,
-  ...props
-}: CoursesScreenProps & {
+  actions,
+}: {
   heading: string
-  category: string
-  courses: IndexedCourse[]
+  sectionKey: string
+  entries: CourseEntry[]
+  total: number
   depth: number
+  actions: CardActions
 }) {
   const id = useId()
+  const { collapsed, toggle } = useCollapsedSections(actions.local, actions.vaultId)
+  const open = !(collapsed ?? []).includes(sectionKey)
+  const Chevron = open ? ChevronDown : ChevronRight
   return (
-    <section className="crs-cat" aria-labelledby={id}>
-      <h2 id={id} className="crs-cat-title">
-        {categoryLink(
-          props,
-          category,
-          <>
-            {heading}
-            <span className="crs-cat-count">{text.category.count(courses.length)}</span>
-          </>,
-        )}
+    <section className="crs-section" aria-labelledby={`${id}-name`}>
+      <h2 className="crs-section-title">
+        <button
+          type="button"
+          className="crs-section-toggle"
+          aria-expanded={open}
+          aria-controls={`${id}-cards`}
+          onClick={() => {
+            toggle(sectionKey)
+          }}
+        >
+          <Chevron className="crs-section-chevron" aria-hidden="true" />
+          <span id={`${id}-name`}>{heading}</span>
+          <span className="crs-section-count">{list.sectionCount(entries.length, total)}</span>
+        </button>
       </h2>
-      <Rows courses={courses} depth={depth} label={heading} {...props} />
+      <Cards
+        id={`${id}-cards`}
+        hidden={!open || collapsed === null}
+        entries={entries}
+        depth={depth}
+        label={heading}
+        actions={actions}
+      />
     </section>
   )
 }
 
-function ShownCourses({ shown, ...props }: CoursesScreenProps & { shown: Shown }) {
+function ShownCourses({
+  shown,
+  totals,
+  actions,
+}: {
+  shown: Shown
+  totals: ReadonlyMap<string, number>
+  actions: CardActions
+}) {
   if (shown.kind === 'none') {
-    return shown.courses.length === 0 ? (
+    return shown.entries.length === 0 ? (
       <EmptyState>{text.category.empty}</EmptyState>
     ) : (
-      <Rows courses={shown.courses} depth={0} label={text.category.none} {...props} />
+      <Cards entries={shown.entries} depth={0} label={text.category.none} actions={actions} />
     )
   }
   if (shown.kind === 'category') {
@@ -272,12 +576,12 @@ function ShownCourses({ shown, ...props }: CoursesScreenProps & { shown: Shown }
             {node.children.map((child) => (
               <li key={child.key}>
                 {categoryLink(
-                  props,
+                  actions,
                   formatCourseCategory(child.names),
                   <>
                     <Folder aria-hidden="true" />
                     {child.names.at(-1)}
-                    <span className="crs-cat-count">{text.category.count(child.total)}</span>
+                    <span className="crs-section-count">{text.category.count(child.total)}</span>
                   </>,
                   'crs-narrower-link',
                 )}
@@ -285,34 +589,41 @@ function ShownCourses({ shown, ...props }: CoursesScreenProps & { shown: Shown }
             ))}
           </ul>
         )}
-        <Rows courses={itemsBelow(node)} depth={node.names.length} label={label} {...props} />
+        <Cards
+          entries={itemsBelow(node)}
+          depth={node.names.length}
+          label={label}
+          actions={actions}
+        />
       </>
     )
   }
   const { root, uncategorized } = shown.tree
-  // No course has a category: the plain list, as before categories existed.
-  if (root.children.length === 0) {
-    return <Rows courses={uncategorized} depth={0} label={text.title} {...props} />
+  // No course has a category: one grid, as before categories existed.
+  if (totals.size === 1) {
+    return <Cards entries={uncategorized} depth={0} label={text.title} actions={actions} />
   }
   return (
-    <div className="crs-cats">
+    <div className="crs-sections">
       {root.children.map((node) => (
-        <Group
+        <Section
           key={node.key}
+          sectionKey={node.key}
           heading={node.names.at(-1) ?? ''}
-          category={formatCourseCategory(node.names)}
-          courses={itemsBelow(node)}
+          entries={itemsBelow(node)}
+          total={totals.get(node.key) ?? node.total}
           depth={1}
-          {...props}
+          actions={actions}
         />
       ))}
       {uncategorized.length === 0 ? null : (
-        <Group
+        <Section
+          sectionKey=""
           heading={text.category.none}
-          category=""
-          courses={uncategorized}
+          entries={uncategorized}
+          total={totals.get('') ?? uncategorized.length}
           depth={0}
-          {...props}
+          actions={actions}
         />
       )}
     </div>
@@ -338,90 +649,133 @@ function DataState({ data, refresh }: { data: CoursesData; refresh: () => void }
   )
 }
 
-function CourseRow({
-  course,
-  courseHref,
-  onOpenCourse,
-  onOpenLesson,
-  onGenerate,
-  onTrash,
+// ---- a card ------------------------------------------------------------------------------------
+
+/**
+ * A course: its colour, title, level and language, how much is done and the step to go on with.
+ * The whole card opens the course (its title is the link, stretched over the card); the "⋯" sits
+ * above it, a button of its own, never inside the link.
+ */
+function CourseCard({
+  entry,
   place,
-}: CoursesScreenProps & { course: IndexedCourse; place: string | null }) {
-  const next = nextLesson(course)
+  actions,
+}: {
+  entry: CourseEntry
+  place: string | null
+  actions: CardActions
+}) {
+  const { course, step } = entry
+  const id = useId()
+  const card = useRef<HTMLLIElement>(null)
   const pending = pendingCount(course)
   const facts = [
     place,
     course.level === undefined ? null : text.level(course.level),
     course.language === undefined ? null : (text.language[course.language] ?? course.language),
-    pending === 0 ? null : text.pending(pending),
   ].filter((fact): fact is string => fact !== null)
+  const opener = () =>
+    card.current?.querySelector('.crs-card-more') ?? card.current ?? document.body
 
   return (
-    <li className="crs-row ui-lift">
-      <a
-        className="crs-row-main"
-        href={courseHref(course.dir)}
-        onClick={(event) => {
-          event.preventDefault()
-          onOpenCourse(course.dir, withModifier(event))
-        }}
-      >
-        <span className="crs-row-title">
+    <li ref={card} className="crs-card ui-lift" data-state={entry.state} style={hueStyle(entry)}>
+      <span className="crs-card-band" aria-hidden="true" />
+      <div className="crs-card-head">
+        <a
+          className="crs-card-link"
+          href={actions.courseHref(course.dir)}
+          aria-describedby={`${id}-about`}
+          onClick={(event) => {
+            event.preventDefault()
+            actions.onOpenCourse(course.dir, withModifier(event))
+          }}
+        >
           {course.title}
-          {course.issues.length > 0 ? (
-            <CircleAlert className="crs-row-alert" aria-label={text.broken} />
+        </a>
+        {course.issues.length > 0 ? (
+          <CircleAlert className="crs-card-alert" role="img" aria-label={text.broken} />
+        ) : null}
+        <MoreMenu label={list.cardMore(course.title)} className="crs-card-more">
+          <MenuItem
+            icon={<BookOpen aria-hidden="true" />}
+            onSelect={() => {
+              actions.onOpenCourse(course.dir, false)
+            }}
+          >
+            {list.open}
+          </MenuItem>
+          <MenuItem
+            icon={<PenLine aria-hidden="true" />}
+            onSelect={() => {
+              actions.onWriteCourse(course.dir)
+            }}
+          >
+            {list.write}
+          </MenuItem>
+          {step?.path === null ? (
+            <MenuItem
+              icon={<Sparkles aria-hidden="true" />}
+              onSelect={() => {
+                actions.onGenerate(course.dir, step.target)
+              }}
+            >
+              {list.generateAction}
+            </MenuItem>
           ) : null}
-        </span>
-        <span className="crs-row-facts">{facts.join(' · ')}</span>
-      </a>
-      <div className="crs-row-progress">
-        <Meter
-          label={text.progressLabel(course.title)}
-          value={course.done}
-          max={course.total}
-          valueText={text.progress(course.done, course.total)}
-        />
-        <span className="crs-row-count">{text.progress(course.done, course.total)}</span>
+          <MenuItem
+            icon={<FolderInput aria-hidden="true" />}
+            onSelect={() => {
+              actions.onSetCategory(entry)
+            }}
+          >
+            {list.moveTo}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem
+            icon={<Trash2 aria-hidden="true" />}
+            tone="danger"
+            onSelect={() => {
+              actions.onTrash(course.dir, opener())
+            }}
+          >
+            {list.trash}
+          </MenuItem>
+        </MoreMenu>
       </div>
-      <div className="crs-row-next">
-        {course.total === 0 ? (
-          <span className="crs-quiet">{text.noLessons}</span>
-        ) : next === null ? (
-          <span className="crs-quiet">{text.allDone}</span>
-        ) : (
-          <>
-            <span className="crs-row-next-title">{text.next(next.title)}</span>
-            {next.path === null ? (
-              <Button
-                size="sm"
-                onClick={() => {
-                  onGenerate(course.dir, next.target)
-                }}
-              >
-                {text.generateNext}
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={(event) => {
-                  if (next.path !== null) onOpenLesson(next.path, withModifier(event))
-                }}
-              >
-                {text.continue}
-              </Button>
-            )}
-          </>
+      <div id={`${id}-about`} className="crs-card-about">
+        {facts.length === 0 ? null : (
+          <p className="crs-card-facts">
+            {facts.map((fact) => (
+              <span key={fact}>{fact}</span>
+            ))}
+          </p>
         )}
+        <div className="crs-card-foot">
+          <div className="crs-card-progress">
+            <Meter
+              label={text.progressLabel(course.title)}
+              value={course.done}
+              max={course.total}
+              valueText={text.progress(course.done, course.total)}
+            />
+            <span className="crs-count">{text.progress(course.done, course.total)}</span>
+          </div>
+          {course.total === 0 ? (
+            <p className="crs-card-next">{text.noLessons}</p>
+          ) : step === null ? (
+            <p className="crs-card-next" data-done="">
+              {text.allDone}
+            </p>
+          ) : (
+            <p className="crs-card-next">
+              {text.next(step.title)}
+              {pending === 0 ? null : (
+                <span className="crs-card-pending">{text.pending(pending)}</span>
+              )}
+            </p>
+          )}
+        </div>
       </div>
-      <IconButton
-        className="crs-row-trash"
-        label={text.trash.row(course.title)}
-        icon={<Trash2 />}
-        onClick={(event) => {
-          onTrash(course.dir, event.currentTarget)
-        }}
-      />
     </li>
   )
 }

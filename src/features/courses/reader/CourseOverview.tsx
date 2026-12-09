@@ -1,18 +1,17 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  Circle,
-  CircleDashed,
-  Folder,
-  Sparkles,
-  Trash2,
-} from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent, type Ref } from 'react'
+import { CircleAlert, CircleCheck, Circle, CircleDashed, Folder, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
 import { Button, Meter, Notice } from '@/ui'
-import { formatCourseCategory, headingKey, splitFrontmatter, type IndexedCourse } from '@/vault'
-import { nextLesson } from '@/features/courses/data'
+import {
+  formatCourseCategory,
+  headingKey,
+  hueFor,
+  splitFrontmatter,
+  type IndexedCourse,
+  type Opened,
+} from '@/vault'
+import { courseKey, courseStep } from '@/features/courses/list/organize'
 import { coursesStrings } from '@/features/courses/strings'
 import { buildOutline, type OutlineLesson } from './outline'
 
@@ -28,9 +27,8 @@ export interface CourseOverviewProps {
   onOpenLesson: (target: string, beside: boolean) => void
   onOpenCategory: (category: string) => void
   onGenerate: (target: string) => void
-  /** "Mover curso para a lixeira", at the end of the presentation. */
-  /** Asks to move the course to the trash; `opener` is the button used. */
-  onTrash: (opener: Element) => void
+  /** What this device remembers of opening the course (the lesson last open). */
+  opened?: Opened | undefined
 }
 
 function withModifier(event: MouseEvent): boolean {
@@ -89,8 +87,10 @@ function usePresentation(path: VaultPath): string[] | null {
 }
 
 /**
- * A course's presentation, in the reading column: its name and facts, what it is about, the
- * progress with "Continuar de onde parou", and the whole outline by module.
+ * A course's presentation, in the reading column: its name and facts, then where to go on (the
+ * step in words, the progress and "Continuar de onde parou", the screen's one main action), what
+ * it is about, and the whole outline by module, each with how much of it is done. Its actions
+ * (Escrever, categoria, lixeira) are in the screen's "⋯".
  */
 export function CourseOverview({
   course,
@@ -101,11 +101,12 @@ export function CourseOverview({
   onOpenLesson,
   onOpenCategory,
   onGenerate,
-  onTrash,
+  opened,
 }: CourseOverviewProps) {
   const intro = usePresentation(course.path)
   const category = course.category === undefined ? null : formatCourseCategory(course.category)
-  const next = nextLesson(course)
+  const next = courseStep(course, opened)
+  const hue = { '--crs-hue': `var(--${hueFor(courseKey(course.dir))})` } as CSSProperties
   const facts = [
     course.level === undefined ? null : text.level(course.level),
     course.language === undefined ? null : (text.language[course.language] ?? course.language),
@@ -135,7 +136,7 @@ export function CourseOverview({
   ]
 
   return (
-    <div className="crs-overview">
+    <div className="crs-overview" style={hue}>
       <header className="crs-read-head">
         <h1 ref={headingRef} tabIndex={-1} className="crs-read-title">
           {course.title}
@@ -179,24 +180,7 @@ export function CourseOverview({
         </Notice>
       ) : null}
 
-      {intro === null || intro.length === 0 ? null : (
-        <div className="crs-overview-intro">
-          {intro.map((paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          ))}
-        </div>
-      )}
-
       <section className="crs-overview-progress" aria-label={text.progressLabel(course.title)}>
-        <div className="crs-overview-meter">
-          <Meter
-            label={text.progressLabel(course.title)}
-            value={course.done}
-            max={course.total}
-            valueText={text.progress(course.done, course.total)}
-          />
-          <span className="crs-row-count">{text.progress(course.done, course.total)}</span>
-        </div>
         {course.total === 0 ? (
           <p className="crs-quiet">{text.noLessons}</p>
         ) : next === null ? (
@@ -205,30 +189,52 @@ export function CourseOverview({
             {text.allDone}
           </p>
         ) : (
-          <div className="crs-overview-next">
-            <p className="crs-overview-next-title">{text.next(next.title)}</p>
-            {next.path === null ? (
-              <Button
-                icon={<Sparkles />}
-                onClick={() => {
-                  onGenerate(next.target)
-                }}
-              >
-                {text.generateNext}
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                onClick={(event) => {
-                  onOpenLesson(next.target, withModifier(event))
-                }}
-              >
-                {started ? text.reader.continue : text.reader.start}
-              </Button>
-            )}
-          </div>
+          <p className="crs-overview-next-title">
+            {next.path === null ? text.step.pending : next.first ? text.step.first : text.step.next}
+            : <strong>{next.title}</strong>
+            {next.module === undefined ? null : <>, {text.step.module(next.module)}</>}
+          </p>
         )}
+        <div className="crs-overview-next">
+          <div className="crs-overview-meter">
+            <Meter
+              label={text.progressLabel(course.title)}
+              value={course.done}
+              max={course.total}
+              valueText={text.progress(course.done, course.total)}
+            />
+            <span className="crs-row-count">{text.progress(course.done, course.total)}</span>
+          </div>
+          {next === null ? null : next.path === null ? (
+            <Button
+              variant="primary"
+              icon={<Sparkles />}
+              onClick={() => {
+                onGenerate(next.target)
+              }}
+            >
+              {text.generateNext}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              onClick={(event) => {
+                onOpenLesson(next.target, withModifier(event))
+              }}
+            >
+              {started ? text.reader.continue : text.reader.start}
+            </Button>
+          )}
+        </div>
       </section>
+
+      {intro === null || intro.length === 0 ? null : (
+        <div className="crs-overview-intro">
+          {intro.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      )}
 
       <section className="crs-outline" aria-labelledby="crs-outline-title">
         <h2 id="crs-outline-title" className="crs-outline-title">
@@ -245,7 +251,12 @@ export function CourseOverview({
             data-target={wanted !== -1 && group.index === wanted ? '' : undefined}
             aria-label={group.title}
           >
-            <h3 className="crs-module-title">{group.title}</h3>
+            <div className="crs-module-head">
+              <h3 className="crs-module-title">{group.title}</h3>
+              {group.lessons.length === 0 ? null : (
+                <ModuleProgress lessons={group.lessons} title={group.title} />
+              )}
+            </div>
             {group.lessons.length === 0 ? (
               <p className="crs-quiet">{text.course.moduleEmpty}</p>
             ) : (
@@ -267,19 +278,23 @@ export function CourseOverview({
           </section>
         ))}
       </section>
+    </div>
+  )
+}
 
-      <footer className="crs-overview-foot">
-        <Button
-          size="sm"
-          variant="danger"
-          icon={<Trash2 />}
-          onClick={(event) => {
-            onTrash(event.currentTarget)
-          }}
-        >
-          {text.trash.button}
-        </Button>
-      </footer>
+/** "2 de 3" and a thin bar beside a module's name: how much of it is done. */
+function ModuleProgress({ lessons, title }: { lessons: OutlineLesson[]; title: string }) {
+  const done = lessons.filter((item) => item.lesson.done).length
+  const ratio = done / lessons.length
+  return (
+    <div className="crs-module-progress">
+      <span className="crs-module-bar" aria-hidden="true">
+        <span style={{ transform: `scaleX(${String(ratio)})` }} />
+      </span>
+      <span className="crs-row-count" aria-hidden="true">
+        {done}/{lessons.length}
+      </span>
+      <span className="ui-visually-hidden">{text.moduleProgress(title, done, lessons.length)}</span>
     </div>
   )
 }

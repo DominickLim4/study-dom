@@ -553,7 +553,28 @@ export type {
   ProfileInputCode,
 } from './profile/identity'
 export type { BannerFile, BannerFocus, BannerProblem } from './profile/banner'
-export { HUES, isHue, type Hue } from './hues'
+export { HUES, hueFor, isHue, type Hue } from './hues'
+export {
+  DEFAULT_LIST_PREFS,
+  LIST_FILTERS,
+  LIST_SORTS,
+  MAX_IN_PROGRESS_OTHERS,
+  MAX_OPENED,
+  organizeList,
+  parseListPrefs,
+  parseOpened,
+  pickInProgress,
+  progressState,
+  withOpened,
+  type ListEntry,
+  type ListFilter,
+  type ListPrefs,
+  type ListSort,
+  type ListView,
+  type Opened,
+  type OpenedMap,
+  type ProgressState,
+} from './list-view'
 export {
   DEFAULT_FOLDER_APPEARANCE,
   FOLDER_APPEARANCE_FILE,

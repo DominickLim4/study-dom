@@ -85,7 +85,7 @@ async function press(page: Page, keys: string): Promise<void> {
   await page.keyboard.press(keys.replace('Mod', mod))
 }
 
-const row = (page: Page) => page.locator('.crs-row', { hasText: 'Grafos' })
+const row = (page: Page) => page.locator('.crs-card', { hasText: 'Grafos' })
 
 /** The counts of the Revisão screen. */
 async function reviewCounts(page: Page): Promise<{ due: string; fresh: string }> {
@@ -129,11 +129,16 @@ test.describe('moving a course to the trash', () => {
     await go(page, '#/courses')
     await expect(row(page)).toContainText('1 de 2 aulas')
 
-    // The control is on the row, without a menu; Cancelar leaves everything and gives it back.
-    const trash = row(page).getByRole('button', { name: 'Mover “Grafos” para a lixeira' })
+    // The control is the last of the card's "⋯", in red; Cancelar leaves everything and gives the
+    // keyboard back to the "⋯".
+    const more = row(page).getByRole('button', { name: 'Mais ações de Grafos' })
+    const trash = page.getByRole('menuitem', { name: 'Mover para a lixeira' })
+    await more.click()
+    await expect(page.getByRole('menuitem').last()).toHaveText('Mover para a lixeira')
     await trash.click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
-    await expect(trash).toBeFocused()
+    await expect(more).toBeFocused()
+    await more.click()
     await trash.click()
     await confirm(page)
 
@@ -187,7 +192,10 @@ test.describe('moving a course to the trash', () => {
     await page.getByRole('button', { name: 'Notas ao lado' }).click()
     await expect(page.locator('.app-beside')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Mover curso para a lixeira' }).click()
+    // No button on the presentation itself: the course's "⋯" has it, last.
+    await expect(page.getByRole('button', { name: 'Mover curso para a lixeira' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Mais ações do curso' }).click()
+    await page.getByRole('menuitem', { name: 'Mover curso para a lixeira' }).click()
     await confirm(page)
 
     // The course pane goes back to Cursos; the notes stay; nothing typed was lost.
@@ -227,10 +235,10 @@ test.describe('moving a course to the trash', () => {
     // first pane too.
     await go(page, '#/courses')
     await row(page)
-      .locator('.crs-row-main')
+      .locator('.crs-card-link')
       .click({ modifiers: ['Shift'] })
     await expect(page.locator('.app-pane')).toHaveCount(2)
-    await page.locator('.app-pane').first().locator('.crs-row-main', { hasText: 'Grafos' }).click()
+    await page.locator('.app-pane').first().locator('.crs-card-link', { hasText: 'Grafos' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Grafos' })).toHaveCount(2)
 
     await press(page, 'Mod+k')
