@@ -84,7 +84,7 @@ export const features = [
     name: 'Estudar agora',
     title: 'Estudar agora, o Início e as tarefas',
     summary:
-      'O Início diz o que vence hoje; "Estudar agora" monta a sessão: revisões, um problema, a próxima aula.',
+      'O Início diz o que vence hoje; “Estudar agora” monta a sessão: revisões, um problema, a próxima aula.',
     status: 'complete',
     outline: [],
   },

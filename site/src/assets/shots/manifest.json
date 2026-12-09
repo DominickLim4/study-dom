@@ -66,7 +66,7 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "A mesma aula no modo Escrever: barra de formatação fixa e a estrutura do curso editável na lateral.",
+    "description": "Aula “Tabelas hash” no modo Escrever: barra de formatação fixa e a estrutura do curso editável na lateral.",
     "crop": false
   },
   {
@@ -106,7 +106,7 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "O mesmo cartão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar.",
+    "description": "Um cartão de revisão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar.",
     "crop": false
   },
   {
@@ -136,7 +136,7 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "Tarefas tiradas das notas, agrupadas por data, com prioridade e a nota de origem.",
+    "description": "Tarefas tiradas das notas, agrupadas por data, cada uma com a nota de origem.",
     "crop": false
   },
   {
@@ -706,7 +706,17 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "O mesmo cartão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar, no tema escuro Grafite.",
+    "description": "Um cartão de revisão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "cursos-lista--dark.png",
+    "screen": "Cursos › lista",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Lista de cursos por categoria, com o progresso de cada um, no tema escuro Grafite.",
     "crop": false
   },
   {
@@ -807,6 +817,136 @@
     "height": 2388,
     "scale": 2,
     "description": "Seletor de temas com amostras dos temas claros, escuros e aconchegantes, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-nota-texto--dark.png",
+    "screen": "Notas › texto da nota",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1308,
+    "scale": 2,
+    "description": "O texto de uma nota: título, parágrafos e um bloco de SQL com cores, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-problema--dark.png",
+    "screen": "Problemas › código e resultados",
+    "theme": "dark",
+    "width": 1726,
+    "height": 1984,
+    "scale": 2,
+    "description": "Espaço de trabalho de um problema: a solução em Python e os sete casos passando, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-aula-quiz--dark.png",
+    "screen": "Cursos › texto da aula com pergunta",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1152,
+    "scale": 2,
+    "description": "Texto de uma aula com uma pergunta de múltipla escolha respondida certo, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-roadmap--dark.png",
+    "screen": "Roadmaps › árvore",
+    "theme": "dark",
+    "width": 1964,
+    "height": 1700,
+    "scale": 2,
+    "description": "Roadmap “Backend com Python” inteiro: blocos principais, ramos dos dois lados e as marcas de progresso, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-revisao-cartao--dark.png",
+    "screen": "Revisão › cartão com as respostas",
+    "theme": "dark",
+    "width": 1640,
+    "height": 782,
+    "scale": 2,
+    "description": "Cartão de revisão com a resposta e os quatro botões, cada um com quando o cartão volta, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-flashcards-pacotes--dark.png",
+    "screen": "Flashcards › estante de pacotes",
+    "theme": "dark",
+    "width": 2360,
+    "height": 1370,
+    "scale": 2,
+    "description": "Estante de pacotes de flashcards, por categoria, com vencidos, novos e domínio de cada um, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-perfil-atividade--dark.png",
+    "screen": "Perfil › nível, pontos e atividade",
+    "theme": "dark",
+    "width": 2296,
+    "height": 3366,
+    "scale": 2,
+    "description": "Perfil com nível, pontos e dias seguidos no alto, os números do estudo e a grade de atividade do ano, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-foco-musica--dark.png",
+    "screen": "Foco › timer e música",
+    "theme": "dark",
+    "width": 2000,
+    "height": 1640,
+    "scale": 2,
+    "description": "Janela estreita com uma nota: o timer de foco em andamento no alto e o painel de música com as playlists guardadas, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "destaque-estudar-agora--dark.png",
+    "screen": "Estudar agora › etapas",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1050,
+    "scale": 2,
+    "description": "Estudar agora: revisões, um problema e a próxima aula, em etapas, com o botão Começar, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-saude--dark.png",
+    "screen": "Saúde dos dados › tudo em ordem",
+    "theme": "dark",
+    "width": 1640,
+    "height": 440,
+    "scale": 2,
+    "description": "Saúde dos dados: links, cartões e arquivos conferidos, tudo em ordem, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-curso-escrever--dark.png",
+    "screen": "Cursos › editor da aula (modo Escrever)",
+    "theme": "dark",
+    "width": 2268,
+    "height": 1200,
+    "scale": 2,
+    "description": "Aula sendo editada no modo Escrever, com a barra de formatação fixa no alto, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "saude-achados--light.png",
+    "screen": "Saúde dos dados › achados",
+    "theme": "light",
+    "width": 1640,
+    "height": 1362,
+    "scale": 2,
+    "description": "Saúde dos dados com três achados: um link quebrado, uma nota solta e um arquivo vazio, cada um com o lugar onde está.",
+    "crop": true
+  },
+  {
+    "file": "saude-achados--dark.png",
+    "screen": "Saúde dos dados › achados",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1362,
+    "scale": 2,
+    "description": "Saúde dos dados com três achados: um link quebrado, uma nota solta e um arquivo vazio, cada um com o lugar onde está, no tema escuro Grafite.",
     "crop": true
   },
   {

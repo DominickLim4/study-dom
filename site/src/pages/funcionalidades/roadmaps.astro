@@ -1,6 +1,6 @@
 ---
 /**
- * Roadmaps. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Roadmaps, Layout estreito,
+ * Roadmaps. Complete page. Facts: docs/site/fatos.md › Roadmaps, Layout estreito,
  * Integração com o Claude; the file format and where marks live: the app's
  * src/vault/roadmap-format.ts and src/vault/roadmap-progress.ts (marks are log events, never in the
  * file). The excerpt is the real roadmap in the screenshots
@@ -130,6 +130,7 @@ const limits = [
     side="right"
     region={[0.265, 0.155, 0.728, 0.435]}
     caption="A nota “Índices no PostgreSQL”, com o roadmap Backend com Python entre as menções."
+    alt="Nota “Índices no PostgreSQL” aberta, com o painel de menções ao lado."
   >
     <p>
       Em “Onde estudar”, um clique abre o item; com Shift, ele abre num painel ao lado. A volta
@@ -145,8 +146,8 @@ const limits = [
     code={roadmap}
   >
     <p>
-      Cada ## é um bloco principal, cada item de lista é um tópico, e os itens recuados são
-      subtópicos. Um [[link]] liga o bloco a uma nota, aula ou problema; um link comum vira recurso.
+      Cada <code translate="no">##</code> é um bloco principal, cada item de lista é um tópico, e os itens recuados são
+      subtópicos. Um <code translate="no">[[link]]</code> liga o bloco a uma nota, aula ou problema; um link comum vira recurso.
     </p>
     <p>
       As marcas ficam num histórico à parte: o arquivo só muda quando você edita. O Claude, pelo

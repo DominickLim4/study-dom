@@ -5,7 +5,7 @@
  * capture of the same screen replaces it when the system is set to dark.
  *
  * Cropping is done with `ratio` (CSS aspect-ratio) and `position` (object-position): the picture
- * keeps its pixels, the frame decides what shows. See RECIPE.md › Pictures.
+ * keeps its pixels, the frame decides what shows.
  */
 import { getImage } from 'astro:assets'
 import type { ImageMetadata } from 'astro'
@@ -32,7 +32,10 @@ interface Props {
   class?: string
   /** Opens like a shutter as it enters (motion layer). */
   reveal?: boolean
-  /** Never wider than the capture was on screen (tight crops stay sharp and true to size). */
+  /**
+   * Never wider than the capture was on screen (tight crops stay sharp and true to size). With
+   * `region`, never wider than that region was on screen.
+   */
   natural?: boolean
   /**
    * Show only one region of the capture, scaled to fill the frame: [left, top, width, height] as
@@ -86,7 +89,11 @@ const style = [ratio ? `aspect-ratio: ${ratio}` : '', position ? `object-positio
 const regionStyle = region
   ? `--rl: ${region[0]}; --rt: ${region[1]}; --rw: ${region[2]}; aspect-ratio: ${Math.round(region[2] * light.image.width)} / ${Math.round(region[3] * light.image.height)}`
   : undefined
-const figureStyle = natural ? `--shot-w: ${light.cssWidth}px` : undefined
+// With a region, the on-screen size is the region's own width, not the whole capture's: a narrow
+// region keeps its size instead of being enlarged to the capture's width.
+const figureStyle = natural
+  ? `--shot-w: ${Math.round(light.cssWidth * (region ? region[2] : 1))}px`
+  : undefined
 ---
 
 <figure

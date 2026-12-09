@@ -5,8 +5,7 @@
  * window's edge on its outer side; a tight crop (natural) sits centred on its plate. On a phone the
  * picture comes first, then the text. Alternate `side` only across three or more rows in a run.
  *
- * Props: see RECIPE.md › ClaimRow. The slot holds the text: one to three short paragraphs, or a
- * paragraph and a short list.
+ * The slot holds the text: one to three short paragraphs, or a paragraph and a short list.
  */
 import Shot from '@/components/Shot.astro'
 import Plate from '@/components/Plate.astro'
@@ -26,6 +25,11 @@ interface Props {
   ratio?: string
   position?: string
   caption?: string
+  /**
+   * The picture's description, when the manifest's does not fit what this crop shows (it
+   * describes the whole capture). Describe only what is visible in the crop.
+   */
+  alt?: string
   /** A region of a full window to bring close: [left, top, width, height], fractions (see Shot). */
   region?: [number, number, number, number]
   /** Anchor id for the section. */
@@ -41,6 +45,7 @@ const {
   ratio,
   position,
   caption,
+  alt,
   region,
   id,
 } = Astro.props
@@ -69,6 +74,7 @@ const headingId = `${id ?? shot.replace(/\W+/g, '-')}-titulo`
       ratio={ratio}
       position={position}
       caption={caption}
+      alt={alt}
       region={region}
       reveal
     />

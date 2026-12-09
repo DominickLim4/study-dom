@@ -1,6 +1,6 @@
 ---
 /**
- * Estudar agora, o Início e as tarefas. Complete page (RECIPE.md). Facts: docs/site/fatos.md ›
+ * Estudar agora, o Início e as tarefas. Complete page. Facts: docs/site/fatos.md ›
  * Início, Tarefas, Foco e música, Dados. The excerpt is a real note of the demo vault
  * (tools/shots/demo-vault/notes/Carreira/Plano de estudos — dezembro.md), with the dates the
  * screenshots were taken on (8 December 2026) in place of the vault's date placeholders.
@@ -108,6 +108,7 @@ const limits = [
     shot="tarefas--light.png"
     side="right"
     region={[0.21, 0.13, 0.6, 0.465]}
+    alt="Tarefas em “Próximas”, agrupadas por dia, cada uma com a nota de onde veio."
   >
     <p>
       Qualquer item de lista de tarefas, em qualquer nota, vira tarefa. Em “Tarefas”, elas aparecem
@@ -123,8 +124,9 @@ const limits = [
     code={plan}
   >
     <p>
-      Uma tarefa é uma linha - [ ] comum. A data vai em @due, e a prioridade, em @priority. Marcar
-      como feita troca o [ ] por [x] e anota o dia.
+      Uma tarefa é uma linha <code translate="no">- [ ]</code> comum. A data vai em <code translate="no">@due</code>, e a prioridade, em <code translate="no">@priority</code>. Marcar
+      como feita troca o <code translate="no">[ ]</code> por <code translate="no">[x]</code> e acrescenta
+      <code translate="no">@done</code> com a data do dia.
     </p>
     <p>Qualquer editor de Markdown abre o mesmo arquivo, e o Obsidian lê as listas do mesmo jeito.</p>
   </FileExcerpt>

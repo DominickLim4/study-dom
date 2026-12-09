@@ -1,6 +1,6 @@
 ---
 /**
- * Perfil, pontos e conquistas. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Perfil,
+ * Perfil, pontos e conquistas. Complete page. Facts: docs/site/fatos.md › Perfil,
  * pontos e conquistas, Roadmaps (marking blocks earns nothing). The points table is the app's own
  * (src/vault/profile/points.ts, rules v1); the 17 achievements and their tiers are in
  * src/vault/profile/badges.ts (sixteen tiered, "Primeiros passos" single).
@@ -22,7 +22,7 @@ const points = [
   },
   {
     name: 'Problemas',
-    text: '3 pontos por solução testada. Na primeira vez que um problema passa em todos os casos, 10, 20 ou 40, conforme a dificuldade.',
+    text: '3 pontos por tentativa registrada. Na primeira vez que um problema passa em todos os casos, 10, 20 ou 40, conforme a dificuldade.',
   },
   {
     name: 'Aulas e cursos',
@@ -81,8 +81,8 @@ const limits = [
     side="left"
   >
     <p>
-      “Atividade no último ano” mostra 53 semanas, um quadrado por dia, mais escuro nos dias de mais
-      estudo.
+      “Atividade no último ano” mostra 53 semanas, um quadrado por dia, com a cor mais forte nos
+      dias que renderam mais pontos.
     </p>
     <p>
       Embaixo, uma frase resume o ano: quantos dias de estudo, o mês e o dia da semana mais ativos e
@@ -96,13 +96,14 @@ const limits = [
     shot="destaque-perfil-atividade--light.png"
     side="right"
     region={[0, 0.413, 1, 0.165]}
+    alt="“Seus números” no Perfil: tempo de foco, dias com estudo, revisões feitas, problemas resolvidos, aulas concluídas e notas estudadas."
   >
     <p>
       “Seus números” soma o tempo de foco, os dias com estudo, as revisões, os problemas resolvidos
       por dificuldade, as aulas concluídas e as notas estudadas.
     </p>
     <p>
-      “Progresso” compara hoje, a semana e todo o tempo, e “Histórico” lista cada estudo registrado
+      “Progresso” compara “Hoje”, “Esta semana” e “Sempre”, e “Histórico” lista cada estudo registrado
       com os pontos que rendeu.
     </p>
     <p>

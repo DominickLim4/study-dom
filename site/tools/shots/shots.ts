@@ -3,7 +3,7 @@
 // one that returns a clip (CSS pixels of the viewport) photographs that rectangle.
 
 import type { Locator, Page } from '@playwright/test'
-import type { Demo } from './lib/demo.ts'
+import { settled, type Demo } from './lib/demo.ts'
 
 export interface Shot {
   file: string
@@ -218,7 +218,7 @@ const full: Shot[] = [
     hash: `${LESSON}?escrever`,
     wait: 2500,
     description:
-      'A mesma aula no modo Escrever: barra de formatação fixa e a estrutura do curso editável na lateral.',
+      'Aula “Tabelas hash” no modo Escrever: barra de formatação fixa e a estrutura do curso editável na lateral.',
   },
   {
     file: 'cursos-lista--light.png',
@@ -252,7 +252,7 @@ const full: Shot[] = [
     hash: '/review?comecar',
     wait: 2500,
     description:
-      'O mesmo cartão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar.',
+      'Um cartão de revisão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar.',
     run: async (page) => {
       await toFirstCard(page)
       await page.getByRole('button', { name: /Mostrar resposta/u }).click()
@@ -286,7 +286,7 @@ const full: Shot[] = [
     screen: 'Tarefas › Próximas',
     theme: 'light',
     hash: '/tasks/proximas',
-    description: 'Tarefas tiradas das notas, agrupadas por data, com prioridade e a nota de origem.',
+    description: 'Tarefas tiradas das notas, agrupadas por data, cada uma com a nota de origem.',
   },
   {
     file: 'foco--light.png',
@@ -850,8 +850,71 @@ const tiles: Shot[] = [
   },
 ]
 
+/**
+ * Files that give "Saúde dos dados" something to find: a note with a link to a note that does not
+ * exist, a note with no links at all and an empty file. Written straight into the vault before
+ * the capture and removed after it (`undo`), so no other capture sees them.
+ */
+const FLAWS: Record<string, string> = {
+  'notes/Sistemas distribuídos/Replicação.md':
+    '# Replicação\n\nLíder e seguidores: o seguidor pode ficar para trás. Ver [[Consistência eventual]] e [[Teorema CAP]].\n',
+  'notes/Rascunhos/Ideias soltas.md': '# Ideias soltas\n\nComparar filas com e sem confirmação de entrega.\n',
+  'notes/Rascunhos/Sem título.md': '',
+}
+let flawVault = ''
+
+/** Writes (or, with `remove`, deletes) the FLAWS files in the vault, from a page that is not the app. */
+async function flaws(page: Page, origin: string, vaultId: string, remove: boolean): Promise<void> {
+  await page.goto(`${origin}/blank`)
+  await page.evaluate(
+    async ([id, files, drop]) => {
+      const root = await navigator.storage.getDirectory()
+      const vault = await (
+        await (await root.getDirectoryHandle('study-dom')).getDirectoryHandle('vaults')
+      ).getDirectoryHandle(id)
+      for (const [path, text] of Object.entries(files)) {
+        const parts = path.split('/')
+        const name = parts.pop() ?? ''
+        let dir = vault
+        for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: !drop })
+        if (drop) {
+          await dir.removeEntry(name).catch(() => undefined)
+          continue
+        }
+        const writable = await (await dir.getFileHandle(name, { create: true })).createWritable()
+        await writable.write(text)
+        await writable.close()
+      }
+      if (drop) await (await vault.getDirectoryHandle('notes')).removeEntry('Rascunhos').catch(() => undefined)
+    },
+    [vaultId, FLAWS, remove] as const,
+  )
+}
+
+const healthFindings = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Saúde dos dados › achados',
+  theme,
+  hash: '/saude',
+  viewport: { width: 1440, height: 1100 },
+  description: `Saúde dos dados com três achados: um link quebrado, uma nota solta e um arquivo vazio, cada um com o lugar onde está${suffix}.`,
+  run: async (page, demo) => {
+    flawVault = demo.vaultId
+    await flaws(page, demo.server.origin, demo.vaultId, false)
+    await page.goto(`${demo.server.url}#/saude`)
+    await page.locator('.hl-groups').waitFor({ timeout: 30_000 })
+    await page.waitForTimeout(1200)
+    await settled(page)
+    return framed(page, await unionOf(page, ['.hl-title', '.hl-groups']), { x: 0, y: 40 })
+  },
+  undo: async (page) => {
+    const origin = new URL(page.url()).origin
+    await flaws(page, origin, flawVault, true)
+  },
+})
+
 const darkMore: Shot[] = [
-  ...['curso-ler--light.png', 'estudar-agora--light.png', 'revisao-verso--light.png'].map((file) => {
+  ...['curso-ler--light.png', 'estudar-agora--light.png', 'revisao-verso--light.png', 'cursos-lista--light.png'].map((file) => {
     const shot = full.find((item) => item.file === file)!
     return {
       ...shot,
@@ -860,12 +923,14 @@ const darkMore: Shot[] = [
       description: `${shot.description.replace(/\.$/u, '')}, no tema escuro Grafite.`,
     }
   }),
-  ...crops.map((shot) => ({
+  ...[...crops, ...tiles, more.find((item) => item.file === 'recorte-curso-escrever--light.png')!].map((shot) => ({
     ...shot,
     file: shot.file.replace('--light', '--dark'),
     theme: 'dark',
     description: `${shot.description.replace(/\.$/u, '')}, no tema escuro Grafite.`,
   })),
+  healthFindings('light', 'saude-achados--light.png'),
+  healthFindings('dark', 'saude-achados--dark.png', ', no tema escuro Grafite'),
 ]
 
 /** Last: it writes an attempt to the log, which every later capture would count. */

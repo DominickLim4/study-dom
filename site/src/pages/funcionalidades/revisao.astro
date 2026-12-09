@@ -1,6 +1,6 @@
 ---
 /**
- * Revisão espaçada e flashcards. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Revisão
+ * Revisão espaçada e flashcards. Complete page. Facts: docs/site/fatos.md › Revisão
  * espaçada, Flashcards, Problemas, Notas (“Virar cartão”). The excerpt is the end of a real note of
  * the demo vault (tools/shots/demo-vault/notes/Sistemas distribuídos/Teorema CAP.md), in the format
  * the app writes.
@@ -43,7 +43,7 @@ const more = [
   },
   {
     name: 'Cartões novos',
-    text: 'Até 20\u00a0cartões novos por dia, para a fila não crescer de uma vez. Ajuste de 0 a 200 em Configurações › Revisão.',
+    text: 'Até 20\u00a0cartões novos por dia, para a fila não crescer de uma vez. Ajuste de 0 a 200 em Configurações › Revisão.',
   },
 ]
 
@@ -61,7 +61,7 @@ const limits = [
 >
   <FeatureHero
     title="Revise antes de esquecer"
-    lead="Os cartões das suas notas, aulas e problemas voltam um pouco antes de você esquecer. Quem calcula é o algoritmo FSRS; você só responde e diz como foi."
+    lead="Os cartões das suas notas, aulas e problemas voltam pouco antes de você esquecer. O algoritmo FSRS calcula quando; você só responde."
     shot="revisao-verso--light.png"
     dark="revisao-verso--dark.png"
   />
@@ -75,11 +75,11 @@ const limits = [
   >
     <p>
       Ao ver a resposta, você diz como foi: “De novo”, “Difícil”, “Bom” ou “Fácil”. Cada botão mostra
-      quando o cartão volta se você o escolher: o que você errou volta em horas, o que achou fácil
+      quando o cartão volta se você o escolher: o que você errou volta em minutos ou horas, o que achou fácil
       pode ficar meses longe.
     </p>
     <p>
-      O FSRS mira lembrar 90% das vezes. Ajuste entre 70% e 97% em Configurações › Revisão.
+      O FSRS mira lembrar 90% das vezes. Ajuste entre 70% e 97% em Configurações › Revisão.
     </p>
   </ClaimRow>
 
@@ -135,7 +135,7 @@ const limits = [
     code={card}
   >
     <p>
-      Um cartão é um bloco card dentro de qualquer nota, com frente e verso, junto do texto que
+      Um cartão é um bloco <code translate="no">card</code> dentro de qualquer nota, com frente e verso, junto do texto que
       explica a resposta.
     </p>
     <p>

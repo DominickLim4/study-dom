@@ -29,7 +29,7 @@ navegador é baixado).
 - `check:contrast`: cada par de texto e fundo realmente desenhado, em todas as páginas, nos
   esquemas claro e escuro e nos seis temas da seção de temas do Início. Exige AA.
 - `check:weight`: o que o Início baixa antes de rolar, em 1440 px e em 390 px. Orçamento de
-  900 KB; hoje fica perto de 150 KB.
+  900 KB; hoje fica perto de 315 KB em 1440 px e 220 KB em 390 px.
 - `review`: grava capturas em `.review/` (fora do git) e falha se houver erro no console, foco
   sem indicador ou fora da tela, controle que não responde às setas ou algo escondido com
   movimento reduzido.
@@ -52,8 +52,8 @@ navegador é baixado).
 - `src/data/themes.ts`: os 13 temas do app, com os valores dos tokens dele.
 - `src/data/shots.ts` e `src/assets/shots/`: as capturas reais do app e o `manifest.json` delas
   (feitas por `tools/shots/`, que pertence ao processo de captura).
-- `src/components/feature/`: as peças das páginas de funcionalidade. Como montar uma página
-  nova está em [RECIPE.md](RECIPE.md).
+- `src/components/feature/`: as peças das páginas de funcionalidade. `notas.astro` e
+  `problemas.astro` são o modelo de uma página nova.
 
 ## Publicação
 
@@ -61,5 +61,5 @@ O site é estático: `npm ci && npm run build` gera `dist/`, que vai inteiro par
 na base `/study-dom/`. O build falha se alguma página de funcionalidade ainda estiver pendente.
 Não há service worker no site; o do app fica no app.
 
-Antes de publicar: `MACOS_AVAILABLE` em `src/config.ts` está ligado porque o instalador de Mac
-sai no v0.26.0. Se o site for ao ar antes desse release, desligue-o.
+`MACOS_AVAILABLE` em `src/config.ts` está ligado: o instalador de Mac está nas versões desde a
+v0.26.0.

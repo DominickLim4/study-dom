@@ -1,7 +1,7 @@
 /*
  * The site's system. Colours and faces are the app's own (study-dom src/ui/tokens.css): Papel for a
  * light system setting, Grafite for a dark one. Everything downstream uses these tokens only; a raw
- * colour in a component is a second palette starting. RECIPE.md lists what each token is for.
+ * colour in a component is a second palette starting.
  */
 
 /* ---- Colour roles --------------------------------------------------------------------------- */
@@ -74,7 +74,7 @@
 /* ---- Type ------------------------------------------------------------------------------------ */
 :root {
   --font: 'Jost Variable', 'Jost Fallback', system-ui, sans-serif;
-  --font-code: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* taste-skill-ignore: literal code only (pre, code) */
+  --font-code: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* literal code only (pre, code) */
 
   /* Five sizes, far apart. Each role is one decision: size, leading, tracking, weight. */
   --step-small: clamp(0.875rem, 0.84rem + 0.15vw, 0.9375rem); /* 14–15px: legal, captions */

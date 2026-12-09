@@ -1,6 +1,6 @@
 ---
 /**
- * Seus dados. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Dados, cópias e offline,
+ * Seus dados. Complete page. Facts: docs/site/fatos.md › Dados, cópias e offline,
  * App de computador, Privacidade, Leituras e saúde dos dados, Notas (conflitos). The excerpt is the
  * real note of the demo vault the screenshots were made from
  * (tools/shots/demo-vault/notes/Carreira/Plano de estudos — dezembro.md), with its dates filled in
@@ -91,7 +91,7 @@ const limits = [
     </p>
     <p>
       Se um arquivo mudou por fora, no Google Drive ou em outro programa, o app nunca grava por cima
-      em silêncio: você escolhe “Manter a minha”, “Ficar com a outra” ou “Manter as duas”.
+      em silêncio: numa nota, você escolhe “Manter a minha”, “Ficar com a outra” ou “Manter as duas”.
     </p>
   </FileExcerpt>
 
@@ -101,23 +101,25 @@ const limits = [
     shot="tarefas--light.png"
     side="left"
     region={[0.2, 0.139, 0.585, 0.575]}
+    alt="Tarefas em “Próximas”, agrupadas por dia, cada uma com a nota de onde veio; entre elas, “Desenhar a arquitetura do encurtador de links”."
   >
     <p>
       “Desenhar a arquitetura do encurtador de links” é a linha do trecho acima. O app lê a data em
-      @due e mostra a tarefa em “Próximas”; marcar como feita acrescenta @done com a data do dia.
+      <code translate="no">@due</code> e mostra a tarefa em “Próximas”; marcar como feita acrescenta <code translate="no">@done</code> com a data do dia.
     </p>
-    <p>Tarefas não têm um arquivo à parte: são as linhas - [ ] das suas notas.</p>
+    <p>Tarefas não têm um arquivo à parte: são as linhas <code translate="no">- [ ]</code> das suas notas.</p>
   </ClaimRow>
 
   <ClaimRow
     id="rede"
-    title="Nada sai para a internet"
+    title="Nada seu vai para a internet"
     shot="diagrama--light.png"
     side="right"
   >
     <p>
-      O app não envia nada sobre o seu uso. Com o player de música desligado, ele não faz nenhuma
-      requisição a outro endereço, e nenhum script de terceiros roda nele.
+      O app não envia nada sobre o seu uso. No navegador, com o player de música desligado, ele não
+      faz nenhuma requisição a outro endereço, e nenhum script de terceiros roda nele. O app de
+      computador também procura versões novas no GitHub, sem levar nada dos seus estudos.
     </p>
     <p>
       Até o Excalidraw vem embutido, com as fontes no próprio app. A biblioteca online, os embeds da
@@ -128,12 +130,12 @@ const limits = [
   <ClaimRow
     id="saude"
     title="Uma conferência dos arquivos"
-    shot="destaque-saude--light.png"
+    shot="saude-achados--light.png"
     side="left"
     natural
   >
     <p>
-      “Saúde dos dados”, em Configurações&nbsp;›&nbsp;Dados, procura links quebrados, notas soltas, cartões com
+      “Saúde dos dados”, em Configurações › Dados, procura links quebrados, notas soltas, cartões com
       defeito ou repetidos, arquivos vazios, problemas com erro, itens de roadmap sem destino e
       leituras com problema.
     </p>

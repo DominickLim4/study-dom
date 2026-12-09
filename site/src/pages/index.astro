@@ -49,13 +49,33 @@ interface Tile {
   dark?: string
   region?: [number, number, number, number]
   wide?: boolean
+  /** What the tile shows: the crop runs off the tile's bottom edge, so the manifest says too much. */
+  alt?: string
 }
 
 const tiles: Tile[] = [
-  { slug: 'notas', span: 7, height: 'tall', shot: 'destaque-nota-texto--light.png' },
-  { slug: 'problemas', span: 5, height: 'tall', shot: 'destaque-problema--light.png' },
+  {
+    slug: 'notas',
+    span: 7,
+    height: 'tall',
+    shot: 'destaque-nota-texto--light.png',
+    alt: 'Nota “Índices no PostgreSQL” no editor: o título e os primeiros parágrafos.',
+  },
+  {
+    slug: 'problemas',
+    span: 5,
+    height: 'tall',
+    shot: 'destaque-problema--light.png',
+    alt: 'Problema “Busca binária”: a solução em Python e os primeiros casos de teste.',
+  },
   { slug: 'cursos', span: 5, height: 'mid', shot: 'destaque-aula-quiz--light.png' },
-  { slug: 'revisao', span: 7, height: 'mid', shot: 'destaque-flashcards-pacotes--light.png' },
+  {
+    slug: 'revisao',
+    span: 7,
+    height: 'mid',
+    shot: 'destaque-flashcards-pacotes--light.png',
+    alt: 'Estante de flashcards: as categorias e os pacotes, cada um na sua cor.',
+  },
   {
     slug: 'roadmaps',
     span: 12,
@@ -65,9 +85,27 @@ const tiles: Tile[] = [
     dark: 'recorte-roadmap--light.png',
     wide: true,
   },
-  { slug: 'estudar-agora', span: 7, height: 'mid', shot: 'destaque-estudar-agora--light.png' },
-  { slug: 'foco', span: 5, height: 'mid', shot: 'destaque-foco-musica--light.png' },
-  { slug: 'personalizacao', span: 5, height: 'mid', shot: 'recorte-temas--light.png' },
+  {
+    slug: 'estudar-agora',
+    span: 7,
+    height: 'mid',
+    shot: 'destaque-estudar-agora--light.png',
+    alt: 'Estudar agora: a sessão do dia em etapas, começando pelas revisões e por um problema.',
+  },
+  {
+    slug: 'foco',
+    span: 5,
+    height: 'mid',
+    shot: 'destaque-foco-musica--light.png',
+    alt: 'Uma nota aberta com o painel do foco em andamento, aberto pela barra superior.',
+  },
+  {
+    slug: 'personalizacao',
+    span: 5,
+    height: 'mid',
+    shot: 'recorte-temas--light.png',
+    alt: 'Seletor de temas: “Sistema” e os temas claros Papel, Aurora e Geada.',
+  },
   {
     slug: 'perfil',
     span: 7,
@@ -283,6 +321,7 @@ const themeCss =
                     file={tile.shot}
                     dark={tile.dark}
                     region={tile.region}
+                    alt={tile.alt}
                     natural={!tile.region}
                     sizes={
                       tile.span === 12
@@ -392,12 +431,12 @@ const themeCss =
           </div>
           <div>
             <dt>Internet</dt>
-            <dd>Só o player de música, se você ligar</dd>
+            <dd>Só o player de música, se você ligar, e a busca por versões novas no app de computador</dd>
           </div>
         </dl>
         <p class="data__more">
           No navegador, os dados ficam com o próprio navegador: limpar os dados do site apaga tudo,
-          então faça cópias em Configurações › Dados. No computador, o app usa uma pasta que você
+          então faça cópias em Configurações › Dados. No computador, o app usa uma pasta que você
           escolhe.{' '}
           <a href={href('funcionalidades/seus-dados/')}>Como cuidar dos seus dados</a>
         </p>
@@ -504,7 +543,7 @@ const themeCss =
         <Shot
           file="paleta--light.png"
           sizes="(min-width: 64rem) 56vw, 100vw"
-          caption="A paleta de comandos: Ctrl K no Windows, ⌘ K no Mac."
+          caption="A paleta de comandos: Ctrl K no Windows, ⌘ K no Mac."
           reveal
         />
       </Plate>
