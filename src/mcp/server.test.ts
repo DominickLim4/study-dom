@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
@@ -21,9 +21,13 @@ const TOOLS = [
   'get_roadmap',
   'list_courses',
   'list_roadmaps',
+  'update_course',
+  'update_lesson',
+  'update_roadmap',
   'vault_overview',
   'write_lesson',
 ]
+const EDITS = ['update_course', 'update_lesson', 'update_roadmap']
 
 const ROADMAP = {
   title: 'Redes',
@@ -67,7 +71,7 @@ afterEach(async () => {
 })
 
 describe('study-dom MCP server', () => {
-  it('offers exactly the ten tools, with read-only ones marked', async () => {
+  it('offers exactly the thirteen tools, read-only ones and edits marked', async () => {
     const client = await connect(sourceOf(await memoryVault()))
     expect(client.getServerVersion()?.name).toBe(SERVER_NAME)
     const { tools } = await client.listTools()
@@ -83,7 +87,8 @@ describe('study-dom MCP server', () => {
         'get_course',
       ]
       expect(tool.annotations?.readOnlyHint).toBe(reads.includes(tool.name))
-      expect(tool.annotations?.destructiveHint).toBe(false)
+      // An edit replaces what exists (its previous version kept in the trash): clients may confirm.
+      expect(tool.annotations?.destructiveHint).toBe(EDITS.includes(tool.name))
     }
     const create = tools.find((tool) => tool.name === 'create_roadmap')
     expect(create?.inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
@@ -171,4 +176,192 @@ describe('study-dom MCP server', () => {
       index.dispose()
     }
   })
+
+  it('edits a lesson, a course and a roadmap over the protocol, each from its revision', async () => {
+    const fs = await memoryVault()
+    const client = await connect(sourceOf(fs))
+    await call(client, 'create_roadmap', ROADMAP)
+    await call(client, 'create_course', COURSE)
+
+    const lesson = await call(client, 'get_course', {
+      course: 'Redes na prática',
+      lesson: 'Pacotes',
+    })
+    const edited = await call(client, 'update_lesson', {
+      course: 'Redes na prática',
+      lesson: 'Pacotes',
+      revision: revisionIn(lesson.text),
+      markdown: 'Um pacote leva dados e um cabeçalho.\n',
+    })
+    expect(edited).toMatchObject({ error: false })
+    expect(edited.text).toContain('Lixeira')
+
+    const outline = await call(client, 'get_course', { course: 'Redes na prática' })
+    const course = await call(client, 'update_course', {
+      course: 'Redes na prática',
+      revision: revisionIn(outline.text),
+      title: 'Redes, na prática',
+      removeLessons: ['Portas'],
+    })
+    expect(course).toMatchObject({ error: false })
+
+    const roadmap = await call(client, 'get_roadmap', { roadmap: 'Redes' })
+    const updated = await call(client, 'update_roadmap', {
+      roadmap: 'Redes',
+      revision: revisionIn(roadmap.text),
+      title: 'Redes de computadores',
+    })
+    expect(updated).toMatchObject({ error: false })
+
+    // The same revision again is a read that is no longer current: refused, nothing written.
+    const again = await call(client, 'update_roadmap', {
+      roadmap: 'tracks/Redes.md',
+      revision: revisionIn(roadmap.text),
+      title: 'Outro',
+    })
+    expect(again.error).toBe(true)
+    expect(again.text).toContain('get_roadmap')
+  })
+
+  it('on a real folder, never writes over a lesson another program saves between the read and the write (rule 2)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'study-dom-mcp-race-'))
+    temps.push(root)
+    await createVault(await openNodeFolderVault(root), new Date(Date.UTC(2026, 11, 1)))
+    const lessonFile = join(root, 'courses', 'Redes na prática', '01-pacotes.md')
+    let raced = false
+    const source: VaultSource = async () => {
+      const real = await openNodeFolderVault(root)
+      const fs: VaultFS = {
+        list: (dir, opts) => real.list(dir, opts),
+        stat: (path) => real.stat(path),
+        readText: (path) => real.readText(path),
+        readBytes: (path) => real.readBytes(path),
+        rename: (from, to) => real.rename(from, to),
+        remove: (path) => real.remove(path),
+        watch: (on) => real.watch(on),
+        write: async (path, data, opts) => {
+          if (!raced && path.endsWith('01-pacotes.md') && opts?.ifUnchanged) {
+            raced = true
+            // The app (another program) saves the lesson right now.
+            await writeFile(lessonFile, '---\ntype: lesson\n---\nSalvo pelo app, mais longo.\n')
+          }
+          return real.write(path, data, opts)
+        },
+      }
+      return { fs, name: 'tmp', close: () => undefined }
+    }
+    const client = await connect(source)
+    await call(client, 'create_course', COURSE)
+    const lesson = await call(client, 'get_course', {
+      course: 'Redes na prática',
+      lesson: 'Pacotes',
+    })
+    const result = await call(client, 'update_lesson', {
+      course: 'Redes na prática',
+      lesson: 'Pacotes',
+      revision: revisionIn(lesson.text),
+      markdown: 'Do modelo.\n',
+    })
+    expect(raced).toBe(true)
+    expect(result.error).toBe(true)
+    expect(result.text).toContain('nada foi gravado')
+    expect(await readFile(lessonFile, 'utf8')).toBe(
+      '---\ntype: lesson\n---\nSalvo pelo app, mais longo.\n',
+    )
+  })
+
+  it('is, to the app open on the same folder, an outside change it sees, and no reader ever gets half a file (rule 7)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'study-dom-mcp-app-'))
+    temps.push(root)
+    const app = await openNodeFolderVault(root)
+    await createVault(app, new Date(Date.UTC(2026, 11, 1)))
+    const source: VaultSource = async () => {
+      const fs: VaultFS = await openNodeFolderVault(root)
+      return { fs, name: 'tmp', close: () => undefined }
+    }
+    const client = await connect(source)
+    await call(client, 'create_course', COURSE)
+    const path = 'courses/Redes na prática/01-pacotes.md'
+    const before = await readFile(join(root, path), 'utf8')
+    const seen: string[] = []
+    const stop = app.watch((paths) => seen.push(...paths))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+
+    const lesson = await call(client, 'get_course', {
+      course: 'Redes na prática',
+      lesson: 'Pacotes',
+    })
+    const long = `${'Um pacote leva dados. '.repeat(20_000)}\n`
+    const state = { reading: true }
+    const reads: string[] = []
+    const reader = (async () => {
+      while (state.reading) reads.push(await readFile(join(root, path), 'utf8'))
+    })()
+    const result = await call(client, 'update_lesson', {
+      course: 'Redes na prática',
+      lesson: 'Pacotes',
+      revision: revisionIn(lesson.text),
+      markdown: long,
+    })
+    state.reading = false
+    await reader
+    expect(result.error).toBe(false)
+    const after = await readFile(join(root, path), 'utf8')
+    expect(reads.length).toBeGreaterThan(0)
+    expect(reads.every((text) => text === before || text === after)).toBe(true)
+    await expect.poll(() => seen, { timeout: 3000 }).toContain(path)
+    stop()
+    app.retire()
+  })
+
+  it('edits nothing in a vault of a newer version (rule 6)', async () => {
+    const fs = await memoryVault()
+    const client = await connect(sourceOf(fs))
+    await call(client, 'create_roadmap', ROADMAP)
+    const shown = await call(client, 'get_roadmap', { roadmap: 'Redes' })
+    const { text } = await fs.readText('.studydom/vault.json')
+    await fs.write('.studydom/vault.json', text.replace('"schemaVersion": 1', '"schemaVersion": 2'))
+    const before = await vaultFiles(fs)
+    const result = await call(client, 'update_roadmap', {
+      roadmap: 'Redes',
+      revision: revisionIn(shown.text),
+      title: 'Outro',
+    })
+    expect(result.error).toBe(true)
+    expect(result.text).toContain('versão mais nova')
+    expect(await vaultFiles(fs)).toEqual(before)
+  })
+
+  it('never edits a lesson that is a link to a file outside the vault (rule 6)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'study-dom-mcp-link-'))
+    const outside = await mkdtemp(join(tmpdir(), 'study-dom-mcp-outside-'))
+    temps.push(root, outside)
+    await createVault(await openNodeFolderVault(root), new Date(Date.UTC(2026, 11, 1)))
+    const source: VaultSource = async () => {
+      const fs: VaultFS = await openNodeFolderVault(root)
+      return { fs, name: 'tmp', close: () => undefined }
+    }
+    const client = await connect(source)
+    await call(client, 'create_course', COURSE)
+    const secret = join(outside, 'segredo.md')
+    await writeFile(secret, '---\ntype: lesson\n---\nFora do cofre.\n')
+    const lessonPath = join(root, 'courses', 'Redes na prática', '02-portas.md')
+    await symlink(secret, lessonPath)
+    const shown = await call(client, 'get_course', { course: 'Redes na prática', lesson: 'Portas' })
+    expect(shown.text).not.toContain('Fora do cofre')
+    const result = await call(client, 'update_lesson', {
+      course: 'Redes na prática',
+      lesson: 'Portas',
+      revision: '0'.repeat(32),
+      markdown: 'Escrito pelo modelo.\n',
+    })
+    expect(result.error).toBe(true)
+    expect(await readFile(secret, 'utf8')).toBe('---\ntype: lesson\n---\nFora do cofre.\n')
+  })
 })
+
+function revisionIn(text: string): string {
+  const revision = /Revisão: ([0-9a-f]{32})/u.exec(text)?.[1]
+  if (revision === undefined) throw new Error(`no revision in: ${text}`)
+  return revision
+}
