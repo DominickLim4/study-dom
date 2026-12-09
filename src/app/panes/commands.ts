@@ -113,7 +113,12 @@ export function usePaneNotes(): void {
       layout.panes.map((pane) => pane.id),
       layout.focused,
     )
-    panes.setNoteOwner((path) => workspace.groupOf(path))
+    panes.setNoteOwner({
+      find: (path) => workspace.groupOf(path),
+      bring: (path, pane) => {
+        workspace.moveTab(path, pane)
+      },
+    })
     return () => {
       panes.setNoteOwner(null)
     }

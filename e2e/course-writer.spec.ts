@@ -101,7 +101,14 @@ test.describe('writing a course', () => {
       page.getByRole('heading', { level: 1, name: 'Escrevendo a aula 1 de 1' }),
     ).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Título da aula' })).toHaveValue('Introdução')
-    await expect(page.getByRole('radio', { name: 'Escrever' })).toBeChecked()
+    // The mode lives in the course's "⋯" menu; the bar says it quietly and offers the way back.
+    await expect(page.locator('.crs-reader-editing-mark')).toHaveText('Escrevendo')
+    await expect(page.getByRole('button', { name: 'Voltar a ler' })).toBeVisible()
+    await page.getByRole('button', { name: 'Mais ações do curso' }).click()
+    await expect(page.getByRole('menuitemradio', { name: 'Escrever', exact: true })).toBeChecked()
+    await expect(page.getByRole('menuitemradio', { name: 'Ler', exact: true })).not.toBeChecked()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
     await expect(editor(page)).toBeVisible()
 
     // ---- a module, then two lessons in it ---------------------------------------------------------
@@ -194,7 +201,8 @@ test.describe('writing a course', () => {
     lesson = (await fileText(page, `${DIR}/02-busca-em-largura.md`)) ?? ''
     expect(lesson).toMatch(/```quiz\nid: q-[0-9A-Z]+\nquestion: O que guarda a fronteira\?\n/u)
 
-    await page.getByRole('radio', { name: 'Ler' }).click()
+    await page.getByRole('button', { name: 'Mais ações do curso' }).click()
+    await page.getByRole('menuitemradio', { name: 'Ler', exact: true }).click()
     await expect(page).toHaveURL(/\/02-busca-em-largura$/)
     const reading = page.getByRole('document', { name: 'Texto da aula Busca em largura' })
     await expect(reading).toContainText('A busca usa uma fila.')
@@ -292,7 +300,7 @@ test.describe('writing a course', () => {
     // Switching to reading saves first: the text read is the text typed.
     await toEnd(page)
     await page.keyboard.type(' E visto em seguida.')
-    await page.getByRole('radio', { name: 'Ler' }).click()
+    await page.getByRole('button', { name: 'Voltar a ler' }).click()
     await expect(page.getByRole('document', { name: 'Texto da aula Segunda' })).toContainText(
       'E visto em seguida.',
     )
@@ -359,7 +367,7 @@ test.describe('writing a course', () => {
     await expect(editor(page)).toBeVisible()
 
     // Reading: Backspace on the text never goes back in history.
-    await page.getByRole('radio', { name: 'Ler' }).click()
+    await page.getByRole('button', { name: 'Voltar a ler' }).click()
     await expect(page).toHaveURL(/\/01-primeira$/)
     const reading = page.getByRole('document', { name: 'Texto da aula Primeira' })
     await reading.click()

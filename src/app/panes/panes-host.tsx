@@ -18,6 +18,7 @@ import {
   focusPane,
   focusedPane,
   initialLayout,
+  isNotesArea,
   navigate,
   paneById,
   replaceGone,
@@ -26,7 +27,7 @@ import {
   type Companion,
   type PaneLayout,
 } from './layout'
-import { createBesideStore, type BesideStore } from './beside-prefs'
+import { createBesideStore, type BesidePrefs, type BesideStore } from './beside-prefs'
 import { createPaneStore, loadPaneLayout, type PaneStore } from './store'
 
 // The panes of the open vault and the address bar, kept in step. The address is always the
@@ -40,7 +41,13 @@ import { createPaneStore, loadPaneLayout, type PaneStore } from './store'
 const PANE_STATE = 'pane'
 
 /** Opens notes where they already are: the pane whose tab group has the note, if any. */
-export type NoteOwner = (path: VaultPath) => string | null
+/** The notes' tab groups, as the panes see them (each pane has the group with its own id). */
+export interface NoteOwner {
+  /** The pane whose tab group has the note open, or null. */
+  find: (path: VaultPath) => string | null
+  /** Moves the note's open tab into the pane `pane`, where it is then shown. */
+  bring: (path: VaultPath, pane: string) => void
+}
 
 interface PanesHost {
   store: PaneStore
@@ -63,7 +70,10 @@ function createOwnerSlot() {
       lookup = next
     },
     find(path: VaultPath): string | null {
-      return lookup?.(path) ?? null
+      return lookup?.find(path) ?? null
+    },
+    bring(path: VaultPath, pane: string): void {
+      lookup?.bring(path, pane)
     },
   }
 }
@@ -112,8 +122,14 @@ function followAddress(store: PaneStore, owner: OwnerSlot): void {
           ? (next.panes.find((pane) => pane.id !== next.focused && sameRoute(pane.route, route))
               ?.id ?? null)
           : null
-    if (holder !== null && holder !== next.focused && paneById(next, holder) !== undefined) {
-      return setRoute(focusPane(next, holder), holder, route)
+    const held = holder === null || holder === next.focused ? undefined : paneById(next, holder)
+    if (held !== undefined) {
+      if (route.name !== 'note' || isNotesArea(held.route)) {
+        return setRoute(focusPane(next, held.id), held.id, route)
+      }
+      // The pane with the note's tab shows something else now (a course beside its notes): it is
+      // never taken over. The tab comes to the focused pane, which shows the note.
+      owner.bring(route.path, next.focused)
     }
     return navigate(next, route)
   })
@@ -275,6 +291,12 @@ export function usePanes(): PanesHost {
 export function usePaneLayout(): PaneLayout {
   const { store } = usePanes()
   return useSyncExternalStore(store.subscribe, store.getSnapshot)
+}
+
+/** This device's "Notas ao lado" prefs: the side, the share and which columns are shown. */
+export function useBesidePrefs(): BesidePrefs {
+  const { beside } = usePanes()
+  return useSyncExternalStore(beside.subscribe, beside.getSnapshot)
 }
 
 /** The pane a screen is drawn in, and navigation that stays in that pane. */

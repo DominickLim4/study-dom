@@ -2,7 +2,11 @@ import { z } from 'zod'
 import { COURSE_LIMITS } from '@/vault/course-format'
 import { CATEGORY_LIMITS } from '@/vault/course-category'
 import { PACKAGE_LIMITS } from '@/vault/package-format'
+import { ACTIVITY_LIMITS, isActivityId } from '@/vault/activity-format'
+import { COURSE_DESCRIPTION_MAX } from '@/vault/course-outline-edit'
+import { MAX_KEY_LENGTH, MAX_ROADMAP_NODES } from '@/vault/roadmap-format'
 import { OUTLINE_LIMITS } from '@/vault/roadmap-outline'
+import { REVISION_PATTERN } from './revision'
 
 // The shapes the tools accept. Everything here is written by a model: untrusted. Every object is
 // strict (an unknown key is refused, so a misspelt field never passes silently), every string and
@@ -239,3 +243,154 @@ export const addLessonInput = z.strictObject({
       'The lesson body. Leave it out to add the lesson as pending (write it later with write_lesson).',
     ),
 })
+
+// ---- editing (since 2026-12-08) ----------------------------------------------------------------
+
+const revision = (description: string) =>
+  z
+    .string()
+    .trim()
+    .regex(REVISION_PATTERN, 'must be the revision a read tool gave (32 hexadecimal digits)')
+    .describe(description)
+
+const activityId = line(
+  ACTIVITY_LIMITS.maxIdLength,
+  'An activity id as the lesson text shows it.',
+).refine(isActivityId, 'must be an activity id as the lesson shows it (e.g. "q-01JF…")')
+
+export const updateLessonInput = z.strictObject({
+  course: lookup(
+    'The course: its folder ("courses/Python"), its course.md path, or its exact title.',
+  ),
+  lesson: lookup('The written lesson: its outline name ("03-heaps") or its exact title.'),
+  revision: revision(
+    "The revision get_course gave with this lesson's text. The edit is refused if the lesson changed since.",
+  ),
+  markdown: lessonMarkdown.describe(
+    'The whole new body of the lesson (Markdown, no frontmatter), replacing the current one. Keep the "id:" line of every activity block you keep; write new activity blocks without an id.',
+  ),
+  dropActivities: z
+    .array(activityId)
+    .max(ACTIVITY_LIMITS.maxBlocks)
+    .optional()
+    .describe(
+      'Ids of activity blocks of the current text you are removing on purpose. Every id of the current text must be kept in markdown or listed here.',
+    ),
+})
+export type UpdateLessonInput = z.infer<typeof updateLessonInput>
+
+const nullableLine = (max: number, description: string) =>
+  line(max, description).nullable().optional()
+
+export const updateCourseInput = z.strictObject({
+  course: lookup(
+    'The course: its folder ("courses/Python"), its course.md path, or its exact title.',
+  ),
+  revision: revision(
+    'The revision get_course gave with the outline. The edit is refused if course.md changed since.',
+  ),
+  title: line(
+    COURSE_LIMITS.maxTitleLength,
+    'Optional new title (the folder keeps its name).',
+  ).optional(),
+  level: nullableLine(COURSE_LIMITS.maxLevelLength, 'Optional new level; null removes it.'),
+  category: nullableLine(
+    CATEGORY_LIMITS.maxNameLength * CATEGORY_LIMITS.maxDepth + CATEGORY_LIMITS.maxDepth,
+    'Optional new category path ("Backend/Python"); null removes it.',
+  ),
+  description: text(
+    COURSE_DESCRIPTION_MAX,
+    'Optional new presentation: one plain paragraph; "" removes it.',
+  ).optional(),
+  modules: z
+    .array(
+      z.strictObject({
+        title: line(
+          COURSE_LIMITS.maxTitleLength,
+          'The module title as it should be. Leave it out only in the first entry, for lessons before the first module.',
+        ).optional(),
+        from: line(
+          COURSE_LIMITS.maxTitleLength,
+          'The current title of this module, as get_course lists it. Leave it out for a new module.',
+        ).optional(),
+        lessons: z
+          .array(
+            z.strictObject({
+              lesson: lookup(
+                'A lesson of the course now: its outline name ("03-heaps") or its exact title.',
+              ),
+              title: line(
+                COURSE_LIMITS.maxTitleLength,
+                'Optional new title of the lesson.',
+              ).optional(),
+            }),
+          )
+          .max(COURSE_LIMITS.maxLessons),
+      }),
+    )
+    .max(COURSE_LIMITS.maxModules + 1)
+    .optional()
+    .describe(
+      'Optional: the whole outline as it should be, modules in order, each with its lessons in order. Every lesson of the course must appear exactly once, or be listed in removeLessons. A current module no entry names in "from" loses only its heading.',
+    ),
+  removeLessons: z
+    .array(lookup('A lesson to take out of the outline (outline name or exact title).'))
+    .max(COURSE_LIMITS.maxLessons)
+    .optional()
+    .describe(
+      'Optional: lessons to take out of the outline; their files go to the vault trash, as the app does.',
+    ),
+})
+export type UpdateCourseInput = z.infer<typeof updateCourseInput>
+
+const editedNode = {
+  key: line(
+    MAX_KEY_LENGTH,
+    'The block\'s key as get_roadmap shows it ("chave"), to keep its identity (progress marks, layout). Leave it out for a new block.',
+  ).optional(),
+}
+
+const editedSubtopic = z.strictObject({ ...nodeFields, ...editedNode })
+
+const editedTopic = z.strictObject({
+  ...nodeFields,
+  ...editedNode,
+  subtopics: z.array(editedSubtopic).max(TOOL_LIMITS.subtopicsPerTopic).optional(),
+})
+
+const editedBlock = z.strictObject({
+  ...nodeFields,
+  ...editedNode,
+  topics: z.array(editedTopic).max(TOOL_LIMITS.topicsPerBlock).optional(),
+})
+
+export const updateRoadmapInput = z.strictObject({
+  roadmap: lookup('The roadmap: its path ("tracks/Python.md") or its exact title.'),
+  revision: revision(
+    'The revision get_roadmap gave. The edit is refused if the roadmap changed since.',
+  ),
+  title: line(TOOL_LIMITS.maxTitle, 'Optional new title (the file keeps its name).').optional(),
+  description: text(
+    TOOL_LIMITS.maxText,
+    'Optional new description (plain paragraph); "" removes it.',
+  ).optional(),
+  category: nullableLine(
+    CATEGORY_LIMITS.maxNameLength,
+    'Optional new category: one name (no "/"); null removes it.',
+  ),
+  blocks: z
+    .array(editedBlock)
+    .min(OUTLINE_LIMITS.minBlocks)
+    .max(OUTLINE_LIMITS.maxBlocks)
+    .optional()
+    .describe(
+      'Optional: all the blocks as they should be, in study order. Give "key" to every block you keep; every current block must be kept or listed in removeBlocks.',
+    ),
+  removeBlocks: z
+    .array(line(MAX_KEY_LENGTH, 'A key of a block to remove.'))
+    .max(MAX_ROADMAP_NODES)
+    .optional()
+    .describe('Optional: keys of blocks (and topics) removed on purpose.'),
+})
+export type UpdateRoadmapInput = z.infer<typeof updateRoadmapInput>
+export type EditedNodeInput = z.infer<typeof editedSubtopic>

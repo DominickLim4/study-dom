@@ -410,4 +410,54 @@ describe('the highlighter of a lesson', () => {
     await expect.element(list.getByText('grafo conexo sem ciclos')).toBeVisible()
     await expect.element(list.getByText('sem ciclos, e toda')).toBeVisible()
   })
+
+  // The owner's report (2026-12-08): the comment box opened from a mark's card was cut off.
+  for (const [width, height] of [
+    [1024, 720],
+    [1024, 360],
+    [400, 420],
+  ] as const) {
+    it(`shows the whole comment box of a mark's card in a ${String(width)}×${String(height)} window`, async () => {
+      await page.viewport(width, height)
+      const { prose } = await mount()
+      select(prose, 'Caminhos levam')
+      await page
+        .getByRole('toolbar', { name: 'Marca-texto' })
+        .getByRole('button', { name: 'Marcar em verde' })
+        .click()
+      await vi.waitFor(() => {
+        expect(marksOf(prose)).toHaveLength(1)
+      })
+      marksOf(prose)[0]?.click()
+      const card = page.getByRole('dialog', { name: 'Marca verde' })
+      await card.getByRole('button', { name: 'Comentar' }).click()
+      await expect.element(page.getByRole('textbox', { name: 'Comentário' })).toBeVisible()
+      await new Promise((resolve) => setTimeout(resolve, 200))
+
+      const box = card.element().getBoundingClientRect()
+      const inside = (outer: DOMRect, inner: DOMRect) =>
+        inner.left >= outer.left - 0.5 &&
+        inner.top >= outer.top - 0.5 &&
+        inner.right <= outer.right + 0.5 &&
+        inner.bottom <= outer.bottom + 0.5
+      const screen = new DOMRect(0, 0, window.innerWidth, window.innerHeight)
+      expect(inside(screen, box), 'the card is on the screen').toBe(true)
+      // The card scrolls what does not fit; what it shows is not cut on the sides.
+      const visible = card.element().getBoundingClientRect()
+      for (const part of [
+        page.getByRole('textbox', { name: 'Comentário' }),
+        card.getByRole('button', { name: 'Salvar' }),
+        card.getByRole('button', { name: 'Cancelar' }),
+        card.getByRole('button', { name: 'Fechar' }),
+      ]) {
+        const rect = part.element().getBoundingClientRect()
+        expect(rect.left >= visible.left && rect.right <= visible.right, 'not cut sideways').toBe(
+          true,
+        )
+      }
+      expect(card.element().scrollWidth, 'nothing wider than the card').toBeLessThanOrEqual(
+        card.element().clientWidth,
+      )
+    })
+  }
 })

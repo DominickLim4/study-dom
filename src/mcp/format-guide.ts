@@ -38,6 +38,13 @@ export function exampleRoadmap(): CreateRoadmapInput {
   }
 }
 
+/** The rules every editing tool follows, as the model must act on them. */
+const EDIT_RULES = [
+  '- Leia antes de editar: a ferramenta de leitura dá uma "Revisão"; mande-a no campo revision da edição. Se o arquivo mudou desde a leitura (por exemplo, a pessoa editou no app), a edição é recusada e nada muda: leia de novo e refaça.',
+  '- A versão anterior de cada arquivo substituído vai para a lixeira do cofre (no app: Notas › Lixeira; "Restaurar" a põe ao lado da atual, sem substituir nada). Nada é apagado de vez.',
+  '- As mesmas conferências da criação valem para a edição, e o arquivo é relido depois de gravado.',
+]
+
 function roadmapGuide(): string {
   return [
     '# Roadmap (create_roadmap)',
@@ -52,6 +59,15 @@ function roadmapGuide(): string {
     `- references: até ${String(TOOL_LIMITS.referencesPerBlock)} por bloco, { path } ou { title } de algo que já está no cofre (nota, aula, curso, problema, roadmap), com note opcional. Use list_courses, get_course e list_roadmaps para achar caminhos e títulos; um nome que não existe é recusado com sugestões.`,
     `- category: opcional, um só nome sem "/" (até ${String(CATEGORY_LIMITS.maxNameLength)} caracteres); prefira uma que vault_overview já lista.`,
     '- Títulos repetidos não substituem nada: um roadmap com nome já usado vira "Nome 2".',
+    '',
+    '## Editar um roadmap (update_roadmap)',
+    '',
+    ...EDIT_RULES,
+    '- get_roadmap mostra a revisão e a chave de cada bloco ("[chave: fundamentos]"). Mande só o que muda: title, description, category (null tira) e/ou blocks.',
+    '- blocks é a lista inteira dos blocos que ficam, na ordem, no formato de create_roadmap com "key" em cada bloco, tópico e subtópico mantido. A chave guarda o progresso marcado no app e a posição no mapa; um bloco sem key é novo (ou o de mesmo título, se houver um só).',
+    '- Num bloco mantido, text, resources e references deixados de fora ficam como estão; mande [] ou "" para esvaziar.',
+    '- Todo bloco atual precisa estar em blocks ou em removeBlocks (as chaves dos que saem); senão a edição é recusada e nada muda.',
+    '- O arquivo mantém o nome; trilhas antigas (listas de itens) não são editadas pelo servidor.',
     '',
     'Exemplo (o mesmo que o app mostra quando pede um roadmap a um chat):',
     '',
@@ -76,8 +92,19 @@ function courseGuide(): string {
     '- language: opcional, "pt", "en", "pt-BR"…',
     '- description: opcional, uma apresentação curta em um parágrafo.',
     '- O curso fica marcado no app como conteúdo gerado, que pode conter erros.',
-    '- add_lesson põe uma aula nova num curso existente (no fim de um módulo, ou numa posição); write_lesson escreve uma aula pendente. Nenhuma ferramenta reescreve ou apaga aulas: para mudar uma aula, edite no app.',
+    '- add_lesson põe uma aula nova num curso existente (no fim de um módulo, ou numa posição); write_lesson escreve uma aula pendente; update_lesson troca o texto de uma aula escrita; update_course muda dados e estrutura do curso.',
     '- Uma atividade inválida (fora do formato, dentro de lista ou citação, sem fechar) faz a aula ser recusada com o motivo, para ela não ficar sem contar no app.',
+    '',
+    '## Editar um curso (update_course) e uma aula (update_lesson)',
+    '',
+    ...EDIT_RULES,
+    '- update_course: a revisão vem de get_course (sem lesson). Mude title, level (null tira), category (null tira), description ("" tira) e/ou a estrutura. A pasta e os arquivos das aulas mantêm o nome.',
+    '- Estrutura: modules é o sumário inteiro como deve ficar, módulos na ordem, cada um com title, from (o título atual do módulo, para manter, renomear ou mover; sem from é um módulo novo) e lessons ({ lesson, title? }: o nome no sumário ou o título, e o título novo se mudar). Cada aula do curso aparece uma vez, ou vai em removeLessons. Um módulo atual que nenhum from cita perde só o título; as aulas dele vão para onde você as puser. A primeira entrada pode vir sem title: são as aulas antes do primeiro módulo.',
+    '- removeLessons tira a aula do sumário e manda o arquivo dela para a lixeira do cofre, como o app faz (restaurável). Uma nota de fora do curso ligada no sumário só sai do sumário. Aulas novas entram por add_lesson.',
+    '- Se a mudança parar no meio, a resposta diz o que já mudou e o que falta; o sumário nunca fica apontando para um arquivo que sumiu.',
+    '- update_lesson: leia a aula com get_course (course e lesson) e mande o corpo inteiro novo com a revisão. O frontmatter (id, curso, título) não muda.',
+    '- Atividades: mantenha a linha "id:" de cada bloco que continua (o progresso, a revisão espaçada e as marcas seguem o id); escreva blocos novos sem id (o servidor dá um); ponha em dropActivities os ids que você tira de propósito. Id repetido, id que a aula não tem ou atividade sumida sem estar em dropActivities: a edição é recusada.',
+    '- Marcas de marca-texto cujo trecho sumir ficam em "Sem lugar" na aula; nada se perde.',
     '',
     '## Como escrever as aulas',
     '',

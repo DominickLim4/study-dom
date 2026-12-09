@@ -48,9 +48,12 @@ No Mac, o Spotify toca dentro do app; os links do YouTube abrem no navegador, po
 
 ## Usar com o Claude
 
-Um servidor MCP local deixa o Claude (o app de desktop ou o Claude Code) montar roadmaps e cursos direto no seu cofre: "usando o study-dom, monte um roadmap destes tópicos: …". O que ele cria aparece no app em seguida.
+Um servidor MCP local deixa o Claude (o app de desktop ou o Claude Code) montar e editar roadmaps e cursos direto no seu cofre: "usando o study-dom, monte um roadmap destes tópicos: …", "reescreva a aula 3 com mais exemplos", "junte os módulos 2 e 3". O que ele cria ou muda aparece no app em seguida.
 
-- Ele só lê e cria: nunca apaga, renomeia nem reescreve o que já existe. Título repetido vira "Nome 2". Para mudar algo, edite no app.
+- Ele cria roadmaps, cursos e aulas, e edita os que já existem: o texto de uma aula, os dados e o sumário de um curso (renomear, reordenar, tirar aulas), os blocos de um roadmap. Título repetido na criação vira "Nome 2".
+- Antes de editar, ele lê o que vai mudar; se você mexeu no app depois disso, a edição é recusada e nada muda. A versão anterior de cada arquivo editado vai para a Lixeira do cofre (Notas › Lixeira), de onde "Restaurar" a traz de volta ao lado da atual; aula tirada de um curso também vai para a Lixeira, como no app.
+- Nunca apaga nada de vez, não renomeia pastas nem arquivos e não toca em notas fora de cursos e roadmaps.
+- A aula e as atividades que ficam guardam os mesmos ids, então o progresso e a revisão espaçada continuam; uma marca de marca-texto cujo trecho sumiu do texto fica em "Sem lugar" na aula, sem se perder.
 - Roda só no seu computador, sem rede. Usa a pasta escolhida no app de computador; para outra pasta, passe `--vault <pasta>` (ou a variável `STUDY_DOM_VAULT`).
 - Cursos criados assim ficam marcados no app como conteúdo gerado.
 

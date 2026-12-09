@@ -5,6 +5,7 @@ import {
   CircleCheck,
   CircleDashed,
   PanelLeftClose,
+  PanelRightClose,
   Search,
   X,
 } from 'lucide-react'
@@ -57,6 +58,10 @@ export interface TopicsSidebarProps {
   onHide: () => void
   /** The button that hides the topics, for the focus to come back to it. */
   hideRef?: RefObject<HTMLButtonElement | null>
+  /** The text's edge the topics sit on (the end with the notes on the left of the course). */
+  edge?: 'start' | 'end'
+  /** The id of the column the hide button folds (beside the text). */
+  columnId?: string
   /** Lessons concluded on this page since it opened: their check pops in. */
   justDone: ReadonlySet<string>
   /** The structure editor, shown instead of the outline in the write variant. */
@@ -117,7 +122,10 @@ export function TopicsSidebar(props: TopicsSidebarProps) {
     onOpenOverview,
     onHide,
     hideRef,
+    edge = 'start',
+    columnId,
   } = props
+  const side = placement === 'side'
   const titleId = useId()
   const scroller = useRef<HTMLDivElement>(null)
   const current =
@@ -152,8 +160,10 @@ export function TopicsSidebar(props: TopicsSidebarProps) {
           ref={hideRef}
           className="crs-topics-hide"
           label={placement === 'drawer' ? text.closeTopics : text.hideTopics}
-          icon={placement === 'drawer' ? <X /> : <PanelLeftClose />}
-          data-tour={placement === 'side' ? 'course-topics-toggle' : undefined}
+          icon={!side ? <X /> : edge === 'end' ? <PanelRightClose /> : <PanelLeftClose />}
+          aria-expanded={side ? true : undefined}
+          aria-controls={side ? columnId : undefined}
+          data-tour={side ? 'course-topics-toggle' : undefined}
           onClick={onHide}
         />
       </div>

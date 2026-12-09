@@ -125,6 +125,8 @@ export interface MenuRadioGroupProps<Value extends string> {
   values: readonly Value[]
   onValueChange: (value: Value) => void
   children: ReactNode
+  /** Names the group for assistive technology (say what is being chosen). */
+  label?: string
 }
 
 /** A set of radio items of which exactly one is chosen. */
@@ -133,9 +135,11 @@ export function MenuRadioGroup<Value extends string>({
   values,
   onValueChange,
   children,
+  label,
 }: MenuRadioGroupProps<Value>) {
   return (
     <DropdownMenu.RadioGroup
+      {...(label === undefined ? {} : { 'aria-label': label })}
       value={value}
       onValueChange={(next) => {
         const found = values.find((candidate) => candidate === next)

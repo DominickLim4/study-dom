@@ -179,6 +179,41 @@ describe('lessonMarks', () => {
     expect(lessonMarks([mark, edit, later], 'L1')).toEqual([])
   })
 
+  it('applies a change that sorts before its mark (a clock behind, or the same instant)', () => {
+    // Another computer's clock runs behind: its change has an earlier time than the mark.
+    const mark = add(5)
+    const behind = newMarkChangeEvent(
+      { mark: mark.id, lesson: 'L1', comment: 'do outro', color: 'blue' },
+      OTHER,
+      at(1),
+    )
+    const [shown] = lessonMarks([mark, behind], 'L1')
+    expect([shown?.color, shown?.comment]).toEqual(['blue', 'do outro'])
+
+    // The same instant, and an id that sorts before the mark's (a frozen clock).
+    const same = add(7)
+    const change = {
+      ...newMarkChangeEvent(
+        { mark: same.id, lesson: 'L1', comment: 'mesmo instante' },
+        DEVICE,
+        at(7),
+      ),
+      id: '00000000000000000000000000',
+    }
+    expect(change.id < same.id).toBe(true)
+    expect(lessonMarks([same, change], 'L1')[0]?.comment).toBe('mesmo instante')
+
+    // A removal, and its undo, both behind the mark: the undo still wins over the removal.
+    const removed = newMarkChangeEvent({ mark: mark.id, lesson: 'L1', removed: true }, OTHER, at(2))
+    expect(lessonMarks([mark, removed], 'L1')).toEqual([])
+    const restored = newMarkChangeEvent(
+      { mark: mark.id, lesson: 'L1', removed: false },
+      OTHER,
+      at(3),
+    )
+    expect(lessonMarks([restored, mark, removed], 'L1').map((m) => m.id)).toEqual([mark.id])
+  })
+
   it('keeps marks made on two computers for the same passage as two marks', () => {
     const here = add(1)
     const there = add(1, 'green', OTHER)

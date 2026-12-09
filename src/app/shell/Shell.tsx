@@ -138,8 +138,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
   // Notes beside a course have their tree in their own pane, on its outer edge: not here.
   const beside = useCompanion().shown
   const sidebarHidden = menubar && (!inNotes || beside)
-  // The toggle still folds that tree (it shares the sidebar's state).
-  const toggleHidden = sidebarHidden && !beside
+  // That tree folds with its own button (this device's prefs), so a hidden sidebar has no toggle.
+  const toggleHidden = sidebarHidden
   const [paletteOpen, setPaletteOpen] = useState(false)
   const paletteOpener = useRef<HTMLElement | null>(null)
   const sidebarId = useId()
@@ -376,7 +376,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
       <main className="app-sheet" data-route={route.name}>
         <AttentionStripSlot />
         <StudyStripSlot />
-        <Workspace apple={apple} tree={{ collapsed, toggle }} />
+        <Workspace apple={apple} />
       </main>
 
       <CommandPalette

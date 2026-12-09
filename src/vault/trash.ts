@@ -214,6 +214,45 @@ export async function moveToTrash(
 }
 
 /**
+ * Keeps `text`, the version of the file at `path` that is about to be written over, as an item of
+ * the trash, the same way a deletion is kept (`files/<path>` and a manifest), so the app's own
+ * Lixeira lists it and its restore puts it back beside the current file ('Nome 2.md'), never over
+ * it: both versions are kept. The file at `path` is not touched. The copy is written first and
+ * must land (an error throws, and the caller must not replace the file then); the manifest says
+ * `replaced: true` for a reader of the folder, and, as for a deletion, a manifest the storage
+ * refuses still leaves an item restorable from its payload. Used by the MCP server before it
+ * writes over a lesson, a course.md or a roadmap (docs/architecture.md, "Servidor MCP").
+ */
+export async function keepPreviousVersion(
+  fs: VaultFS,
+  path: VaultPath,
+  text: string,
+  now: Date = new Date(),
+): Promise<TrashItem> {
+  const target = normalizePath(path)
+  if (target === '' || isInMetaDir(target)) {
+    throw new VaultFsError('invalid-path', target, { detail: 'not a file of the vault' })
+  }
+  const item: TrashItem = {
+    id: ulid(now.getTime()),
+    originalPath: target,
+    deletedAt: now.toISOString(),
+    kind: 'file',
+  }
+  await fs.write(joinPath(payloadRoot(item.id), target), text, { ifUnchanged: null })
+  try {
+    await fs.write(
+      joinPath(itemDir(item.id), MANIFEST),
+      `${JSON.stringify({ v: 1, ...item, replaced: true }, null, 2)}\n`,
+      { ifUnchanged: null },
+    )
+  } catch (error) {
+    if (!(error instanceof VaultFsError)) throw error
+  }
+  return item
+}
+
+/**
  * The items in the trash, newest first. Reads only. An item with a missing or unreadable manifest
  * is listed from its payload; an item with nothing to restore is left out, never deleted.
  */
