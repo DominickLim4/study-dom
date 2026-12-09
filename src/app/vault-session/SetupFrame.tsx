@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { useDesktopTitleBar } from '@/app/desktop-shell/DesktopShellHost'
+import { BrandMark } from '@/app/shell/BrandMark'
 import { strings } from '@/app/strings'
 import './setup.css'
 
@@ -10,6 +11,7 @@ export function SetupFrame({ children }: { children: ReactNode }) {
   return (
     <div className="setup-frame" {...titleBar}>
       <header className="setup-topbar" ref={topBar}>
+        <BrandMark />
         <span className="app-brand-name">{strings.appName}</span>
       </header>
       <main className="setup-sheet">

@@ -1,0 +1,19 @@
+/* The symbol beside the app's name (BrandMark.tsx): the flame in the ink around it, the pages a
+   step quieter, so it follows every theme and never takes the accent (the frame carries no colour). */
+.app-brand-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.app-brand-mark-pages {
+  fill: var(--muted);
+}
+
+/* The name and the symbol together, where they make a title (the phone's menu). */
+.app-brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
