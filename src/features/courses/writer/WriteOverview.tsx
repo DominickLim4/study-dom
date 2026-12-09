@@ -1,4 +1,4 @@
-import { FilePen, Plus, Trash2 } from 'lucide-react'
+import { FilePen, Plus } from 'lucide-react'
 import { useId, useState, type Ref } from 'react'
 import { Button } from '@/ui'
 import { formatCourseCategory, type IndexedCourse } from '@/vault'
@@ -18,16 +18,12 @@ export function WriteOverview({
   headingRef,
   onDetails,
   onCreated,
-  onTrash,
 }: {
   course: IndexedCourse
   structure: StructureControls
   headingRef?: Ref<HTMLHeadingElement> | undefined
   onDetails: () => void
   onCreated: (target: string) => void
-  /** "Mover curso para a lixeira", beside "Dados do curso". */
-  /** Asks to move the course to the trash; `opener` is the button used. */
-  onTrash: (opener: Element) => void
 }) {
   const empty = course.lessons.length === 0
   return (
@@ -56,15 +52,6 @@ export function WriteOverview({
       <div className="crs-write-actions">
         <Button icon={<FilePen />} onClick={onDetails}>
           {text.details}
-        </Button>
-        <Button
-          variant="danger"
-          icon={<Trash2 />}
-          onClick={(event) => {
-            onTrash(event.currentTarget)
-          }}
-        >
-          {coursesStrings.trash.button}
         </Button>
       </div>
       {empty ? (

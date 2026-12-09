@@ -14,6 +14,7 @@ import {
   PanelRightOpen,
   PenLine,
   Sparkles,
+  Trash2,
 } from 'lucide-react'
 import {
   useCallback,
@@ -46,6 +47,7 @@ import {
 import { decorativeMotion, reducedMotion } from '@/ui/motion'
 import type { IndexedCourse, IndexedLesson } from '@/vault'
 import { CategoryDialog } from '@/features/courses/course/CategoryDialog'
+import { recordCourseOpened, useOpenedCourses } from '@/features/courses/list/device'
 import { courseAt, useCoursesData } from '@/features/courses/data'
 import { useConclude } from '@/features/courses/lesson/conclude'
 import type { CoursesServices } from '@/features/courses/services'
@@ -263,6 +265,15 @@ export function CourseReader(props: CourseReaderProps) {
   const justDone = useJustDone(course)
   const place = course === null || target === undefined ? null : lessonPlace(course, target)
   const key = courseKey(dir)
+
+  // Cursos remembers, on this device, the course opened last and the lesson it was open on: its
+  // "Continuar de onde parei" goes back there.
+  const found = course !== null
+  const openedLesson = place?.lesson.target
+  const { local, vaultId } = props.services
+  useEffect(() => {
+    if (found) recordCourseOpened(local, vaultId, dir, openedLesson)
+  }, [dir, found, local, openedLesson, vaultId])
 
   const pairTopics = beside ? props.notesBeside?.topics : undefined
   const collapsed =
@@ -549,6 +560,18 @@ export function CourseReader(props: CourseReaderProps) {
             }}
           >
             {write.openInNotes}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem
+            icon={<Trash2 />}
+            tone="danger"
+            onSelect={() => {
+              // Back to the "⋯" if the course stays (Cancelar).
+              const opener = root.current?.querySelector('[data-tour="course-mode"]') ?? null
+              props.services.askTrashCourse(props.dir, opener)
+            }}
+          >
+            {coursesStrings.trash.button}
           </MenuItem>
         </>
       )}
@@ -847,6 +870,7 @@ function ReaderContent({
   onPreview: () => void
   onDetails: () => void
 }) {
+  const opened = useOpenedCourses(props.services.local, props.services.vaultId)
   if (course === null) {
     const folder = props.dir.slice(props.dir.indexOf('/') + 1)
     return (
@@ -877,9 +901,6 @@ function ReaderContent({
         onCreated={(lesson) => {
           props.onNavigate(lesson, false)
         }}
-        onTrash={(opener) => {
-          props.services.askTrashCourse(props.dir, opener)
-        }}
       />
     )
   }
@@ -894,9 +915,7 @@ function ReaderContent({
         onOpenLesson={props.onNavigate}
         onOpenCategory={props.onOpenCategory}
         onGenerate={props.onGenerate}
-        onTrash={(opener) => {
-          props.services.askTrashCourse(props.dir, opener)
-        }}
+        opened={opened?.[courseKey(props.dir)]}
       />
     )
   }

@@ -196,6 +196,35 @@ describe('index: tracks read as roadmaps', () => {
     expect(await fullSnapshot(index)).toEqual(await fullSnapshot(await start(fs)))
   })
 
+  it('dates a roadmap by its latest block mark, a cleared one included', async () => {
+    const fs = await sample()
+    const index = await start(fs)
+    let [python, old] = await index.tracks()
+    expect(python?.markedAt).toBeUndefined()
+    expect(old?.markedAt).toBeUndefined()
+
+    await record(fs, (now) =>
+      newRoadmapNodeEvent({ track: 'R1', node: 'tipos', status: 'done' }, DEVICE, now),
+    )
+    const first = new Date(clock).toISOString()
+    await record(fs, (now) =>
+      newRoadmapNodeEvent({ track: 'T2', node: 'dois', status: 'skip' }, DEVICE, now),
+    )
+    await whenIdle(index)
+    ;[python, old] = await index.tracks()
+    expect(python?.markedAt).toBe(first)
+    expect(old?.markedAt).toBeDefined()
+
+    await record(fs, (now) =>
+      newRoadmapNodeEvent({ track: 'R1', node: 'tipos', status: null }, DEVICE, now),
+    )
+    const cleared = new Date(clock).toISOString()
+    await whenIdle(index)
+    ;[python, old] = await index.tracks()
+    expect(python?.markedAt).toBe(cleared)
+    expect(old?.markedAt).not.toBe(cleared)
+  })
+
   it('reads a heading link as an item of its own: a course section with its state', async () => {
     const fs = createMemoryVaultFS()
     const lesson = (id: string) => `---\ntype: lesson\nid: ${id}\ncourse: C1\n---\nTexto.\n`

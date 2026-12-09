@@ -35,6 +35,48 @@ export const coursesStrings = {
     at === undefined ? 'Conteúdo gerado' : `Conteúdo gerado em ${at}`,
   originHint: 'Pode conter erros: corrija a aula como corrige qualquer nota.',
 
+  /** The list: where you stopped, the tools over the cards, a card's menu. */
+  list: {
+    resume: 'Continuar de onde parei',
+    resumeAction: 'Continuar',
+    generateAction: 'Gerar a próxima aula',
+    others: 'Também em andamento',
+    othersLabel: 'Outros cursos em andamento',
+    tools: 'Organizar os cursos',
+    search: 'Buscar curso',
+    searchPlaceholder: 'Buscar por nome ou categoria…',
+    filter: 'Mostrar',
+    filters: {
+      all: 'Todos',
+      doing: 'Em andamento',
+      new: 'Não começados',
+      done: 'Concluídos',
+    },
+    sort: 'Ordem',
+    sorts: { touched: 'Mexidos por último', name: 'Nome', progress: 'Progresso' },
+    noMatch: (query: string) =>
+      query.trim() === ''
+        ? 'Nenhum curso neste filtro.'
+        : `Nenhum curso com “${query.trim()}” neste filtro.`,
+    showAll: 'Mostrar todos',
+    cardMore: (title: string) => `Mais ações de ${title}`,
+    open: 'Abrir',
+    write: 'Escrever',
+    moveTo: 'Mover para categoria…',
+    trash: 'Mover para a lixeira',
+    sectionCount: (shown: number, total: number) =>
+      shown === total ? count(total, 'curso', 'cursos') : `${String(shown)} de ${String(total)}`,
+  },
+  /** The step to go on with, as a sentence: the lesson and, when it has one, its module. */
+  step: {
+    next: 'Próxima aula',
+    first: 'Primeira aula',
+    pending: 'Próxima aula, ainda a gerar',
+    module: (module: string) => `no módulo ${module}`,
+  },
+  moduleProgress: (module: string, done: number, total: number) =>
+    `${module}: ${String(done)} de ${count(total, 'aula concluída', 'aulas concluídas')}`,
+
   category: {
     none: 'Sem categoria',
     path: 'Caminho da categoria',

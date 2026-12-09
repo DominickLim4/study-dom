@@ -1,0 +1,65 @@
+/* The row over a list: search, filter by state, order. One line where it fits, wrapping when not. */
+
+.ui-list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  user-select: none;
+}
+
+.ui-list-search {
+  position: relative;
+  flex: 0 1 300px;
+  min-width: 180px;
+}
+
+.ui-list-search .ui-input {
+  height: var(--control-height-sm);
+  padding-left: 34px;
+  border-radius: var(--radius-control);
+}
+
+.ui-list-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.ui-list-sort {
+  margin-left: auto;
+}
+
+@container pane (max-width: 640px) {
+  .ui-list-search {
+    flex: 1 1 100%;
+  }
+
+  /* Four states do not fit one narrow row: two by two, the same width each, not a ragged wrap. */
+  .ui-list-tools .ui-segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 100%;
+    width: auto;
+    border-radius: var(--radius-panel);
+  }
+
+  .ui-list-tools .ui-segmented-item {
+    justify-content: center;
+  }
+
+  .ui-list-sort {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-list-search .ui-input {
+    height: var(--touch-target);
+  }
+}

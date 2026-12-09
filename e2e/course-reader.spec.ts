@@ -107,7 +107,7 @@ test.describe('the course screen', () => {
 
     await page.getByRole('navigation').getByRole('link', { name: 'Cursos' }).first().click()
     await page
-      .locator('.crs-row')
+      .locator('.crs-card')
       .getByRole('link', { name: /Grafos/ })
       .click()
     await expect(title(page, 'Grafos')).toBeVisible()

@@ -940,6 +940,9 @@ function CoursesRoute({
       onOpenCourse={(dir, beside) => {
         open({ name: 'course', dir }, beside)
       }}
+      onWriteCourse={(dir) => {
+        pane.navigate({ name: 'course', dir, write: true })
+      }}
       onOpenLesson={(path, beside) => {
         open(routeFor(path), beside)
       }}
@@ -947,6 +950,9 @@ function CoursesRoute({
       onNew={openNew}
       onImport={openImport}
       onTrash={services.askTrashCourse}
+      announce={services.announce}
+      local={services.local}
+      vaultId={services.vaultId}
       {...(category === undefined ? {} : { category })}
       coursesHref={routeHref({ name: 'courses' })}
       categoryHref={(next) => routeHref({ name: 'courses', category: next })}
@@ -1287,7 +1293,7 @@ function TrackRoute({
   path: VaultPath
   headingRef: Ref<HTMLHeadingElement>
 }) {
-  const { services } = useTracksHost()
+  const { services, local: device } = useTracksHost()
   const { module, failed, retry } = useTracksLoaded()
   const local = useLocalTrackServices(services)
   const pane = usePaneScope()
@@ -1311,6 +1317,7 @@ function TrackRoute({
         pane.navigate({ name: 'tracks' })
       }}
       services={local}
+      local={device}
     />
   )
 }

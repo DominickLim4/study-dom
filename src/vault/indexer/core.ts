@@ -1073,6 +1073,13 @@ class Index implements VaultIndexHandle, TaskIndex {
     const studied = new Set<string>()
     for (const event of picture.events) if (event.type === 'studied') studied.add(event.note)
     const marks = roadmapMarks(picture.events)
+    // The time of each track's latest block mark (a cleared one too): when it was last worked on.
+    const markedAt = new Map<string, string>()
+    for (const event of picture.events) {
+      if (event.type !== 'roadmap-node') continue
+      const latest = markedAt.get(event.track)
+      if (latest === undefined || event.at > latest) markedAt.set(event.track, event.at)
+    }
     const tracks: IndexedTrack[] = []
     for (const path of [...picture.notes.keys()].sort(byPath)) {
       const note = picture.notes.get(path)
@@ -1157,6 +1164,8 @@ class Index implements VaultIndexHandle, TaskIndex {
         },
       }
       if (id !== undefined) track.id = id
+      const marked = id === undefined ? undefined : markedAt.get(id)
+      if (marked !== undefined) track.markedAt = marked
       if (facts?.category !== undefined) track.category = facts.category
       tracks.push(track)
     }

@@ -129,7 +129,7 @@
 .rml-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
   list-style: none;
 }
 
@@ -146,17 +146,21 @@
 }
 
 /*
- * A card is its title and how much is done: the card itself fills from the left with the
- * progress tint (--selection, which the text reads on in every theme, with an accent edge at the
- * foot), and the percent says it in words too.
+ * A card: a small picture of the map on a tonal strip, the title (its link covers the card), the
+ * first line of the description, a thin bar in the ink with the percent, and the next block. The
+ * accent is kept for "Continuar" and its bar.
  */
 .rml-card {
   position: relative;
   display: flex;
-  align-items: center;
-  min-height: 60px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 196px;
+  padding: 0 16px 18px 20px;
+  overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-card);
   background: var(--sheet);
 }
 
@@ -165,71 +169,316 @@
   background: var(--hover-sheet);
 }
 
-.rml-card-track {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.rml-card-fill {
-  position: absolute;
-  inset: 0;
-  background: var(--selection);
-  box-shadow: inset 0 -3px 0 var(--accent);
-  transform-origin: left center;
-}
-
-.rml-card-main {
-  position: relative;
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  align-self: stretch;
-  padding: 12px 4px 12px 16px;
-  border-radius: inherit;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.rml-link:focus-visible {
-  border-radius: 6px;
+.rml-card:has(.rml-card-link:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
 
-.rml-card-main:focus-visible {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: 2px;
+.rml-card-map {
+  display: block;
+  width: calc(100% + 36px);
+  height: 64px;
+  margin: 0 -16px 10px -20px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
 }
 
-.rml-card-title {
+.rml-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.rml-card-link {
   display: -webkit-box;
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-weight: 600;
+  color: var(--text);
+  font: var(--type-heading);
   line-height: 1.3;
+  text-decoration: none;
+  text-wrap: balance;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
 }
 
-.rml-card-percent {
-  flex: none;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+/* The link covers the card, so a click anywhere on it opens the roadmap. */
+.rml-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.rml-card-link:focus-visible {
+  outline: none;
 }
 
 .rml-card-more {
   position: relative;
+  z-index: 1;
   flex: none;
-  margin-right: 8px;
+  margin: -6px -4px 0 0;
+}
+
+.rml-card-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.rml-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.rml-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A thin bar in the ink: on a wall of cards the accent stays for "Continuar". */
+.rml-card-bar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--control);
+}
+
+.rml-card-bar > span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--muted);
+  transform-origin: left center;
+}
+
+.rml-card[data-state='done'] .rml-card-bar > span {
+  background: var(--positive);
+}
+
+.rml-card-percent {
+  flex: none;
+  min-width: 4ch;
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.rml-card-next {
+  min-width: 0;
+  min-height: calc(var(--lh-small) * var(--fs-small));
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+
+.rml-card-next[data-done] {
+  color: var(--positive);
+}
+
+/*
+ * The small map: the spine, dotted lines to the topics, a dot per block. Done and being studied
+ * take the map's status tones; a block still open is a hollow ring; the next one is ringed in the
+ * accent.
+ */
+.rml-mini-spine {
+  stroke: var(--control);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rml-mini-link {
+  stroke: var(--control);
+  stroke-width: 1.25;
+  stroke-dasharray: 1 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rml-mini-dot {
+  fill: var(--sheet);
+  stroke: var(--muted);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.rml-mini-dot[data-status='done'] {
+  fill: var(--positive);
+  stroke: var(--positive);
+}
+
+.rml-mini-dot[data-status='doing'] {
+  fill: var(--warning);
+  stroke: var(--warning);
+}
+
+.rml-mini-dot[data-status='skip'] {
+  fill: var(--control);
+  stroke: var(--control);
+}
+
+.rml-mini-next {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- where you stopped -------------------------------------------------------------------- */
+
+.rml-resume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 28px;
+  padding: 24px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.rml-resume-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rml-resume-label {
+  color: var(--muted);
+  font: var(--type-small);
+  user-select: none;
+}
+
+.rml-resume-title {
+  margin-top: 6px;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.rml-resume-title a,
+.rml-resume-others a {
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.rml-resume-title a:hover,
+.rml-resume-others a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rml-resume-title a:focus-visible,
+.rml-resume-others a:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.rml-resume-step {
+  margin-top: 6px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.rml-resume-step strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.rml-resume-map {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: 72px;
+  margin-top: 16px;
+}
+
+.rml-resume-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 16px;
+}
+
+.rml-resume-meter {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+}
+
+.rml-resume-meter .ui-meter {
+  flex: 1;
+}
+
+.rml-resume-others {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 28px;
+  border-left: 1px solid var(--border);
+}
+
+.rml-resume-others ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.rml-resume-others li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.rml-resume-others a {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@container pane (max-width: 760px) {
+  .rml-resume {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .rml-resume-others {
+    padding: 16px 0 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
 }
 
 .rml-alert {
@@ -320,6 +569,12 @@
   text-decoration: underline;
 }
 
+.rml-link:focus-visible {
+  border-radius: 6px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
 /* The list below the header (the guide of Roadmaps points at it): the same rhythm as .rml. */
 .rml-body {
   display: flex;
@@ -329,4 +584,10 @@
 
 .rml-body:empty {
   display: none;
+}
+
+@container pane (max-width: 666px) {
+  .rml {
+    padding: 24px 12px 40px;
+  }
 }

@@ -443,6 +443,8 @@ export interface IndexedTrack {
   format: 'roadmap' | 'track'
   /** Its category (`category: Linguagens`); absent for none or one that cannot be read. */
   category?: string
+  /** When a block of it was last marked (or a mark cleared), from the log; absent when never. */
+  markedAt?: string
   /** The roadmap's blocks in reading order, each with its state (see roadmapProgress). */
   nodes: IndexedRoadmapNode[]
   /** The blocks' totals: `total` is every block but the skipped ones; `next` a block's key. */

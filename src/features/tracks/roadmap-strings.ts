@@ -25,6 +25,33 @@ export const roadmapStrings = {
   progressLabel: (title: string) => `Avanço no roadmap ${title}`,
   next: (title: string) => `Próximo: ${title}`,
   allDone: 'Tudo feito',
+  /** The list: where you stopped and the tools over the cards. */
+  list: {
+    resume: 'Continuar de onde parei',
+    resumeAction: 'Continuar',
+    nextBlock: 'Próximo bloco',
+    inMain: (main: string) => `dentro de ${main}`,
+    others: 'Também em andamento',
+    othersLabel: 'Outros roadmaps em andamento',
+    tools: 'Organizar os roadmaps',
+    search: 'Buscar roadmap',
+    searchPlaceholder: 'Buscar por nome ou categoria…',
+    filter: 'Mostrar',
+    filters: {
+      all: 'Todos',
+      doing: 'Em andamento',
+      new: 'Não começados',
+      done: 'Concluídos',
+    },
+    sort: 'Ordem',
+    sorts: { touched: 'Mexidos por último', name: 'Nome', progress: 'Progresso' },
+    noMatch: (query: string) =>
+      query.trim() === ''
+        ? 'Nenhum roadmap neste filtro.'
+        : `Nenhum roadmap com “${query.trim()}” neste filtro.`,
+    showAll: 'Mostrar todos',
+    open: 'Abrir',
+  },
   nextBadge: 'Próximo',
   noBlocks: 'Sem blocos ainda',
   issues: 'Há partes deste roadmap que o app não conseguiu ler',

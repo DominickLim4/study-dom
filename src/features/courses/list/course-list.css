@@ -1,0 +1,414 @@
+/*
+ * Cursos, the list: where you stopped (one tonal panel, the screen's one main action), the tools,
+ * then the courses as cards in a grid, by category. A course's own colour (a hue of the theme,
+ * --crs-hue) is a band on its card's top edge and a dot beside its name elsewhere; the accent is
+ * kept for "Continuar" and its bar.
+ */
+
+.crs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 24px 48px;
+}
+
+.crs-count {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- where you stopped -------------------------------------------------------------------- */
+
+.crs-resume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 28px;
+  padding: 24px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.crs-resume-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.crs-resume-label,
+.crs-resume-others-title {
+  color: var(--muted);
+  font: var(--type-small);
+  user-select: none;
+}
+
+.crs-resume-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* The course's colour, as a dot before its name. */
+.crs-resume-title::before,
+.crs-resume-others li::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--crs-hue, var(--muted));
+}
+
+.crs-resume-title a,
+.crs-resume-others a {
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.crs-resume-title a:hover,
+.crs-resume-others a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crs-resume-title a:focus-visible,
+.crs-resume-others a:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.crs-resume-step {
+  margin-top: 6px;
+  padding-left: 20px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.crs-resume-step strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.crs-resume-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 20px;
+  padding-left: 20px;
+}
+
+.crs-resume-meter {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+}
+
+.crs-resume-meter .ui-meter {
+  flex: 1;
+}
+
+.crs-resume-others {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 28px;
+  border-left: 1px solid var(--border);
+}
+
+.crs-resume-others ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.crs-resume-others li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.crs-resume-others li::before {
+  width: 8px;
+  height: 8px;
+}
+
+.crs-resume-others a {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@container pane (max-width: 760px) {
+  .crs-resume {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .crs-resume-others {
+    padding: 16px 0 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
+/* ---- sections ----------------------------------------------------------------------------- */
+
+.crs-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.crs-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.crs-section-title {
+  min-width: 0;
+  font: var(--type-heading);
+}
+
+.crs-section-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 36px;
+  margin-left: -8px;
+  padding: 6px 12px 6px 6px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.crs-section-toggle:hover {
+  background: var(--hover-sheet);
+}
+
+.crs-section-toggle:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.crs-section-chevron {
+  flex: none;
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.crs-section-count {
+  color: var(--muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.crs-section [hidden] {
+  display: none;
+}
+
+/* ---- cards -------------------------------------------------------------------------------- */
+
+.crs-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+}
+
+@container pane (max-width: 860px) {
+  .crs-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container pane (max-width: 540px) {
+  .crs-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+.crs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 164px;
+  padding: 22px 16px 18px 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+}
+
+.crs-card:hover {
+  border-color: var(--control);
+  background: var(--hover-sheet);
+}
+
+/* The keyboard on the card's link rings the whole card, which is what the link opens. */
+.crs-card:has(.crs-card-link:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.crs-card-band {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--crs-hue, var(--muted));
+  pointer-events: none;
+}
+
+.crs-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.crs-card-link {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font: var(--type-heading);
+  line-height: 1.3;
+  text-decoration: none;
+  text-wrap: balance;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+/* The link covers the card, so a click anywhere on it opens the course. */
+.crs-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.crs-card-link:focus-visible {
+  outline: none;
+}
+
+.crs-card-alert {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--warning);
+}
+
+.crs-card-more {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin: -6px -4px 0 0;
+}
+
+.crs-card-about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.crs-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.crs-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.crs-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A thin bar in the ink: on a wall of cards the accent stays for "Continuar". */
+.crs-card-progress .ui-meter {
+  flex: 1;
+  height: 4px;
+}
+
+.crs-card-progress .ui-meter-fill {
+  background: var(--muted);
+}
+
+.crs-card[data-state='done'] .ui-meter-fill {
+  background: var(--positive);
+}
+
+/* Two lines kept for the step (and its "a gerar"), so the bars of a row of cards line up. */
+.crs-card-next {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: calc(2 * var(--lh-small) * var(--fs-small) + 2px);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+
+.crs-card-next[data-done] {
+  color: var(--positive);
+}
+
+.crs-card-pending {
+  color: var(--muted);
+}
+
+@container pane (max-width: 666px) {
+  .crs-list {
+    padding: 24px 12px 40px;
+  }
+}

@@ -224,12 +224,13 @@ test.describe('courses', () => {
     expect(lessonFile(await vaultFiles(page), '01-introducao.md')).toBe(lessonBefore)
 
     await goToCourses(page)
-    const row = page.locator('.crs-row').filter({ hasText: 'Grafos' })
+    const row = page.locator('.crs-card').filter({ hasText: 'Grafos' })
     await expect(row).toContainText('1 de 2 aulas')
     await expect(row).toContainText('1 aula a gerar')
 
     // ---- the pending lesson: request, reply, import ---------------------------------------------
-    await row.getByRole('button', { name: 'Gerar a próxima' }).click()
+    await row.getByRole('button', { name: 'Mais ações de Grafos' }).click()
+    await page.getByRole('menuitem', { name: 'Gerar a próxima aula' }).click()
     const generate = page.getByRole('dialog', { name: /Gerar a aula/ })
     const lessonRequest = generate.getByLabel('Pedido para a IA')
     await expect(lessonRequest).toHaveValue(/Busca em largura/)
@@ -260,7 +261,7 @@ test.describe('courses', () => {
 
     // Opening the lesson again, for reading and then for editing, leaves its bytes as they were.
     await page
-      .locator('.crs-row')
+      .locator('.crs-card')
       .getByRole('link', { name: /Grafos/ })
       .click()
     await page.locator('.crs-lesson').nth(0).getByRole('link').click()
