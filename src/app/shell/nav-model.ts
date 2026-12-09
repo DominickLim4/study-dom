@@ -221,6 +221,13 @@ export const AREA_COMMANDS: Readonly<Record<Destination, readonly string[]>> = {
   decks: ['nav.decks', 'decks.new', 'decks.newCategory'],
   readings: ['nav.readings', 'readings.new'],
   problems: ['nav.problems', 'problems.new'],
+  questions: [
+    'nav.questions',
+    'questions.new',
+    'questions.newTopic',
+    'questions.import',
+    'questions.generate',
+  ],
   blog: ['nav.blog', 'blog.newPost'],
 }
 
