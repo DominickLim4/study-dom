@@ -1,0 +1,70 @@
+{
+  "v": 1,
+  "entry": "parentesesValidos",
+  "cases": [
+    {
+      "id": "c1",
+      "name": "simples",
+      "args": [
+        "()"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c2",
+      "name": "em sequência",
+      "args": [
+        "()[]{}"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c3",
+      "name": "aninhados",
+      "args": [
+        "([{}])"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c4",
+      "name": "tipo errado",
+      "args": [
+        "(]"
+      ],
+      "expected": false
+    },
+    {
+      "id": "c5",
+      "name": "cruzados",
+      "args": [
+        "([)]"
+      ],
+      "expected": false
+    },
+    {
+      "id": "c6",
+      "name": "vazia",
+      "args": [
+        ""
+      ],
+      "expected": true
+    },
+    {
+      "id": "c7",
+      "name": "só abre",
+      "args": [
+        "("
+      ],
+      "expected": false
+    },
+    {
+      "id": "c8",
+      "name": "só fecha",
+      "args": [
+        "]"
+      ],
+      "expected": false
+    }
+  ]
+}

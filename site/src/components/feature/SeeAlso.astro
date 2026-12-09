@@ -1,0 +1,105 @@
+---
+/**
+ * "Veja também": the feature pages before and after this one in the site's order, and the index.
+ * Added by FeatureLayout to every feature page; pages do not place it themselves.
+ */
+import { features } from '@/data/features.mjs'
+import { href } from '@/config'
+
+interface Props {
+  current: string
+}
+
+const index = features.findIndex((f) => f.slug === Astro.props.current)
+const previous = features[(index - 1 + features.length) % features.length]
+const next = features[(index + 1) % features.length]
+const neighbours = [next, previous].filter((f) => f && f.slug !== Astro.props.current)
+---
+
+<nav class="see-also wrap section" aria-labelledby="veja-tambem">
+  <h2 id="veja-tambem" class="t-title">Veja também</h2>
+  <ul>
+    {
+      neighbours.map((feature) => (
+        <li>
+          <a href={href(`funcionalidades/${feature.slug}/`)}>
+            <span class="see-also__name t-head">{feature.name}</span>{' '}
+            <span class="see-also__summary">{feature.summary}</span>
+          </a>
+        </li>
+      ))
+    }
+    <li>
+      <a href={href('funcionalidades/')}>
+        <span class="see-also__name t-head">Todas</span>{' '}
+        <span class="see-also__summary">Tudo o que o <span class="nowrap">study-dom</span> faz, numa página só.</span>
+      </a>
+    </li>
+  </ul>
+</nav>
+
+<style>
+  .see-also {
+    display: grid;
+    gap: 2rem;
+  }
+
+  .see-also ul {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem var(--gutter);
+  }
+
+  .see-also a {
+    display: grid;
+    gap: 0.75rem;
+    text-decoration: none;
+  }
+
+  .see-also__name {
+    text-decoration: underline;
+    text-decoration-thickness: 0.05em;
+    text-underline-offset: 0.12em;
+    text-decoration-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .see-also__name {
+      transition: text-decoration-color var(--t-hover) ease;
+    }
+  }
+
+  .see-also__summary {
+    max-width: 34ch;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .see-also a:hover .see-also__name {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .see-also a:focus-visible .see-also__name {
+    text-decoration-color: currentColor;
+  }
+
+  @media (max-width: 63.99rem) {
+    .see-also ul {
+      grid-template-columns: 1fr;
+    }
+
+    /* The name on the left half, its summary on the right: the row uses the whole width. */
+    .see-also a {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: baseline;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .see-also a {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

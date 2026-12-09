@@ -1,0 +1,155 @@
+---
+/**
+ * The close of every page: an invitation with the one action, the few links, the legal line, and
+ * the name at full width, cut by the bottom edge. The field is the brand's other scheme (Grafite
+ * on a light page, Papel on a dark one).
+ */
+import { APP_URL, RELEASES_URL, href } from '@/config'
+
+const year = 2026
+---
+
+<footer class="close" aria-labelledby="close-title">
+  <div class="close__top wrap grid">
+    <div class="close__invite" data-reveal>
+      <h2 id="close-title" class="t-head">Comece agora,<br /> sem criar conta</h2>
+      <div class="close__action">
+        <a class="button" href={APP_URL}>Testar o app</a>
+        <p>Abre no navegador. Nada para instalar.</p>
+      </div>
+    </div>
+    <nav class="close__links" aria-label="Rodapé">
+      <ul>
+        <li><a href={href('funcionalidades/')}>Funcionalidades</a></li>
+        <li><a href={href('precos/')}>Preços</a></li>
+        <li><a href={href('baixar/')}>Baixar</a></li>
+        <li><a href={RELEASES_URL}>Versões no GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <div class="close__legal wrap">
+    <p>study-dom, {year}. Todos os direitos reservados.</p>
+    <p>Este site não usa cookies nem rastreadores.</p>
+  </div>
+
+  <p class="close__name" aria-hidden="true">study-dom</p>
+</footer>
+
+<style>
+  .close {
+    --bg: var(--close-bg);
+    --field: var(--close-field);
+    --ink: var(--close-ink);
+    --muted: var(--close-muted);
+    --accent: var(--close-accent);
+    --accent-hover: var(--close-accent-hover);
+    --accent-pressed: var(--close-accent-pressed);
+    --on-accent: var(--close-on-accent);
+    --focus: var(--close-focus);
+    container-type: inline-size;
+    background: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+    padding-top: clamp(5rem, 9vw, 8.5rem);
+    min-height: min(100svh, 62rem);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* On narrow screens the close is as tall as its content: no screen of empty ground. */
+  @media (max-width: 63.99rem) {
+    .close {
+      min-height: 0;
+    }
+  }
+
+  .close__top {
+    row-gap: 2.5rem;
+    align-items: start;
+  }
+
+  .close__invite {
+    grid-column: 1 / span 8;
+    display: grid;
+    gap: clamp(1.75rem, 3vw, 2.5rem);
+  }
+
+  .close__action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .close__action p {
+    color: var(--muted);
+  }
+
+  .close__links {
+    grid-column: 10 / span 3;
+  }
+
+  .close__links ul {
+    list-style: none;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .close__links a {
+    display: inline-block;
+    padding-block: 0.35rem;
+    text-decoration-color: transparent;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .close__links a:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .close__legal {
+    margin-top: auto;
+    padding-top: clamp(4rem, 8vw, 7rem);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 2rem;
+    font-size: var(--step-small);
+    color: var(--muted);
+  }
+
+  /*
+   * The name, fitted to the width by measurement: "study-dom" in Jost 600 at -0.045em is 4.19 times
+   * its font size wide (Chrome, 2026-12-08). It is cut by the bottom edge, never by the sides.
+   */
+  .close__name {
+    margin: 0.5rem 0 0;
+    padding-inline: var(--margin);
+    font-size: calc((100cqw - 2 * var(--margin)) / 4.19);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 0.8;
+    white-space: nowrap;
+    transform: translateY(16%);
+    margin-bottom: -0.06em;
+    user-select: none;
+  }
+
+  @media (max-width: 47.99rem) {
+    .close__invite,
+    .close__links {
+      grid-column: 1 / -1;
+    }
+
+    .close__links ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1.5rem;
+    }
+
+    .close__action .button {
+      width: 100%;
+    }
+  }
+</style>

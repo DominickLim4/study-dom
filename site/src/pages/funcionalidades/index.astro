@@ -1,0 +1,189 @@
+---
+/**
+ * Funcionalidades: the index of every feature page, in the registry's order. Each row is the
+ * page's name as a large link, its one-sentence summary and a real crop of the screen it is about,
+ * on a plate of the page's own tint.
+ */
+import Base from '@/layouts/Base.astro'
+import Shot from '@/components/Shot.astro'
+import Plate from '@/components/Plate.astro'
+import { href } from '@/config'
+import { features } from '@/data/features.mjs'
+import { darkOf } from '@/data/shots'
+
+/** The picture for each page: a crop when one exists, else the whole screen. */
+const pictures: Record<
+  string,
+  { file: string; natural?: boolean; region?: [number, number, number, number] }
+> = {
+  notas: { file: 'notas-editor--light.png' },
+  // Cut above the list of cases, whose third row is half hidden by the panel below it.
+  problemas: { file: 'recorte-codigo-e-testes--light.png', natural: true, region: [0, 0, 1, 0.652] },
+  cursos: { file: 'recorte-quiz--light.png', natural: true },
+  revisao: { file: 'revisao-verso--light.png', region: [0.3, 0.355, 0.4, 0.36] },
+  roadmaps: { file: 'recorte-roadmap--light.png', natural: true },
+  'estudar-agora': { file: 'estudar-agora--light.png', region: [0.28, 0.12, 0.44, 0.56] },
+  foco: { file: 'recorte-foco--light.png', natural: true },
+  perfil: { file: 'recorte-conquistas--light.png', natural: true },
+  personalizacao: { file: 'configuracoes-temas--light.png' },
+  'seus-dados': { file: 'saude--light.png', region: [0.22, 0.12, 0.46, 0.25] },
+  claude: { file: 'recorte-curso-escrever--light.png', natural: true },
+}
+---
+
+<Base
+  title="Funcionalidades"
+  description="Notas, problemas com testes, cursos, revisão espaçada, flashcards, roadmaps, foco, temas e o cuidado com os seus dados: tudo o que o study-dom faz, uma página para cada."
+  path="funcionalidades/"
+  current="funcionalidades"
+>
+  <section class="index-hero wrap grid" aria-labelledby="index-titulo">
+    <h1 id="index-titulo" class="t-head">Tudo o que o <span class="nowrap">study-dom</span> faz</h1>
+    <p class="index-hero__side t-lead">
+      Onze páginas, uma para cada parte do app. Tudo está no plano grátis e roda no seu aparelho.
+    </p>
+  </section>
+
+  <ol class="index wrap" aria-label="Funcionalidades">
+    {
+      features.map((f) => {
+        const picture = pictures[f.slug]
+        return (
+          <li class="index__row grid" data-reveal>
+            <div class="index__head">
+              <h2 class="index__name t-head">{f.title}</h2>
+            </div>
+            <div class="index__summary">
+              <p>{f.summary}</p>
+              <a class="index__open text-link" href={href(`funcionalidades/${f.slug}/`)}>
+                Ver a página<span class="sr-only">: {f.name}</span>
+              </a>
+            </div>
+            {picture && (
+              <Plate class="index__picture" tint={f.tint}>
+                <Shot
+                  file={picture.file}
+                  dark={darkOf(picture.file)}
+                  natural={picture.natural}
+                  region={picture.region}
+                  sizes={picture.region ? '(min-width: 64rem) 60vw, 225vw' : '(min-width: 64rem) 24vw, 90vw'}
+                  widths={[480, 720, 960, 1280]}
+                />
+              </Plate>
+            )}
+          </li>
+        )
+      })
+    }
+  </ol>
+</Base>
+
+<style>
+  .index-hero {
+    padding-top: clamp(2.5rem, 6vw, 5.5rem);
+    padding-bottom: clamp(4rem, 8vw, 7rem);
+    row-gap: 2rem;
+    align-items: end;
+  }
+
+  .index-hero h1 {
+    grid-column: 1 / -1;
+    font-size: min(var(--step-display), 8.4vw);
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
+    max-width: 13ch;
+  }
+
+  .index-hero__side {
+    grid-column: 1 / span 6;
+    max-width: 36ch;
+  }
+
+  .index {
+    list-style: none;
+    display: grid;
+    gap: clamp(4rem, 8vw, 6.5rem);
+    padding-bottom: var(--section);
+  }
+
+  /* Room for the large name's glyphs above its tight line box. */
+  .index__row {
+    padding-block: 0.75rem;
+    row-gap: 1.25rem;
+    align-items: start;
+  }
+
+  .index__head {
+    grid-column: 1 / span 6;
+  }
+
+  .index__name {
+    font-size: min(var(--step-head), 3.4rem);
+    line-height: 1.04;
+    max-width: 16ch;
+  }
+
+  .index__name {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 0.06em;
+    text-underline-offset: 0.12em;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .index__row:has(.index__open:hover) .index__name {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .index__name {
+      transition: text-decoration-color var(--t-hover) var(--ease-out);
+    }
+  }
+
+  .index__summary {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+    grid-column: 7 / span 3;
+    max-width: 32ch;
+    padding-top: 0.5rem;
+  }
+
+  .index__picture {
+    grid-column: 10 / -1;
+  }
+
+  @media (max-width: 63.99rem) {
+    .index-hero h1,
+    .index-hero__side {
+      grid-column: 1 / -1;
+    }
+
+    .index__head {
+      grid-column: 1 / -1;
+    }
+
+    .index__summary {
+      grid-column: 1 / span 7;
+      padding-top: 0;
+    }
+
+    .index__picture {
+      grid-column: 8 / -1;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .index__summary,
+    .index__picture {
+      grid-column: 1 / -1;
+    }
+
+    .index__picture {
+      max-width: 22rem;
+    }
+  }
+</style>

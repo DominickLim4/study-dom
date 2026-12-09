@@ -1,0 +1,144 @@
+---
+/**
+ * Seus dados. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Dados, cópias e offline,
+ * App de computador, Privacidade, Leituras e saúde dos dados, Notas (conflitos). The excerpt is the
+ * real note of the demo vault the screenshots were made from
+ * (tools/shots/demo-vault/notes/Carreira/Plano de estudos — dezembro.md), with its dates filled in
+ * for the day of the captures (8 de dezembro de 2026), as the app reads and writes it. The
+ * persistence limit comes from the app (src/features/settings/strings.ts › persistenceStates).
+ * The Tarefas capture shows two lines of that same excerpt; checking a task adds @done(today)
+ * (src/vault/tasks.ts). Excalidraw facts: fatos.md › Diagramas, Privacidade.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+
+const where = [
+  {
+    name: 'No navegador',
+    text: 'Os dados ficam dentro do próprio navegador daquele computador. Outro navegador ou outro computador começa vazio.',
+  },
+  {
+    name: 'Cópia de segurança',
+    text: '“Fazer cópia de segurança” gera um .zip com tudo. “Restaurar uma cópia…” traz de volta, aqui ou em outro computador.',
+  },
+  {
+    name: 'Cópia automática',
+    text: 'No Chrome e no Edge, um .zip por dia ou por semana numa pasta que você escolhe, enquanto o app está aberto. Ficam as 10 mais recentes.',
+  },
+  {
+    name: 'No computador',
+    text: 'O app de Windows e de macOS grava numa pasta comum que você escolhe, que pode ser do Google Drive. Quem sincroniza é o Drive, não o app.',
+  },
+  {
+    name: 'Sem internet',
+    text: 'Depois da primeira visita, o app abre sem rede. “Baixar tudo para uso offline” guarda também o Python e o Excalidraw.',
+  },
+  {
+    name: 'Versões novas',
+    text: 'Uma versão nova do app só entra quando você aceita “Atualizar”, depois de salvar o que está aberto.',
+  },
+]
+
+const excerpt = `## Esta semana
+
+- [x] Concluir a aula de tabelas hash @done(2026-12-06)
+- [x] Resolver “mesclar listas ordenadas” @done(2026-12-07)
+- [ ] Aula de árvores binárias e percursos @due(2026-12-08) @priority(high)
+- [ ] Revisar os cartões de transações @due(2026-12-08)
+- [ ] Desenhar a arquitetura do encurtador de links @due(2026-12-09)
+- [ ] Escrever o post sobre índices @due(2026-12-11)`
+
+const limits = [
+  'No navegador, os dados ficam guardados pelo próprio navegador: limpar os dados do site apaga tudo o que está nele. Faça cópias de segurança em Configurações\u00a0›\u00a0Dados.',
+  'Se o disco ficar sem espaço, o navegador pode apagar os dados do site, a não ser que tenha concedido a persistência. Configurações\u00a0›\u00a0Dados mostra qual é o caso.',
+  'O app não sincroniza sozinho entre aparelhos. Para levar os estudos a outro computador, restaure uma cópia lá, ou use no app de computador uma pasta que o Google Drive sincroniza.',
+  'O uso da mesma pasta do Google Drive em dois computadores ainda não foi testado com aparelhos reais.',
+  'A cópia automática numa pasta só existe no Chrome e no Edge, no computador.',
+  'Os arquivos são texto comum, sem criptografia: quem abre a pasta lê o que está nela.',
+]
+---
+
+<FeatureLayout
+  slug="seus-dados"
+  description="Sem conta, sem servidor e sem telemetria: seus estudos são arquivos Markdown e JSON no navegador ou numa pasta sua, com cópias de segurança e uso sem internet."
+>
+  <FeatureHero
+    title="Seus dados ficam com você"
+    lead="Sem conta, sem servidor e sem telemetria. Seus estudos são arquivos de texto, no navegador ou numa pasta do seu computador."
+    shot="configuracoes-dados--light.png"
+  />
+
+  <FactList
+    id="onde"
+    title="Onde eles ficam"
+    intro="Não há servidor: o lugar dos seus estudos depende de onde você usa o app."
+    items={where}
+  />
+
+  <FileExcerpt
+    id="arquivo"
+    title="Arquivos que abrem sem o app"
+    path="notes/Carreira/Plano de estudos — dezembro.md (um trecho)"
+    code={excerpt}
+  >
+    <p>
+      Seus estudos são arquivos Markdown e JSON. Se o app sumir, eles continuam abrindo em qualquer
+      editor de texto.
+    </p>
+    <p>
+      Se um arquivo mudou por fora, no Google Drive ou em outro programa, o app nunca grava por cima
+      em silêncio: você escolhe “Manter a minha”, “Ficar com a outra” ou “Manter as duas”.
+    </p>
+  </FileExcerpt>
+
+  <ClaimRow
+    id="tarefas"
+    title="A mesma linha, no app"
+    shot="tarefas--light.png"
+    side="left"
+    region={[0.2, 0.139, 0.585, 0.575]}
+  >
+    <p>
+      “Desenhar a arquitetura do encurtador de links” é a linha do trecho acima. O app lê a data em
+      @due e mostra a tarefa em “Próximas”; marcar como feita acrescenta @done com a data do dia.
+    </p>
+    <p>Tarefas não têm um arquivo à parte: são as linhas - [ ] das suas notas.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="rede"
+    title="Nada sai para a internet"
+    shot="diagrama--light.png"
+    side="right"
+  >
+    <p>
+      O app não envia nada sobre o seu uso. Com o player de música desligado, ele não faz nenhuma
+      requisição a outro endereço, e nenhum script de terceiros roda nele.
+    </p>
+    <p>
+      Até o Excalidraw vem embutido, com as fontes no próprio app. A biblioteca online, os embeds da
+      web e a IA dele ficam escondidos de propósito, e cada desenho é um arquivo do cofre.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="saude"
+    title="Uma conferência dos arquivos"
+    shot="destaque-saude--light.png"
+    side="left"
+    natural
+  >
+    <p>
+      “Saúde dos dados”, em Configurações&nbsp;›&nbsp;Dados, procura links quebrados, notas soltas, cartões com
+      defeito ou repetidos, arquivos vazios, problemas com erro, itens de roadmap sem destino e
+      leituras com problema.
+    </p>
+    <p>Cada achado abre no lugar, para você arrumar. Quando não há nada, ela diz “Tudo em ordem.”</p>
+  </ClaimRow>
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

@@ -1,0 +1,102 @@
+---
+/**
+ * The first screen of a feature page: the page's sentence (h1) and one supporting line on the left
+ * five columns, the action under them, and the area's real screen on the right, large, on a plate
+ * of the page's tint that runs to the right edge of the window (the screen runs off it). On a phone
+ * the screen comes after the action.
+ *
+ * Props: see RECIPE.md › FeatureHero.
+ */
+import Shot from '@/components/Shot.astro'
+import Plate from '@/components/Plate.astro'
+import { APP_URL } from '@/config'
+
+interface Props {
+  /** The page's sentence: what the feature does, two lines at most (about 32 characters). */
+  title: string
+  /** One sentence, up to about 30 words, that says plainly what it is. */
+  lead: string
+  /** The area's full screen (a whole window, not a crop). */
+  shot: string
+  /** The same screen in a dark theme, for a dark system setting. */
+  dark?: string
+  /** A short line under the action (what happens when you click it). Optional. */
+  note?: string
+}
+
+const { title, lead, shot, dark, note = 'Abre no navegador, sem conta e sem instalar nada.' } =
+  Astro.props
+---
+
+<section class="f-hero wrap grid" aria-labelledby="f-hero-title">
+  <div class="f-hero__text" data-reveal>
+    <h1 id="f-hero-title" class="t-head">{title}</h1>
+    <p class="t-lead">{lead}</p>
+    <div class="f-hero__action">
+      <a class="button" href={APP_URL}>Testar o app</a>
+      <p class="t-small t-muted">{note}</p>
+    </div>
+  </div>
+  <Plate class="f-hero__picture" bleed="right">
+    <Shot
+      file={shot}
+      dark={dark}
+      priority
+      sizes="(min-width: 64rem) 58vw, 100vw"
+      class="f-hero__shot"
+    />
+  </Plate>
+</section>
+
+<style>
+  .f-hero {
+    padding-top: clamp(2.5rem, 6vw, 5.5rem);
+    padding-bottom: var(--section);
+    row-gap: 3rem;
+    align-items: center;
+  }
+
+  .f-hero__text {
+    grid-column: 1 / span 5;
+    display: grid;
+    gap: clamp(1.5rem, 2.4vw, 2rem);
+    align-content: start;
+  }
+
+  .f-hero__text h1 {
+    max-width: 15ch;
+  }
+
+  .f-hero__text .t-lead {
+    max-width: 36ch;
+  }
+
+  .f-hero__action {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+  }
+
+  /* The plate runs from its column to the window's right edge; the screen runs off it. */
+  .f-hero__picture {
+    grid-column: 6 / -1;
+    margin-right: calc(-1 * var(--margin));
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  @media (max-width: 63.99rem) {
+    .f-hero__text,
+    .f-hero__picture {
+      grid-column: 1 / -1;
+    }
+
+    .f-hero__text h1 {
+      max-width: 14ch;
+    }
+
+    .f-hero__picture {
+      margin-right: calc(-1 * var(--margin));
+    }
+  }
+</style>

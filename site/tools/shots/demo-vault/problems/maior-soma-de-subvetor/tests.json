@@ -1,0 +1,92 @@
+{
+  "v": 1,
+  "entry": "maiorSomaSubvetor",
+  "cases": [
+    {
+      "id": "c1",
+      "name": "exemplo",
+      "args": [
+        [
+          -2,
+          1,
+          -3,
+          4,
+          -1,
+          2,
+          1,
+          -5,
+          4
+        ]
+      ],
+      "expected": 6
+    },
+    {
+      "id": "c2",
+      "name": "um elemento",
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": "c3",
+      "name": "todos negativos",
+      "args": [
+        [
+          -3,
+          -1,
+          -2
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "id": "c4",
+      "name": "vazia",
+      "args": [
+        []
+      ],
+      "expected": 0
+    },
+    {
+      "id": "c5",
+      "name": "quase tudo",
+      "args": [
+        [
+          5,
+          4,
+          -1,
+          7,
+          8
+        ]
+      ],
+      "expected": 23
+    },
+    {
+      "id": "c6",
+      "name": "zeros",
+      "args": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": "c7",
+      "name": "atravessa um negativo",
+      "args": [
+        [
+          2,
+          -1,
+          2
+        ]
+      ],
+      "expected": 3
+    }
+  ]
+}

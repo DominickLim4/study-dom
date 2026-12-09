@@ -1,0 +1,150 @@
+---
+/**
+ * Revisão espaçada e flashcards. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Revisão
+ * espaçada, Flashcards, Problemas, Notas (“Virar cartão”). The excerpt is the end of a real note of
+ * the demo vault (tools/shots/demo-vault/notes/Sistemas distribuídos/Teorema CAP.md), in the format
+ * the app writes.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+
+const card = `O PACELC completa: mesmo **sem** partição, há a troca entre latência e consistência.
+
+\`\`\`card
+id: c-cap-particao
+front: "Pelo teorema CAP, quando a escolha entre C e A é obrigatória?"
+back: "Durante uma partição de rede. Sem partição, um sistema pode ser consistente e disponível ao mesmo tempo."
+\`\`\``
+
+const more = [
+  {
+    name: 'Misturar assuntos',
+    text: 'Alterna cartões de notas, tópicos e padrões diferentes na mesma sessão, em vez de um assunto de cada vez.',
+  },
+  {
+    name: 'Prática solta',
+    text: 'Na revisão misturada entram também perguntas de aulas já concluídas. Elas não mexem no agendamento.',
+  },
+  {
+    name: 'Problema para refazer',
+    text: 'Um problema resolvido volta na revisão. Você resolve de novo, e a tentativa conta como a revisão.',
+  },
+  {
+    name: 'Virar cartão',
+    text: 'Selecione um trecho de uma nota e use “Virar cartão”: ele vira um cartão com lacuna.',
+  },
+  {
+    name: 'O que você errou?',
+    text: 'Depois de uma tentativa que falhou num problema, a lição em uma ou duas frases vira um cartão.',
+  },
+  {
+    name: 'Cartões novos',
+    text: 'Até 20\u00a0cartões novos por dia, para a fila não crescer de uma vez. Ajuste de 0 a 200 em Configurações › Revisão.',
+  },
+]
+
+const limits = [
+  'Não dá para desfazer uma avaliação: o histórico de respostas só cresce.',
+  'Não há lembretes nem notificações. Os cartões vencidos esperam no Início e em Revisão.',
+  'Não há importação de baralhos do Anki.',
+  'A sessão foi pensada para teclado e mouse. O uso num telefone de verdade nunca foi testado.',
+]
+---
+
+<FeatureLayout
+  slug="revisao"
+  description="Revisão espaçada pelo algoritmo FSRS: os cartões das suas notas, aulas e problemas voltam na hora certa, numa sessão feita só com o teclado. E flashcards em pacotes."
+>
+  <FeatureHero
+    title="Revise antes de esquecer"
+    lead="Os cartões das suas notas, aulas e problemas voltam um pouco antes de você esquecer. Quem calcula é o algoritmo FSRS; você só responde e diz como foi."
+    shot="revisao-verso--light.png"
+    dark="revisao-verso--dark.png"
+  />
+
+  <ClaimRow
+    id="agenda"
+    title="O que cada resposta faz"
+    shot="destaque-revisao-cartao--light.png"
+    side="right"
+    natural
+  >
+    <p>
+      Ao ver a resposta, você diz como foi: “De novo”, “Difícil”, “Bom” ou “Fácil”. Cada botão mostra
+      quando o cartão volta se você o escolher: o que você errou volta em horas, o que achou fácil
+      pode ficar meses longe.
+    </p>
+    <p>
+      O FSRS mira lembrar 90% das vezes. Ajuste entre 70% e 97% em Configurações › Revisão.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="teclado"
+    title="Uma sessão só no teclado"
+    shot="revisao-frente--light.png"
+    side="left"
+    region={[0.3, 0.44, 0.4, 0.5]}
+  >
+    <p>
+      Espaço mostra a resposta, as teclas 1 a 4 dão a nota, F abre ao lado a nota de onde o cartão
+      veio e Esc encerra. No fim, um resumo da sessão.
+    </p>
+    <p>
+      Na mesma fila entram os cartões das notas, as perguntas das aulas e os problemas para refazer.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="pacotes"
+    title="Flashcards em pacotes"
+    shot="destaque-flashcards-pacotes--light.png"
+    side="right"
+    natural
+  >
+    <p>
+      Em “Flashcards”, os cartões ficam em pacotes, desenhados como pacotes lacrados na cor de cada
+      um, e os pacotes em categorias. Cada pacote mostra quantos cartões tem, quantos vencem hoje e
+      quantos são novos.
+    </p>
+    <p>Frente e verso aceitam texto e imagem.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="estudo"
+    title="Vire o cartão e responda"
+    shot="flashcards-estudo--light.png"
+    side="left"
+    region={[0.22, 0.14, 0.56, 0.8]}
+  >
+    <p>
+      “Virar” gira o cartão e mostra o verso. Depois, “Acertei” ou “Errei”, com o mouse ou com as
+      teclas 1 e 2.
+    </p>
+    <p>Os mesmos cartões entram na revisão espaçada, sem contar duas vezes.</p>
+  </ClaimRow>
+
+  <FileExcerpt
+    id="arquivo"
+    title="O cartão mora na nota"
+    path="notes/Sistemas distribuídos/Teorema CAP.md (o começo da nota foi omitido)"
+    code={card}
+  >
+    <p>
+      Um cartão é um bloco card dentro de qualquer nota, com frente e verso, junto do texto que
+      explica a resposta.
+    </p>
+    <p>
+      Quando o cartão volta nunca é gravado na nota: o app recalcula a partir do histórico das suas
+      respostas, e o arquivo só muda quando você edita.
+    </p>
+  </FileExcerpt>
+
+  <FactList id="mais" title="Mais jeitos de revisar" items={more} />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

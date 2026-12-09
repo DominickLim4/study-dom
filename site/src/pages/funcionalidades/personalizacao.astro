@@ -1,0 +1,131 @@
+---
+/**
+ * Temas, fontes e leitura. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Personalização,
+ * Notas (fonte por nota, pastas), Modo Atenção e acessibilidade (Leitura e visão), Início
+ * ("Organizar Início"). Labels from the app: src/features/settings/strings.ts,
+ * theme-creator-strings.ts, reading-strings.ts.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+import { href } from '@/config'
+
+const reading = [
+  {
+    name: 'Criar tema',
+    text: 'Claro ou escuro, a cor do papel, o destaque e as fontes da interface, dos títulos e do texto. Um tema que não passa o contraste AA nunca é salvo: o app oferece “Usar a cor ajustada”.',
+  },
+  {
+    name: 'Fontes das notas',
+    text: 'As fontes dos títulos e do texto de todas as notas, em Configurações\u00a0›\u00a0Aparência. Todas vêm com o app, nenhuma de fora.',
+  },
+  {
+    name: 'Fonte por nota',
+    text: 'Uma nota pode ter fonte própria no título e no texto: Bodoni Moda, Fraunces, Newsreader, Jost ou Bricolage Grotesque.',
+  },
+  {
+    name: 'Tamanho e espaço',
+    text: 'Texto de 90% a 150%, espaçamento Normal, Mais espaço ou Máximo, e a largura de leitura das notas e das aulas.',
+  },
+  {
+    name: 'Contraste e alvos',
+    text: '“Contraste reforçado” escurece contornos e sublinha os links. “Alvos maiores” deixa botões e menus com 44 por 44 pixels.',
+  },
+  {
+    name: 'Movimento',
+    text: 'Seguir o sistema, sempre reduzido ou normal. As comemorações e as animações decorativas também desligam.',
+  },
+]
+
+const limits = [
+  'Os 13 temas prontos e os que você cria passam o contraste AA, conferido por teste automático.',
+  'O app nunca foi testado à mão com um leitor de tela. Há trabalho de acessibilidade e testes automáticos, não uma garantia.',
+  'O tema em uso, as fontes das notas e a leitura valem por aparelho. Os temas que você cria vão junto com os seus dados.',
+  'No telefone, o menu é sempre o mesmo: a escolha entre barra de menus e barra lateral vale no computador.',
+]
+---
+
+<FeatureLayout
+  slug="personalizacao"
+  description="13 temas prontos, um criador de temas que confere o contraste, fontes por nota, pastas com cor e ícone e ajustes de leitura e visão."
+>
+  <FeatureHero
+    title="Temas e fontes do seu jeito"
+    lead="Treze temas prontos, um criador que confere o contraste, fontes por nota e ajustes de leitura para letra maior ou mais espaço."
+    shot="configuracoes-temas--light.png"
+  />
+
+  <ClaimRow
+    id="temas"
+    title="Treze temas com nome"
+    shot="recorte-temas--light.png"
+    side="right"
+    natural
+    region={[0, 0.475, 1, 0.525]}
+  >
+    <p>
+      Sete temas claros, de Papel a Café com leite, e seis escuros, de Grafite a Lavanda noturna.
+      Cada um pinta o app inteiro, do texto ao código e aos desenhos.
+    </p>
+    <p>
+      “Sistema” segue o claro ou o escuro do computador, com o par de temas que você escolher.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="pastas"
+    title="Cores que seguem o tema"
+    shot="notas-editor--geada.png"
+    dark="notas-editor--madrugada.png"
+    side="left"
+    region={[0, 0.098, 0.678, 0.49]}
+  >
+    <p>
+      Cada pasta de “Minhas notas” ganha um ícone e uma das sete cores do tema. Troque o tema e as
+      cores acompanham, como aqui no Geada.
+    </p>
+    <p>
+      As notas ganham marcadores de importância: alta, média, baixa ou fixada. Mais sobre a árvore
+      em <a href={href('funcionalidades/notas/')}>Notas</a>.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="clima"
+    title="A mesma tela, outro clima"
+    shot="inicio--cerrado.png"
+    side="right"
+  >
+    <p>
+      Um tema muda o fundo, o texto, o destaque e os gráficos de uma vez, como o Cerrado, escuro e
+      quente, neste Início. Tudo continua no mesmo lugar.
+    </p>
+    <p>Os desenhos do Excalidraw também seguem o tema escuro.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="navegacao"
+    title="Barra de menus ou lateral"
+    shot="menu-navegacao--light.png"
+    side="left"
+  >
+    <p>
+      Na “Barra de menus”, o padrão, as áreas ficam numa linha no alto, e cada uma abre um menu com o
+      que tem dentro. Na “Barra lateral”, as mesmas áreas ficam em grupos à esquerda.
+    </p>
+    <p>
+      “Organizar Início” esconde e reordena os blocos do Início, e a escolha vai junto com os dados.
+    </p>
+  </ClaimRow>
+
+  <FactList
+    id="leitura"
+    title="Fontes e leitura"
+    intro="O que muda o texto que você lê, das fontes ao espaço entre as linhas."
+    items={reading}
+  />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

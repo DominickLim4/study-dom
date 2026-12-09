@@ -1,0 +1,127 @@
+---
+/**
+ * Foco e música. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Foco e música, Modo Atenção
+ * e acessibilidade, Privacidade. The ready durations (10, 15, 25, 50 and 90 min) and the texts of
+ * the attention parts come from the app (src/features/focus/controller.ts, FOCUS_PRESETS_MIN;
+ * src/features/attention/strings.ts).
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+import { href } from '@/config'
+
+const parts = [
+  {
+    name: 'Tela enxuta',
+    text: 'Recolhe a barra lateral, fecha as menções, deixa um painel só e esconde os contadores.',
+  },
+  {
+    name: 'Tempo visível',
+    text: 'Uma barra fina no topo que esvazia com a sessão de foco. Sem sessão, mostra há quanto tempo o passo está aberto.',
+  },
+  {
+    name: 'Próximo passo',
+    text: 'A linha “Agora”, com a coisa que você está fazendo, escolhida das tarefas de hoje ou escrita na hora.',
+  },
+  {
+    name: 'Onde eu estava',
+    text: 'Ao voltar depois de um tempo fora, um aviso discreto diz o que estava aberto e qual era o passo.',
+  },
+  {
+    name: 'Lembrete gentil',
+    text: 'Depois de um tempo sem mexer no app, pergunta baixinho se você ainda está no passo. Sem som, e desligado até você escolher.',
+  },
+  {
+    name: 'Leitura e visão',
+    text: 'Texto de 90% a 150%, mais espaço entre as linhas, contraste reforçado e movimento reduzido, com ou sem o modo Atenção.',
+  },
+]
+
+const limits = [
+  'O app não tem música própria nem ruído branco: ele toca só pelo player oficial do Spotify ou do YouTube.',
+  'Minimizar a doca de música pausa o YouTube. É uma regra do próprio YouTube.',
+  'No app de Mac, o YouTube não toca dentro do app: “Abrir no YouTube” leva ao navegador. O Spotify toca normalmente.',
+  'O player de música é a única parte do app que usa a internet, e nada dos seus estudos vai junto.',
+  'Uma sessão de foco vai de 1 minuto a 4 horas. Uma sessão com menos de 1 minuto é descartada.',
+]
+---
+
+<FeatureLayout
+  slug="foco"
+  description="Um timer de foco ligado ao que você estuda e que sobrevive a recarregar, o player do Spotify ou do YouTube quando você quiser e um modo de apoio à atenção."
+>
+  <FeatureHero
+    title="Foco, música e modo Atenção"
+    lead="Um timer ligado ao que você estuda, música do Spotify ou do YouTube se você quiser e um modo que tira da tela o que distrai."
+    shot="foco--light.png"
+  />
+
+  <ClaimRow
+    id="timer"
+    title="Um timer ligado ao estudo"
+    shot="recorte-foco--light.png"
+    side="right"
+    natural
+  >
+    <p>
+      O foco fica na barra superior, não numa tela à parte. Escolha 10, 15, 25, 50 ou
+      90&nbsp;minutos, “Outra duração” ou “Contar para cima”, e pause, retome ou encerre quando
+      quiser.
+    </p>
+    <p>
+      “Sobre:” liga a sessão à nota, aula, problema, curso ou desenho aberto. Recarregar a página não
+      zera o tempo, e todas as abas veem a mesma sessão.
+    </p>
+    <p>
+      O fim aparece na linha de estado e no título da aba, sem som. Cada minuto de foco vale um
+      ponto no seu <a href={href('funcionalidades/perfil/')}>Perfil</a>.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="musica"
+    title="Música, se você quiser"
+    shot="destaque-foco-musica--light.png"
+    side="left"
+  >
+    <p>
+      O player vem desligado. Você o liga em Configurações&nbsp;›&nbsp;Música, em cada aparelho. Ele toca pelo
+      player oficial do Spotify ou do YouTube, a partir de um link colado em “Adicionar por link…”.
+    </p>
+    <p>
+      “Minhas músicas” guarda até 100 links e vai junto com os seus dados. Uma doca fica no canto da
+      tela, e o botão da barra superior toca e pausa.
+    </p>
+    <p>
+      Sem a sua conta aberta no navegador, o Spotify toca só prévias de cerca de 30&nbsp;segundos.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="atencao"
+    title="Uma coisa de cada vez"
+    shot="atencao--light.png"
+    side="right"
+    region={[0, 0, 0.731, 0.43]}
+  >
+    <p>
+      Em Configurações&nbsp;›&nbsp;Acessibilidade, “Apoio à atenção (TDAH)” põe o botão “Atenção” na barra
+      superior. Ligado, o modo deixa na tela só o que você está fazendo.
+    </p>
+    <p>
+      No alto, uma barra fina esvazia com o foco, e a linha “Agora” mostra o passo atual. “Quebrar em
+      passos” divide uma tarefa grande, e só a parte da vez aparece.
+    </p>
+  </ClaimRow>
+
+  <FactList
+    id="partes"
+    title="Apoios que você escolhe"
+    intro="Cada parte do modo Atenção liga e desliga à parte, e vale só no aparelho em que você ligou."
+    items={parts}
+  />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

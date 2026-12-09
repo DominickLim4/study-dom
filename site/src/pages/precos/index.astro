@@ -1,0 +1,120 @@
+---
+/**
+ * Preços: the offer as one sentence, the two plans (components/Plans.astro: Grátis, highlighted,
+ * with everything the app does today; Pago, "Em breve", nothing invented), and the questions
+ * people ask about the price.
+ */
+import Base from '@/layouts/Base.astro'
+import PriceSentence from '@/components/PriceSentence.astro'
+import ScreenStrip from '@/components/ScreenStrip.astro'
+import Plans from '@/components/Plans.astro'
+import { MACOS_AVAILABLE, RELEASES_URL, href } from '@/config'
+
+const questions: { q: string; a: string }[] = [
+  {
+    q: 'Preciso criar uma conta?',
+    a: 'Não. O study-dom não tem conta nem login: você abre o app e começa a usar.',
+  },
+  {
+    q: 'Preciso de cartão de crédito?',
+    a: 'Não. Não existe pagamento em nenhum lugar do app.',
+  },
+  {
+    q: 'O que fica de fora do plano Grátis?',
+    a: 'Nada do que o app faz hoje. A lista do plano Grátis resume tudo o que ele tem.',
+  },
+  {
+    q: 'O app para computador também é grátis?',
+    a: MACOS_AVAILABLE
+      ? 'Sim. Os instaladores para Windows e Mac ficam na versão mais recente, no GitHub.'
+      : 'Sim. O instalador para Windows fica na versão mais recente, no GitHub. Para Mac ainda não há instalador publicado.',
+  },
+  {
+    q: 'Onde ficam os meus estudos?',
+    a: 'No seu aparelho. No navegador, ficam guardados pelo próprio navegador, e limpar os dados do site apaga tudo: faça cópias em Configurações › Dados. No app para computador, ficam numa pasta que você escolhe. O study-dom não tem servidor.',
+  },
+  {
+    q: 'Funciona sem internet?',
+    a: 'Sim, depois da primeira visita. Em Configurações › Dados, “Baixar tudo para uso offline” guarda também o Python e os desenhos.',
+  },
+]
+---
+
+<Base
+  title="Preços"
+  description="O study-dom é grátis, com tudo o que o app faz hoje: sem conta, sem cartão e sem período de teste. Um plano pago está planejado, ainda sem preço."
+  path="precos/"
+  current="precos"
+>
+  <PriceSentence level="h1" linkToPrices={false} />
+
+  <section class="wrap section" aria-label="Os planos">
+    <Plans title="Os planos" />
+  </section>
+
+  <ScreenStrip
+    id="no-gratis"
+    title="Tudo isto vem no Grátis"
+    intro="As telas de verdade do app, do jeito que você usa hoje sem pagar nada."
+    items={[
+      { file: 'notas-editor--light.png', dark: 'notas-editor--dark.png', caption: 'Notas', path: 'funcionalidades/notas/' },
+      { file: 'problema--light.png', dark: 'problema--dark.png', caption: 'Problemas', path: 'funcionalidades/problemas/' },
+      { file: 'curso-ler--light.png', caption: 'Cursos', path: 'funcionalidades/cursos/' },
+      { file: 'roadmap--light.png', dark: 'roadmap--dark.png', caption: 'Roadmaps', path: 'funcionalidades/roadmaps/' },
+    ]}
+  />
+
+  <section class="questions wrap section" aria-labelledby="perguntas-titulo">
+    <h2 id="perguntas-titulo" class="t-head">Perguntas sobre o preço</h2>
+    <dl class="questions__list">
+      {
+        questions.map((item) => (
+          <div class="questions__row grid" data-reveal>
+            <dt class="t-title">{item.q}</dt>
+            <dd>{item.a}</dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="questions__more">
+      Os instaladores ficam em <a href={RELEASES_URL}>versões no GitHub</a>; o que muda no app
+      para computador está em <a href={href('baixar/')}>Baixar</a>.
+    </p>
+  </section>
+</Base>
+
+<style>
+  .questions {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .questions__list {
+    display: grid;
+    gap: clamp(2rem, 3.5vw, 3rem);
+  }
+
+  .questions__row {
+    row-gap: 0.75rem;
+  }
+
+  .questions__row dt {
+    grid-column: 1 / span 5;
+  }
+
+  .questions__row dd {
+    grid-column: 6 / span 6;
+    max-width: var(--measure);
+  }
+
+  .questions__more {
+    max-width: var(--measure);
+  }
+
+  @media (max-width: 63.99rem) {
+    .questions__row dt,
+    .questions__row dd {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

@@ -1,0 +1,77 @@
+---
+/**
+ * The proof that your data is yours: an excerpt of the real file the feature writes, in the app's
+ * own format, beside a heading and a short text. The code is real (copied from the demo vault or
+ * from the format the app writes) and set in the code face; it is the only monospace on a page.
+ *
+ * Props: see RECIPE.md › FileExcerpt. The slot holds the text.
+ */
+interface Props {
+  title: string
+  /** Where this file lives inside the vault, shown under the excerpt. */
+  path: string
+  /** The file's text, exactly as written by the app (trimmed to what makes the point). */
+  code: string
+  id?: string
+}
+
+const { title, path, code, id = 'arquivo' } = Astro.props
+const headingId = `${id}-titulo`
+---
+
+<section class="excerpt wrap grid" id={id} aria-labelledby={headingId}>
+  <div class="excerpt__text" data-reveal>
+    <h2 id={headingId} class="t-head">{title}</h2>
+    <div class="prose">
+      <slot />
+    </div>
+  </div>
+  <figure class="excerpt__file" data-reveal>
+    <pre tabindex="0" translate="no" aria-label={`Trecho de ${path}`}><code>{code}</code></pre>
+    <figcaption class="t-small t-muted">{path}</figcaption>
+  </figure>
+</section>
+
+<style>
+  .excerpt {
+    padding-block: var(--section);
+    row-gap: 2.5rem;
+    align-items: start;
+  }
+
+  .excerpt__text {
+    grid-column: 1 / span 5;
+    display: grid;
+    gap: clamp(1.25rem, 2vw, 1.75rem);
+  }
+
+  .excerpt__text h2 {
+    max-width: 13ch;
+  }
+
+  .excerpt__file {
+    grid-column: 7 / -1;
+    margin: 0;
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  /* Long lines wrap (with a hanging indent) instead of hiding past the edge. */
+  .excerpt__file pre {
+    font-size: var(--step-small);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .excerpt__file figcaption {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 63.99rem) {
+    .excerpt__text,
+    .excerpt__file {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

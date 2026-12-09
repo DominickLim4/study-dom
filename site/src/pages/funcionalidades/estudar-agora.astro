@@ -1,0 +1,135 @@
+---
+/**
+ * Estudar agora, o Início e as tarefas. Complete page (RECIPE.md). Facts: docs/site/fatos.md ›
+ * Início, Tarefas, Foco e música, Dados. The excerpt is a real note of the demo vault
+ * (tools/shots/demo-vault/notes/Carreira/Plano de estudos — dezembro.md), with the dates the
+ * screenshots were taken on (8 December 2026) in place of the vault's date placeholders.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+
+const plan = `## Esta semana
+
+- [x] Concluir a aula de tabelas hash @done(2026-12-06)
+- [x] Resolver “mesclar listas ordenadas” @done(2026-12-07)
+- [ ] Aula de árvores binárias e percursos @due(2026-12-08) @priority(high)
+- [ ] Revisar os cartões de transações @due(2026-12-08)
+- [ ] Desenhar a arquitetura do encurtador de links @due(2026-12-09)
+- [ ] Escrever o post sobre índices @due(2026-12-11)`
+
+const more = [
+  {
+    name: 'Para hoje',
+    text: 'As tarefas que vencem hoje, com um campo para anotar mais uma sem sair do Início.',
+  },
+  {
+    name: 'Continuar',
+    text: 'Quantas revisões esperam por você, com “Começar revisão”, e as notas que você abriu por último.',
+  },
+  {
+    name: 'Fechar o dia',
+    text: 'Um resumo do dia, “Para amanhã” e “Como foi?”, acrescentados à nota de hoje. Ganha destaque a partir das 18\u00a0h.',
+  },
+  {
+    name: 'Organizar Início',
+    text: 'Esconda blocos e mude a ordem deles. A escolha vai junto com os seus dados para os outros aparelhos.',
+  },
+  {
+    name: 'Tarefas pelo teclado',
+    text: 'Marque, reagende para hoje, amanhã, a próxima semana ou sem data, e mude a prioridade sem tirar as mãos do teclado.',
+  },
+  {
+    name: 'Aviso de cópia',
+    text: 'Se você nunca fez uma cópia de segurança, ou a última tem mais de 7\u00a0dias, o Início avisa.',
+  },
+]
+
+const limits = [
+  'Não há lembretes nem notificações: o app só mostra o que vence quando você abre.',
+  'Não há tarefas recorrentes.',
+  'Não há atalho para anotar uma tarefa com o app fechado ou em segundo plano.',
+  '“Estudar agora” nunca avança sozinho: cada etapa espera você começar, pular ou encerrar.',
+]
+---
+
+<FeatureLayout
+  slug="estudar-agora"
+  description="O Início diz numa frase o que vence hoje, e “Estudar agora” monta a sessão: revisões, um problema e a próxima aula, uma etapa de cada vez. E as tarefas das suas notas."
+>
+  <FeatureHero
+    title="Saiba o que estudar hoje"
+    lead="O Início abre com uma frase sobre o seu dia: as tarefas que vencem e as revisões que esperam. “Estudar agora” monta a sessão e leva você por ela, uma etapa de cada vez."
+    shot="inicio--light.png"
+    dark="inicio--dark.png"
+  />
+
+  <ClaimRow
+    id="sessao"
+    title="Uma etapa de cada vez"
+    shot="destaque-estudar-agora--light.png"
+    side="right"
+    natural
+  >
+    <p>
+      “Estudar agora” junta três etapas: as revisões, por até 10&nbsp;minutos; um problema que venceu
+      (ou, se nenhum venceu, um do seu padrão mais fraco); e a próxima aula de um curso ou de um
+      roadmap.
+    </p>
+    <p>
+      “Começar” liga o foco, que conta o tempo da sessão e para no fim. Cada etapa abre na tela de
+      sempre, e você pode pular uma ou encerrar quando quiser.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="retencao"
+    title="Estudo e revisões numa linha"
+    shot="recorte-linha-de-retencao--light.png"
+    side="left"
+    region={[0.55, 0, 0.45, 0.78]}
+  >
+    <p>
+      A “Linha de retenção” põe o seu estudo e as suas revisões no mesmo eixo, com “hoje” no meio. À
+      esquerda, cada barra cheia é um dia em que você estudou, mais alta quanto mais minutos de foco.
+    </p>
+    <p>
+      À direita, as barras vazadas são as revisões que vão vencer nos próximos dias. Dá para andar
+      pelos dias com as setas do teclado.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="tarefas"
+    title="Tarefas tiradas das notas"
+    shot="tarefas--light.png"
+    side="right"
+    region={[0.21, 0.13, 0.6, 0.465]}
+  >
+    <p>
+      Qualquer item de lista de tarefas, em qualquer nota, vira tarefa. Em “Tarefas”, elas aparecem
+      em “Hoje”, “Próximas” e “Por nota”, cada uma com a nota de onde veio.
+    </p>
+    <p>“Anotar tarefa” fica na barra do alto, na paleta de comandos e no Início.</p>
+  </ClaimRow>
+
+  <FileExcerpt
+    id="arquivo"
+    title="A tarefa fica na nota"
+    path="notes/Carreira/Plano de estudos — dezembro.md (o começo da nota foi omitido)"
+    code={plan}
+  >
+    <p>
+      Uma tarefa é uma linha - [ ] comum. A data vai em @due, e a prioridade, em @priority. Marcar
+      como feita troca o [ ] por [x] e anota o dia.
+    </p>
+    <p>Qualquer editor de Markdown abre o mesmo arquivo, e o Obsidian lê as listas do mesmo jeito.</p>
+  </FileExcerpt>
+
+  <FactList id="inicio" title="O resto do Início" items={more} />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

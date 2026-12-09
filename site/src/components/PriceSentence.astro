@@ -1,0 +1,141 @@
+---
+/**
+ * The whole offer as one sentence: "Tudo o que ele faz, por R$ 0", with the price set on a block
+ * of the accent colour, one line tall, so the figure reads as an object in the line. Under it, on
+ * one baseline: what the price includes, the action, and the second plan as a plain link.
+ * Used as the home's pricing section (h2), where the two plans (the slot) take the place of that
+ * line, and as the Preços page's first screen (h1).
+ */
+import { APP_URL, href } from '@/config'
+
+interface Props {
+  level?: 'h1' | 'h2'
+  /** Show the link to the Preços page (the home does; the Preços page does not). */
+  linkToPrices?: boolean
+}
+
+const { level = 'h2', linkToPrices = true } = Astro.props
+const Heading = level
+---
+
+<section
+  class:list={['price', Astro.slots.has('default') && 'price--plans']}
+  aria-labelledby="preco-titulo"
+>
+  <div class="wrap">
+    <Heading id="preco-titulo" class="price__sentence t-display">
+      <span class="price__line">Tudo o que ele faz,</span>
+      <span class="price__line">por <span class="price__block nums">R$&nbsp;0</span></span>
+    </Heading>
+    {
+      Astro.slots.has('default') ? (
+        <div class="price__plans">
+          <slot />
+        </div>
+      ) : (
+    <div class="price__under grid" data-reveal>
+      <p class="price__includes t-lead">
+        O plano Grátis tem tudo o que o <span class="nowrap">study-dom</span> faz hoje. Sem conta, sem cartão e sem período de
+        teste.
+      </p>
+      <div class="price__action">
+        <a class="button" href={APP_URL}>Testar o app</a>
+        {
+          linkToPrices ? (
+            <a class="text-link" href={href('precos/')}>
+              Plano pago: em breve
+            </a>
+          ) : (
+            <p class="t-muted">Plano pago: em breve.</p>
+          )
+        }
+      </div>
+    </div>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  .price {
+    background: var(--field);
+    padding-block: clamp(5rem, 10vw, 9rem);
+    min-height: min(80svh, 56rem);
+    display: flex;
+    align-items: center;
+  }
+
+  .price > .wrap {
+    width: 100%;
+  }
+
+  .price__sentence {
+    font-size: min(var(--step-display), 11vw);
+    max-width: none;
+  }
+
+  .price__line {
+    display: block;
+  }
+
+  /* Each half of the sentence holds its line where there is room; on a phone (or with wider
+     text spacing) it may wrap rather than run off the screen. */
+  @media (min-width: 40rem) {
+    .price__line {
+      white-space: nowrap;
+    }
+  }
+
+  /* The price as an object in the line: a filled block of the accent, exactly one line tall. */
+  .price__block {
+    display: inline-block;
+    padding: 0 0.15em;
+    margin-left: 0.05em;
+    background: var(--accent);
+    color: var(--on-accent);
+    line-height: 1;
+    border-radius: 0.08em;
+  }
+
+  /* With the plans under it, the sentence stands on the page's ground and the plans carry colour. */
+  .price--plans {
+    background: var(--bg);
+    min-height: 0;
+  }
+
+  .price__plans {
+    margin-top: clamp(3rem, 6vw, 5rem);
+  }
+
+  .price__under {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    row-gap: 2rem;
+    align-items: end;
+  }
+
+  .price__includes {
+    grid-column: 1 / span 6;
+    max-width: 36ch;
+  }
+
+  .price__action {
+    grid-column: 9 / -1;
+    display: grid;
+    justify-items: end;
+    gap: 1rem;
+  }
+
+  @media (max-width: 63.99rem) {
+    .price__includes,
+    .price__action {
+      grid-column: 1 / -1;
+      justify-items: start;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .price__action .button {
+      width: 100%;
+    }
+  }
+</style>

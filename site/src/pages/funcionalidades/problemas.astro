@@ -1,0 +1,162 @@
+---
+/**
+ * Problemas. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Problemas, Revisão espaçada,
+ * Privacidade. The excerpt is the real tests file of the problem in the screenshots
+ * (tools/shots/demo-vault/problems/busca-binaria/tests.json), formatted as the app writes it.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+
+const tests = `{
+  "v": 1,
+  "entry": "buscaBinaria",
+  "cases": [
+    {
+      "id": "c1",
+      "name": "encontra",
+      "args": [
+        [
+          -1,
+          0,
+          3,
+          5,
+          9,
+          12
+        ],
+        9
+      ],
+      "expected": 4
+    },
+    …
+  ]
+}`
+
+const practice = [
+  {
+    name: 'Várias soluções',
+    text: 'Um problema pode ter várias soluções, cada uma num arquivo próprio.',
+  },
+  {
+    name: 'Tentativas com tempo',
+    text: 'Um cronômetro de tentativa que pausa. “Concluir tentativa” pede uma autoavaliação e registra o resultado.',
+  },
+  {
+    name: 'Enunciado ao lado',
+    text: 'O enunciado é uma nota, aberta ao lado do editor de código e dos casos de teste.',
+  },
+  {
+    name: 'Pontos fracos',
+    text: 'Os padrões do mais fraco ao mais forte, calculados das suas tentativas, a partir de 3 problemas tentados.',
+  },
+  {
+    name: 'Novo problema',
+    text: '“Novo problema” abre a criação guiada de um problema seu.',
+  },
+  {
+    name: 'Importar',
+    text: '“Importar curso ou problema…” aceita um pacote .zip ou texto colado, sem sobrescrever o que já existe.',
+  },
+]
+
+const limits = [
+  'Só JavaScript, TypeScript e Python executam. Não há Java, C++, Go, Rust nem outras linguagens.',
+  'O Python é baixado na primeira vez que roda (cerca de 12,8 MB). Para usar sem internet, “Baixar tudo para uso offline” fica em Configurações › Dados.',
+  'O código roda num quadro isolado do navegador, sem acesso aos seus dados e sem servidor.',
+  '“Pontos fracos” só aparece depois de 3 problemas tentados.',
+]
+---
+
+<FeatureLayout
+  slug="problemas"
+  description="Problemas de algoritmos com enunciado, editor de código e casos de teste. JavaScript, TypeScript e Python rodam no próprio navegador, e o que você errou volta como revisão."
+>
+  <FeatureHero
+    title="Resolva problemas com testes"
+    lead="Enunciado, editor de código e casos de teste lado a lado. JavaScript, TypeScript e Python rodam no próprio navegador, sem servidor."
+    shot="problema--light.png"
+    dark="problema--dark.png"
+  />
+
+  <ClaimRow
+    id="rodar"
+    title="Executar, e ver cada caso passar"
+    shot="recorte-codigo-e-testes--light.png"
+    side="right"
+    natural
+    region={[0, 0, 1, 0.652]}
+  >
+    <p>
+      Escreva a solução, clique em “Executar” e veja o resultado de cada caso de teste, com o tempo
+      que levou.
+    </p>
+    <p>
+      Tudo roda no seu navegador, num quadro isolado do resto do app. O Python funciona do mesmo
+      jeito, sem instalar nada.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="lista"
+    title="Uma lista para escolher o próximo"
+    shot="problemas-lista--light.png"
+    side="left"
+    ratio="4 / 3"
+    position="0 0"
+  >
+    <p>
+      Cada problema mostra dificuldade, tópicos, padrões e em que pé você está. Filtre por tópico e
+      por dificuldade.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="errou"
+    title="O que você errou vira revisão"
+    shot="problema-licao--light.png"
+    side="right"
+    region={[0, 0.1, 0.7, 0.9]}
+  >
+    <p>
+      Depois de uma tentativa que falhou, “O que você errou?” pede a lição em uma ou duas frases.
+      “Guardar lição” a transforma num cartão de revisão, guardado no enunciado do problema.
+    </p>
+    <p>Na revisão, a lição é a resposta que o cartão pede.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="refazer"
+    title="Resolvidos voltam para refazer"
+    shot="revisao-problema--light.png"
+    side="left"
+    region={[0.28, 0.35, 0.39, 0.39]}
+  >
+    <p>
+      Um problema resolvido entra na revisão espaçada como “Problema para refazer”. Quando ele
+      vence, a revisão abre o problema e você resolve de novo: a tentativa é a revisão.
+    </p>
+    <p>
+      Os cartões de “O que você errou?” entram na mesma fila, junto com os das suas notas.
+    </p>
+  </ClaimRow>
+
+  <FileExcerpt
+    id="testes"
+    title="Os testes são um arquivo seu"
+    path="problems/busca-binaria/tests.json (os outros seis casos foram omitidos)"
+    code={tests}
+  >
+    <p>
+      Cada problema é uma pasta com o enunciado em Markdown, as suas soluções e os casos de teste
+      em JSON: a função que é chamada, os argumentos e o resultado esperado.
+    </p>
+    <p>Dá para ler, copiar e guardar sem o app.</p>
+  </FileExcerpt>
+
+  <FactList id="pratica" title="Para praticar com método" items={practice} />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

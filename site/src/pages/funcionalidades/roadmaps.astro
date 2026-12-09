@@ -1,0 +1,161 @@
+---
+/**
+ * Roadmaps. Complete page (RECIPE.md). Facts: docs/site/fatos.md › Roadmaps, Layout estreito,
+ * Integração com o Claude; the file format and where marks live: the app's
+ * src/vault/roadmap-format.ts and src/vault/roadmap-progress.ts (marks are log events, never in the
+ * file). The excerpt is the real roadmap in the screenshots
+ * (tools/shots/demo-vault/tracks/Backend com Python.md); the id line and the rest are left out.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+import { href } from '@/config'
+
+const roadmap = `---
+type: track
+title: Backend com Python
+category: Backend
+---
+Do HTTP à produção: o caminho que estou seguindo para trabalhar com backend.
+
+## Fundamentos da web
+
+Como cliente e servidor conversam.
+
+- [[HTTP e REST]] — métodos, códigos e idempotência
+- [MDN: visão geral do HTTP](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Overview)
+- Métodos e códigos de status
+- Cabeçalhos e cache HTTP
+
+## Bancos de dados
+
+- [[Índices no PostgreSQL]]
+- [[Transações e isolamento]]
+- Modelagem relacional
+- Índices e planos de consulta
+- Transações
+  - Níveis de isolamento
+  - Travas e deadlocks
+…`
+
+const start = [
+  {
+    name: 'Em branco',
+    text: '“Novo roadmap” começa com um primeiro bloco, para você montar do seu jeito.',
+  },
+  {
+    name: 'A partir de um modelo',
+    text: 'Seis modelos prontos, como Python, Git e SQL, já com blocos, tópicos e links. Depois é só ajustar.',
+  },
+  {
+    name: 'Gerar com IA',
+    text: 'O app monta um pedido para você colar no assistente que preferir. Você traz a resposta de volta, e o app confere antes de criar.',
+  },
+  {
+    name: 'Importar',
+    text: '“Importar roadmap…” recebe um roadmap que você já tem, colado como texto.',
+  },
+  {
+    name: 'Categorias',
+    text: 'A lista de roadmaps se organiza em categorias, como Backend.',
+  },
+  {
+    name: 'Recursos',
+    text: 'Cada bloco guarda links para o que está fora do cofre: documentação, artigos, vídeos.',
+  },
+]
+
+const limits = [
+  'Marcar blocos não dá pontos no Perfil.',
+  'As marcas são sempre suas: um bloco não vira “Feito” sozinho quando você conclui uma aula ou resolve um problema ligado a ele.',
+  'O app não acessa os links dos recursos. Eles só abrem quando você clica.',
+  'Numa tela estreita, o painel do bloco vira uma folha que sobe de baixo, mas o uso num telefone de verdade nunca foi testado.',
+]
+---
+
+<FeatureLayout
+  slug="roadmaps"
+  description="Roadmaps de estudo numa tela infinita: blocos principais e tópicos, cada um ligado às suas notas, aulas e problemas, com as marcas Feito, Estudando e Pular."
+>
+  <FeatureHero
+    title="O caminho do que estudar"
+    lead="Um roadmap é uma árvore numa tela sem fim: os blocos principais no meio, os tópicos dos lados. Cada bloco leva às notas, aulas e problemas onde o assunto se estuda."
+    shot="roadmap--light.png"
+    dark="roadmap--dark.png"
+  />
+
+  <ClaimRow
+    id="marcas"
+    title="Marque onde você está"
+    shot="recorte-roadmap--light.png"
+    side="right"
+    region={[0.13, 0.19, 0.74, 0.52]}
+  >
+    <p>
+      Marque cada bloco como “Feito”, “Estudando” ou “Pular”, ou volte atrás com “Limpar”. O alto do
+      roadmap conta os blocos feitos, e o selo “Próximo” aponta o primeiro que falta.
+    </p>
+    <p>
+      Ao abrir um bloco, você vê o texto dele, os itens do cofre em “Onde estudar” (notas, aulas,
+      problemas, módulos de curso) e os links de fora.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="tela"
+    title="A árvore inteira numa tela"
+    shot="destaque-roadmap--light.png"
+    side="left"
+    natural
+  >
+    <p>
+      Arraste para andar, aproxime com Ctrl e a roda do mouse ou com a pinça, e “Ajustar à tela”
+      mostra tudo de uma vez. Os blocos principais se ligam por linha cheia; os tópicos, por linha
+      pontilhada.
+    </p>
+    <p>
+      Para editar: arraste com grade, ligue blocos, crie, renomeie, selecione vários, desfaça e
+      refaça. “Organizar automaticamente” arruma a árvore.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="nota"
+    title="Do bloco para a nota"
+    shot="notas-editor--light.png"
+    dark="notas-editor--dark.png"
+    side="right"
+    region={[0.265, 0.155, 0.728, 0.435]}
+    caption="A nota “Índices no PostgreSQL”, com o roadmap Backend com Python entre as menções."
+  >
+    <p>
+      Em “Onde estudar”, um clique abre o item; com Shift, ele abre num painel ao lado. A volta
+      também existe: no painel de menções da nota, o roadmap aparece entre os arquivos que apontam
+      para ela.
+    </p>
+  </ClaimRow>
+
+  <FileExcerpt
+    id="arquivo"
+    title="Um roadmap é uma nota"
+    path="tracks/Backend com Python.md (o id e o resto do arquivo foram omitidos)"
+    code={roadmap}
+  >
+    <p>
+      Cada ## é um bloco principal, cada item de lista é um tópico, e os itens recuados são
+      subtópicos. Um [[link]] liga o bloco a uma nota, aula ou problema; um link comum vira recurso.
+    </p>
+    <p>
+      As marcas ficam num histórico à parte: o arquivo só muda quando você edita. O Claude, pelo
+      servidor local, escreve roadmaps nesse mesmo formato.{' '}
+      <a href={href('funcionalidades/claude/')}>Como pedir um roadmap ao Claude</a>
+    </p>
+  </FileExcerpt>
+
+  <FactList id="comecar" title="Jeitos de começar" items={start} />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

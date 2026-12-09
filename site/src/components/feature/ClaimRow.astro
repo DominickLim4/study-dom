@@ -1,0 +1,155 @@
+---
+/**
+ * One claim and its proof: a heading and a short text on one side, a real screenshot (usually a
+ * crop) on the other, on a plate of the page's tint. A whole window or a region runs to the
+ * window's edge on its outer side; a tight crop (natural) sits centred on its plate. On a phone the
+ * picture comes first, then the text. Alternate `side` only across three or more rows in a run.
+ *
+ * Props: see RECIPE.md › ClaimRow. The slot holds the text: one to three short paragraphs, or a
+ * paragraph and a short list.
+ */
+import Shot from '@/components/Shot.astro'
+import Plate from '@/components/Plate.astro'
+import { darkOf } from '@/data/shots'
+
+interface Props {
+  /** The claim, as a heading: two lines at most (about 34 characters). */
+  title: string
+  /** The proof: a capture from the manifest. */
+  shot: string
+  /** The dark-theme capture; by default the shot's own --dark file, when there is one. */
+  dark?: string
+  /** Where the picture sits. */
+  side?: 'right' | 'left'
+  /** Show the capture no larger than it was on screen (for tight crops). */
+  natural?: boolean
+  ratio?: string
+  position?: string
+  caption?: string
+  /** A region of a full window to bring close: [left, top, width, height], fractions (see Shot). */
+  region?: [number, number, number, number]
+  /** Anchor id for the section. */
+  id?: string
+}
+
+const {
+  title,
+  shot,
+  dark,
+  side = 'right',
+  natural = false,
+  ratio,
+  position,
+  caption,
+  region,
+  id,
+} = Astro.props
+const headingId = `${id ?? shot.replace(/\W+/g, '-')}-titulo`
+---
+
+<section
+  class:list={['claim', 'wrap', 'grid', `claim--${side}`, natural && 'claim--natural']}
+  id={id}
+  aria-labelledby={headingId}
+>
+  <div class="claim__text" data-reveal>
+    <h2 id={headingId} class="t-head">{title}</h2>
+    <div class="claim__body prose">
+      <slot />
+    </div>
+  </div>
+  <Plate class="claim__picture" bleed={natural ? 'none' : side}>
+    <Shot
+      file={shot}
+      dark={dark ?? darkOf(shot)}
+      sizes={region
+        ? `(min-width: 64rem) ${Math.round(55 / region[2])}vw, ${Math.round(100 / region[2])}vw`
+        : '(min-width: 64rem) 55vw, 100vw'}
+      natural={natural}
+      ratio={ratio}
+      position={position}
+      caption={caption}
+      region={region}
+      reveal
+    />
+  </Plate>
+</section>
+
+<style>
+  .claim {
+    padding-block: calc(var(--section) / 2);
+    row-gap: 2.5rem;
+    align-items: center;
+  }
+
+  .claim__text {
+    display: grid;
+    gap: clamp(1.25rem, 2vw, 1.75rem);
+    align-content: start;
+  }
+
+  .claim__text h2 {
+    max-width: 16ch;
+  }
+
+  .claim--right .claim__text {
+    grid-column: 1 / span 5;
+    grid-row: 1;
+  }
+
+  .claim--right .claim__picture {
+    grid-column: 7 / -1;
+    grid-row: 1;
+    margin-right: calc(-1 * var(--margin));
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .claim--left .claim__text {
+    grid-column: 8 / -1;
+    grid-row: 1;
+  }
+
+  .claim--left .claim__picture {
+    grid-column: 1 / span 6;
+    grid-row: 1;
+    margin-left: calc(-1 * var(--margin));
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  /* A tight crop keeps its own size, centred on a plate inside the grid, with room all round. */
+  .claim--natural .claim__picture {
+    margin-inline: 0;
+    border-radius: var(--radius-plate);
+    padding-block: clamp(2rem, 5vw, 4.5rem);
+  }
+
+  @media (max-width: 63.99rem) {
+    .claim .claim__text,
+    .claim .claim__picture {
+      grid-column: 1 / -1;
+      margin-inline: 0;
+    }
+
+    .claim .claim__picture {
+      grid-row: 1;
+    }
+
+    .claim--right:not(.claim--natural) .claim__picture {
+      margin-right: calc(-1 * var(--margin));
+    }
+
+    .claim--left:not(.claim--natural) .claim__picture {
+      margin-left: calc(-1 * var(--margin));
+    }
+
+    .claim .claim__text {
+      grid-row: 2;
+    }
+
+    .claim .claim__text h2 {
+      max-width: 16ch;
+    }
+  }
+</style>

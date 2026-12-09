@@ -1,0 +1,160 @@
+---
+/**
+ * A screenshot of the app, served the modern way: AVIF and WebP at several widths, explicit
+ * width and height (no layout shift), lazy below the first screen. With `dark`, a dark-theme
+ * capture of the same screen replaces it when the system is set to dark.
+ *
+ * Cropping is done with `ratio` (CSS aspect-ratio) and `position` (object-position): the picture
+ * keeps its pixels, the frame decides what shows. See RECIPE.md › Pictures.
+ */
+import { getImage } from 'astro:assets'
+import type { ImageMetadata } from 'astro'
+import { shot } from '@/data/shots'
+
+interface Props {
+  file: string
+  /** The dark-theme capture of the same screen, shown when the system is dark. */
+  dark?: string
+  /** The `sizes` attribute: how wide the picture is on screen at each width. */
+  sizes: string
+  /** Widths (in device pixels) to generate; capped at the capture's own width. */
+  widths?: number[]
+  /** Overrides the manifest's description. Use '' only for a decorative repeat. */
+  alt?: string
+  /** The first screen's picture: loaded at once, with high priority. */
+  priority?: boolean
+  /** A visible caption under the picture. */
+  caption?: string
+  /** CSS aspect-ratio for a crop, e.g. '4 / 3'. Without it the whole capture shows. */
+  ratio?: string
+  /** CSS object-position for a crop, e.g. 'left top' or '30% 0%'. */
+  position?: string
+  class?: string
+  /** Opens like a shutter as it enters (motion layer). */
+  reveal?: boolean
+  /** Never wider than the capture was on screen (tight crops stay sharp and true to size). */
+  natural?: boolean
+  /**
+   * Show only one region of the capture, scaled to fill the frame: [left, top, width, height] as
+   * fractions of the capture (0–1). The frame takes the region's proportions. Use it to bring
+   * one part of a full window close (a card, a dialog); the file stays the whole window.
+   */
+  region?: [number, number, number, number]
+}
+
+const {
+  file,
+  dark,
+  sizes,
+  widths = [640, 960, 1280, 1920, 2560],
+  alt,
+  priority = false,
+  caption,
+  ratio,
+  position,
+  class: className,
+  reveal = false,
+  natural = false,
+  region,
+} = Astro.props
+
+const light = shot(file)
+const darkShot = dark ? shot(dark) : null
+
+function widthsFor(image: ImageMetadata): number[] {
+  const usable = widths.filter((w) => w < image.width)
+  usable.push(image.width)
+  return [...new Set(usable)].sort((a, b) => a - b)
+}
+
+async function sources(image: ImageMetadata) {
+  const ws = widthsFor(image)
+  const [avif, webp, fallback] = await Promise.all([
+    getImage({ src: image, widths: ws, format: 'avif', quality: 62 }),
+    getImage({ src: image, widths: ws, format: 'webp', quality: 82 }),
+    getImage({ src: image, width: Math.min(image.width, 1280), format: 'webp', quality: 82 }),
+  ])
+  return { avif: avif.srcSet.attribute, webp: webp.srcSet.attribute, src: fallback.src }
+}
+
+const lightSources = await sources(light.image)
+const darkSources = darkShot ? await sources(darkShot.image) : null
+const altText = alt ?? light.alt
+const style = [ratio ? `aspect-ratio: ${ratio}` : '', position ? `object-position: ${position}` : '']
+  .filter(Boolean)
+  .join('; ')
+const regionStyle = region
+  ? `--rl: ${region[0]}; --rt: ${region[1]}; --rw: ${region[2]}; aspect-ratio: ${Math.round(region[2] * light.image.width)} / ${Math.round(region[3] * light.image.height)}`
+  : undefined
+const figureStyle = natural ? `--shot-w: ${light.cssWidth}px` : undefined
+---
+
+<figure
+  class:list={['shot', className, ratio && 'shot--crop', natural && 'shot--natural']}
+  style={figureStyle}
+  data-reveal-picture={reveal ? '' : undefined}
+>
+  <picture class:list={[region && 'shot__region']} style={regionStyle}>
+    {
+      darkSources && (
+        <>
+          <source
+            media="(prefers-color-scheme: dark)"
+            type="image/avif"
+            srcset={darkSources.avif}
+            sizes={sizes}
+          />
+          <source
+            media="(prefers-color-scheme: dark)"
+            type="image/webp"
+            srcset={darkSources.webp}
+            sizes={sizes}
+          />
+        </>
+      )
+    }
+    <source type="image/avif" srcset={lightSources.avif} sizes={sizes} />
+    <source type="image/webp" srcset={lightSources.webp} sizes={sizes} />
+    <img
+      src={lightSources.src}
+      width={light.image.width}
+      height={light.image.height}
+      alt={altText}
+      loading={priority ? 'eager' : 'lazy'}
+      fetchpriority={priority ? 'high' : undefined}
+      decoding="async"
+      style={style || undefined}
+    />
+  </picture>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .shot--crop img {
+    object-fit: cover;
+  }
+
+  .shot--natural {
+    max-width: min(100%, var(--shot-w));
+  }
+
+  /* A region of the capture, brought close: the picture is the window, the image moves inside. */
+  .shot__region {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-picture);
+    background: var(--field);
+  }
+
+  .shot__region img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(100% / var(--rw));
+    max-width: none;
+    height: auto;
+    border-radius: 0;
+    translate: calc(var(--rl) * -100%) calc(var(--rt) * -100%);
+  }
+</style>

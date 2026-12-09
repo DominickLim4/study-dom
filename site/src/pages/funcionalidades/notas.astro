@@ -1,0 +1,159 @@
+---
+/**
+ * Notas. Complete page, the model for the others (RECIPE.md). Facts: docs/site/fatos.md › Notas,
+ * Tarefas, Diagramas, Blog, Leituras, Paleta de comandos. The excerpt is the real note shown in the
+ * screenshots (tools/shots/demo-vault), in the exact format the app writes.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+
+const excerpt = `Ligado a [[Transações e isolamento]] (índices e bloqueios) e a
+[[Cache com Redis]], que é a outra saída quando a consulta já está boa.
+
+\`\`\`card
+id: c-indices-composto
+front: "Um índice em \`(cliente_id, criado_em)\` ajuda uma consulta que filtra só por \`criado_em\`?"
+back: "Em geral não: um índice composto é lido da esquerda para a direita, então precisa do filtro em \`cliente_id\`."
+\`\`\``
+
+const more = [
+  {
+    name: 'Tarefas',
+    text: 'Qualquer item de lista de tarefas numa nota vira tarefa, com data e prioridade. Visões “Hoje”, “Próximas” e “Por nota”.',
+  },
+  {
+    name: 'Desenhos',
+    text: 'O Excalidraw vem embutido. Cada desenho é um arquivo do cofre e aparece dentro das notas.',
+  },
+  {
+    name: 'Blog',
+    text: 'Posts são notas com título, data e etiquetas. “Exportar como site” gera um .zip para você hospedar onde quiser.',
+  },
+  {
+    name: 'Leituras',
+    text: 'Uma fila de artigos, vídeos, livros e cursos, cada um como quero, lendo ou lido. O app não acessa os links.',
+  },
+  {
+    name: 'Fonte por nota',
+    text: 'O título e o texto de cada nota podem ter fonte própria: Bodoni Moda, Fraunces, Newsreader, Jost ou Bricolage Grotesque.',
+  },
+  {
+    name: 'Salvar sem perder nada',
+    text: 'A nota salva sozinha logo depois que você para de digitar. Se o arquivo mudou por fora, você escolhe qual versão fica, ou mantém as duas.',
+  },
+]
+
+const limits = [
+  'Os callouts do Obsidian (> [!note]) ficam como texto comum, não como caixa.',
+  'Não há colaboração, comentários nem publicação de notas na web.',
+  'O editor não foi testado à mão com leitor de tela nem com métodos de entrada de outros idiomas (IME).',
+  'No navegador, as notas ficam guardadas pelo próprio navegador: limpar os dados do site apaga tudo. Faça cópias de segurança em Configurações › Dados.',
+]
+---
+
+<FeatureLayout
+  slug="notas"
+  description="Um editor de blocos que grava cada nota como um arquivo Markdown comum, com links entre notas, desenhos, tarefas e blocos de JavaScript, TypeScript e Python que rodam."
+>
+  <FeatureHero
+    title="Notas com código que roda"
+    lead="Um editor de blocos que grava cada nota como um arquivo Markdown comum. Blocos de JavaScript, TypeScript e Python têm “Executar” e mostram a saída logo embaixo."
+    shot="notas-editor--light.png"
+    dark="notas-editor--dark.png"
+  />
+
+  <ClaimRow
+    id="pastas"
+    title="Pastas com cor e ícone"
+    shot="recorte-arvore-de-notas--light.png"
+    side="right"
+    natural
+  >
+    <p>
+      Em “Minhas notas”, cada pasta tem ícone e uma das sete cores do tema. As notas ganham
+      marcadores de importância (alta, média, baixa ou fixada), e separadores dividem a árvore em
+      seções.
+    </p>
+    <p>
+      Arraste para mover. O que vai para a lixeira volta com “Desfazer”, e Alt+Shift+D abre a nota de
+      hoje.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="codigo"
+    title="Código que roda dentro da nota"
+    shot="recorte-codigo-executado--light.png"
+    side="left"
+    natural
+  >
+    <p>
+      O bloco de código tem realce e escolha de linguagem. Em JavaScript, TypeScript e Python, ele
+      ganha “Executar”, e a saída aparece logo embaixo.
+    </p>
+    <p>A saída não é gravada: o arquivo da nota guarda só o código.</p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="links"
+    title="Links nos dois sentidos"
+    shot="notas-editor--aurora.png"
+    dark="notas-editor--madrugada.png"
+    side="right"
+    ratio="4 / 5"
+    position="100% 0"
+    caption="A mesma nota em outro tema, com o painel de menções aberto."
+  >
+    <p>
+      Digite [[ e o nome de outra nota: o app completa. O painel de menções mostra quem aponta para a
+      nota aberta.
+    </p>
+    <p>
+      Ao renomear uma nota, os links em todas as outras mudam junto, e o app diz quantos mudaram.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="paleta"
+    title="Tudo a um Ctrl K de distância"
+    shot="paleta--light.png"
+    side="left"
+    region={[0.28, 0.12, 0.44, 0.54]}
+  >
+    <p>
+      A paleta de comandos (Ctrl&nbsp;K, ou ⌘&nbsp;K no Mac) encontra notas, problemas, cursos, aulas,
+      pacotes, roadmaps e leituras, e também trechos do texto. Se a nota não existe, ela oferece
+      “Criar nota”.
+    </p>
+    <p>Até quatro painéis lado a lado, cada um com qualquer tela, para ler uma nota e escrever outra.</p>
+  </ClaimRow>
+
+  <FileExcerpt
+    id="arquivo"
+    title="Um arquivo .md comum"
+    path="notes/Bancos de dados/Índices no PostgreSQL.md"
+    code={excerpt}
+  >
+    <p>
+      Cada nota é um arquivo .md. O app escreve frontmatter, [[links]], ![[imagens e desenhos]] e
+      listas de tarefas do jeito que o Obsidian também lê.
+    </p>
+    <p>
+      Os cartões de revisão moram dentro da própria nota, num bloco card. Selecione um trecho e use
+      “Virar cartão” para criar um.
+    </p>
+  </FileExcerpt>
+
+  <FactList
+    id="mais"
+    title="E mais, no mesmo lugar"
+    intro="Tarefas, desenhos, posts e leituras ficam junto com as notas, nos mesmos arquivos."
+    items={more}
+  />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

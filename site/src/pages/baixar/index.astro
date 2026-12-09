@@ -1,0 +1,460 @@
+---
+/**
+ * Baixar: the desktop app. What it is (the same app, files in a folder you choose), how to install
+ * it on each system with the exact first-open warning, where the files live and how updates arrive,
+ * and how it differs from the browser. Facts: docs/site/fatos.md › App de computador; README.
+ *
+ * MACOS_AVAILABLE (src/config.ts) switches the Mac column between "no installer yet" and the full
+ * install steps; nothing else needs to change when the Mac release is out.
+ */
+import Base from '@/layouts/Base.astro'
+import Shot from '@/components/Shot.astro'
+import Plate from '@/components/Plate.astro'
+import ScreenStrip from '@/components/ScreenStrip.astro'
+import { APP_URL, MACOS_AVAILABLE, RELEASES_URL } from '@/config'
+
+const compare: { topic: string; web: string; desktop: string }[] = [
+  {
+    topic: 'Instalar',
+    web: 'Nada. Abre no Chrome, Edge, Firefox ou Safari.',
+    desktop: MACOS_AVAILABLE
+      ? 'O instalador do Windows ou do Mac.'
+      : 'O instalador do Windows.',
+  },
+  {
+    topic: 'Onde ficam os estudos',
+    web: 'Dentro do navegador deste computador. Limpar os dados do site apaga tudo.',
+    desktop: 'Numa pasta comum do computador, que você escolhe. Os arquivos ficam fora do app.',
+  },
+  {
+    topic: 'Levar para outro computador',
+    web: '“Fazer cópia de segurança” gera um .zip; “Restaurar uma cópia…” abre no outro.',
+    desktop: 'A pasta pode ficar no Google Drive. Quem sincroniza é o Drive, não o study-dom.',
+  },
+  {
+    topic: 'Versões novas',
+    web: 'Entram quando você aceita “Atualizar”, depois de salvar o que está aberto.',
+    desktop: 'O app avisa, salva o que está aberto e instala quando você aceita.',
+  },
+]
+---
+
+<Base
+  title="Baixar"
+  description="O study-dom para Windows: o mesmo app da versão web, com os seus estudos numa pasta do computador. Grátis, sem conta, com atualização automática."
+  path="baixar/"
+  current="baixar"
+>
+  <section class="d-hero wrap grid" aria-labelledby="baixar-titulo">
+    <h1 id="baixar-titulo" class="d-hero__title">
+      O <span class="nowrap">study-dom</span> no seu computador
+    </h1>
+    <div class="d-hero__text" data-reveal>
+      <p class="t-lead">
+        O mesmo app da versão web, com os seus estudos numa pasta do computador que você escolhe.
+        Grátis e sem conta.
+      </p>
+      <div class="d-hero__action">
+        <a class="button" href={RELEASES_URL}>
+          {MACOS_AVAILABLE ? 'Baixar a versão mais recente' : 'Baixar para Windows'}
+        </a>
+        <p class="t-small t-muted">
+          Abre a versão mais recente no GitHub. O instalador está em “Assets”.
+        </p>
+      </div>
+      <p class="d-hero__alt">
+        Prefere não instalar? <a class="text-link" href={APP_URL}>Testar o app no navegador</a>
+      </p>
+    </div>
+    <Plate class="d-hero__picture" tint="cha" bleed="right">
+      <Shot
+        file="inicio--light.png"
+        dark="inicio--dark.png"
+        priority
+        sizes="(min-width: 64rem) 56vw, 96vw"
+        caption="O Início do study-dom. No computador, o app é o mesmo da versão web."
+      />
+    </Plate>
+  </section>
+
+  <section class="systems wrap grid section" aria-labelledby="instalar-titulo">
+    <h2 id="instalar-titulo" class="t-head systems__title">Como instalar</h2>
+
+    <article class="system" aria-labelledby="windows-titulo" data-reveal>
+      <h3 id="windows-titulo" class="t-title">Windows</h3>
+      <ol class="steps">
+        <li>
+          Na <a href={RELEASES_URL}>versão mais recente</a>, em “Assets”, baixe
+          <code translate="no">study-dom_&lt;versão&gt;_x64-setup.exe</code> e abra. A instalação é só para o seu
+          usuário.
+        </li>
+        <li>
+          O instalador não tem certificado de código, então o Windows pode avisar na primeira vez.
+          Clique em “Mais informações” e depois em “Executar assim mesmo”.
+        </li>
+        <li>
+          Na primeira abertura, escolha a pasta onde os seus estudos vão ficar, em “Escolher pasta
+          do cofre”.
+        </li>
+      </ol>
+    </article>
+
+    <article class="system" aria-labelledby="mac-titulo" data-reveal>
+      <h3 id="mac-titulo" class="t-title">Mac</h3>
+      {
+        MACOS_AVAILABLE ? (
+          <>
+            <p class="system__note">
+              Um só arquivo serve para Macs com Apple Silicon e com Intel, com macOS 13 (Ventura)
+              ou mais novo.
+            </p>
+            <ol class="steps">
+              <li>
+                Na <a href={RELEASES_URL}>versão mais recente</a>, em “Assets”, baixe
+                <code translate="no">study-dom_&lt;versão&gt;_universal.dmg</code>, abra e arraste o study-dom
+                para a pasta Aplicativos. Deixe o app lá: fora de Aplicativos, a atualização
+                automática não consegue trocar o app.
+              </li>
+              <li>
+                O app não é autenticado pela Apple, então o macOS bloqueia a primeira abertura.
+                Tente abrir uma vez, feche o aviso e vá em Ajustes do Sistema › Privacidade e
+                Segurança: perto do fim, em Segurança, clique em “Abrir Mesmo Assim” e confirme.
+                <span class="steps__alt">
+                  Pelo Terminal:
+                  <code translate="no">xattr -dr com.apple.quarantine /Applications/study-dom.app</code>
+                </span>
+              </li>
+              <li>
+                Na primeira abertura, escolha a pasta onde os seus estudos vão ficar, em “Escolher
+                pasta do cofre”.
+              </li>
+            </ol>
+            <p class="system__note t-small">
+              No Mac, o Spotify toca dentro do app; os links do YouTube abrem no navegador, porque
+              o YouTube não deixa tocar dentro do app.
+            </p>
+          </>
+        ) : (
+          <>
+            <p class="system__status t-lead">Ainda não há instalador para Mac publicado.</p>
+            <p class="system__note">
+              No Mac, use o study-dom no navegador: Safari, Chrome, Edge ou Firefox atuais, sem
+              instalar nada.
+            </p>
+            <p>
+              <a class="text-link" href={APP_URL}>
+                Testar o app no navegador
+              </a>
+            </p>
+          </>
+        )
+      }
+    </article>
+  </section>
+
+  <ScreenStrip
+    id="mesmo-app"
+    title="O mesmo app, as mesmas telas"
+    intro="No computador, o app é o mesmo da versão web, feito do mesmo código. Muda só onde os seus arquivos ficam."
+    items={[
+      { file: 'notas-editor--light.png', dark: 'notas-editor--dark.png', caption: 'Notas', path: 'funcionalidades/notas/' },
+      { file: 'problema--light.png', dark: 'problema--dark.png', caption: 'Problemas', path: 'funcionalidades/problemas/' },
+      { file: 'estudar-agora--light.png', caption: 'Estudar agora', path: 'funcionalidades/estudar-agora/' },
+      { file: 'roadmap--light.png', dark: 'roadmap--dark.png', caption: 'Roadmaps', path: 'funcionalidades/roadmaps/' },
+    ]}
+  />
+
+  <section class="folder section" aria-labelledby="pasta-titulo">
+    <div class="wrap grid">
+      <div class="folder__text" data-reveal>
+        <h2 id="pasta-titulo" class="t-head">Uma pasta sua, com arquivos que você lê</h2>
+        <p class="t-lead">
+          Os seus estudos são arquivos comuns, em Markdown e JSON. Se o app sumir, eles continuam
+          abrindo em qualquer editor.
+        </p>
+      </div>
+      <dl class="folder__facts" data-reveal>
+        <div>
+          <dt class="t-title">Na primeira abertura</dt>
+          <dd>O app pede a pasta. Pode ser uma pasta do Google Drive.</dd>
+        </div>
+        <div>
+          <dt class="t-title">Para trocar depois</dt>
+          <dd>Configurações › Dados › “Trocar pasta…”.</dd>
+        </div>
+        <div>
+          <dt class="t-title">Se você já usa no navegador</dt>
+          <dd>
+            Faça uma cópia de segurança na versão web e abra-a com “Trazer do navegador”.
+          </dd>
+        </div>
+        <div>
+          <dt class="t-title">Ao reinstalar ou atualizar</dt>
+          <dd>Nada muda na pasta. As versões novas chegam pelo próprio app, com a assinatura conferida, e só instalam quando você aceita.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="compare wrap section" aria-labelledby="comparar-titulo">
+    <h2 id="comparar-titulo" class="t-head">No navegador ou no computador</h2>
+    <div class="compare__body">
+      <table class="compare__table" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader"><span class="sr-only">Assunto</span></th>
+            <th scope="col" role="columnheader">No navegador</th>
+            <th scope="col" role="columnheader">No computador</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {
+            compare.map((row) => (
+              <tr role="row">
+                <th scope="row" role="rowheader">{row.topic}</th>
+                <td role="cell" data-label="No navegador">{row.web}</td>
+                <td role="cell" data-label="No computador">{row.desktop}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .d-hero {
+    padding-top: clamp(2.5rem, 6vw, 5.5rem);
+    padding-bottom: var(--section);
+    row-gap: 3rem;
+    align-items: center;
+  }
+
+  .d-hero__title {
+    grid-column: 1 / -1;
+    font-size: min(var(--step-display), 8.4vw);
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
+    max-width: 14ch;
+  }
+
+  .d-hero__text {
+    grid-column: 1 / span 5;
+    display: grid;
+    gap: clamp(1.5rem, 2.4vw, 2rem);
+    align-content: start;
+  }
+
+  .d-hero__text .t-lead {
+    max-width: 30ch;
+  }
+
+  .d-hero__action {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+  }
+
+  /* The picture runs off the right edge of the page on its Matcha plate, as on the Início. */
+  .d-hero__picture {
+    grid-column: 6 / -1;
+    margin-right: calc(-1 * var(--margin));
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  /* The install steps sit on a tone-step field: the page's working part. */
+  .systems {
+    row-gap: clamp(2.5rem, 5vw, 4rem);
+    background: var(--field);
+  }
+
+  .systems__title {
+    grid-column: 1 / -1;
+  }
+
+  .system {
+    grid-column: span 6;
+    display: grid;
+    gap: 1.5rem;
+    align-content: start;
+    max-width: 38rem;
+  }
+
+  .system h3 {
+    font-size: var(--step-lead);
+  }
+
+  .system__status {
+    max-width: 22ch;
+  }
+
+  .system__note {
+    max-width: var(--measure);
+  }
+
+  .steps {
+    list-style: none;
+    counter-reset: step;
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  /* The step's number in the margin; the text (with its links and code) flows as one block. */
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 2.5rem;
+  }
+
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .steps code {
+    overflow-wrap: anywhere;
+  }
+
+  .steps__alt {
+    display: block;
+    margin-top: 0.75rem;
+    color: var(--muted);
+  }
+
+  /* The folder: the claim on the left, the four facts on the right. */
+  .folder__text {
+    grid-column: 1 / span 5;
+    display: grid;
+    gap: 1.5rem;
+    align-content: start;
+  }
+
+  .folder__facts {
+    grid-column: 7 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2rem, 3.5vw, 3rem) var(--gutter);
+  }
+
+  .folder__facts div {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+  }
+
+  .compare {
+    display: grid;
+    gap: clamp(2rem, 4vw, 3rem);
+  }
+
+  .compare__table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 0.5rem;
+    text-align: left;
+  }
+
+  .compare__table th,
+  .compare__table td {
+    padding: 1.25rem var(--gutter);
+    vertical-align: top;
+  }
+
+  .compare__table thead th {
+    padding-block: 0 0.5rem;
+    font-size: var(--step-lead);
+    font-weight: 600;
+  }
+
+  /* Each row is a tone-step band; no rules between them. */
+  .compare__table tbody th,
+  .compare__table tbody td {
+    background: var(--field);
+  }
+
+  .compare__table tbody th {
+    font-weight: 600;
+    width: 24%;
+    border-radius: var(--radius-picture) 0 0 var(--radius-picture);
+  }
+
+  .compare__table tbody td {
+    width: 38%;
+  }
+
+  .compare__table tbody td:last-child {
+    border-radius: 0 var(--radius-picture) var(--radius-picture) 0;
+  }
+
+  @media (max-width: 63.99rem) {
+    .d-hero__text,
+    .d-hero__picture,
+    .system,
+    .folder__text,
+    .folder__facts {
+      grid-column: 1 / -1;
+    }
+
+    .folder .grid {
+      row-gap: 3rem;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .folder__facts {
+      grid-template-columns: 1fr;
+    }
+
+    /* On a phone each row becomes a block: the topic, then the two answers with their labels. */
+    .compare__table,
+    .compare__table tbody,
+    .compare__table tr,
+    .compare__table th,
+    .compare__table td {
+      display: block;
+      width: auto;
+    }
+
+    .compare__table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .compare__table tbody tr {
+      margin-bottom: 0.75rem;
+      background: var(--field);
+      border-radius: var(--radius-picture);
+      padding: 0.5rem 0;
+    }
+
+    .compare__table tbody th,
+    .compare__table tbody td {
+      width: auto;
+      background: none;
+      border-radius: 0;
+      padding: 0.5rem var(--gutter);
+    }
+
+    .compare__table td::before {
+      content: attr(data-label);
+      display: block;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .d-hero__action .button {
+      width: 100%;
+    }
+  }
+</style>
