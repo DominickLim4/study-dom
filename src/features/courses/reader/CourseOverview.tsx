@@ -1,8 +1,8 @@
 import { CircleAlert, CircleCheck, Circle, CircleDashed, Folder, Sparkles } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type Ref } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
-import { Button, Meter, Notice } from '@/ui'
+import { Button, Meter, Notice, withModifier } from '@/ui'
 import {
   formatCourseCategory,
   headingKey,
@@ -12,6 +12,7 @@ import {
   type Opened,
 } from '@/vault'
 import { courseKey, courseStep } from '@/features/courses/list/organize'
+import { StepLine } from '@/features/courses/list/step-line'
 import { coursesStrings } from '@/features/courses/strings'
 import { buildOutline, type OutlineLesson } from './outline'
 
@@ -29,10 +30,6 @@ export interface CourseOverviewProps {
   onGenerate: (target: string) => void
   /** What this device remembers of opening the course (the lesson last open). */
   opened?: Opened | undefined
-}
-
-function withModifier(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey
 }
 
 /**
@@ -112,7 +109,6 @@ export function CourseOverview({
     course.language === undefined ? null : (text.language[course.language] ?? course.language),
   ].filter((fact): fact is string => fact !== null)
   const outline = buildOutline(course, { current: null })
-  const started = course.lessons.some((lesson) => lesson.done)
 
   // A module asked for (from a roadmap's link): its heading, also when it has no lessons yet.
   const wanted =
@@ -189,11 +185,7 @@ export function CourseOverview({
             {text.allDone}
           </p>
         ) : (
-          <p className="crs-overview-next-title">
-            {next.path === null ? text.step.pending : next.first ? text.step.first : text.step.next}
-            : <strong>{next.title}</strong>
-            {next.module === undefined ? null : <>, {text.step.module(next.module)}</>}
-          </p>
+          <StepLine step={next} className="crs-overview-next-title" />
         )}
         <div className="crs-overview-next">
           <div className="crs-overview-meter">
@@ -222,7 +214,7 @@ export function CourseOverview({
                 onOpenLesson(next.target, withModifier(event))
               }}
             >
-              {started ? text.reader.continue : text.reader.start}
+              {next.kind === 'first' ? text.reader.start : text.reader.continue}
             </Button>
           )}
         </div>
@@ -265,7 +257,7 @@ export function CourseOverview({
                   <LessonRow
                     key={item.lesson.target}
                     item={item}
-                    isNext={next?.target === item.lesson.target}
+                    isNext={course.next?.target === item.lesson.target}
                     href={lessonHref(item.lesson.target)}
                     onOpen={onOpenLesson}
                     onGenerate={() => {

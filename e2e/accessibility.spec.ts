@@ -82,6 +82,47 @@ const files: Record<string, string> = {
     '---\ntype: reading\ntitle: "Palestra"\nurl: "javascript:alert(1)"\nkind: video\nstatus: quero\n---\nVeja [[Nota que falta]].\n',
   'tracks/Grafos do zero.md':
     '---\ntype: track\nid: t-grafos\ntitle: Grafos do zero\ncategory: Estruturas\n---\n- [[Grafos]]\n- [[Ilhas]]\n',
+  // Enough courses and roadmaps for the lists' tools (search, filter, order) and "Continuar".
+  'courses/redes/course.md':
+    '---\ntype: course\nid: c-redes\ntitle: "Redes"\ncategory: "Computação"\n---\n## Base\n\n- [[01-camadas|Camadas]]\n- [[02-tcp|TCP]]\n',
+  'courses/redes/01-camadas.md':
+    '---\ntype: lesson\nid: l-camadas\ncourse: c-redes\ntitle: "Camadas"\n---\nAs camadas de uma rede.\n',
+  'courses/redes/02-tcp.md':
+    '---\ntype: lesson\nid: l-tcp\ncourse: c-redes\ntitle: "TCP"\n---\nO TCP entrega em ordem.\n',
+  'courses/sql/course.md':
+    '---\ntype: course\nid: c-sql\ntitle: "SQL"\ncategory: "Computação"\n---\n- [[01-select|SELECT]]\n',
+  'courses/sql/01-select.md':
+    '---\ntype: lesson\nid: l-select\ncourse: c-sql\ntitle: "SELECT"\n---\nConsultas.\n',
+  'courses/teoria/course.md':
+    '---\ntype: course\nid: c-teoria\ntitle: "Teoria"\n---\nAinda sem aulas.\n',
+  'tracks/Backend.md':
+    '---\ntype: track\nid: t-backend\ntitle: Backend\n---\nDo endpoint ao deploy.\n\n## Web\n\n- HTTP\n- Rotas\n\n## Dados\n\n- SQL\n\n```roadmap\nversion 1\n```\n',
+  'tracks/Linux.md':
+    '---\ntype: track\nid: t-linux\ntitle: Linux\n---\n## Terminal\n\n- Arquivos\n\n```roadmap\nversion 1\n```\n',
+  'tracks/Redes.md':
+    '---\ntype: track\nid: t-redes\ntitle: Redes\ncategory: Estruturas\n---\n## Camadas\n\n- TCP\n\n```roadmap\nversion 1\n```\n',
+  '.studydom/log/web-aaaaaaaaaaaa/2026-12-02T10-00.jsonl': [
+    JSON.stringify({
+      v: 1,
+      id: '01JC00000000000000000000A1',
+      at: '2026-12-02T10:00:00.000Z',
+      device: 'web-aaaaaaaaaaaa',
+      type: 'lesson-done',
+      lesson: 'l-camadas',
+      course: 'c-redes',
+    }),
+    JSON.stringify({
+      v: 1,
+      id: '01JC00000000000000000000A2',
+      at: '2026-12-02T10:05:00.000Z',
+      device: 'web-aaaaaaaaaaaa',
+      type: 'roadmap-node',
+      track: 't-backend',
+      node: 'http',
+      status: 'done',
+    }),
+    '',
+  ].join('\n'),
   '.studydom/log/web-aaaaaaaaaaaa/2026-12-01T10-00.jsonl': `${JSON.stringify({
     v: 1,
     id: '01JC00000000000000000000F1',
@@ -364,6 +405,11 @@ const screens: {
       await go(page, '#/courses')
       await expect(page.getByRole('heading', { level: 1, name: 'Cursos' })).toBeVisible()
       await expect(page.getByText('Grafos').first()).toBeVisible()
+      // "Continuar de onde parei" and the tools over the cards are measured too.
+      await expect(page.getByRole('region', { name: 'Continuar de onde parei' })).toContainText(
+        'Redes',
+      )
+      await expect(page.getByRole('group', { name: 'Organizar os cursos' })).toBeVisible()
     },
   },
   {
@@ -478,6 +524,17 @@ const screens: {
       await go(page, '#/')
       await page.getByRole('button', { name: 'Foco: iniciar uma sessão' }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
+    },
+  },
+  {
+    name: 'Roadmaps, com o que continuar e as ferramentas da lista',
+    open: async (page) => {
+      await go(page, '#/tracks')
+      await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Continuar de onde parei' })).toContainText(
+        'Backend',
+      )
+      await expect(page.getByRole('group', { name: 'Organizar os roadmaps' })).toBeVisible()
     },
   },
   {

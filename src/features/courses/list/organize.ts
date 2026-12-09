@@ -20,8 +20,12 @@ export interface CourseStep {
   module?: string
   /** Its note; null for a lesson not written yet ("a gerar"). */
   path: VaultPath | null
-  /** The course's first lesson, nothing done yet: "Primeira aula". */
-  first: boolean
+  /**
+   * How it is said: 'first', the first lesson with nothing done ("Primeira aula"); 'next', the
+   * next lesson in the outline ("Próxima aula"); 'resume', a lesson opened on this device that is
+   * not the next one ("Onde parou").
+   */
+  kind: 'first' | 'next' | 'resume'
 }
 
 export interface CourseEntry extends ListEntry {
@@ -51,7 +55,7 @@ export function courseTouchedAt(course: IndexedCourse, opened?: Opened): string 
   return latest
 }
 
-function stepOf(course: IndexedCourse, target: string): CourseStep | null {
+function stepOf(course: IndexedCourse, target: string, resume: boolean): CourseStep | null {
   const at = course.lessons.findIndex((lesson) => lesson.target === target)
   const lesson = course.lessons[at]
   if (lesson === undefined) return null
@@ -59,7 +63,7 @@ function stepOf(course: IndexedCourse, target: string): CourseStep | null {
     target: lesson.target,
     title: lesson.title,
     path: lesson.path,
-    first: at === 0 && course.done === 0,
+    kind: resume ? 'resume' : at === 0 && course.done === 0 ? 'first' : 'next',
   }
   const module = lesson.moduleName ?? course.modules[lesson.module]
   if (module !== undefined) step.module = module
@@ -67,16 +71,24 @@ function stepOf(course: IndexedCourse, target: string): CourseStep | null {
 }
 
 /**
- * Where to go on: the lesson last opened on this device while it is written and not done yet,
- * else the course's next lesson (which may be pending); null when every lesson is done.
+ * Where to go on. The rule, in order:
+ * - the lesson last opened on this device, while it is written and not done yet: "Onde parou"
+ *   ('resume') when it is not the course's next lesson (someone who peeked at lesson 7 stopped
+ *   there; lessons 2 to 6 are still the next ones, and the outline says so);
+ * - else the course's next lesson in the outline (which may be pending): "Primeira aula" with
+ *   nothing done, "Próxima aula" after;
+ * - null when every lesson is done.
  */
 export function courseStep(course: IndexedCourse, opened?: Opened): CourseStep | null {
+  const next = course.next?.target ?? null
   const last =
     opened?.place === undefined
       ? undefined
       : course.lessons.find((lesson) => lesson.target === opened.place)
-  if (last !== undefined && !last.done && last.path !== null) return stepOf(course, last.target)
-  return course.next === null ? null : stepOf(course, course.next.target)
+  if (last !== undefined && !last.done && last.path !== null && last.target !== next) {
+    return stepOf(course, last.target, true)
+  }
+  return next === null ? null : stepOf(course, next, false)
 }
 
 /** A course as the list shows it; `opened` is what this device remembers of opening it. */

@@ -36,6 +36,7 @@ export { IconButton, type IconButtonProps } from './IconButton'
 export { InlineMarkdown, type InlineMarkdownProps } from './InlineMarkdown'
 export { Kbd } from './Kbd'
 export { ListTools, type ListToolsProps } from './ListTools'
+export { withModifier } from './modifier'
 export {
   Menu,
   MenuContent,

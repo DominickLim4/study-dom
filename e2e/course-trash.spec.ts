@@ -194,8 +194,16 @@ test.describe('moving a course to the trash', () => {
 
     // No button on the presentation itself: the course's "⋯" has it, last.
     await expect(page.getByRole('button', { name: 'Mover curso para a lixeira' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Mais ações do curso' }).click()
-    await page.getByRole('menuitem', { name: 'Mover curso para a lixeira' }).click()
+    const more = page.getByRole('button', { name: 'Mais ações do curso' })
+    const trash = page.getByRole('menuitem', { name: 'Mover curso para a lixeira' })
+    await more.click()
+    await expect(page.getByRole('menuitem').last()).toHaveText('Mover curso para a lixeira')
+    // Cancelar gives the keyboard back to the course's "⋯".
+    await trash.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click()
+    await expect(more).toBeFocused()
+    await more.click()
+    await trash.click()
     await confirm(page)
 
     // The course pane goes back to Cursos; the notes stay; nothing typed was lost.

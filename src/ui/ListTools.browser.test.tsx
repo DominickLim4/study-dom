@@ -20,13 +20,19 @@ afterEach(() => {
 type Filter = 'all' | 'doing'
 type Sort = 'touched' | 'name'
 
+const COURSES = ['Grafos', 'Redes', 'SQL']
+
 function Tools({ onChange }: { onChange: (state: string) => void }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('touched')
   onChange(`${query}|${filter}|${sort}`)
+  const found = COURSES.filter((one) => one.toLowerCase().includes(query.toLowerCase())).length
   return (
     <ListTools
+      status={
+        query === '' ? '' : found === 0 ? 'Nenhum curso encontrado' : `${String(found)} cursos`
+      }
       label="Organizar os cursos"
       search={{
         label: 'Buscar cursos',
@@ -107,6 +113,18 @@ describe('ListTools', () => {
     // With the search already empty, Escape goes on to the screen.
     await userEvent.keyboard('{Escape}')
     expect(outside).toHaveBeenCalledWith(expect.objectContaining({ key: 'Escape' }))
+  })
+
+  it('says what the search leaves, politely, in one status line', async () => {
+    const { host } = mount()
+    const status = host.querySelector('[role="status"]')
+    expect(status?.textContent).toBe('')
+    host.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
+    await userEvent.keyboard('r')
+    expect(status?.textContent).toBe('2 cursos')
+    await userEvent.keyboard('zz')
+    expect(status?.textContent).toBe('Nenhum curso encontrado')
+    expect(host.querySelectorAll('[role="status"]')).toHaveLength(1)
   })
 
   it('changes the filter with the arrows and the order from its menu', async () => {

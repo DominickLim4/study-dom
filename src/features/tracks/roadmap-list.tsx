@@ -9,8 +9,8 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react'
-import { useId, useMemo, type MouseEvent } from 'react'
-import { Button, MenuItem, MenuSeparator, Meter, MoreMenu } from '@/ui'
+import { memo, useId, useMemo, type MouseEvent } from 'react'
+import { Button, MenuItem, MenuSeparator, Meter, MoreMenu, withModifier } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import type { IndexedTrack, RoadmapCategorySection } from '@/vault'
 import { NONE_KEY } from './categories'
@@ -24,10 +24,6 @@ import type { TracksServices } from './screens'
 // there are categories, each section closable.
 
 const list = roadmapStrings.list
-
-function withModifier(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey
-}
 
 /** The share done, in whole percent: 100 only when every block counted is done. */
 export function percentDone(track: IndexedTrack): number {
@@ -187,7 +183,7 @@ interface CardProps {
  * line of description, how much is done and its next block. The "⋯" sits above the link, never in
  * it.
  */
-function RoadmapCard({ entry, description, services, onMove }: CardProps) {
+const RoadmapCard = memo(function RoadmapCard({ entry, description, services, onMove }: CardProps) {
   const { track, step } = entry
   const percent = percentDone(track)
   const { done, total } = track.roadmap
@@ -246,7 +242,7 @@ function RoadmapCard({ entry, description, services, onMove }: CardProps) {
       </div>
     </li>
   )
-}
+})
 
 interface CardsProps {
   entries: readonly RoadmapEntry[]
@@ -349,9 +345,7 @@ export function RoadmapSection({
             <Chevron className="rml-section-chevron" aria-hidden="true" />
             <span id={`${id}-name`}>{name}</span>
             <span className="rml-quiet rml-section-count">
-              {entries.length === total
-                ? text.count(total)
-                : `${String(entries.length)} de ${String(total)}`}
+              {list.sectionCount(entries.length, total)}
             </span>
           </button>
         </h2>

@@ -1,20 +1,17 @@
-import { useSyncExternalStore } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
-import { deviceValue } from '@/session'
-import {
-  parseListPrefs,
-  parseOpened,
-  pathKey,
-  withOpened,
-  type ListPrefs,
-  type OpenedMap,
-} from '@/vault'
+import { deviceValue, useDeviceValue } from '@/session'
+import { parseOpened, pathKey, withOpened, type OpenedMap } from '@/vault'
 
 // What the Roadmaps list keeps on this device (never in the vault): the filter and order (the
-// same for every vault) and the roadmaps opened, and when (per vault). The closed sections are
-// kept by ./categories.
+// same for every vault, see useListPrefs) and the roadmaps opened, and when (per vault). The
+// closed sections are kept by ./categories; the search while the app is open (useListSearch).
 
 export const LIST_PREFS_KEY = 'roadmaps-list'
+
+/** The key of the search typed in the list of the vault `vaultId`. */
+export function searchKey(vaultId: string): string {
+  return `roadmaps:${vaultId}`
+}
 
 export function openedKey(vaultId: string): string {
   return `roadmaps-opened:${vaultId}`
@@ -25,19 +22,9 @@ export function roadmapKey(path: VaultPath): string {
   return pathKey(path)
 }
 
-function useValue<T>(local: LocalStore, key: string, parse: (raw: unknown) => T) {
-  const store = deviceValue(local, key, parse)
-  return [useSyncExternalStore(store.subscribe, store.getSnapshot), store.update] as const
-}
-
-/** The list's filter and order; null until the device answers. */
-export function useListPrefs(local: LocalStore) {
-  return useValue<ListPrefs>(local, LIST_PREFS_KEY, parseListPrefs)
-}
-
 /** The roadmaps opened on this device, by roadmapKey; null until the device answers. */
 export function useOpenedRoadmaps(local: LocalStore, vaultId: string): OpenedMap | null {
-  return useValue<OpenedMap>(local, openedKey(vaultId), parseOpened)[0]
+  return useDeviceValue<OpenedMap>(local, openedKey(vaultId), parseOpened)[0]
 }
 
 /** Notes on this device that the roadmap at `path` was opened now. */
@@ -45,15 +32,4 @@ export function recordRoadmapOpened(local: LocalStore, vaultId: string, path: Va
   deviceValue(local, openedKey(vaultId), parseOpened).update((opened) =>
     withOpened(opened, roadmapKey(path), new Date().toISOString()),
   )
-}
-
-/** The search typed in the list, kept while the app is open (not on the device). */
-const searches = new Map<string, string>()
-
-export function rememberedSearch(vaultId: string): string {
-  return searches.get(vaultId) ?? ''
-}
-
-export function rememberSearch(vaultId: string, query: string): void {
-  searches.set(vaultId, query)
 }

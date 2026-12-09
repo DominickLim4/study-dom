@@ -24,6 +24,7 @@ export const coursesStrings = {
   progressLabel: (title: string) => `Avanço em ${title}`,
   pending: (n: number) => (n === 1 ? '1 aula a gerar' : `${String(n)} aulas a gerar`),
   next: (title: string) => `Próxima: ${title}`,
+  resumeAt: (title: string) => `Onde parou: ${title}`,
   allDone: 'Todas as aulas concluídas',
   continue: 'Continuar',
   generateNext: 'Gerar a próxima',
@@ -54,10 +55,16 @@ export const coursesStrings = {
     },
     sort: 'Ordem',
     sorts: { touched: 'Mexidos por último', name: 'Nome', progress: 'Progresso' },
-    noMatch: (query: string) =>
-      query.trim() === ''
-        ? 'Nenhum curso neste filtro.'
-        : `Nenhum curso com “${query.trim()}” neste filtro.`,
+    /** Nothing shown: the search typed (if any) and the state chosen ('Todos' says nothing). */
+    noMatch: (query: string, state: string | null) => {
+      const words = query.trim()
+      if (words === '') return state === null ? 'Nenhum curso.' : `Nenhum curso em “${state}”.`
+      return state === null
+        ? `Nenhum curso com “${words}”.`
+        : `Nenhum curso com “${words}” em “${state}”.`
+    },
+    /** Said politely as the search or the filter changes what is shown. */
+    results: (n: number) => (n === 0 ? 'Nenhum curso encontrado' : count(n, 'curso', 'cursos')),
     showAll: 'Mostrar todos',
     cardMore: (title: string) => `Mais ações de ${title}`,
     open: 'Abrir',
@@ -65,14 +72,18 @@ export const coursesStrings = {
     moveTo: 'Mover para categoria…',
     trash: 'Mover para a lixeira',
     sectionCount: (shown: number, total: number) =>
-      shown === total ? count(total, 'curso', 'cursos') : `${String(shown)} de ${String(total)}`,
+      shown === total
+        ? count(total, 'curso', 'cursos')
+        : `${shown.toLocaleString('pt-BR')} de ${count(total, 'curso', 'cursos')}`,
   },
   /** The step to go on with, as a sentence: the lesson and, when it has one, its module. */
   step: {
     next: 'Próxima aula',
     first: 'Primeira aula',
-    pending: 'Próxima aula, ainda a gerar',
+    resume: 'Onde parou',
     module: (module: string) => `no módulo ${module}`,
+    /** After the lesson's name (and its module) when it is not written yet. */
+    pending: '(ainda a gerar)',
   },
   moduleProgress: (module: string, done: number, total: number) =>
     `${module}: ${String(done)} de ${count(total, 'aula concluída', 'aulas concluídas')}`,
@@ -124,7 +135,6 @@ export const coursesStrings = {
 
   /** "Mover para a lixeira": the whole course folder, recoverable from Notas › Lixeira. */
   trash: {
-    row: (title: string) => `Mover “${title}” para a lixeira`,
     button: 'Mover curso para a lixeira',
     title: (title: string) => `Mover “${title}” para a lixeira?`,
     what: (lessons: number | null, images: number) => {

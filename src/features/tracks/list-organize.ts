@@ -122,7 +122,9 @@ export function miniMap(nodes: readonly IndexedRoadmapNode[], next: string | nul
     }
     const parent = one.parent ?? lastMain
     if (parent === undefined) continue
-    children.set(parent, [...(children.get(parent) ?? []), one])
+    const own = children.get(parent)
+    if (own === undefined) children.set(parent, [one])
+    else own.push(one)
   }
 
   const place = (parentKey: string) => {

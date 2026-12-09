@@ -150,9 +150,11 @@ test.describe('the menu bar', () => {
     await hoverToPython(page)
     await entry(page, 'Python').click()
     await expect(page.getByRole('heading', { level: 1, name: 'Python' })).toBeVisible()
+    // The category's page is the Cursos list: its order is the list's ("Mexidos por último" unless
+    // chosen otherwise), so the course just opened comes first. The menus keep their own order.
     await expect(page.getByRole('list', { name: 'Python' }).getByRole('link')).toHaveText([
-      'APIs com FastAPI',
       'Python para web',
+      'APIs com FastAPI',
     ])
     await expect(page.getByRole('navigation', { name: 'Caminho da categoria' })).toContainText(
       'Backend',

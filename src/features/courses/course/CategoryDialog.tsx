@@ -16,6 +16,10 @@ export interface CategoryDialogProps {
   /** The category the course has now. */
   current: readonly string[] | undefined
   announce: (message: string, tone?: 'positive' | 'negative') => void
+  /** The category was written (the dialog then closes). */
+  onSaved?: () => void
+  /** Where the keyboard goes as it closes (prevent the default to choose); see DialogContent. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /**
@@ -28,6 +32,8 @@ export function CategoryDialog({
   dir,
   current,
   announce,
+  onSaved,
+  onCloseAutoFocus,
 }: CategoryDialogProps) {
   const vault = useOpenVault()
   const [value, setValue] = useState(() =>
@@ -48,6 +54,7 @@ export function CategoryDialog({
         setBusy(false)
         if (result.ok) {
           announce(text.saved(names === null ? null : formatCourseCategory(names)), 'positive')
+          onSaved?.()
           onOpenChange(false)
         } else {
           announce(result.reason === 'refused' ? text.refused : text.changed, 'negative')
@@ -65,6 +72,7 @@ export function CategoryDialog({
       <DialogContent
         title={text.dialogTitle}
         description={text.dialogText}
+        {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
         footer={
           <>
             <Button
