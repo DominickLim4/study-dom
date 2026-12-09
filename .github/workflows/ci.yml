@@ -24,8 +24,25 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
         timeout-minutes: 30
-      - run: npm run test:e2e
-        timeout-minutes: 60
+
+  # The end-to-end suite, one job per browser: together they took over an hour in one job.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # The suite builds and serves the app itself (playwright.config.ts).
+      - run: npx playwright test --project=${{ matrix.browser }}
 
   # The Windows app: its shell (Rust) and its build of the page, so a mistake there shows up here
   # and not only when a release is built. No installer is packaged.
@@ -92,7 +109,7 @@ jobs:
         working-directory: src-tauri
 
   deploy:
-    needs: check
+    needs: [check, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
