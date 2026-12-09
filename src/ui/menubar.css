@@ -102,6 +102,51 @@
   display: none;
 }
 
+/*
+ * Fitting the bar's width (MenuBar measures it): first the names go without their icons, then the
+ * items at the end show their icon alone (the name stays for screen readers), then the last items
+ * move into "Mais". Nothing is ever drawn over another item or cut.
+ */
+.ui-menubar-trigger[data-overflow] {
+  display: none;
+}
+
+.ui-menubar:is([data-fit='labels'], [data-fit='compact']) .ui-menubar-trigger {
+  padding: 0 10px;
+}
+
+.ui-menubar:is([data-fit='labels'], [data-fit='compact']) .ui-menubar-trigger > svg {
+  display: none;
+}
+
+.ui-menubar[data-fit='compact'] .ui-menubar-trigger[data-end][data-has-icon] {
+  justify-content: center;
+  min-width: 36px;
+  padding: 0 10px;
+}
+
+.ui-menubar[data-fit='compact'] .ui-menubar-trigger[data-end][data-has-icon] > svg {
+  display: block;
+}
+
+.ui-menubar[data-fit='compact']
+  .ui-menubar-trigger[data-end][data-has-icon]
+  > :is(.ui-menu-label, .ui-menu-meta) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "Mais" holds the place on screen: it is lit as that place's item would be. */
+.ui-menubar-trigger[data-holds-current] {
+  background: var(--active);
+  color: var(--text);
+}
+
 .ui-menubar-menu {
   min-width: 220px;
   max-height: min(var(--radix-menubar-content-available-height, 70vh), 560px);

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -106,12 +107,71 @@ export interface MenuBarProps {
   /** The accessible name of the bar. */
   label: string
   menus: readonly MenuBarMenu[]
+  /**
+   * The top item that holds the items that do not fit in the bar's width ("Mais"), and what is
+   * said for it ("Mais áreas").
+   */
+  more: { label: string; name?: string }
   className?: string
   openDelayMs?: number
   closeDelayMs?: number
 }
 
 type OpenedBy = 'hover' | 'press' | 'keyboard'
+
+/**
+ * How the bar fits its width, tried in this order until every item fits: everything; names
+ * without icons; then the items at the end (Configurações) by their icon alone. When even that
+ * does not fit, the last items before the end move, one by one from the last, into "Mais".
+ */
+const FITS = ['full', 'labels', 'compact'] as const
+type Fit = (typeof FITS)[number]
+
+interface Fitted {
+  fit: Fit
+  /** How many of the items before the end are in "Mais", counted from the last. */
+  hidden: number
+}
+
+/** The value of the "Mais" menu (no menu of the bar may use it). */
+const MORE = '\u0000more'
+
+/**
+ * Finds how the bar's items fit in its own width, by trying each way on the bar and measuring it
+ * (synchronously: the person never sees the tries). The way found is left on the bar, as rendered
+ * for it, and returned.
+ */
+function fitBar(bar: HTMLElement): Fitted {
+  const movable = [...bar.querySelectorAll<HTMLElement>('.ui-menubar-trigger[data-movable]')]
+  const more = bar.querySelector<HTMLElement>('.ui-menubar-trigger[data-more]')
+  const apply = ({ fit, hidden }: Fitted) => {
+    bar.dataset['fit'] = fit
+    movable.forEach((trigger, index) => {
+      trigger.toggleAttribute('data-overflow', index >= movable.length - hidden)
+    })
+    more?.toggleAttribute('data-overflow', hidden === 0)
+  }
+  const fits = () => {
+    const edge = bar.getBoundingClientRect().right + 0.5
+    for (const trigger of bar.querySelectorAll<HTMLElement>(
+      '.ui-menubar-trigger:not([data-overflow])',
+    )) {
+      if (trigger.getBoundingClientRect().right > edge) return false
+    }
+    return true
+  }
+  for (const fit of FITS) {
+    apply({ fit, hidden: 0 })
+    if (fits()) return { fit, hidden: 0 }
+  }
+  let hidden = 1
+  for (; hidden < movable.length; hidden++) {
+    apply({ fit: 'compact', hidden })
+    if (fits()) return { fit: 'compact', hidden }
+  }
+  apply({ fit: 'compact', hidden })
+  return { fit: 'compact', hidden }
+}
 
 interface Controller {
   /** The pointer entered a menu or submenu. */
@@ -312,6 +372,7 @@ function WithContextMenu({
 export function MenuBar({
   label,
   menus,
+  more,
   className,
   openDelayMs = MENU_OPEN_DELAY_MS,
   closeDelayMs = MENU_CLOSE_DELAY_MS,
@@ -329,11 +390,53 @@ export function MenuBar({
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  // The bar never draws an item over another or past its edge: it measures how its items fit
+  // whenever its width, its items, the text's size or spacing (on <html>) or the fonts change.
+  const [fitted, setFitted] = useState<Fitted>({ fit: 'full', hidden: 0 })
+  const refit = useCallback(() => {
+    const bar = root.current
+    if (bar === null) return
+    const next = fitBar(bar)
+    setFitted((last) => (last.fit === next.fit && last.hidden === next.hidden ? last : next))
+  }, [])
+  const shape = menus
+    .map((menu) =>
+      [
+        menu.id,
+        menu.label,
+        menu.meta ?? '',
+        menu.icon === undefined ? '' : 'i',
+        menu.end === true,
+        menu.groupStart === true,
+      ]
+        .map(String)
+        .join('\u0001'),
+    )
+    .join('\u0002')
+  // Before the items slide (below), so they slide to where they fit.
+  useLayoutEffect(refit, [refit, shape])
+  useEffect(() => {
+    const bar = root.current
+    if (bar === null) return
+    const resized = new ResizeObserver(refit)
+    resized.observe(bar)
+    const restyled = new MutationObserver(refit)
+    restyled.observe(document.documentElement, { attributes: true })
+    document.fonts.addEventListener('loadingdone', refit)
+    return () => {
+      resized.disconnect()
+      restyled.disconnect()
+      document.fonts.removeEventListener('loadingdone', refit)
+    }
+  }, [refit])
   // Items that change places (an area moved or shown again) slide there.
   useLayoutShift(
     root,
     menus.map((menu) => menu.id),
   )
+
+  const movable = menus.filter((menu) => menu.end !== true)
+  const overflow = new Set(movable.slice(movable.length - fitted.hidden).map((menu) => menu.id))
 
   const clearOpen = useCallback(() => {
     if (openTimer.current !== null) clearTimeout(openTimer.current)
@@ -434,18 +537,25 @@ export function MenuBar({
     menu.onActivate()
   }
 
+  // A menu whose top item moved into "Mais" (or "Mais" itself, gone) closes.
+  useEffect(() => {
+    const open = current.current
+    if (open === '') return
+    if (overflow.has(open) || (open === MORE && fitted.hidden === 0)) show('')
+  })
+
   /** The mouse's first move over a top item, once per visit (see its onPointerMove). */
-  const hoverTrigger = (menu: MenuBarMenu, event: PointerEvent<HTMLButtonElement>) => {
+  const hoverTrigger = (id: string, event: PointerEvent<HTMLButtonElement>) => {
     clearClose()
     clearOpen()
-    if (current.current === menu.id) return
+    if (current.current === id) return
     if (current.current !== '') {
       const { dx, dy } = motion.current
       const passingDown = dy > 0 && dy >= Math.abs(dx)
       const by = openedBy.current === 'keyboard' ? 'keyboard' : 'hover'
       const trigger = event.currentTarget
       const go = () => {
-        show(menu.id, by)
+        show(id, by)
         if (by === 'keyboard') trigger.focus()
       }
       if (passingDown) openTimer.current = setTimeout(go, SWITCH_GRACE_MS)
@@ -454,15 +564,132 @@ export function MenuBar({
     }
     openTimer.current = setTimeout(() => {
       openTimer.current = null
-      show(menu.id, 'hover')
+      show(id, 'hover')
     }, openDelayMs)
   }
+
+  /** What every top item does with the pointer, "Mais" included (its value is on it). */
+  const pointerHandlers = {
+    onPointerEnter: (event: PointerEvent<HTMLButtonElement>) => {
+      // Radix would switch menus here (and move the keyboard). Browsers also send this when the
+      // screen changes under a pointer at rest (a menu closing): the bar waits for the pointer to
+      // move over the item.
+      event.preventDefault()
+    },
+    onPointerMove: (event: PointerEvent<HTMLButtonElement>) => {
+      const id = event.currentTarget.dataset['menu'] ?? ''
+      if (event.pointerType !== 'mouse' || event.buttons !== 0) return
+      if (movedOver.current === id) return
+      movedOver.current = id
+      hoverTrigger(id, event)
+    },
+    onPointerLeave: (event: PointerEvent<HTMLButtonElement>) => {
+      if (movedOver.current === event.currentTarget.dataset['menu']) movedOver.current = null
+      if (event.pointerType !== 'mouse') return
+      clearOpen()
+      if (current.current !== '') scheduleClose()
+    },
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      // Pressing does not open the menu (Radix would): a click goes to the place.
+      pointer.current = event.pointerType
+      event.preventDefault()
+    },
+  }
+
+  /** A top item's menu, below it. */
+  const content = (entries: () => readonly MenuBarEntry[]) => (
+    <RadixMenubar.Portal>
+      <RadixMenubar.Content
+        className="ui-menu ui-menubar-menu"
+        sideOffset={4}
+        collisionPadding={8}
+        onPointerEnter={controller.enterContent}
+        onPointerLeave={controller.leaveContent}
+        onKeyDown={controller.keyInContent}
+        {...keepFocus}
+        onPointerDownOutside={(event) => {
+          // A press on a top item is the top item's (a second tap goes, a click goes): the menu
+          // does not close under it first.
+          const target = event.target
+          if (target instanceof Node && root.current?.contains(target) === true) {
+            event.preventDefault()
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          const went = activated.current
+          activated.current = false
+          if (openedBy.current === 'keyboard' && !went) return
+          event.preventDefault()
+          if (went || current.current !== '') return
+          const back = before.current
+          before.current = null
+          const active = document.activeElement
+          const lost =
+            active === null ||
+            active === document.body ||
+            (active instanceof Element && active.closest('[data-radix-menubar-content]') !== null)
+          if (back?.isConnected === true && lost) back.focus({ preventScroll: true })
+        }}
+      >
+        <Entries get={entries} />
+      </RadixMenubar.Content>
+    </RadixMenubar.Portal>
+  )
+
+  const moved = movable.filter((menu) => overflow.has(menu.id))
+  const moreHoldsCurrent = moved.some((menu) => menu.current === true)
+  /** "Mais": the items that do not fit, each a place with its menu as a submenu. */
+  const moreMenu = (
+    <RadixMenubar.Menu key={MORE} value={MORE}>
+      <RadixMenubar.Trigger
+        className="ui-menubar-trigger"
+        data-more=""
+        data-overflow={fitted.hidden === 0 ? '' : undefined}
+        data-holds-current={moreHoldsCurrent ? '' : undefined}
+        data-menu={MORE}
+        disabled={fitted.hidden === 0}
+        {...pointerHandlers}
+        onClick={() => {
+          // It is no place: a click opens its menu (one opened by hovering stays open).
+          if (current.current === MORE && openedBy.current === 'press') {
+            show('')
+            return
+          }
+          clearOpen()
+          clearClose()
+          show(MORE, 'press')
+        }}
+        onKeyDown={() => {
+          openedBy.current = 'keyboard'
+          clearClose()
+          pointer.current = 'mouse'
+        }}
+      >
+        <Label label={more.label} name={more.name} />
+      </RadixMenubar.Trigger>
+      {content(() =>
+        moved.map((menu): MenuBarItem => ({
+          kind: 'item',
+          id: menu.id,
+          label: menu.label,
+          icon: menu.icon,
+          ...(menu.meta === undefined ? {} : { meta: menu.meta }),
+          ...(menu.name === undefined ? {} : { name: menu.name }),
+          ...(menu.current === undefined ? {} : { current: menu.current }),
+          onActivate: menu.onActivate,
+          children: menu.entries,
+        })),
+      )}
+    </RadixMenubar.Menu>
+  )
+  const firstEnd = menus.findIndex((menu) => menu.end === true)
 
   return (
     <ControllerContext value={controller}>
       <RadixMenubar.Root
         ref={root}
         className={['ui-menubar', className].filter(Boolean).join(' ')}
+        data-fit={fitted.fit}
         aria-label={label}
         value={value}
         loop
@@ -480,102 +707,54 @@ export function MenuBar({
           }
         }}
       >
-        {menus.map((menu) => (
-          <RadixMenubar.Menu key={menu.id} value={menu.id}>
-            <WithContextMenu menu={menu} bar={root}>
-              <RadixMenubar.Trigger
-                className="ui-menubar-trigger"
-                data-motion-key={menu.id}
-                data-group-start={menu.groupStart === true ? '' : undefined}
-                data-end={menu.end === true ? '' : undefined}
-                aria-current={menu.current === true ? 'page' : undefined}
-                onPointerEnter={(event) => {
-                  // Radix would switch menus here (and move the keyboard). Browsers also send this
-                  // when the screen changes under a pointer at rest (a menu closing): the bar waits
-                  // for the pointer to move over the item.
-                  event.preventDefault()
-                }}
-                onPointerMove={(event) => {
-                  if (event.pointerType !== 'mouse' || event.buttons !== 0) return
-                  if (movedOver.current === menu.id) return
-                  movedOver.current = menu.id
-                  hoverTrigger(menu, event)
-                }}
-                onPointerLeave={(event) => {
-                  if (movedOver.current === menu.id) movedOver.current = null
-                  if (event.pointerType !== 'mouse') return
-                  clearOpen()
-                  if (current.current !== '') scheduleClose()
-                }}
-                onPointerDown={(event) => {
-                  // Pressing does not open the menu (Radix would): a click goes to the place.
-                  pointer.current = event.pointerType
-                  event.preventDefault()
-                }}
-                onClick={() => {
-                  if (pointer.current === 'touch' && current.current !== menu.id) {
-                    clearOpen()
-                    show(menu.id, 'press')
-                    return
-                  }
-                  activateMenu(menu)
-                }}
-                onKeyDown={(event) => {
-                  if (menu.context !== undefined && openContextMenuFromKeyboard(event)) return
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
+        {menus.map((menu, index) => {
+          const hidden = overflow.has(menu.id)
+          return [
+            index === firstEnd ? moreMenu : null,
+            <RadixMenubar.Menu key={menu.id} value={menu.id}>
+              <WithContextMenu menu={menu} bar={root}>
+                <RadixMenubar.Trigger
+                  className="ui-menubar-trigger"
+                  data-motion-key={menu.id}
+                  data-movable={menu.end === true ? undefined : ''}
+                  data-overflow={hidden ? '' : undefined}
+                  data-has-icon={menu.icon === undefined ? undefined : ''}
+                  data-group-start={menu.groupStart === true ? '' : undefined}
+                  data-end={menu.end === true ? '' : undefined}
+                  aria-current={menu.current === true ? 'page' : undefined}
+                  data-menu={menu.id}
+                  disabled={hidden}
+                  {...pointerHandlers}
+                  onClick={() => {
+                    if (pointer.current === 'touch' && current.current !== menu.id) {
+                      clearOpen()
+                      show(menu.id, 'press')
+                      return
+                    }
                     activateMenu(menu)
-                    return
-                  }
-                  openedBy.current = 'keyboard'
-                  clearClose()
-                  // Clicks that follow come from the keyboard, not a touch.
-                  pointer.current = 'mouse'
-                }}
-              >
-                {menu.icon}
-                <Label label={menu.label} meta={menu.meta} name={menu.name} />
-              </RadixMenubar.Trigger>
-            </WithContextMenu>
-            <RadixMenubar.Portal>
-              <RadixMenubar.Content
-                className="ui-menu ui-menubar-menu"
-                sideOffset={4}
-                collisionPadding={8}
-                onPointerEnter={controller.enterContent}
-                onPointerLeave={controller.leaveContent}
-                onKeyDown={controller.keyInContent}
-                {...keepFocus}
-                onPointerDownOutside={(event) => {
-                  // A press on a top item is the top item's (a second tap goes, a click goes):
-                  // the menu does not close under it first.
-                  const target = event.target
-                  if (target instanceof Node && root.current?.contains(target) === true) {
-                    event.preventDefault()
-                  }
-                }}
-                onCloseAutoFocus={(event) => {
-                  const went = activated.current
-                  activated.current = false
-                  if (openedBy.current === 'keyboard' && !went) return
-                  event.preventDefault()
-                  if (went || current.current !== '') return
-                  const back = before.current
-                  before.current = null
-                  const active = document.activeElement
-                  const lost =
-                    active === null ||
-                    active === document.body ||
-                    (active instanceof Element &&
-                      active.closest('[data-radix-menubar-content]') !== null)
-                  if (back?.isConnected === true && lost) back.focus({ preventScroll: true })
-                }}
-              >
-                <Entries get={menu.entries} />
-              </RadixMenubar.Content>
-            </RadixMenubar.Portal>
-          </RadixMenubar.Menu>
-        ))}
+                  }}
+                  onKeyDown={(event) => {
+                    if (menu.context !== undefined && openContextMenuFromKeyboard(event)) return
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      activateMenu(menu)
+                      return
+                    }
+                    openedBy.current = 'keyboard'
+                    clearClose()
+                    // Clicks that follow come from the keyboard, not a touch.
+                    pointer.current = 'mouse'
+                  }}
+                >
+                  {menu.icon}
+                  <Label label={menu.label} meta={menu.meta} name={menu.name} />
+                </RadixMenubar.Trigger>
+              </WithContextMenu>
+              {content(menu.entries)}
+            </RadixMenubar.Menu>,
+          ]
+        })}
+        {firstEnd === -1 ? moreMenu : null}
       </RadixMenubar.Root>
     </ControllerContext>
   )

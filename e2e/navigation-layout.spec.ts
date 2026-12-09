@@ -24,10 +24,10 @@ const DEFAULT_BAR = [
   'Configurações',
 ]
 
-/** The menu bar's top items, left to right. */
+/** The menu bar's top items shown, left to right ("Mais" is shown only when some do not fit). */
 async function barItems(page: Page): Promise<string[]> {
   return page
-    .locator('.app-menubar-row .ui-menubar-trigger .ui-menu-label')
+    .locator('.app-menubar-row .ui-menubar-trigger:not([data-overflow]) .ui-menu-label')
     .evaluateAll((labels) => labels.map((label) => label.textContent))
 }
 
@@ -181,3 +181,73 @@ test.describe('the areas of the app, with the sidebar', () => {
     await expect(section.getByRole('switch', { name: 'Mostrar Blog' })).not.toBeChecked()
   })
 })
+
+/**
+ * What is wrong with the menu bar's row as drawn: a top item (or the profile chip) over another,
+ * past the row's edge, or not the element found at its own centre.
+ */
+async function barClashes(page: Page): Promise<string[]> {
+  return page.locator('.app-menubar-row').evaluate((row) => {
+    const edge = row.getBoundingClientRect()
+    const items = [
+      ...row.querySelectorAll<HTMLElement>(
+        '.ui-menubar-trigger:not([data-overflow]), .app-menubar-profile .app-nav-item',
+      ),
+    ].map((element) => ({
+      name: element.getAttribute('aria-label') ?? element.innerText.replace(/\s+/gu, ' ').trim(),
+      element,
+      box: element.getBoundingClientRect(),
+    }))
+    const found: string[] = []
+    items.forEach(({ name, element, box }, index) => {
+      if (box.left < edge.left - 0.5 || box.right > edge.right + 0.5)
+        found.push(`${name}: past the edge`)
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      if (hit === null || !element.contains(hit)) found.push(`${name}: covered`)
+      for (const other of items.slice(index + 1)) {
+        const across = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left)
+        if (across > 0.5) found.push(`${name} over ${other.name}`)
+      }
+    })
+    return found
+  })
+}
+
+for (const textScale of [100, 150]) {
+  test.describe(`the menu bar with every area, text at ${String(textScale)}%`, () => {
+    test.use({
+      device: {
+        ...DEVICE_DEFAULTS,
+        'nav-mode': 'menubar',
+        ...(textScale === 100 ? {} : { reading: { textScale } }),
+      },
+    })
+
+    test('never draws one item over another, from 1024 to 1920 wide', async ({ app }) => {
+      test.setTimeout(90_000)
+      const { page } = app
+      await app.open()
+      await page.getByRole('button', { name: 'Começar' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+
+      const found: string[] = []
+      for (let width = 1024; width <= 1920; width += 64) {
+        await page.setViewportSize({ width, height: 720 })
+        await page.mouse.move(width / 2, 600)
+        await page.waitForTimeout(100)
+        found.push(...(await barClashes(page)).map((line) => `${String(width)}: ${line}`))
+      }
+      expect(found).toEqual([])
+
+      // At the narrowest, what does not fit is in "Mais", each area still a place.
+      await page.setViewportSize({ width: 1024, height: 720 })
+      const bar = page.getByRole('menubar')
+      await bar.getByRole('menuitem', { name: 'Mais áreas' }).click()
+      await page.getByRole('menu').getByRole('menuitem', { name: 'Blog' }).click()
+      await expect(page).toHaveURL(/#\/blog$/u)
+      await bar.getByRole('menuitem', { name: 'Configurações' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Aparência' })).toBeVisible()
+    })
+  })
+}

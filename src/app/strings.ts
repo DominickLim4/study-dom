@@ -37,6 +37,8 @@ export const strings = {
 
   menubar: {
     label: 'Áreas',
+    /** The top item that holds the areas that do not fit in the window's width. */
+    more: { label: 'Mais', name: 'Mais áreas' },
   },
 
   navAreas: {

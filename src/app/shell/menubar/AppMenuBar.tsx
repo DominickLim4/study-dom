@@ -90,5 +90,12 @@ export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: 
     [actions, areaActions, counts, data, layout, revealFolder, route, today],
   )
 
-  return <MenuBar label={strings.menubar.label} menus={menus} className="app-menubar" />
+  return (
+    <MenuBar
+      label={strings.menubar.label}
+      menus={menus}
+      more={strings.menubar.more}
+      className="app-menubar"
+    />
+  )
 }
