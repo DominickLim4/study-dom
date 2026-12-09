@@ -214,3 +214,161 @@
   width: 16px;
   height: 16px;
 }
+
+/*
+ * Notes beside a course (BesideNotes.tsx): the notes' pane and its tree are one tile, the tree on
+ * the tile's outer edge (the side comes from the panes' order, written as data-notes-side).
+ */
+.app-beside {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: calc(var(--sheet-inset) / 2);
+}
+
+.app-beside-tile {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+}
+
+.app-beside-tile:has(.app-pane[data-focused]) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.app-beside-pane {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app-workspace:not([data-arrangement='one']) .app-beside .app-pane-slot {
+  padding: 0;
+}
+
+.app-workspace:not([data-arrangement='one']) .app-beside .app-pane {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.app-beside-tree {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: clamp(196px, 36%, 248px);
+  min-height: 0;
+  background: var(--surface);
+}
+
+.app-beside[data-notes-side='left'] .app-beside-tree {
+  border-right: 1px solid var(--border);
+}
+
+.app-beside[data-notes-side='right'] .app-beside-tree {
+  border-left: 1px solid var(--border);
+}
+
+.app-beside-tree-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.app-beside-tree-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-beside-tree-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px 4px;
+}
+
+.app-beside-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  padding-top: 6px;
+  background: var(--surface);
+}
+
+.app-beside[data-notes-side='left'] .app-beside-rail {
+  border-right: 1px solid var(--border);
+}
+
+.app-beside[data-notes-side='right'] .app-beside-rail {
+  border-left: 1px solid var(--border);
+}
+
+.app-beside-scrim {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.app-beside-drawer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(288px, 88%);
+  overscroll-behavior: contain;
+  background: var(--raised);
+  box-shadow: var(--shadow-float);
+  animation: app-beside-drawer-left 220ms var(--ease-out) backwards;
+}
+
+.app-beside[data-notes-side='left'] .app-beside-drawer {
+  left: 0;
+}
+
+.app-beside[data-notes-side='right'] .app-beside-drawer {
+  right: 0;
+  animation-name: app-beside-drawer-right;
+}
+
+@keyframes app-beside-drawer-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes app-beside-drawer-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+:root[data-motion='reduce'] .app-beside-drawer {
+  animation: none;
+}

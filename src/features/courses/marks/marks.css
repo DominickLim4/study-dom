@@ -1,0 +1,433 @@
+/*
+ * The highlighter of a lesson (Highlighter.tsx). A mark is the theme's own hue mixed into the
+ * reading sheet (colors.ts checks the mix in every theme, custom ones included); the text on it is
+ * always the theme's text colour. Overlapping marks are drawn as one run each, the newest on top.
+ */
+
+:root {
+  --mark-mix: 28%;
+}
+
+:root[data-scheme='dark'] {
+  --mark-mix: 30%;
+}
+
+[data-color='yellow'] {
+  --mark-hue: var(--yellow);
+}
+[data-color='green'] {
+  --mark-hue: var(--green);
+}
+[data-color='blue'] {
+  --mark-hue: var(--blue);
+}
+[data-color='pink'] {
+  --mark-hue: var(--red);
+}
+[data-color='purple'] {
+  --mark-hue: var(--purple);
+}
+
+mark.rm-mark {
+  --mark-ground: color-mix(in srgb, var(--mark-hue) var(--mark-mix), var(--sheet));
+  padding-block: 0.06em;
+  border-radius: 3px;
+  background: var(--mark-ground);
+  color: var(--text);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: pointer;
+}
+
+/* Everything on a mark reads in the text colour on the mark's ground: links stay underlined,
+   inline code drops its own fill. */
+mark.rm-mark a,
+mark.rm-mark code,
+mark.rm-mark strong,
+mark.rm-mark em {
+  color: var(--text);
+}
+mark.rm-mark code {
+  background: transparent;
+}
+.note-code mark.rm-mark [class*='hljs'],
+.note-code mark.rm-mark span {
+  color: var(--text);
+}
+
+/* Contraste reforçado: a line under the mark, in its hue, besides the fill. */
+:root[data-contrast='more'] mark.rm-mark {
+  box-shadow: inset 0 -2px 0 var(--mark-hue);
+}
+
+@media (forced-colors: active) {
+  mark.rm-mark {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+  }
+  mark.rm-mark a,
+  mark.rm-mark code {
+    color: MarkText;
+  }
+}
+
+/* The handle after a mark: the keyboard's way to it. With a comment it shows a small balloon
+   (a sign that does not rely on colour); without one it shows only while focused. */
+.rm-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  margin-inline: 1px 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  vertical-align: -0.12em;
+  cursor: pointer;
+  user-select: none;
+}
+.rm-handle svg {
+  inline-size: 0.85em;
+  block-size: 0.85em;
+}
+.rm-handle[data-comment] {
+  color: var(--text);
+}
+.rm-handle:hover {
+  background: var(--hover-sheet);
+}
+.rm-handle:not([data-comment]):not(:focus-visible) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rm-handle:not([data-comment]):focus-visible::before {
+  content: '';
+  inline-size: 0.5em;
+  block-size: 0.5em;
+  border-radius: 50%;
+  background: var(--mark-hue);
+}
+.rm-handle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* ---- what floats: the toolbar, the balloon, the card ---------------------------------------- */
+
+.mk-float,
+.mk-peek {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 56;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  animation: mk-in 140ms var(--ease-out);
+}
+
+@keyframes mk-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+}
+.mk-float[data-side='bottom'],
+.mk-peek[data-side='bottom'] {
+  animation-name: mk-in-below;
+}
+@keyframes mk-in-below {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+}
+
+:root[data-motion='reduce'] .mk-float,
+:root[data-motion='reduce'] .mk-peek {
+  animation: mk-fade 120ms linear;
+}
+@keyframes mk-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.mk-toolbar {
+  padding: 6px;
+}
+.mk-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mk-toolbar-rule {
+  inline-size: 1px;
+  block-size: 22px;
+  margin-inline: 4px;
+  background: var(--border);
+}
+.mk-toolbar-hint {
+  margin: 6px 4px 2px;
+  color: var(--muted);
+  font-size: var(--text-sm, 13px);
+}
+
+.mk-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 1px solid var(--control);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mark-hue) var(--mark-mix), var(--sheet));
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-out);
+}
+.mk-swatch:hover {
+  transform: scale(1.08);
+}
+.mk-swatch:active {
+  transform: scale(0.94);
+}
+.mk-swatch[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--text);
+}
+.mk-swatch svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.mk-swatch:focus-visible,
+.mk-toolbar-comment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+:root[data-motion='reduce'] .mk-swatch {
+  transition: none;
+}
+:root[data-motion='reduce'] .mk-swatch:hover,
+:root[data-motion='reduce'] .mk-swatch:active {
+  transform: none;
+}
+
+.mk-toolbar-comment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  block-size: 30px;
+  padding-inline: 10px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.mk-toolbar-comment:hover {
+  background: var(--hover);
+}
+.mk-toolbar-comment svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.mk-compose {
+  display: grid;
+  gap: 8px;
+  inline-size: min(340px, calc(100vw - 24px));
+  padding: 6px;
+}
+.mk-compose-label {
+  font-weight: 600;
+}
+.mk-compose-field {
+  inline-size: 100%;
+  min-block-size: 4.5em;
+  padding: 8px 10px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.mk-compose-field:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.mk-compose-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.mk-compose-hint {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: var(--text-sm, 13px);
+}
+
+.mk-peek {
+  display: flex;
+  gap: 8px;
+  max-inline-size: min(36ch, calc(100vw - 24px));
+  padding: 10px 12px;
+}
+.mk-peek-icon {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 0.2em;
+  color: var(--muted);
+}
+.mk-peek-text {
+  max-block-size: 40vh;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mk-card {
+  display: grid;
+  gap: 12px;
+  inline-size: min(340px, calc(100vw - 24px));
+  max-block-size: calc(100vh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 14px;
+}
+.mk-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mk-card-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.mk-card-dot {
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 1px solid var(--control);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mark-hue) var(--mark-mix), var(--sheet));
+}
+.mk-card-comment {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mk-card-comment[data-empty] {
+  color: var(--muted);
+}
+.mk-card-colors {
+  display: flex;
+  gap: 6px;
+}
+.mk-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---- the list -------------------------------------------------------------------------------- */
+
+.mk-list.ui-popover {
+  inline-size: min(380px, calc(100vw - 24px));
+  max-block-size: min(70vh, 560px);
+  overflow: auto;
+  padding: 8px;
+  user-select: text;
+}
+.mk-list-items {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-list-item,
+.mk-orphan {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+.mk-list-item {
+  cursor: pointer;
+}
+.mk-list-item:hover {
+  background: var(--hover);
+}
+.mk-list-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.mk-list-item .mk-card-dot,
+.mk-orphan .mk-card-dot {
+  margin-block-start: 0.3em;
+}
+.mk-list-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.mk-list-quote {
+  overflow-wrap: anywhere;
+}
+.mk-list-comment {
+  display: flex;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm, 13px);
+  overflow-wrap: anywhere;
+}
+.mk-list-comment svg {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-block-start: 0.15em;
+}
+.mk-orphans {
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+.mk-orphans-title {
+  margin: 4px 10px 2px;
+  font-size: 1em;
+  font-weight: 600;
+}
+.mk-orphans-hint {
+  margin: 0 10px 6px;
+  color: var(--muted);
+  font-size: var(--text-sm, 13px);
+}

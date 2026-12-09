@@ -390,6 +390,74 @@ export function parseLayout(stored: unknown): PaneLayout | null {
   return { panes, focused, maximized, sizes, recent }
 }
 
+// ---- notes beside a course ------------------------------------------------------------------
+
+/** Which side of the course its notes are on. */
+export type NotesSide = 'left' | 'right'
+
+/** Routes of the notes area: what the notes beside a course may show. */
+export function isNotesArea(route: Route): boolean {
+  return (
+    route.name === 'notes' ||
+    route.name === 'note' ||
+    route.name === 'trash' ||
+    route.name === 'file' ||
+    route.name === 'drawing'
+  )
+}
+
+/** A course and the notes beside it: exactly two panes, a course and one of the notes area. */
+export interface Companion {
+  course: Pane
+  notes: Pane
+  /** Read from the panes' order: the notes' side is where their pane is. */
+  notesSide: NotesSide
+}
+
+export function companionOf(layout: PaneLayout): Companion | null {
+  const [first, second] = layout.panes
+  if (layout.panes.length !== 2 || first === undefined || second === undefined) return null
+  if (first.route.name === 'course' && isNotesArea(second.route)) {
+    return { course: first, notes: second, notesSide: 'right' }
+  }
+  if (second.route.name === 'course' && isNotesArea(first.route)) {
+    return { course: second, notes: first, notesSide: 'left' }
+  }
+  return null
+}
+
+/** The companion is drawn as one (side by side, the tree on its outer edge) with room for two. */
+export function companionShown(layout: PaneLayout, capacity: number): boolean {
+  return companionOf(layout) !== null && layout.maximized === null && capacity >= 2
+}
+
+/**
+ * Opens `route` in a new pane on `side` of the course pane `courseId`, which must be the only
+ * pane, and focuses it. Anything else (a companion already there, other panes) stays as it is.
+ */
+export function openCompanion(
+  layout: PaneLayout,
+  courseId: string,
+  side: NotesSide,
+  route: Route,
+): PaneLayout {
+  const course = paneById(layout, courseId)
+  if (layout.panes.length !== 1 || course?.route.name !== 'course' || !isNotesArea(route)) {
+    return layout
+  }
+  const id = nextId(layout)
+  const notes = { id, route }
+  const panes = side === 'right' ? [course, notes] : [notes, course]
+  return withFocus({ ...layout, panes, maximized: null }, id)
+}
+
+/** The course and its notes change sides; the focus stays where it was. */
+export function swapCompanion(layout: PaneLayout): PaneLayout {
+  const companion = companionOf(layout)
+  if (companion === null) return layout
+  return { ...layout, panes: [...layout.panes].reverse() }
+}
+
 /** Panes whose route `isGone` (a note that no longer exists) show the recent notes instead. */
 export function replaceGone(layout: PaneLayout, isGone: (route: Route) => boolean): PaneLayout {
   let next = layout

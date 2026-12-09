@@ -76,8 +76,9 @@ import type { NoteHeading, NoteIssue } from './types'
  *     a card there is read, no longer reported as inside the list.
  * 15: each link's line in the body (the vault's health shows where a broken link is); the reading
  *     facts of a note with `type: reading` (link, kind, state, day added).
+ * 16: log events mark and mark-change (a log cached by an older version left them out as unknown).
  */
-export const INDEX_VERSION = 15
+export const INDEX_VERSION = 16
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
 export const MAX_ROADMAP_ISSUES = 50
 /** A block's title is cut to this length in the index. */

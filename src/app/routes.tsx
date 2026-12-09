@@ -22,6 +22,7 @@ import type { WorkspaceActions } from '@/features/problems'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useOpenVault, useSession, useVaultIndex } from '@/session'
 import type { LessonImages, LessonWriterSlots } from '@/features/courses/reader/CourseReader'
+import type { ReaderAnnotations } from '@/features/notes'
 import type { ReviewInput, VaultIndex } from '@/vault'
 import type { LooseItem } from '@/features/review'
 import { Button, Spinner } from '@/ui'
@@ -48,7 +49,7 @@ import { GuidesSettingsSlot } from './guides/guides-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
-import { usePaneScope, usePanes } from './panes/panes-host'
+import { useCompanion, usePaneScope, usePanes } from './panes/panes-host'
 import { useProblemsHost, type LoadedProblems } from './problems-host'
 import { routeForFile, routeHref, type Route } from './router'
 import { OfflineHint, useOfflineControls } from './offline/OfflineContext'
@@ -956,6 +957,10 @@ function CourseRoute({
   const { state, retry } = useCoursesLoaded()
   const { open } = useCourseNavigation()
   const pane = usePaneScope()
+  const paneActions = usePaneActions()
+  const { capacity } = usePanes()
+  const { companion, shown: besideShown } = useCompanion()
+  const mine = companion?.course.id === pane.id
   const [notesFailed, setNotesFailed] = useState(false)
   const [notesAttempt, setNotesAttempt] = useState(0)
   const { ensure } = notes
@@ -985,7 +990,12 @@ function CourseRoute({
   )
   const loaded = notes.loaded
   const renderLesson = useCallback(
-    (path: VaultPath, label: string, images?: LessonImages): ReactNode => {
+    (
+      path: VaultPath,
+      label: string,
+      images?: LessonImages,
+      annotations?: ReaderAnnotations,
+    ): ReactNode => {
       if (loaded === null) {
         return (
           <div className="crs-read-loading" aria-busy={!notesFailed}>
@@ -1028,6 +1038,7 @@ function CourseRoute({
           announce={announceCourse}
           apple={apple}
           {...(images === undefined ? {} : { courseImages: images })}
+          {...(annotations === undefined ? {} : { annotations })}
         />
       )
     },
@@ -1123,6 +1134,17 @@ function CourseRoute({
         open({ name: 'note', path }, beside)
       }}
       announce={announceCourse}
+      topicsSide={mine && besideShown && companion.notesSide === 'left' ? 'end' : 'start'}
+      notesBeside={{
+        // Pressed while they are beside it; behind a maximized pane they are shown again.
+        open: mine && besideShown,
+        phone: capacity < 2,
+        onToggle: () => {
+          if (mine && besideShown) void paneActions.closeNotesBeside()
+          else void paneActions.openNotesBeside(pane.id)
+        },
+        onSwap: paneActions.swapNotesBeside,
+      }}
     />
   )
 }

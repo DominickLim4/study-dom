@@ -1,6 +1,7 @@
 import type { Editor, JSONContent } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { isVaultFsError, type VaultPath } from '@/platform/types'
 import { lessonImageUrls, type ImageUrls } from '@/session/image-urls'
 import { pathKey, readNote } from '@/vault'
@@ -11,6 +12,12 @@ import { noteEditorExtensions } from '@/features/notes/editor/extensions'
 import { noteFacesOf } from '@/features/notes/faces'
 import { notesStrings } from '@/features/notes/strings'
 import type { NotesRuntime } from '@/features/notes/workspace/runtime'
+import {
+  annotatedText,
+  annotationLayer,
+  refreshAnnotations,
+  type ReaderAnnotations,
+} from './annotations'
 
 const text = notesStrings.reader
 
@@ -31,6 +38,11 @@ export interface NoteReaderProps {
   courseImages?: ImageUrls
   /** The editor instance, whenever a new one is made (for tests). */
   onEditor?: (editor: Editor | null) => void
+  /**
+   * Annotations drawn over the text (a lesson's highlighter), told what is selected and pointed
+   * at. Only drawn: the note's text and file never change.
+   */
+  annotations?: ReaderAnnotations
 }
 
 type ReadState =
@@ -112,6 +124,7 @@ export function NoteReader({
   apple,
   courseImages,
   onEditor,
+  annotations,
 }: NoteReaderProps) {
   const state = useNoteFile(runtime, path)
   const faces = useMemo(
@@ -165,6 +178,7 @@ export function NoteReader({
         apple={apple}
         {...(courseImages === undefined ? {} : { courseImages })}
         {...(onEditor === undefined ? {} : { onEditor })}
+        {...(annotations === undefined ? {} : { annotations })}
       />
     </div>
   )
@@ -181,12 +195,15 @@ function ReadOnlyText({
   apple,
   courseImages,
   onEditor,
+  annotations,
 }: Omit<NoteReaderProps, 'onEditor'> & {
   doc: JSONContent
   body: string
   onEditor?: (editor: Editor | null) => void
 }) {
   const [failed, setFailed] = useState(false)
+  // What the annotations' plugin reads at each event: the latest annotations given.
+  const annotated = annotations !== undefined
   const images = useMemo(
     () =>
       courseImages === undefined ? runtime.images : lessonImageUrls(courseImages, runtime.images),
@@ -216,7 +233,27 @@ function ReadOnlyText({
     }),
     [announce, apple, images, open, path, runtime],
   )
-  const extensions = useMemo(() => noteEditorExtensions(context), [context])
+  const layer = useMemo(() => {
+    if (!annotated) return null
+    const rendered = context.blocks ?? {}
+    // An activity's source is drawn as its component: never part of the text as read.
+    const skip = (node: ProseMirrorNode) => {
+      const language: unknown = node.attrs['language']
+      return (
+        node.type.name === 'codeBlock' &&
+        typeof language === 'string' &&
+        Object.hasOwn(rendered, language)
+      )
+    }
+    return annotationLayer(skip)
+  }, [annotated, context])
+  const extensions = useMemo(
+    () =>
+      layer === null
+        ? noteEditorExtensions(context)
+        : [...noteEditorExtensions(context), layer.extension],
+    [context, layer],
+  )
   const editor = useEditor(
     {
       extensions,
@@ -240,6 +277,22 @@ function ReadOnlyText({
     },
     [doc, extensions],
   )
+
+  useLayoutEffect(() => {
+    layer?.update(annotations ?? null)
+  })
+  // A new editor (a new reading of the file) tells its text as read, for placing the marks.
+  const onText = annotations?.onText
+  useLayoutEffect(() => {
+    if (editor.isDestroyed || onText === undefined) return
+    onText(annotatedText(editor.view))
+  }, [editor, onText])
+  const runs = annotations?.runs
+  const handles = annotations?.handles
+  useLayoutEffect(() => {
+    if (editor.isDestroyed || layer === null) return
+    refreshAnnotations(editor.view)
+  }, [editor, handles, layer, runs])
 
   useEffect(() => {
     onEditor?.(editor)

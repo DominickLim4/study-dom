@@ -15,6 +15,8 @@ import type {
   IndexedProblem,
   IndexedReading,
   HealthReport,
+  MarkChangeEvent,
+  MarkEvent,
   IndexedTask,
   NoteListItem,
   NoteMeta,
@@ -192,6 +194,10 @@ class IndexClient implements VaultIndexHandle {
 
   health(): Promise<HealthReport> {
     return this.call('health')
+  }
+
+  marks(lesson: string): Promise<(MarkEvent | MarkChangeEvent)[]> {
+    return this.call('marks', lesson)
   }
 
   courses(): Promise<IndexedCourse[]> {

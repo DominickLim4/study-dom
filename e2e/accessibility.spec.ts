@@ -181,6 +181,28 @@ async function violations(page: Page): Promise<string[]> {
   )
 }
 
+const lessonText = (page: Page) => page.getByRole('document', { name: 'Texto da aula Introdução' })
+
+/** Selects `needle` in the lesson's text, as a pointer leaves a selection. */
+async function selectInLesson(page: Page, needle: string): Promise<void> {
+  await page.evaluate((wanted) => {
+    const prose = document.querySelector('.crs-read-body .note-prose')
+    if (prose === null) throw new Error('no lesson text')
+    const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(wanted) ?? -1
+      if (at < 0) continue
+      const range = document.createRange()
+      range.setStart(node, at)
+      range.setEnd(node, at + wanted.length)
+      document.getSelection()?.removeAllRanges()
+      document.getSelection()?.addRange(range)
+      return
+    }
+    throw new Error(`"${wanted}" not in the text`)
+  }, needle)
+}
+
 /** Closes a guide with something filled in: it asks, and the draft is thrown away. */
 async function discardGuide(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
@@ -310,6 +332,53 @@ const screens: {
       ).toBeVisible({ timeout: 15_000 })
       await expect(page.locator('[data-kind="exercise"]')).toBeVisible()
     },
+  },
+  {
+    name: 'uma aula com um trecho selecionado e o marca-texto aberto',
+    open: async (page) => {
+      await go(page, '#/courses/grafos/01-introducao')
+      await expect(lessonText(page)).toContainText('vértices e arestas')
+      await selectInLesson(page, 'vértices e arestas')
+      await expect(page.getByRole('toolbar', { name: 'Marca-texto' })).toBeVisible()
+    },
+    close: async (page) => {
+      await page.evaluate(() => {
+        document.getSelection()?.removeAllRanges()
+      })
+      await expect(page.getByRole('toolbar', { name: 'Marca-texto' })).toHaveCount(0)
+    },
+  },
+  {
+    name: 'uma aula com uma marca comentada e o balão do comentário aberto',
+    open: async (page) => {
+      await go(page, '#/courses/grafos/01-introducao')
+      await expect(lessonText(page)).toContainText('vértices e arestas')
+      const mark = lessonText(page).locator('mark.rm-mark')
+      if ((await mark.count()) === 0) {
+        await selectInLesson(page, 'vértices e arestas')
+        await page.getByRole('button', { name: 'Comentar' }).click()
+        await page.getByRole('textbox', { name: 'Comentário' }).fill('Rever antes da prova.')
+        await page.getByRole('button', { name: 'Salvar' }).click()
+        await expect(mark.first()).toBeVisible()
+      }
+      await mark.first().hover()
+      await expect(page.getByRole('tooltip')).toHaveText('Rever antes da prova.')
+    },
+  },
+  {
+    name: 'o curso com as notas ao lado, a árvore na borda de fora',
+    open: async (page) => {
+      await go(page, '#/courses/grafos/01-introducao')
+      await page.mouse.move(0, 0)
+      // The problem's statement, left open in a pane beside, already makes this course and a
+      // note a pair: the button is pressed then.
+      const button = page.getByRole('button', { name: 'Notas ao lado' })
+      if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.app-beside')).toBeVisible()
+    },
+    // Left as it is: the screens after this one were measured with that pane beside.
+    close: () => Promise.resolve(),
   },
   {
     name: 'uma aula no modo Escrever, com o painel da aula e a barra de formatação',

@@ -25,6 +25,8 @@ import { DRAWING_EXTENSION } from '@/vault/drawings'
 import { headingKey } from '@/vault/links'
 import { isTrackPath } from '@/vault/tracks'
 import { roadmapMarks, roadmapProgress, type RoadmapItemState } from '@/vault/roadmap-progress'
+import { lessonMarkEvents } from '@/vault/marks'
+import type { MarkChangeEvent, MarkEvent } from '@/vault/log/events'
 import { courseProgress, type CourseProgress } from '@/vault/log/course-progress'
 import { logEventSchema, type LogEvent, type ReviewRating } from '@/vault/log/events'
 import {
@@ -815,6 +817,11 @@ class Index implements VaultIndexHandle, TaskIndex {
       })
     }
     return readings
+  }
+
+  async marks(lesson: string): Promise<(MarkEvent | MarkChangeEvent)[]> {
+    const picture = await this.ready()
+    return lessonMarkEvents(picture.events, lesson)
   }
 
   async health(): Promise<HealthReport> {
@@ -1851,6 +1858,7 @@ class Index implements VaultIndexHandle, TaskIndex {
     const eventsChanged =
       picture.events.length !== progress.events.length ||
       picture.events.some((event, index) => event.id !== progress.events[index]?.id)
+    const marksBefore = eventsChanged ? markDigests(picture.events) : null
     picture.events = progress.events
     picture.reviewDigest = progress.reviews
     picture.progress = progress.problems
@@ -1858,6 +1866,15 @@ class Index implements VaultIndexHandle, TaskIndex {
     // A track's state comes from the whole log: any new event may change it.
     if (eventsChanged) {
       for (const path of picture.notes.keys()) if (isTrackPath(path)) picture.changed.add(path)
+    }
+    // A lesson whose highlighter marks changed changes for the course screen that shows it.
+    const marked =
+      marksBefore === null ? null : changedKeys(marksBefore, markDigests(progress.events))
+    if (marked !== null && marked.size > 0) {
+      for (const [path, note] of picture.notes) {
+        const id = note.record?.lesson?.id
+        if (id !== undefined && marked.has(id)) picture.changed.add(path)
+      }
     }
     const touched = courseChanges(beforeCourses, progress.courses)
     const reviewed = new Set<ReviewKey>()
@@ -2411,4 +2428,21 @@ export function createIndex(
   options: IndexOptions = {},
 ): VaultIndexHandle {
   return new Index(fs, vaultId, cache, options)
+}
+
+/** Per lesson id, the ids of its mark events in log order: what tells that its marks changed. */
+function markDigests(events: readonly LogEvent[]): Map<string, string> {
+  const digests = new Map<string, string>()
+  for (const event of events) {
+    if (event.type !== 'mark' && event.type !== 'mark-change') continue
+    digests.set(event.lesson, `${digests.get(event.lesson) ?? ''}${event.id},`)
+  }
+  return digests
+}
+
+function changedKeys(before: Map<string, string>, after: Map<string, string>): Set<string> {
+  const changed = new Set<string>()
+  for (const [key, value] of after) if (before.get(key) !== value) changed.add(key)
+  for (const key of before.keys()) if (!after.has(key)) changed.add(key)
+  return changed
 }

@@ -960,3 +960,58 @@ a.crs-lesson-read:focus-visible {
 :root[data-targets='large'] :is(.crs-topic, .crs-topics-module-toggle) {
   min-height: var(--touch-target);
 }
+
+/* ---- notes beside the course: the topics on the outer edge -------------------------------- */
+
+/* With the notes beside, the topics are a little narrower (the sheet is shared). */
+.crs-reader[data-beside] {
+  --topics-width: 248px;
+}
+
+/* The column is narrow beside the notes, as in a narrow pane: no choice of reading width there. */
+.crs-reader[data-beside] .crs-reader-width {
+  display: none;
+}
+
+.crs-reader-beside {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The notes on the course's left: the topics go to its right edge, the lesson next to the notes. */
+.crs-reader[data-topics-side='end'] {
+  flex-direction: row-reverse;
+}
+
+.crs-reader[data-topics-side='end'] .crs-reader-side {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+  animation-name: crs-topics-in-end;
+}
+
+.crs-reader[data-topics-side='end'] .crs-reader-drawer {
+  right: 0;
+  left: auto;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+  animation-name: crs-drawer-in-end;
+}
+
+@keyframes crs-topics-in-end {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes crs-drawer-in-end {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* The "hide" arrow points to the edge the topics fold into. */
+.crs-reader[data-topics-side='end'] .crs-reader-side .crs-topics-hide svg {
+  transform: scaleX(-1);
+}
