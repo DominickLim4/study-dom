@@ -33,6 +33,7 @@ import { getCommands, isAvailable } from './commands/registry'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
 import { PretestSettingSlot, useCoursesHost } from './courses-host'
 import { DeckRoute, DecksRoute } from './decks-routes'
+import { QuestionsRoute } from './questions-host'
 import { BlogRoute } from './blog-routes'
 import { ProfileRoute } from './profile-host'
 import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
@@ -130,6 +131,8 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
     case 'problems':
       // A new topic or difficulty asked for from elsewhere starts the list over with it.
       return <ProblemsRoute key={routeHref(route)} route={route} headingRef={headingRef} />
+    case 'questions':
+      return <QuestionsRoute topic={route.topic} headingRef={headingRef} />
     case 'problem':
       return (
         <ProblemRoute

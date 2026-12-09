@@ -1,6 +1,7 @@
 import {
   BookMarked,
   Braces,
+  ClipboardCheck,
   GalleryVerticalEnd,
   GraduationCap,
   House,
@@ -34,6 +35,7 @@ const icons: Readonly<Record<Destination | 'settings', ReactNode>> = {
   decks: <GalleryVerticalEnd aria-hidden="true" />,
   readings: <BookMarked aria-hidden="true" />,
   problems: <Braces aria-hidden="true" />,
+  questions: <ClipboardCheck aria-hidden="true" />,
   blog: <Newspaper aria-hidden="true" />,
   settings: <Settings aria-hidden="true" />,
 }

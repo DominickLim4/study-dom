@@ -1,7 +1,7 @@
 import { ulid } from 'ulid'
 import { z } from 'zod'
 import { MARK_LIMITS } from '@/vault/marks'
-import { isValidName } from '@/vault/paths'
+import { isValidName, normalizePath } from '@/vault/paths'
 import { SOLUTION_LANGS } from '@/vault/problems'
 
 /** Version of the event format; written as `v` on every line. Lines of a newer version are skipped. */
@@ -57,6 +57,17 @@ export const attemptEventSchema = z
 /** An id written in a file (a lesson's, a course's, an activity's): short text. */
 const fileId = z.string().min(1).max(128)
 
+/** A vault path exactly as the vault writes it: relative, '/' between valid names, in NFC. */
+function isVaultPath(value: string): boolean {
+  try {
+    return value !== '' && normalizePath(value) === value
+  } catch {
+    return false
+  }
+}
+
+const vaultPath = z.string().max(4096).refine(isVaultPath, { error: 'not a vault path' })
+
 /** A lesson marked as done. */
 export const lessonDoneEventSchema = z.object({
   ...envelope,
@@ -78,6 +89,11 @@ export const activityEventSchema = z
     activity: fileId,
     /** The `id` of the lesson (or note) the block is in, when it has one. */
     lesson: fileId.optional(),
+    /**
+     * For a question of the bank (questions/…): the path of its topic's file when it was answered.
+     * Never beside `lesson`. Answers are counted by `activity`, so moving the topic loses nothing.
+     */
+    topic: vaultPath.optional(),
     kind: z.enum(ACTIVITY_EVENT_KINDS),
     correct: z.boolean(),
     /** For an exercise: cases passed out of the total. */
@@ -89,6 +105,9 @@ export const activityEventSchema = z
       event.passed === undefined || (event.total !== undefined && event.passed <= event.total),
     { error: 'passed needs a total at least as large' },
   )
+  .refine((event) => event.lesson === undefined || event.topic === undefined, {
+    error: 'an answer is of a lesson or of a topic, not both',
+  })
 
 export const REVIEW_KINDS = ['card', 'problem'] as const
 /** 1 again, 2 hard, 3 good, 4 easy. */

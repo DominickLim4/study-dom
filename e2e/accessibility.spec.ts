@@ -14,6 +14,25 @@ import { settled } from './app/settled'
 const greeting = /^Bo(m dia|a tarde|a noite)\./
 
 const files: Record<string, string> = {
+  'questions/Redes.md': [
+    '# Redes',
+    '',
+    '```quiz',
+    'id: q-a11y-1',
+    'question: Qual camada do modelo OSI roteia pacotes?',
+    'options: [Enlace, Rede, Transporte]',
+    'answer: 1',
+    'explanation: O roteamento é da camada de **rede**.',
+    '```',
+    '',
+    '```quiz',
+    'id: q-a11y-2',
+    'question: O TCP garante a entrega dos segmentos.',
+    'options: [Certo, Errado]',
+    'answer: 0',
+    '```',
+    '',
+  ].join('\n'),
   'notes/Grafos.md':
     '---\nid: n-grafos\n---\nVértices e arestas.\n\n```card\nid: c-1\nfront: O que é um **grafo**?\nback: Vértices ligados por arestas.\n```\n',
   'problems/Ilhas/problem.md':
@@ -281,6 +300,52 @@ const screens: {
       await go(page, '#/problems')
       await expect(page.getByRole('heading', { level: 1, name: 'Problemas' })).toBeVisible()
       await expect(page.getByText('Ilhas').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'Questões com o painel da prática',
+    open: async (page) => {
+      await go(page, '#/questions')
+      await expect(page.getByRole('heading', { level: 1, name: 'Questões' })).toBeVisible()
+      await page.getByRole('checkbox', { name: 'Escolher Redes', exact: true }).check()
+      await expect(page.getByRole('complementary', { name: 'Montar a prática' })).toBeVisible()
+    },
+  },
+  {
+    name: 'Questões numa prática, com a resposta',
+    open: async (page) => {
+      await go(page, '#/questions')
+      await page.getByRole('checkbox', { name: 'Escolher Redes', exact: true }).check()
+      await page.getByRole('button', { name: 'Começar (2 questões)' }).click()
+      await expect(page.getByText('Qual camada do modelo OSI roteia pacotes?')).toBeVisible()
+      await page.keyboard.press('a')
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('button', { name: 'Próxima' })).toBeFocused()
+    },
+  },
+  {
+    name: 'Questões, o resultado de uma prática',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Próxima' }).click()
+      await page.keyboard.press('1')
+      await page.keyboard.press('Enter')
+      await page.getByRole('button', { name: 'Ver resultado' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Resultado' })).toBeVisible()
+    },
+    close: async (page) => {
+      await page.getByRole('button', { name: 'Voltar às questões' }).click()
+    },
+  },
+  {
+    name: 'um tema de questões e a nova questão',
+    open: async (page) => {
+      await go(page, '#/questions/tema/questions/Redes.md')
+      await expect(page.getByRole('heading', { level: 1, name: 'Redes' })).toBeVisible()
+      await page.getByRole('button', { name: 'Mais ações de Redes' }).click()
+      await page.getByRole('menuitem', { name: 'Nova questão' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Nova questão' })
+      await dialog.getByRole('button', { name: 'Gravar questão' }).click()
+      await expect(dialog.getByText('Escreva o enunciado (até 4.000 caracteres).')).toBeVisible()
     },
   },
   {

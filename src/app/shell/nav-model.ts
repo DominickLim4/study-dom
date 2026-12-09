@@ -21,6 +21,7 @@ export type Destination =
   | 'decks'
   | 'readings'
   | 'problems'
+  | 'questions'
   | 'blog'
 
 /** The destinations that can carry a count: a queue that asks for action today. */
@@ -42,7 +43,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: strings.nav.groups.library,
     items: ['notes', 'courses', 'tracks', 'decks', 'readings'],
   },
-  { id: 'practice', label: strings.nav.groups.practice, items: ['problems'] },
+  { id: 'practice', label: strings.nav.groups.practice, items: ['problems', 'questions'] },
   { id: 'writing', label: strings.nav.groups.writing, items: ['blog'] },
 ]
 
@@ -67,6 +68,8 @@ export function destinationRoute(name: Destination | 'settings'): Route {
       return { name: 'readings' }
     case 'problems':
       return { name: 'problems' }
+    case 'questions':
+      return { name: 'questions' }
     case 'blog':
       return { name: 'blog', label: null, month: null, page: 1 }
     case 'settings':
@@ -100,6 +103,7 @@ export function areaOf(route: Route): Destination | 'settings' | 'profile' {
       const top = route.path.slice(0, route.path.indexOf('/')).toLowerCase()
       if (top === 'courses') return 'courses'
       if (top === 'problems') return 'problems'
+      if (top === 'questions') return 'questions'
       if (top === 'tracks') return 'tracks'
       if (top === 'flashcards') return 'decks'
       if (top === 'blog') return 'blog'

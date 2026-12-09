@@ -202,6 +202,7 @@ describe('index client and worker host', () => {
       profile: (now, timeZone) => base.profile(now, timeZone),
       profileHistory: (cursor, limit, timeZone) => base.profileHistory(cursor, limit, timeZone),
       readings: () => base.readings(),
+      questions: () => base.questions(),
       health: () => base.health(),
       marks: (lesson) => base.marks(lesson),
       subscribe: (listener) => base.subscribe(listener),

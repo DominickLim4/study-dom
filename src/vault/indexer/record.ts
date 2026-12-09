@@ -77,8 +77,10 @@ import type { NoteHeading, NoteIssue } from './types'
  * 15: each link's line in the body (the vault's health shows where a broken link is); the reading
  *     facts of a note with `type: reading` (link, kind, state, day added).
  * 16: log events mark and mark-change (a log cached by an older version left them out as unknown).
+ * 17: the quizzes of a topic of the question bank (questions/…/<topic>.md), valid and broken; the
+ *     log's activity events may carry the `topic` of the question answered.
  */
-export const INDEX_VERSION = 16
+export const INDEX_VERSION = 17
 /** A roadmap's problems kept as issues of its track; the rest are counted in the last one. */
 export const MAX_ROADMAP_ISSUES = 50
 /** A block's title is cut to this length in the index. */
@@ -143,6 +145,14 @@ export interface NoteRecord {
   post?: PostRecord
   /** For a note whose frontmatter says `type: reading`, wherever it is (see readings.ts). */
   reading?: ReadingFacts
+  /** For a topic of the question bank (see isQuestionTopicPath). */
+  questions?: QuestionsRecord
+}
+
+/** A topic's quizzes: the valid ones (id and line, each id once) and the broken ones' reasons. */
+export interface QuestionsRecord {
+  quizzes: { id: string; line: number }[]
+  broken: { line: number; message: string }[]
 }
 
 /** What a post says, as the blog reads it (see parsePost). */
@@ -206,6 +216,8 @@ export function analyzeNote(
     track?: boolean
     deck?: boolean
     post?: boolean
+    /** A topic of the question bank: its quizzes are taken. */
+    questions?: boolean
   } = {},
 ): NoteRecord {
   const { frontmatterRaw, body } = splitFrontmatter(text)
@@ -302,8 +314,9 @@ export function analyzeNote(
     if ('data' in fields) record.reading = readingFacts(fields.data)
   }
   const isLesson = front.type === LESSON_TYPE
-  // Only a body that names a card or is a lesson can hold blocks worth reading.
-  const blocks = isLesson || body.includes('card') ? extractActivities(body) : []
+  const isTopic = options.questions === true
+  // Only a body that names a card, a lesson or a topic of questions can hold blocks worth reading.
+  const blocks = isLesson || isTopic || body.includes('card') ? extractActivities(body) : []
   for (const block of blocks) {
     if (block.kind !== 'card') continue
     if (block.activity?.kind === 'card') {
@@ -325,6 +338,27 @@ export function analyzeNote(
         })
       }
     }
+  }
+  if (isTopic) {
+    const questions: QuestionsRecord = { quizzes: [], broken: [] }
+    for (const block of blocks) {
+      if (block.kind !== 'quiz') continue
+      if (block.activity !== undefined) {
+        questions.quizzes.push({ id: block.activity.id, line: block.line })
+        continue
+      }
+      const [problem] = block.problems
+      questions.broken.push({
+        line: block.line,
+        message:
+          problem === undefined
+            ? 'the block cannot be read'
+            : problem.where === ''
+              ? problem.message
+              : `${problem.where}: ${problem.message}`,
+      })
+    }
+    record.questions = questions
   }
   if (isLesson) {
     const activities = blocks.flatMap((block) =>
@@ -597,6 +631,21 @@ const recordSchema = z.object({
       issues: issueList(['id', 'title', 'url', 'kind', 'status', 'added']).max(10),
     })
     .optional(),
+  questions: z
+    .object({
+      quizzes: z
+        .array(
+          z.object({
+            id: shortText(ACTIVITY_LIMITS.maxIdLength),
+            line: z.number().int().min(0),
+          }),
+        )
+        .max(ACTIVITY_LIMITS.maxBlocks),
+      broken: z
+        .array(z.object({ line: z.number().int().min(0), message: z.string() }))
+        .max(ACTIVITY_LIMITS.maxBlocks + 1),
+    })
+    .optional(),
 })
 
 /** A record read back from the cache, or null when it does not have the shape of one. */
@@ -619,6 +668,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
     deck,
     post,
     reading,
+    questions,
     ...rest
   } = parsed.data
   const record: NoteRecord = {
@@ -646,6 +696,7 @@ export function parseRecord(value: unknown): NoteRecord | null {
   if (post !== undefined) record.post = defined(post) as PostRecord
   if (reading !== undefined) record.reading = defined(reading) as ReadingFacts
   if (cardIssues !== undefined) record.cardIssues = cardIssues
+  if (questions !== undefined) record.questions = questions
   if (track !== undefined) {
     // The schema checked every field; only undefined values are dropped here.
     record.track = {

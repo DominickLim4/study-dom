@@ -53,6 +53,7 @@ function fakeIndexes() {
       profile: () => Promise.reject(new Error('not used')),
       profileHistory: () => Promise.reject(new Error('not used')),
       readings: () => Promise.resolve([]),
+      questions: () => Promise.resolve({ topics: [] }),
       health: () => Promise.resolve({ groups: [], total: 0 }),
       marks: () => Promise.resolve([]),
       subscribe(listener) {

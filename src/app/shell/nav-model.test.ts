@@ -22,7 +22,7 @@ describe('the sidebar groups', () => {
     expect(NAV_GROUPS.map((group) => [group.label, group.items.map(destinationLabel)])).toEqual([
       ['Hoje', ['Início', 'Tarefas', 'Revisão']],
       ['Biblioteca', ['Notas', 'Cursos', 'Roadmaps', 'Flashcards', 'Leituras']],
-      ['Prática', ['Problemas']],
+      ['Prática', ['Problemas', 'Questões']],
       ['Escrita', ['Blog']],
     ])
     const all = NAV_GROUPS.flatMap((group) => group.items)
@@ -44,6 +44,7 @@ describe('the sidebar groups', () => {
       '#/flashcards',
       '#/leituras',
       '#/problems',
+      '#/questions',
       '#/blog',
     ])
     expect(routeHref(destinationRoute('settings'))).toBe('#/configuracoes/aparencia')
@@ -64,6 +65,9 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'course', dir: 'courses/grafos' })).toBe('courses')
     expect(areaOf({ name: 'note', path: 'problems/Ilhas/problem.md' })).toBe('problems')
     expect(areaOf({ name: 'problem', dir: 'problems/Ilhas' })).toBe('problems')
+    expect(areaOf({ name: 'questions' })).toBe('questions')
+    expect(areaOf({ name: 'questions', topic: 'courses/Go/aula.md' })).toBe('questions')
+    expect(areaOf({ name: 'note', path: 'questions/Redes.md' })).toBe('questions')
     expect(areaOf({ name: 'note', path: 'tracks/Grafos do zero.md' })).toBe('tracks')
     expect(areaOf({ name: 'track', path: 'tracks/Grafos do zero.md' })).toBe('tracks')
     expect(areaOf({ name: 'decks', category: 'flashcards/Idiomas' })).toBe('decks')

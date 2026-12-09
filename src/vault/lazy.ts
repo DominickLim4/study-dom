@@ -100,5 +100,25 @@ export {
   type PostFilter,
   type PostPage,
 } from './blog'
+export {
+  QuestionInputError,
+  addQuestions,
+  createQuestionTopic,
+  readPastedQuestions,
+  readTopicQuestions,
+  removeQuestion,
+  undoRemoveQuestion,
+  updateQuestion,
+  type AddQuestionsResult,
+  type BrokenQuestion,
+  type NewTopic,
+  type PastedProblem,
+  type PastedQuestions,
+  type QuestionContent,
+  type QuestionResult,
+  type RemoveQuestionResult,
+  type RemovedQuestion,
+  type TopicQuestion,
+} from './questions'
 export { writeZip, type ZipInput } from './zip'
 export { splitExtension } from './names'

@@ -380,6 +380,7 @@ describe('the notes view', () => {
       'courses/grafos/course.md',
       'problems/Ilhas',
       'Tracks/x.md',
+      'questions/Redes.md',
       'attachments',
     ]) {
       expect(isHiddenIn('notes', path)).toBe(true)

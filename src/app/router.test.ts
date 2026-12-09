@@ -111,6 +111,9 @@ describe('hash routes', () => {
       { name: 'problems', topic: 'heap', difficulty: 'easy' },
       { name: 'problem', dir: 'problems/Two Sum' },
       { name: 'problem', dir: 'problems/Árvore & grafo (2)' },
+      { name: 'questions' },
+      { name: 'questions', topic: 'questions/Informática/Redes & IP (2).md' },
+      { name: 'questions', topic: 'courses/Go/m1/aula.md' },
       { name: 'courses' },
       { name: 'courses', category: 'Backend/Python' },
       { name: 'courses', category: 'Ciência de dados' },
@@ -160,6 +163,17 @@ describe('hash routes', () => {
     expect(parseHash('#/problems/..')).toEqual({ name: 'problems' })
     expect(parseHash('#/problems/%E0%A4%A')).toEqual({ name: 'problems' })
     expect(routeHref({ name: 'problem', dir: 'problems/Two Sum' })).toBe('#/problems/Two%20Sum')
+  })
+
+  it('reads question routes, falling back to the bank', () => {
+    expect(parseHash('#/questions/')).toEqual({ name: 'questions' })
+    expect(routeHref({ name: 'questions', topic: 'questions/A b.md' })).toBe(
+      '#/questions/tema/questions/A%20b.md',
+    )
+    // Only a note can be a topic, and never a path out of the vault.
+    expect(parseHash('#/questions/tema/questions/foto.png')).toEqual({ name: 'questions' })
+    expect(parseHash('#/questions/tema/..%2Fx.md')).toEqual({ name: 'questions' })
+    expect(parseHash('#/questions/tema/questions/../x.md')).toEqual({ name: 'questions' })
   })
 
   it('reads course routes, falling back to the list', () => {

@@ -38,6 +38,7 @@ function context(route: Route = { name: 'home' }) {
       decks: null,
       readings: null,
       problems: null,
+      questions: null,
       blog: null,
       settings: null,
     },
@@ -99,6 +100,7 @@ describe('menu bar: the top items', () => {
       'Flashcards',
       'Leituras',
       'Problemas',
+      'Questões',
       'Blog',
       'Configurações',
     ])
