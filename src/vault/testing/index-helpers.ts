@@ -6,6 +6,7 @@ import type {
   ProblemIndex,
   ProfileIndex,
   ActivityIndex,
+  QuestionIndex,
   ReviewIndex,
   TaskIndex,
   TrackIndex,
@@ -109,7 +110,8 @@ export async function fullSnapshot(
     TrackIndex &
     ActivityIndex &
     DeckIndex &
-    ProfileIndex,
+    ProfileIndex &
+    QuestionIndex,
   queries: string[] = QUERIES,
 ) {
   const decks = await index.decks(SNAPSHOT_NOW, 'UTC')
@@ -129,5 +131,6 @@ export async function fullSnapshot(
     ),
     profile: await index.profile(SNAPSHOT_NOW, 'UTC'),
     history: await index.profileHistory(null, 200, 'UTC'),
+    questions: await index.questions(),
   }
 }

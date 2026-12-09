@@ -417,6 +417,10 @@ function problemsEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
   return entries
 }
 
+function questionsEntries(context: MenuContext): MenuBarEntry[] {
+  return [placeItem(context, 'questions', text.questionBank, { name: 'questions' })]
+}
+
 function blogEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
   const blog = data.blog
   if (blog === null) return [quiet('blog-loading', text.loading)]
@@ -483,6 +487,7 @@ const ENTRIES: Record<
   decks: decksEntries,
   readings: readingsEntries,
   problems: problemsEntries,
+  questions: questionsEntries,
   blog: blogEntries,
   settings: settingsEntries,
 }

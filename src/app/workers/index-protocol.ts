@@ -30,6 +30,7 @@ export const INDEX_METHODS = [
   'readings',
   'health',
   'marks',
+  'questions',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -77,6 +78,7 @@ export const argsSchemas = {
   readings: z.tuple([]),
   health: z.tuple([]),
   marks: z.tuple([z.string().min(1).max(128)]),
+  questions: z.tuple([]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -285,6 +287,24 @@ export const resultSchemas = {
       lesson: z.string(),
     }),
   ),
+  questions: z.looseObject({
+    topics: z.array(
+      z.looseObject({
+        path: z.string(),
+        source: z.enum(['own', 'course']),
+        title: z.string(),
+        groups: z.array(z.string()),
+        questions: z.array(
+          z.looseObject({ id: z.string(), state: z.enum(['new', 'right', 'wrong']) }),
+        ),
+        broken: z.array(z.looseObject({ line: z.number(), message: z.string() })),
+        total: z.number(),
+        answered: z.number(),
+        right: z.number(),
+        wrong: z.number(),
+      }),
+    ),
+  }),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u

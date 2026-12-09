@@ -14,6 +14,7 @@ import type {
   StudyActivity,
   IndexedProblem,
   IndexedReading,
+  QuestionBank,
   HealthReport,
   MarkChangeEvent,
   MarkEvent,
@@ -190,6 +191,10 @@ class IndexClient implements VaultIndexHandle {
 
   readings(): Promise<IndexedReading[]> {
     return this.call('readings')
+  }
+
+  questions(): Promise<QuestionBank> {
+    return this.call('questions')
   }
 
   health(): Promise<HealthReport> {

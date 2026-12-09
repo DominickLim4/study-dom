@@ -213,7 +213,8 @@ export interface VaultIndex
     ProfileIndex,
     ReadingIndex,
     HealthIndex,
-    MarkIndex {
+    MarkIndex,
+    QuestionIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -618,6 +619,60 @@ export interface IndexedReading extends Omit<ReadingFacts, 'title'> {
 export interface ReadingIndex {
   /** Every note with `type: reading`, by path. */
   readings(): Promise<IndexedReading[]>
+}
+
+/** A question by its last answer in the log: never answered, right or wrong. */
+export type QuestionState = 'new' | 'right' | 'wrong'
+
+/** A question of a topic: its quiz's id, where its block is, and what the log says about it. */
+export interface IndexedQuestion {
+  id: string
+  /** The 0-based line of its block in the body; absent for a lesson's question. */
+  line?: number
+  state: QuestionState
+  attempts: number
+  /** The time of its last answer. */
+  lastAt?: string
+}
+
+/**
+ * A topic of the question bank: a file under questions/ (`own`), or a lesson of a course with at
+ * least one valid quiz (`course`, read-only here: it is edited in its course).
+ */
+export interface IndexedQuestionTopic {
+  /** The topic's file, or the lesson's note. */
+  path: VaultPath
+  source: 'own' | 'course'
+  /** The topic's first '# ' heading or its file name; a lesson's title. */
+  title: string
+  /** own: the subjects (folders under questions/); course: the course's title and its module's. */
+  groups: string[]
+  /** A lesson's course: its folder and title, the lesson's id (the answers' `lesson`) and target. */
+  course?: { dir: VaultPath; title: string; lesson?: string; target: string }
+  /** The valid quizzes, in file order, each id once. */
+  questions: IndexedQuestion[]
+  /** Quiz blocks of an own topic that cannot be used, with their line and first reason. */
+  broken: { line: number; message: string }[]
+  total: number
+  /** Questions answered at least once. */
+  answered: number
+  /** Questions whose last answer was right. */
+  right: number
+  /** Questions whose last answer was wrong. */
+  wrong: number
+  /** The time of the topic's last answer. */
+  lastAt?: string
+}
+
+export interface QuestionBank {
+  /** The own topics by path, then each course's lessons in its outline's order. */
+  topics: IndexedQuestionTopic[]
+}
+
+/** Question bank queries of the index. */
+export interface QuestionIndex {
+  /** Every topic of the bank and every lesson with quizzes, with each question's state. */
+  questions(): Promise<QuestionBank>
 }
 
 /** Highlighter marks of lessons (see marks.ts): they live in the event log, never in a lesson. */

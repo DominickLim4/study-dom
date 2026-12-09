@@ -84,10 +84,13 @@ const BLOG_DIR = 'blog'
 /** The reading list's folder (READING_DIR), written out for the same reason. */
 const READING_DIR = 'reading'
 
+/** The bank of questions' folder (QUESTIONS_DIR), written out for the same reason. */
+const QUESTIONS_DIR = 'questions'
+
 /** Top-level folders the notes view leaves out: each has screens of its own (or its note). */
 const OWN_AREAS = new Set(
-  [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, DECKS_DIR, BLOG_DIR, ATTACHMENTS_DIR].map((dir) =>
-    pathKey(dir),
+  [COURSES_DIR, PROBLEMS_DIR, TRACKS_DIR, DECKS_DIR, BLOG_DIR, QUESTIONS_DIR, ATTACHMENTS_DIR].map(
+    (dir) => pathKey(dir),
   ),
 )
 

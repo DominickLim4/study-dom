@@ -63,6 +63,12 @@ const TARGETS: Record<TourId, Targets> = {
     { target: 'problems-more', optional: true },
     null,
   ],
+  questions: [
+    'questions-tree',
+    'questions-practice',
+    { target: 'questions-more', optional: true },
+    null,
+  ],
   blog: ['blog-new', 'blog-posts', 'blog-sidebar', 'blog-more'],
   settings: [
     'settings-tabs',
@@ -127,6 +133,9 @@ export function startingArea(route: Route): TourId | null {
       return areaOf(route) === 'notes' ? 'notes' : null
     case 'blog':
       return 'blog'
+    case 'questions':
+      // The bank, not one topic's page.
+      return route.topic === undefined ? 'questions' : null
     case 'course':
       return 'course'
     default:

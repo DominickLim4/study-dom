@@ -381,6 +381,19 @@ export async function restoreFromTrash(fs: VaultFS, id: string): Promise<VaultPa
   return restored
 }
 
+/**
+ * Deletes one item of the trash for good: the copy `keepPreviousVersion` kept when what it kept
+ * was put back by an undo. An id that names no item (or no name at all) does nothing.
+ */
+export async function discardTrashItem(fs: VaultFS, id: string): Promise<void> {
+  if (id === '' || id === '.' || id === '..' || !isValidName(id)) return
+  try {
+    await fs.remove(itemDir(id))
+  } catch (error) {
+    if (!isVaultFsError(error, 'not-found')) throw error
+  }
+}
+
 /** Deletes everything in the trash for good. */
 export async function emptyTrash(fs: VaultFS): Promise<void> {
   try {

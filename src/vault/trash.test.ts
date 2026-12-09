@@ -6,6 +6,7 @@ import { VaultFsError, type VaultFS, type VaultPath } from '@/platform/types'
 import { expectUntouched, files, twoTabs, withHooks } from './testing/fs-helpers'
 import {
   TRASH_DIR,
+  discardTrashItem,
   emptyTrash,
   keepPreviousVersion,
   listTrash,
@@ -337,6 +338,25 @@ describe('restoreFromTrash', () => {
     const failure = results.find((result) => result.status === 'rejected')
     expect((failure?.reason as VaultFsError).code).toBe('not-found')
     expect(await files(tab1)).toEqual({ 'a.md': 'a' })
+  })
+})
+
+describe('discardTrashItem', () => {
+  it('deletes one item for good and nothing else', async () => {
+    const fs = await vault({ 'notes/a.md': 'a\n', 'notes/b.md': 'b\n' })
+    const kept = await keepPreviousVersion(fs, 'notes/a.md', 'antiga\n', first)
+    const other = await moveToTrash(fs, 'notes/b.md', second)
+    await discardTrashItem(fs, kept.id)
+    expect((await listTrash(fs)).map((item) => item.id)).toEqual([other.id])
+    expect((await files(fs))['notes/a.md']).toBe('a\n')
+  })
+
+  it('does nothing for an id that is not an item, and never leaves the trash', async () => {
+    const fs = await vault({ 'notes/a.md': 'a\n' })
+    await discardTrashItem(fs, ORPHAN_ID)
+    await discardTrashItem(fs, '..')
+    await discardTrashItem(fs, '')
+    expect(await files(fs)).toEqual({ 'notes/a.md': 'a\n' })
   })
 })
 

@@ -3,6 +3,8 @@ import {
   Braces,
   CalendarDays,
   ChevronDown,
+  ClipboardCheck,
+  ClipboardList,
   FilePlus2,
   FileUp,
   FolderPlus,
@@ -41,6 +43,16 @@ const GROUPS: readonly (readonly Item[])[] = [
   ],
   [
     { command: 'problems.new', label: text.problem, icon: <Braces aria-hidden="true" /> },
+    {
+      command: 'questions.new',
+      label: text.question,
+      icon: <ClipboardCheck aria-hidden="true" />,
+    },
+    {
+      command: 'questions.newTopic',
+      label: text.questionTopic,
+      icon: <ClipboardList aria-hidden="true" />,
+    },
     { command: 'courses.new', label: text.course, icon: <GraduationCap aria-hidden="true" /> },
     { command: 'tracks.new', label: text.track, icon: <RouteIcon aria-hidden="true" /> },
     {

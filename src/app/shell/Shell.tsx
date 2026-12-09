@@ -26,6 +26,7 @@ import { FocusSlot } from '@/app/focus-host'
 import { AttentionStripSlot, AttentionTopBarSlot, useAttention } from '@/app/attention-host'
 import { StudyStripSlot, useStudyCommands } from '@/app/study-host'
 import { useDecksCommands } from '@/app/decks-host'
+import { useQuestionsCommands } from '@/app/questions-host'
 import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
 import { useReadingsCommands } from '@/app/readings-host'
@@ -243,6 +244,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useStudyCommands()
   useTracksCommands()
   useDecksCommands()
+  useQuestionsCommands()
   useReadingsCommands()
   useHealthCommands()
   useHomeCommands()

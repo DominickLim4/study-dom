@@ -29,6 +29,11 @@ export type Route =
   | { name: 'tasks'; view: TaskViewName | null }
   /** Problemas: the list of problems, filtered by a topic or a difficulty when given. */
   | { name: 'problems'; topic?: string; difficulty?: Difficulty }
+  /**
+   * Questões: the bank of questions, or one topic's questions when `topic` is given (a file under
+   * questions/, or a lesson of a course with questions).
+   */
+  | { name: 'questions'; topic?: VaultPath }
   /** A problem's workspace; `dir` is 'problems/<folder>'. */
   | { name: 'problem'; dir: VaultPath }
   /**
@@ -79,6 +84,8 @@ const DRAWINGS_PATH = '/desenhos'
 const TASKS_PATH = '/tasks'
 const PROBLEMS_PATH = '/problems'
 const PROBLEMS_DIR = 'problems'
+const QUESTIONS_PATH = '/questions'
+const TOPIC_SEGMENT = '/tema/'
 const COURSES_PATH = '/courses'
 const COURSES_DIR = 'courses'
 const TRACKS_PATH = '/tracks'
@@ -229,6 +236,11 @@ export function parseHash(hash: string): Route {
     const dir = folderIn(PROBLEMS_DIR, raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
     return dir === null ? { name: 'problems' } : { name: 'problem', dir }
   }
+  if (raw === QUESTIONS_PATH || raw === `${QUESTIONS_PATH}/`) return { name: 'questions' }
+  if (raw.startsWith(QUESTIONS_PATH + TOPIC_SEGMENT)) {
+    const topic = notePath(raw.slice(QUESTIONS_PATH.length + TOPIC_SEGMENT.length))
+    return topic === null ? { name: 'questions' } : { name: 'questions', topic }
+  }
   if (raw === TRACKS_PATH || raw === `${TRACKS_PATH}/`) return { name: 'tracks' }
   if (raw.startsWith(`${TRACKS_PATH}/`)) {
     const path = notePath(`${TRACKS_DIR}/${raw.slice(TRACKS_PATH.length + 1)}`)
@@ -330,6 +342,10 @@ export function routeHref(route: Route): string {
     }
     case 'problem':
       return `#${PROBLEMS_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
+    case 'questions':
+      return route.topic === undefined
+        ? `#${QUESTIONS_PATH}`
+        : `#${QUESTIONS_PATH}${TOPIC_SEGMENT}${encodePath(route.topic)}`
     case 'tracks':
       return `#${TRACKS_PATH}`
     case 'track':

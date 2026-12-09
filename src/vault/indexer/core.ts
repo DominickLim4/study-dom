@@ -24,6 +24,7 @@ import {
 import { DRAWING_EXTENSION } from '@/vault/drawings'
 import { headingKey } from '@/vault/links'
 import { isTrackPath } from '@/vault/tracks'
+import { isQuestionTopicPath, topicGroups, topicTitle } from '@/vault/question-format'
 import { roadmapMarks, roadmapProgress, type RoadmapItemState } from '@/vault/roadmap-progress'
 import { lessonMarkEvents } from '@/vault/marks'
 import type { MarkChangeEvent, MarkEvent } from '@/vault/log/events'
@@ -98,9 +99,12 @@ import type {
   IndexedCourse,
   IndexedLesson,
   IndexedProblem,
+  IndexedQuestion,
+  IndexedQuestionTopic,
   IndexedReading,
   IndexedTask,
   IndexedRoadmapNode,
+  QuestionBank,
   IndexedTrack,
   IndexedTrackItem,
   StudyActivity,
@@ -415,6 +419,41 @@ function reviewSources(picture: Picture): ReviewSources {
 
 function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** The questions of a topic, each with the state its last answer gives, and the topic's counts. */
+function questionTopic(
+  topic: Omit<IndexedQuestionTopic, 'questions' | 'total' | 'answered' | 'right' | 'wrong'>,
+  quizzes: readonly { id: string; line?: number }[],
+  progress: CourseProgress,
+): IndexedQuestionTopic {
+  let lastAt: string | undefined
+  const questions = quizzes.map((quiz): IndexedQuestion => {
+    const answers = progress.activities.get(quiz.id)
+    const question: IndexedQuestion = {
+      id: quiz.id,
+      state: answers === undefined ? 'new' : answers.correct ? 'right' : 'wrong',
+      attempts: answers?.attempts ?? 0,
+    }
+    if (quiz.line !== undefined) question.line = quiz.line
+    if (answers !== undefined) {
+      question.lastAt = answers.lastAt
+      if (lastAt === undefined || answers.lastAt > lastAt) lastAt = answers.lastAt
+    }
+    return question
+  })
+  const count = (state: IndexedQuestion['state']) =>
+    questions.filter((question) => question.state === state).length
+  const result: IndexedQuestionTopic = {
+    ...topic,
+    questions,
+    total: questions.length,
+    answered: questions.length - count('new'),
+    right: count('right'),
+    wrong: count('wrong'),
+  }
+  if (lastAt !== undefined) result.lastAt = lastAt
+  return result
 }
 
 /** The lesson ids and activity ids whose state differs between two readings of the log. */
@@ -817,6 +856,59 @@ class Index implements VaultIndexHandle, TaskIndex {
       })
     }
     return readings
+  }
+
+  async questions(): Promise<QuestionBank> {
+    const picture = await this.ready()
+    const progress = picture.courseProgress
+    const topics: IndexedQuestionTopic[] = []
+    for (const path of [...picture.notes.keys()].sort(byPath)) {
+      const note = picture.notes.get(path)
+      if (note === undefined || !isQuestionTopicPath(path)) continue
+      const record = note.record?.questions
+      topics.push(
+        questionTopic(
+          {
+            path,
+            source: 'own',
+            title: topicTitle(path, note.record?.headings ?? []),
+            groups: topicGroups(path),
+            broken: (record?.broken ?? []).map((item) => ({ ...item })),
+          },
+          record?.quizzes ?? [],
+          progress,
+        ),
+      )
+    }
+    for (const course of await this.courses()) {
+      for (const lesson of course.lessons) {
+        const quizzes = lesson.activities.filter((activity) => activity.kind === 'quiz')
+        if (lesson.path === null || quizzes.length === 0) continue
+        const groups = [course.title]
+        if (lesson.moduleName !== undefined) groups.push(lesson.moduleName)
+        const owner: NonNullable<IndexedQuestionTopic['course']> = {
+          dir: course.dir,
+          title: course.title,
+          target: lesson.target,
+        }
+        if (lesson.id !== undefined) owner.lesson = lesson.id
+        topics.push(
+          questionTopic(
+            {
+              path: lesson.path,
+              source: 'course',
+              title: lesson.title,
+              groups,
+              course: owner,
+              broken: [],
+            },
+            quizzes.map((quiz) => ({ id: quiz.id })),
+            progress,
+          ),
+        )
+      }
+    }
+    return { topics }
   }
 
   async marks(lesson: string): Promise<(MarkEvent | MarkChangeEvent)[]> {
@@ -1899,7 +1991,8 @@ class Index implements VaultIndexHandle, TaskIndex {
         touched.size > 0 &&
         (isCoursePath(path) ||
           (lesson?.id !== undefined && touched.has(lesson.id)) ||
-          lesson?.activities.some((activity) => touched.has(activity.id)) === true)
+          lesson?.activities.some((activity) => touched.has(activity.id)) === true ||
+          note.record?.questions?.quizzes.some((quiz) => touched.has(quiz.id)) === true)
       ) {
         picture.changed.add(path)
       }
@@ -2001,6 +2094,7 @@ class Index implements VaultIndexHandle, TaskIndex {
           track: isTrackPath(path),
           deck: isDeckPath(path),
           post: isInBlogDir(path),
+          questions: isQuestionTopicPath(path),
         }),
       }
     } catch (error) {

@@ -55,6 +55,32 @@ describe('lesson-done and activity events', () => {
     ).toThrow(InvalidEventError)
   })
 
+  it('carries the topic of a question of the bank in place of a lesson', async () => {
+    const fs = createMemoryVaultFS()
+    const answer = newActivityEvent(
+      { activity: 'q-9', topic: 'questions/Redes/TCP.md', kind: 'quiz', correct: false },
+      DEVICE,
+      next(),
+    )
+    expect(answer).toMatchObject({ topic: 'questions/Redes/TCP.md', kind: 'quiz' })
+    expect((await appendEvent(fs, DEVICE, answer)).status).toBe('appended')
+    expect((await readEvents(fs)).events).toEqual([answer])
+  })
+
+  it('refuses a topic beside a lesson, and a topic that is not a vault path', () => {
+    expect(() =>
+      newActivityEvent(
+        { activity: 'q', lesson: 'L1', topic: 'questions/a.md', kind: 'quiz', correct: true },
+        DEVICE,
+      ),
+    ).toThrow(InvalidEventError)
+    for (const topic of ['', '/questions/a.md', 'questions//a.md', 'a'.repeat(4097)]) {
+      expect(() =>
+        newActivityEvent({ activity: 'q', topic, kind: 'quiz', correct: true }, DEVICE),
+      ).toThrow(InvalidEventError)
+    }
+  })
+
   it('still skips unknown event types, and problems ignore the new ones', () => {
     const attempt = newAttemptEvent(
       { problem: 'P1', solution: 's.py', lang: 'py', passed: 1, total: 1, durationMs: 5 },
