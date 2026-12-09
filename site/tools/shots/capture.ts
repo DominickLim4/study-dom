@@ -70,19 +70,25 @@ async function take(demo: Demo, shot: Shot): Promise<Entry> {
   const page: Page = demo.page
   await prepare(demo, shot)
   await page.waitForTimeout(shot.wait ?? 1500)
-  const target: Locator | Clip | null | void = await shot.run?.(page, demo)
-  await settled(page)
-  if (shot.mouse !== null) await page.mouse.move(shot.mouse?.[0] ?? 2, shot.mouse?.[1] ?? 898)
-  await page.waitForTimeout(shot.after ?? 400)
-  await settled(page)
-  const path = `${OUT}${shot.file}`
-  const bytes =
-    target === null || target === undefined
-      ? await page.screenshot({ path, animations: 'disabled' })
-      : 'screenshot' in target
-        ? await target.screenshot({ path, animations: 'disabled' })
-        : await page.screenshot({ path, animations: 'disabled', clip: target })
-  await shot.undo?.(page)
+  let target: Locator | Clip | null | void
+  let bytes: Buffer
+  try {
+    target = await shot.run?.(page, demo)
+    await settled(page)
+    if (shot.mouse !== null) await page.mouse.move(shot.mouse?.[0] ?? 2, shot.mouse?.[1] ?? 898)
+    await page.waitForTimeout(shot.after ?? 400)
+    await settled(page)
+    const path = `${OUT}${shot.file}`
+    bytes =
+      target === null || target === undefined
+        ? await page.screenshot({ path, animations: 'disabled' })
+        : 'screenshot' in target
+          ? await target.screenshot({ path, animations: 'disabled' })
+          : await page.screenshot({ path, animations: 'disabled', clip: target })
+  } finally {
+    // Also when the capture failed half-way: what it wrote must not reach the next captures.
+    await shot.undo?.(page)
+  }
   const size = pngSize(bytes)
   return {
     file: shot.file,

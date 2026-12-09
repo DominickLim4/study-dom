@@ -1,4 +1,4 @@
-// Drives the real production build (dist/, served under /study-dom/ like GitHub Pages) in a
+// Drives the real production build (dist/, served under /study-dom/app/ like GitHub Pages) in a
 // headless Chromium with a profile of its own, and puts the demo vault straight into the browser's
 // storage before the app first loads, exactly where the app keeps a vault it created itself.
 

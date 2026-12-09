@@ -39,7 +39,7 @@ navegador é baixado).
 | Variável | Padrão | Para quê |
 | --- | --- | --- |
 | `SITE_BASE` | `/study-dom/` | Caminho onde o site é publicado. `SITE_BASE=/` para servir na raiz. |
-| `PUBLIC_APP_URL` | `/study-dom/app/` | Para onde vai "Testar o app". Enquanto o app ainda estiver em `/study-dom/`, use `PUBLIC_APP_URL=https://dominicklim4.github.io/study-dom/`. |
+| `PUBLIC_APP_URL` | `/study-dom/app/` | Para onde vai "Testar o app". Só para pré-visualizar o site apontando para outro endereço do app. |
 | `ALLOW_PENDING` | (vazio) | `1` deixa o build passar com páginas de funcionalidade pendentes, para pré-visualizar. Sem ela, o build de produção falha enquanto houver página pendente. |
 | `ALLOW_MISSING_SHOTS` | (vazio) | `1` troca uma captura que falta pelo ícone do app em vez de falhar o build. Só para pré-visualizar. |
 
@@ -57,9 +57,14 @@ navegador é baixado).
 
 ## Publicação
 
-O site é estático: `npm ci && npm run build` gera `dist/`, que vai inteiro para o GitHub Pages
-na base `/study-dom/`. O build falha se alguma página de funcionalidade ainda estiver pendente.
-Não há service worker no site; o do app fica no app.
+O site é estático: `npm ci && npm run build` gera `dist/`. O build falha se alguma página de
+funcionalidade ainda estiver pendente. Na publicação, `npm run assemble:pages` (na raiz do
+repositório, depois de `npm run build` lá) monta `pages-dist/`: este `dist/` na raiz
+(`/study-dom/`), o app em `app/` (`/study-dom/app/`) e, na raiz, as peças que levam ao app quem
+usava o endereço antigo (um script no `<head>` de `index.html` e `404.html`, o `sw.js` que aposenta
+o worker antigo e o manifesto antigo). Não há service worker do site; o do app fica no app.
+
+O lint da raiz não olha esta pasta (ela tem os próprios checks, acima).
 
 `MACOS_AVAILABLE` em `src/config.ts` está ligado: o instalador de Mac está nas versões desde a
 v0.26.0.

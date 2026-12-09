@@ -913,8 +913,262 @@ const healthFindings = (theme: string, file: string, suffix = ''): Shot => ({
   },
 })
 
+/** Every file of the vault's event log (path inside `.studydom/log/` → text). */
+async function readLog(page: Page, vaultId: string): Promise<Record<string, string>> {
+  return page.evaluate(async (id) => {
+    const root = await navigator.storage.getDirectory()
+    const vault = await (
+      await (await root.getDirectoryHandle('study-dom')).getDirectoryHandle('vaults')
+    ).getDirectoryHandle(id)
+    const log = await (await vault.getDirectoryHandle('.studydom')).getDirectoryHandle('log')
+    const files: Record<string, string> = {}
+    async function walk(dir: FileSystemDirectoryHandle, prefix: string): Promise<void> {
+      for await (const [name, handle] of (
+        dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }
+      ).entries()) {
+        const path = prefix === '' ? name : `${prefix}/${name}`
+        if (handle.kind === 'directory') await walk(handle as FileSystemDirectoryHandle, path)
+        else files[path] = await (await (handle as FileSystemFileHandle).getFile()).text()
+      }
+    }
+    await walk(log, '')
+    return files
+  }, vaultId)
+}
+
+/** Puts the event log back as `files` (writes each, deletes any file not in it). Not from the app. */
+async function restoreLog(page: Page, vaultId: string, files: Record<string, string>): Promise<void> {
+  await page.evaluate(
+    async ([id, wanted]) => {
+      const root = await navigator.storage.getDirectory()
+      const vault = await (
+        await (await root.getDirectoryHandle('study-dom')).getDirectoryHandle('vaults')
+      ).getDirectoryHandle(id)
+      const log = await (await vault.getDirectoryHandle('.studydom')).getDirectoryHandle('log')
+      async function prune(dir: FileSystemDirectoryHandle, prefix: string): Promise<void> {
+        for await (const [name, handle] of (
+          dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }
+        ).entries()) {
+          const path = prefix === '' ? name : `${prefix}/${name}`
+          if (handle.kind === 'directory') await prune(handle as FileSystemDirectoryHandle, path)
+          else if (!(path in wanted)) await dir.removeEntry(name)
+        }
+      }
+      await prune(log, '')
+      for (const [path, text] of Object.entries(wanted)) {
+        const parts = path.split('/')
+        const name = parts.pop() ?? ''
+        let dir = log
+        for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true })
+        const writable = await (await dir.getFileHandle(name, { create: true })).createWritable()
+        await writable.write(text)
+        await writable.close()
+      }
+    },
+    [vaultId, files] as const,
+  )
+}
+
+/**
+ * Selects `needle` in the lesson's text as a pointer would, across bold and other inline marks
+ * (the text is read node by node and the range spans the nodes it needs).
+ */
+async function selectInLesson(page: Page, needle: string): Promise<void> {
+  await page.evaluate((wanted) => {
+    const prose = document.querySelector('.crs-reading .note-prose')
+    if (prose === null) throw new Error('no lesson text')
+    const nodes: Text[] = []
+    const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) nodes.push(node as Text)
+    const whole = nodes.map((node) => node.data).join('')
+    const at = whole.indexOf(wanted)
+    if (at < 0) throw new Error(`"${wanted}" not in the lesson`)
+    const place = (offset: number): [Text, number] => {
+      let seen = 0
+      for (const node of nodes) {
+        if (offset <= seen + node.data.length) return [node, offset - seen]
+        seen += node.data.length
+      }
+      throw new Error('offset past the text')
+    }
+    const range = document.createRange()
+    range.setStart(...place(at))
+    range.setEnd(...place(at + wanted.length))
+    document.getSelection()?.removeAllRanges()
+    document.getSelection()?.addRange(range)
+  }, needle)
+}
+
+/** The passages of “Tabelas hash” marked by the capture, in the order they are marked. */
+const MARKS = [
+  { text: 'calcula-se um número a partir dela, o hash, e esse número indica a posição', button: 'Marcar em amarelo' },
+  { text: 'Nada de percorrer a estrutura inteira.', button: 'Marcar em azul' },
+  { text: 'Duas chaves diferentes podem cair na mesma posição: é uma colisão', button: 'Marcar em verde' },
+  { text: 'Com uma boa função de hash e espaço sobrando, as colisões são poucas', button: 'Marcar em rosa' },
+] as const
+const MARK_COMMENT = 'Por isso a tabela é refeita antes de encher: ver “Quanto custa”.'
+let markVault = ''
+let markLog: Record<string, string> = {}
+
+/**
+ * The highlighter, used as a person would: four passages marked in four colours from the toolbar
+ * that a selection opens, a comment written on the pink one, and its balloon opened by pointing
+ * at it. Marks live in the event log only; `undo` puts the log back as it was.
+ */
+const lessonMarks = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Cursos › marcas na aula',
+  theme,
+  hash: LESSON,
+  viewport: { width: 1440, height: 1100 },
+  wait: 2500,
+  mouse: null,
+  description: `Aula “Tabelas hash” no modo Ler com trechos marcados em amarelo, azul, verde e rosa, e o balão do comentário aberto sobre a marca rosa${suffix}.`,
+  run: async (page, demo) => {
+    // Nothing to put back until the log is read (undo also runs when a capture fails).
+    markVault = ''
+    const reader = await demo.context.newPage()
+    await reader.goto(`${demo.server.origin}/blank`)
+    markLog = await readLog(reader, demo.vaultId)
+    await reader.close()
+    markVault = demo.vaultId
+
+    const toolbar = page.getByRole('toolbar', { name: 'Marca-texto' })
+    const marked = page.locator('.crs-reading mark.rm-mark')
+    for (const mark of MARKS) {
+      await selectInLesson(page, mark.text)
+      await toolbar.getByRole('button', { name: mark.button }).click()
+      // A passage that crosses bold is drawn as several pieces; its first words are in the first.
+      await marked.filter({ hasText: mark.text.split(' ').slice(0, 3).join(' ') }).first().waitFor()
+      await toolbar.waitFor({ state: 'hidden' })
+    }
+    await page.getByRole('button', { name: `Marcas (${String(MARKS.length)})` }).waitFor()
+
+    // The page's clock is frozen: without a step forward the comment would carry the same time as
+    // the mark, and the log orders events of one moment by id, so it could come before its mark and
+    // be ignored. A person comments at least a moment later; the clock goes back afterwards.
+    await page.clock.setFixedTime(new Date(demo.now.getTime() + 60_000))
+    const pink = marked.filter({ hasText: 'boa função' }).first()
+    await pink.click()
+    const card = page.getByRole('dialog', { name: 'Marca rosa' })
+    await card.getByRole('button', { name: 'Comentar' }).click()
+    await page.getByRole('textbox', { name: 'Comentário' }).fill(MARK_COMMENT)
+    await card.getByRole('button', { name: 'Salvar' }).click()
+    await card.getByText(MARK_COMMENT).waitFor()
+    await page.keyboard.press('Escape')
+    await card.waitFor({ state: 'hidden' })
+    await page.clock.setFixedTime(demo.now)
+
+    // The section in the middle of the window, so the heading, both paragraphs and the balloon fit.
+    await page.evaluate(() => {
+      const heading = [...document.querySelectorAll('.crs-reading .note-prose h2')].find(
+        (el) => el.textContent?.trim() === 'A ideia',
+      )
+      heading?.scrollIntoView({ block: 'center' })
+    })
+    await page.waitForTimeout(300)
+    // The pointer moves onto the mark where it is (a locator's hover would scroll it to an edge).
+    const spot = await pink.boundingBox()
+    if (spot === null) throw new Error('no pink mark')
+    await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2)
+    await page.getByRole('tooltip').waitFor()
+    await page.waitForTimeout(500)
+    await settled(page)
+    // Whole blocks only, cut halfway between "A ideia" and what comes before it, and halfway
+    // between the last marked paragraph and what follows; the balloon always inside.
+    const edges = await page.evaluate(() => {
+      const heading = [...document.querySelectorAll('.crs-reading .note-prose h2')].find(
+        (el) => el.textContent?.trim() === 'A ideia',
+      )
+      const marked = [...document.querySelectorAll('.crs-reading .note-prose p')].filter(
+        (el) => el.querySelector('mark.rm-mark') !== null,
+      )
+      const last = marked.at(-1)
+      if (heading === undefined || last === undefined) throw new Error('no heading or marked block')
+      const before = heading.previousElementSibling?.getBoundingClientRect()
+      const after = last.nextElementSibling?.getBoundingClientRect()
+      const top = heading.getBoundingClientRect().top
+      const bottom = last.getBoundingClientRect().bottom
+      return {
+        top: before === undefined ? top - 24 : (before.bottom + top) / 2,
+        bottom: after === undefined ? bottom + 24 : (bottom + after.top) / 2,
+        left: last.getBoundingClientRect().left,
+        right: last.getBoundingClientRect().right,
+      }
+    })
+    const balloon = await page.getByRole('tooltip').boundingBox()
+    if (balloon === null) throw new Error('no balloon')
+    const top = Math.min(edges.top, balloon.y - 16)
+    const bottom = Math.max(edges.bottom, balloon.y + balloon.height + 16)
+    const left = Math.min(edges.left, balloon.x) - 48
+    const right = Math.max(edges.right, balloon.x + balloon.width) + 48
+    return framed(page, { x: left, y: top, width: right - left, height: bottom - top })
+  },
+  undo: async (page) => {
+    if (markVault === '') return
+    const origin = new URL(page.url()).origin
+    await page.goto(`${origin}/blank`)
+    await restoreLog(page, markVault, markLog)
+    markVault = ''
+  },
+})
+
+/** The note opened beside the lesson, from the tree inside the notes' pane. */
+const BESIDE_FOLDER = 'Backend'
+const BESIDE_NOTE = 'Cache com Redis'
+
+/**
+ * "Notas ao lado": from the lesson, the button opens the notes beside the course (on the right by
+ * default, the tree "Minhas notas" on the outer edge); a note is opened from that tree. With
+ * `left`, "Trocar de lado" puts the notes on the left and the course's topics on its right edge.
+ */
+const notesBeside = (theme: string, side: 'right' | 'left', file: string, suffix = ''): Shot => ({
+  file,
+  screen: side === 'right' ? 'Cursos › notas ao lado' : 'Cursos › notas ao lado, à esquerda',
+  theme,
+  hash: LESSON,
+  wait: 2500,
+  description:
+    side === 'right'
+      ? `Aula “Tabelas hash” com as notas ao lado: a nota “${BESIDE_NOTE}” aberta junto da aula e a árvore “Minhas notas” na borda direita${suffix}.`
+      : `Notas ao lado trocadas de lado: a árvore “Minhas notas” na borda esquerda, a nota “${BESIDE_NOTE}”, a aula “Tabelas hash” e os tópicos do curso na borda direita${suffix}.`,
+  run: async (page) => {
+    await page.getByRole('button', { name: 'Notas ao lado' }).click()
+    const beside = page.locator('.app-beside')
+    await beside.waitFor()
+    const tree = beside.getByRole('complementary', { name: 'Minhas notas' })
+    await tree.getByText(BESIDE_FOLDER, { exact: true }).click()
+    await tree.getByText(BESIDE_NOTE, { exact: true }).click()
+    await beside.getByRole('heading', { level: 1, name: BESIDE_NOTE }).waitFor()
+    if (side === 'left') {
+      await page.getByRole('button', { name: 'Trocar de lado' }).click()
+      await page.locator(`.app-beside[data-notes-side="left"]`).waitFor()
+    }
+    await page.waitForTimeout(600)
+    await settled(page)
+  },
+})
+
+const courseMarks: Shot[] = [
+  lessonMarks('light', 'curso-marcas--light.png'),
+  lessonMarks('dark', 'curso-marcas--dark.png', ', no tema escuro Grafite'),
+  notesBeside('light', 'right', 'curso-notas-ao-lado--light.png'),
+  notesBeside('dark', 'right', 'curso-notas-ao-lado--dark.png', ', no tema escuro Grafite'),
+  notesBeside('light', 'left', 'curso-notas-ao-lado-esquerda--light.png'),
+  notesBeside('dark', 'left', 'curso-notas-ao-lado-esquerda--dark.png', ', no tema escuro Grafite'),
+]
+
 const darkMore: Shot[] = [
-  ...['curso-ler--light.png', 'estudar-agora--light.png', 'revisao-verso--light.png', 'cursos-lista--light.png'].map((file) => {
+  ...[
+    'curso-ler--light.png',
+    'estudar-agora--light.png',
+    'revisao-verso--light.png',
+    'cursos-lista--light.png',
+    'tarefas--light.png',
+    'paleta--light.png',
+    'diagrama--light.png',
+    'curso-escrever--light.png',
+  ].map((file) => {
     const shot = full.find((item) => item.file === file)!
     return {
       ...shot,
@@ -933,30 +1187,34 @@ const darkMore: Shot[] = [
   healthFindings('dark', 'saude-achados--dark.png', ', no tema escuro Grafite'),
 ]
 
-/** Last: it writes an attempt to the log, which every later capture would count. */
-const writing: Shot[] = [
-  {
-    file: 'problema-licao--light.png',
-    screen: 'Problemas › lição depois de errar',
-    theme: 'light',
-    hash: '/problems/contar-degraus',
-    wait: 2500,
-    description:
-      'Depois de uma tentativa que falhou, “O que você errou?”: a lição vira um cartão de revisão no próprio problema.',
-    run: async (page) => {
-      await runTests(page)
-      await page.getByRole('button', { name: /Concluir tentativa|^Concluir$/u }).first().click()
-      await page.getByRole('button', { name: 'Registrar tentativa' }).click()
-      const lesson = page.getByRole('dialog').filter({ hasText: 'O que você errou?' })
-      await lesson.waitFor()
-      await lesson
-        .getByLabel('A lição')
-        .fill(
-          'Conferir o menor caso antes de tudo: com n = 0 existe uma maneira (não subir nada), e a recursão devolvia 0.',
-        )
-      await page.waitForTimeout(700)
-    },
+/**
+ * Last: each writes an attempt to the log, which every later capture would count (the dark one
+ * sees the light one's attempt, which this screen does not show).
+ */
+const lessonAfterMistake = (theme: string, file: string, suffix = ''): Shot => ({
+  file,
+  screen: 'Problemas › lição depois de errar',
+  theme,
+  hash: '/problems/contar-degraus',
+  wait: 2500,
+  description: `Depois de uma tentativa que falhou, “O que você errou?”: a lição vira um cartão de revisão no próprio problema${suffix}.`,
+  run: async (page) => {
+    await runTests(page)
+    await page.getByRole('button', { name: /Concluir tentativa|^Concluir$/u }).first().click()
+    await page.getByRole('button', { name: 'Registrar tentativa' }).click()
+    const lesson = page.getByRole('dialog').filter({ hasText: 'O que você errou?' })
+    await lesson.waitFor()
+    await lesson
+      .getByLabel('A lição')
+      .fill(
+        'Conferir o menor caso antes de tudo: com n = 0 existe uma maneira (não subir nada), e a recursão devolvia 0.',
+      )
+    await page.waitForTimeout(700)
   },
+})
+const writing: Shot[] = [
+  lessonAfterMistake('light', 'problema-licao--light.png'),
+  lessonAfterMistake('dark', 'problema-licao--dark.png', ', no tema escuro Grafite'),
 ]
 
 const narrow = { width: 390, height: 844 }
@@ -997,6 +1255,7 @@ export const SHOTS: Shot[] = [
   ...phone,
   ...more,
   ...tiles,
+  ...courseMarks,
   ...darkMore,
   ...writing,
 ]

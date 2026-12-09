@@ -54,7 +54,7 @@ export const features = [
     name: 'Cursos',
     title: 'Cursos para ler e para escrever',
     summary:
-      'Aulas com perguntas, exercícios de código e cartões, num leitor sem distrações ou num editor de estilo blog.',
+      'Aulas com perguntas e exercícios de código, num leitor onde você marca e comenta, ou num editor de estilo blog.',
     status: 'complete',
     outline: [],
   },

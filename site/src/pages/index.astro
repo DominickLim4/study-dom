@@ -26,12 +26,12 @@ import { darkOf } from '@/data/shots'
 import { themes } from '@/data/themes'
 
 /*
- * 1. The reel: four whole screens, with their dark-theme capture where one exists (the drawing has
- * none). The note editor is not here: it is the picture of the themes section.
+ * 1. The reel: four whole screens, each with its dark-theme capture. The note editor is not here:
+ * it is the picture of the themes section.
  */
 const reel: { file: string; dark?: string }[] = [
   { file: 'inicio--light.png', dark: 'inicio--dark.png' },
-  { file: 'diagrama--light.png' },
+  { file: 'diagrama--light.png', dark: 'diagrama--dark.png' },
   { file: 'problema--light.png', dark: 'problema--dark.png' },
   { file: 'roadmap--light.png', dark: 'roadmap--dark.png' },
 ]
@@ -542,6 +542,7 @@ const themeCss =
       <Plate class="desk__picture" bleed="right">
         <Shot
           file="paleta--light.png"
+          dark={darkOf('paleta--light.png')}
           sizes="(min-width: 64rem) 56vw, 100vw"
           caption="A paleta de comandos: Ctrl K no Windows, ⌘ K no Mac."
           reveal

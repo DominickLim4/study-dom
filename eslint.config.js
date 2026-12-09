@@ -158,6 +158,9 @@ export default defineConfig(
   },
   // Released files of v0.26.0, kept byte for byte for the migration test: never edited.
   { ignores: ['e2e/migration/legacy/**'] },
+  // The marketing site is a project of its own (Astro, its own package.json and checks: see
+  // site/README.md); the app's rules and TypeScript projects do not cover it.
+  { ignores: ['site/**'] },
 
   restrictImports(['src/**/*.{ts,tsx}'], []),
   restrictImports(['src/platform/**/*.{ts,tsx}'], [appShell], { node: true }),

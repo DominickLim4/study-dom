@@ -680,6 +680,66 @@
     "crop": true
   },
   {
+    "file": "curso-marcas--light.png",
+    "screen": "Cursos › marcas na aula",
+    "theme": "light",
+    "width": 1640,
+    "height": 668,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Ler com trechos marcados em amarelo, azul, verde e rosa, e o balão do comentário aberto sobre a marca rosa.",
+    "crop": true
+  },
+  {
+    "file": "curso-marcas--dark.png",
+    "screen": "Cursos › marcas na aula",
+    "theme": "dark",
+    "width": 1640,
+    "height": 668,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Ler com trechos marcados em amarelo, azul, verde e rosa, e o balão do comentário aberto sobre a marca rosa, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "curso-notas-ao-lado--light.png",
+    "screen": "Cursos › notas ao lado",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” com as notas ao lado: a nota “Cache com Redis” aberta junto da aula e a árvore “Minhas notas” na borda direita.",
+    "crop": false
+  },
+  {
+    "file": "curso-notas-ao-lado--dark.png",
+    "screen": "Cursos › notas ao lado",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” com as notas ao lado: a nota “Cache com Redis” aberta junto da aula e a árvore “Minhas notas” na borda direita, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "curso-notas-ao-lado-esquerda--light.png",
+    "screen": "Cursos › notas ao lado, à esquerda",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Notas ao lado trocadas de lado: a árvore “Minhas notas” na borda esquerda, a nota “Cache com Redis”, a aula “Tabelas hash” e os tópicos do curso na borda direita.",
+    "crop": false
+  },
+  {
+    "file": "curso-notas-ao-lado-esquerda--dark.png",
+    "screen": "Cursos › notas ao lado, à esquerda",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Notas ao lado trocadas de lado: a árvore “Minhas notas” na borda esquerda, a nota “Cache com Redis”, a aula “Tabelas hash” e os tópicos do curso na borda direita, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
     "file": "curso-ler--dark.png",
     "screen": "Cursos › aula no modo Ler",
     "theme": "dark",
@@ -717,6 +777,46 @@
     "height": 1800,
     "scale": 2,
     "description": "Lista de cursos por categoria, com o progresso de cada um, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "tarefas--dark.png",
+    "screen": "Tarefas › Próximas",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Tarefas tiradas das notas, agrupadas por data, cada uma com a nota de origem, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "paleta--dark.png",
+    "screen": "Paleta de comandos",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Paleta de comandos (Ctrl/⌘ K) encontrando notas, aulas, problemas e comandos ao digitar, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "diagrama--dark.png",
+    "screen": "Diagramas",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Diagrama de arquitetura desenhado no Excalidraw, guardado como arquivo junto com as notas, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "curso-escrever--dark.png",
+    "screen": "Cursos › modo Escrever",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Escrever: barra de formatação fixa e a estrutura do curso editável na lateral, no tema escuro Grafite.",
     "crop": false
   },
   {
@@ -957,6 +1057,16 @@
     "height": 1800,
     "scale": 2,
     "description": "Depois de uma tentativa que falhou, “O que você errou?”: a lição vira um cartão de revisão no próprio problema.",
+    "crop": false
+  },
+  {
+    "file": "problema-licao--dark.png",
+    "screen": "Problemas › lição depois de errar",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Depois de uma tentativa que falhou, “O que você errou?”: a lição vira um cartão de revisão no próprio problema, no tema escuro Grafite.",
     "crop": false
   }
 ]

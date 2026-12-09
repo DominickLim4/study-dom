@@ -1,6 +1,6 @@
 # Telas do app para o site
 
-Capturas reais do study-dom, tiradas do build de produção (`dist/`, servido em `/study-dom/` como no GitHub Pages) num Chromium sem janela, sobre um cofre de demonstração **sintético**.
+Capturas reais do study-dom, tiradas do build de produção (`dist/`, servido em `/study-dom/app/`, o endereço do app no GitHub Pages) num Chromium sem janela, sobre um cofre de demonstração **sintético**.
 
 ## Rodar
 
@@ -31,6 +31,6 @@ Nada de dado pessoal: a pessoa do cofre ("Marina") é inventada. Os oito problem
 A lista está em `shots.ts`: endereço, o que fazer na tela, recorte e a descrição em pt-BR, que vai para o manifesto como texto alternativo. Tudo sai com escala 2. Telas inteiras em 1440×900; as de telefone em 390×844.
 
 - `run` que devolve um elemento fotografa só ele (`recorte-*`); que devolve um retângulo fotografa esse trecho da janela (`destaque-*`, recortes largos para os blocos grandes da página inicial, com pelo menos 1600 px de largura). Algumas usam uma janela maior ou menor (`viewport`) para caber o que interessa.
-- `undo` desfaz o que a captura escreveu no cofre (o "/" do menu de blocos), para as seguintes verem a nota como antes.
-- Grupos, na ordem: telas inteiras, temas, escuro, recortes, telefone, mais telas (código executado, menu "/", Configurações › Dados, problema na revisão, editor do curso), destaques, variantes escuras e, por último, `problema-licao`, que registra uma tentativa no log (todas as capturas depois dela contariam essa tentativa).
+- `undo` desfaz o que a captura escreveu no cofre (o "/" do menu de blocos, os arquivos de "saude-achados", as marcas de "curso-marcas"), para as seguintes verem o cofre como antes. As marcas são feitas pela interface (seleção, barra "Marca-texto", "Comentar") e moram só no log do aparelho: a captura guarda o log antes e o põe de volta depois.
+- Grupos, na ordem: telas inteiras, temas, escuro, recortes, telefone, mais telas (código executado, menu "/", Configurações › Dados, problema na revisão, editor do curso), destaques, marcas e notas ao lado do curso (claro e escuro; notas à direita e à esquerda), variantes escuras e, por último, `problema-licao` (claro e escuro), que registra uma tentativa no log (todas as capturas depois dela contariam essa tentativa).
 - Nenhuma requisição sai da máquina durante a captura: o contexto do navegador recusa qualquer endereço que não seja o servidor local. O painel de música só lista as playlists guardadas (ids sintéticos); nada toca.

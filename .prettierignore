@@ -1,3 +1,5 @@
 package-lock.json
 # Round-trip corpus: byte-exact Markdown inputs, never reformatted
 src/features/notes/markdown/corpus/
+# The marketing site is a project of its own, with its own checks (site/README.md)
+site/
