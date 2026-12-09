@@ -29,6 +29,12 @@
   --muted: #bbbbb6;
 }
 
+/* Ardósia's text is soft, so its stronger muted stops a step short of it. */
+[data-theme='ardosia'][data-contrast='more'] {
+  --control: #7d8896;
+  --muted: #a5b1be;
+}
+
 [data-theme='madrugada'][data-contrast='more'] {
   --control: #8186a3;
   --muted: #b6bede;

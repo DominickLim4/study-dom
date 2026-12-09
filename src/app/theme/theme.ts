@@ -118,12 +118,19 @@ function halfOf(value: unknown, scheme: ColorScheme): ThemeKey {
 }
 
 /**
+ * The pair a device had when it stored only its choice (before there were six themes): Papel and
+ * Grafite. The default pair moved on since (DEFAULT_THEME_FOR); a device that chose keeps its own.
+ */
+const LEGACY_PAIR = { light: 'light', dark: 'dark' } as const satisfies Omit<ThemeSetting, 'choice'>
+
+/**
  * Reads a stored setting. Before there were six themes the app stored just 'system', 'light' or
- * 'dark'; those still mean what they meant. Anything unreadable falls back to the default, the
- * light theme. A created theme is kept by key; whether this page knows it is decided when showing.
+ * 'dark'; those still mean what they meant, with the pair they had. Anything unreadable falls back
+ * to the default, the light theme. A created theme is kept by key; whether this page knows it is
+ * decided when showing.
  */
 export function parseThemeSetting(stored: unknown): ThemeSetting {
-  if (isThemeChoice(stored)) return { ...DEFAULT_THEME_SETTING, choice: stored }
+  if (isThemeChoice(stored)) return { ...LEGACY_PAIR, choice: stored }
   if (typeof stored !== 'object' || stored === null) return DEFAULT_THEME_SETTING
   const record = stored as Record<string, unknown>
   return {

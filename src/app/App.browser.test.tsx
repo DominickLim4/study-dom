@@ -137,7 +137,7 @@ describe('the app in a real browser', () => {
     // The command runs once the palette has closed, and the theme shows once it is saved.
     await expect
       .poll(() => document.documentElement.dataset['theme'], { timeout: 5000 })
-      .toBe('dark')
+      .toBe('ardosia')
   })
 
   it('collapses and restores the sidebar with Ctrl+B, and remembers it', async () => {

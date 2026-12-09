@@ -633,6 +633,7 @@ const CREATED = {
 
 const chosen: { id: string; name: string }[] = [
   { id: 'aurora', name: 'Aurora' },
+  { id: 'ardosia', name: 'Ardósia' },
   { id: 'madrugada', name: 'Madrugada' },
   // The cozy themes, and one created theme (its colours derived by the app).
   { id: 'matcha', name: 'Matcha' },
