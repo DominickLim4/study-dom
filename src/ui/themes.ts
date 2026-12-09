@@ -10,6 +10,7 @@ export const THEME_IDS = [
   'aurora',
   'geada',
   'dark',
+  'ardosia',
   'madrugada',
   'cerrado',
   'matcha',
@@ -78,6 +79,15 @@ export const THEMES: readonly ThemeInfo[] = [
     frame: '#121311',
     sheet: '#191a18',
     accent: '#4fb3a8',
+  },
+  {
+    id: 'ardosia',
+    ...names.ardosia,
+    scheme: 'dark',
+    family: 'classic',
+    frame: '#1c2128',
+    sheet: '#22272e',
+    accent: '#61a6f7',
   },
   {
     id: 'madrugada',
@@ -162,10 +172,13 @@ export const THEMES: readonly ThemeInfo[] = [
   },
 ]
 
-/** The themes the system's light and dark settings start out mapped to. */
+/**
+ * The themes the system's light and dark settings start out mapped to on a device that never chose
+ * its pair (Ardósia since 2026-12-09; a pair already stored keeps its own).
+ */
 export const DEFAULT_THEME_FOR: Readonly<Record<ColorScheme, ThemeId>> = {
   light: 'light',
-  dark: 'dark',
+  dark: 'ardosia',
 }
 
 export function isThemeId(value: unknown): value is ThemeId {

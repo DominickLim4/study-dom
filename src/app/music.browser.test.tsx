@@ -134,7 +134,7 @@ describe('the music dock', () => {
     navigate({ name: 'tasks', view: 'hoje' })
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     await theme.toggle()
-    await expect.poll(() => document.documentElement.dataset['theme']).toBe('dark')
+    await expect.poll(() => document.documentElement.dataset['theme']).toBe('ardosia')
     await sidebar.setCollapsed(true)
     navigate({ name: 'settings', section: 'aparencia' })
     await expect.element(page.getByRole('heading', { level: 1, name: 'Aparência' })).toBeVisible()

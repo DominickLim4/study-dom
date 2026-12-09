@@ -72,8 +72,19 @@ const SYSTEM = pair('system')
 
 describe('theme rules', () => {
   it('opens in the light theme on a device that never chose', () => {
-    expect(DEFAULT_THEME_SETTING).toEqual(pair('light'))
+    expect(DEFAULT_THEME_SETTING).toEqual(pair('light', 'light', 'ardosia'))
     expect(resolveTheme(DEFAULT_THEME_SETTING, true)).toBe('light')
+  })
+
+  it('pairs Ardósia with a dark system on a device that never chose its pair', () => {
+    expect(resolveTheme(chosenSetting(DEFAULT_THEME_SETTING, 'system'), true)).toBe('ardosia')
+    // A pair already stored keeps its dark half, Grafite included.
+    expect(parseThemeSetting(pair('system'))).toEqual(pair('system', 'light', 'dark'))
+    expect(resolveTheme(parseThemeSetting(pair('system')), true)).toBe('dark')
+    // A stored pair whose dark half cannot be read starts from the default.
+    expect(parseThemeSetting({ choice: 'system', light: 'geada' })).toEqual(
+      pair('system', 'geada', 'ardosia'),
+    )
   })
 
   it('follows the operating system through the light/dark pair', () => {
@@ -113,7 +124,7 @@ describe('theme rules', () => {
     expect(isThemeChoice(undefined)).toBe(false)
   })
 
-  it('reads what older versions stored as the same theme', () => {
+  it('reads what older versions stored as the same theme, with the pair it had (Papel and Grafite)', () => {
     expect(parseThemeSetting('system')).toEqual(SYSTEM)
     expect(parseThemeSetting('light')).toEqual(pair('light'))
     expect(parseThemeSetting('dark')).toEqual(pair('dark'))
@@ -125,10 +136,10 @@ describe('theme rules', () => {
     )
     // A dark theme cannot be the light half, and an unknown choice is the default, light.
     expect(parseThemeSetting({ choice: 'purple', light: 'cerrado', dark: 7 })).toEqual(
-      pair('light'),
+      pair('light', 'light', 'ardosia'),
     )
-    expect(parseThemeSetting(null)).toEqual(pair('light'))
-    expect(parseThemeSetting(42)).toEqual(pair('light'))
+    expect(parseThemeSetting(null)).toEqual(DEFAULT_THEME_SETTING)
+    expect(parseThemeSetting(42)).toEqual(DEFAULT_THEME_SETTING)
   })
 })
 
@@ -348,7 +359,7 @@ describe('created themes', () => {
     // Not on this page (removed, or another vault): the light theme.
     expect(resolveTheme(setting, false)).toBe('light')
     expect(resolveTheme(pair('system', MATCHA, 'cerrado'), false)).toBe('light')
-    expect(resolveTheme(pair('system', 'aurora', customThemeKey('gone')), true)).toBe('dark')
+    expect(resolveTheme(pair('system', 'aurora', customThemeKey('gone')), true)).toBe('ardosia')
   })
 
   it('makes a created theme the half of the pair of its own scheme', () => {

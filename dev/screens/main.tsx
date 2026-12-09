@@ -23,7 +23,7 @@
 //   decks (three flashcard packs in two categories, one with images, on the Flashcards screen)
 //   profile (Perfil with a name, a bio and a synthetic year of study)
 //   profile-banner (the same with a banner image) | profile-broken (a banner file that is not one)
-// &theme=<id> opens it in that theme (light, aurora, geada, dark, madrugada, cerrado, system).
+// &theme=<id> opens it in that theme (light, aurora, geada, dark, ardosia, madrugada, cerrado, system).
 // &nav=menubar opens it with the menu bar instead of the sidebar.
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

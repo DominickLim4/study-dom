@@ -48,7 +48,7 @@ describe('themes', () => {
     }
   })
 
-  it('offers the six originals, then the cozy ones, light and dark', () => {
+  it('offers the classic ones, then the cozy ones, light and dark', () => {
     expect(themesOf('light', 'classic').map((theme) => theme.id)).toEqual([
       'light',
       'aurora',
@@ -56,6 +56,7 @@ describe('themes', () => {
     ])
     expect(themesOf('dark', 'classic').map((theme) => theme.id)).toEqual([
       'dark',
+      'ardosia',
       'madrugada',
       'cerrado',
     ])
@@ -70,7 +71,8 @@ describe('themes', () => {
       'sakura-noturna',
       'lavanda-noturna',
     ])
-    expect(DEFAULT_THEME_FOR).toEqual({ light: 'light', dark: 'dark' })
+    // Ardósia is the dark half of the pair a device starts with (since 2026-12-09).
+    expect(DEFAULT_THEME_FOR).toEqual({ light: 'light', dark: 'ardosia' })
     expect(isThemeId('cerrado')).toBe(true)
     expect(isThemeId('system')).toBe(false)
   })

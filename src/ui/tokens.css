@@ -321,6 +321,84 @@
   --code-bracket: #33403d;
 }
 
+/*
+ * ---- Ardósia: escuro médio (2026-12-09). Slate grey-blue grounds, not black; a soft grey ink and
+ * a clear blue. Its grounds sit higher than the other dark themes', so its fills climb in small
+ * steps: muted text and the accent keep AA on the highlighted row of a menu.
+ */
+[data-theme='ardosia'] {
+  color-scheme: dark;
+
+  --frame: #1c2128;
+  --sheet: #22272e;
+  --surface: #282e36;
+  --raised: #2d333b;
+
+  --active: #2f363f;
+  --hover: #21262d;
+  --hover-sheet: #272d35;
+  --pressed: #333a44;
+  --selected: #3d4550;
+  --highlight: #323943;
+
+  --border: #363d47;
+  --rule: #2a3038;
+  --control: #3b434d;
+
+  --text: #b8c4d0;
+  --muted: #97a4b1;
+
+  --accent: #61a6f7;
+  --accent-hover: #78b4fa;
+  --accent-pressed: #5297ec;
+  --on-accent: #1c2128;
+
+  /*
+   * Activity marks (the profile's year grid): one hue, the accent, in four steps of growing
+   * contrast on panels (3.2, 4.8, 7.0 and 10 to 1); a day with nothing is --active.
+   */
+  --activity-1: #5a7ea6;
+  --activity-2: #6b9cdd;
+  --activity-3: #8dbdf6;
+  --activity-4: #c6e0ff;
+
+  --red: #f6837a;
+  --orange: #e0965a;
+  --yellow: #d4a94a;
+  --green: #6bb56e;
+  --teal: #56b4b0;
+  --blue: #61a6f7;
+  --purple: #b394ec;
+
+  --positive: var(--green);
+  --negative: var(--red);
+  --warning: var(--orange);
+  --pill-positive-bg: #23352b;
+  --pill-positive-ink: #6bb56e;
+  --pill-negative-bg: #3a2629;
+  --pill-negative-ink: #f6837a;
+  --pill-warning-bg: #38302a;
+  --pill-warning-ink: #e0965a;
+  --pill-warning-edge: #5a4633;
+
+  --focus: #61a6f7;
+  --selection: #2f4a6e;
+  --scroll-thumb: #444c56;
+  --scrim: rgb(12 15 20 / 0.6);
+  --shadow-float: 0 16px 40px rgb(8 10 14 / 0.5), 0 2px 8px rgb(8 10 14 / 0.32);
+  --drawing-filter: invert(93%) hue-rotate(180deg);
+
+  --code-keyword: var(--purple);
+  --code-string: var(--green);
+  --code-number: var(--orange);
+  --code-function: var(--blue);
+  --code-type: var(--yellow);
+  --code-comment: #8a97a5;
+  --code-selection: #2e4769;
+  --code-active-line: #262c33;
+  --code-bracket: #3a4a60;
+}
+
 /* ---- Madrugada: escuro frio. Blue-violet night, lavender ink, a periwinkle accent. ---------- */
 [data-theme='madrugada'] {
   color-scheme: dark;
