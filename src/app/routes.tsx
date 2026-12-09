@@ -1,9 +1,12 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
   type Ref,
 } from 'react'
@@ -65,6 +68,18 @@ import { fadeThemeChange } from '@/ui/motion'
 import { faceInfo, type FaceId } from '@/ui'
 import { useNoteFaces, useNoteFacesState } from './NoteFacesContext'
 import { useNavMode, useNavModeState } from './NavModeContext'
+import { useNavLayout } from './shell/nav-layout'
+
+/**
+ * "Áreas do app" in Configurações › Aparência loads apart: the first page never carries the reorder
+ * list. If it cannot load (offline before it was ever fetched), the row stays empty.
+ */
+const NavAreasSetting = lazy<ComponentType>(() =>
+  import('./shell/NavAreasSetting').then(
+    (module) => ({ default: module.NavAreasSetting }),
+    () => ({ default: () => null }),
+  ),
+)
 
 export interface RouteViewProps {
   route: Route
@@ -209,6 +224,11 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
                 void facesState.set(next)
               },
             },
+            areas: (
+              <Suspense fallback={null}>
+                <NavAreasSetting />
+              </Suspense>
+            ),
             navigation: {
               value: navMode,
               onChange: (next) => {
@@ -253,6 +273,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const reviews = useIndexData(readReviewCount)
   const logVersion = useLogVersion()
   const { layout, arrange } = useHomeLayout()
+  const hiddenAreas = useNavLayout().hidden
   const editing = useHomeEditing()
   const dayClosed = useDayClosed(today)
   const announce = useAnnounce()
@@ -286,6 +307,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       onCloseDay={openDayClose}
       dayClosed={dayClosed}
       announce={announce}
+      hiddenAreas={hiddenAreas}
     />
   )
 }

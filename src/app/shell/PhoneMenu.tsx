@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTrigger, IconButton } from '@/ui'
 import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
 import { ProfileEntry } from '@/app/profile-host'
-import { areaOf } from './nav-model'
+import { areaOf, type NavGroup } from './nav-model'
 import { NavList, type NavCounts } from './NavList'
 import { SidebarFiles } from './SidebarFiles'
 
@@ -13,10 +13,13 @@ export function PhoneMenu({
   route,
   apple,
   counts,
+  groups,
 }: {
   route: Route
   apple: boolean
   counts: NavCounts
+  /** The groups as the person arranged them. */
+  groups: readonly NavGroup[]
 }) {
   const [open, setOpen] = useState(false)
   const navigated = useRef(false)
@@ -54,6 +57,7 @@ export function PhoneMenu({
         <nav aria-label={strings.nav.label} className="app-phone-nav">
           <NavList
             current={route}
+            groups={groups}
             counts={counts}
             onNavigate={(event) => {
               navigated.current = event.currentTarget.getAttribute('aria-current') !== 'page'

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { routeHref } from '@/app/router'
 import {
+  AREA_COMMANDS,
+  DEFAULT_NAV_LAYOUT,
   NAV_GROUPS,
   areaOf,
+  hiddenAreaOf,
+  hiddenCommands,
+  hideArea,
+  isHideable,
+  navLayoutOf,
+  showArea,
   countLabel,
   destinationLabel,
   destinationRoute,
@@ -78,5 +86,75 @@ describe('the sidebar groups', () => {
     expect(countLabel('review', 1)).toBe(', 1 revisão para hoje')
     expect(countLabel('review', 12)).toBe(', 12 revisões para hoje')
     expect(countLabel('tasks', 3)).toBe(', 3 tarefas para hoje')
+  })
+})
+
+describe('the navigation layout', () => {
+  it('is the default groups, every area shown, when the vault chose nothing', () => {
+    const layout = navLayoutOf(null)
+    expect(layout.groups).toEqual(NAV_GROUPS)
+    expect(layout.hidden.size).toBe(0)
+    expect(DEFAULT_NAV_LAYOUT.groups).toEqual(NAV_GROUPS)
+    expect(layout.entries[0]).toEqual({ group: 'today' })
+    expect(layout.entries[1]).toEqual({ area: 'home' })
+  })
+
+  it('follows the order and groups chosen, and leaves hidden areas out of the groups shown', () => {
+    const layout = navLayoutOf([
+      { group: 'today' },
+      { area: 'home' },
+      { area: 'review' },
+      { group: 'practice' },
+      { area: 'problems' },
+      { area: 'courses' },
+      { group: 'library' },
+      { area: 'notes' },
+      { area: 'decks', hidden: true },
+      { area: 'tracks' },
+      { area: 'readings' },
+      { area: 'tasks', hidden: true },
+      { group: 'writing' },
+      { area: 'blog', hidden: true },
+    ])
+    expect(layout.groups.map((group) => [group.label, group.items])).toEqual([
+      ['Hoje', ['home', 'review']],
+      ['Prática', ['problems', 'courses']],
+      ['Biblioteca', ['notes', 'tracks', 'readings']],
+    ])
+    expect([...layout.hidden].sort()).toEqual(['blog', 'decks', 'tasks'])
+  })
+
+  it('hides and shows one area, never Início', () => {
+    const hidden = navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'decks'))
+    expect(hidden.hidden).toEqual(new Set(['decks']))
+    expect(hidden.groups[1]?.items).toEqual(['notes', 'courses', 'tracks', 'readings'])
+    expect(navLayoutOf(showArea(hidden, 'decks')).hidden.size).toBe(0)
+    expect(navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'home')).hidden.size).toBe(0)
+    expect(isHideable('home')).toBe(false)
+    expect(isHideable('blog')).toBe(true)
+  })
+
+  it('says which palette commands belong to the hidden areas: going there and making its things', () => {
+    const layout = navLayoutOf(hideArea(navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'notes')), 'blog'))
+    const commands = hiddenCommands(layout)
+    expect([...commands].sort()).toEqual(
+      ['blog.newPost', 'drawings.new', 'nav.blog', 'nav.notes', 'notes.daily', 'notes.new'].sort(),
+    )
+    expect(hiddenCommands(DEFAULT_NAV_LAYOUT).size).toBe(0)
+  })
+
+  it('gives each area a way there in the palette', () => {
+    for (const name of NAV_GROUPS.flatMap((group) => group.items)) {
+      if (name === 'home') continue
+      expect(AREA_COMMANDS[name]).toContain(`nav.${name}`)
+    }
+  })
+
+  it('names the hidden area a route belongs to, and nothing for a shown one', () => {
+    const layout = navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'courses'))
+    expect(hiddenAreaOf(layout, { name: 'course', dir: 'courses/grafos' })).toBe('courses')
+    expect(hiddenAreaOf(layout, { name: 'note', path: 'courses/grafos/01.md' })).toBe('courses')
+    expect(hiddenAreaOf(layout, { name: 'problems' })).toBeNull()
+    expect(hiddenAreaOf(layout, { name: 'settings', section: 'aparencia' })).toBeNull()
   })
 })

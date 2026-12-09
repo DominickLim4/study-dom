@@ -1,0 +1,127 @@
+/*
+ * "Áreas do app": the areas and the group dividers in one list put in order by hand. A divider is a
+ * row too (it moves like an area) but reads as the sidebar's group name over a rule, not as a box;
+ * an area is a row with its icon, its name and the switch that shows it.
+ */
+.nav-areas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+}
+
+.nav-areas:focus {
+  outline: none;
+}
+
+.nav-areas-hint {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+.nav-areas-fixed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The first group and Início: in place, so drawn without a handle, the name where the others are. */
+.nav-areas-pinned {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 4px 16px 4px 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--sheet);
+}
+
+.nav-areas-group {
+  color: var(--muted);
+  font: var(--type-small);
+  font-weight: 500;
+}
+
+.nav-areas-fixed > .nav-areas-group {
+  padding: 0 0 2px 38px;
+}
+
+.nav-areas-note {
+  color: var(--muted);
+  font: var(--type-small);
+}
+
+.nav-areas-name {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.nav-areas-name svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.nav-areas-area {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.nav-areas-area[data-hidden] .nav-areas-name {
+  color: var(--muted);
+}
+
+.nav-areas-divider {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+
+/* A divider: no box, the group's name over a rule, a little room above it. */
+.nav-areas-list .ui-reorder-row[data-kind='group'] {
+  min-height: 40px;
+  margin-top: 10px;
+  border-color: transparent;
+  border-bottom-color: var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.nav-areas-list .ui-reorder-row[data-kind='group'] .ui-reorder-actions {
+  opacity: 0.7;
+}
+
+.nav-areas-foot {
+  padding-top: 6px;
+}
+
+.nav-areas-error {
+  color: var(--negative);
+}
+
+/*
+ * "Organizar áreas…" scrolls the row to the top; where Configurações keeps its tabs stuck on top
+ * (a phone, a pane as narrow as one), the row stops below them.
+ */
+@media (max-width: 640px) {
+  .settings-row:has(.nav-areas) {
+    scroll-margin-top: 104px;
+  }
+}
+
+@container pane (max-width: 408px) {
+  .settings-row:has(.nav-areas) {
+    scroll-margin-top: 104px;
+  }
+}

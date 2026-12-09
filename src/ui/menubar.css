@@ -10,6 +10,11 @@
   user-select: none;
 }
 
+/* A top item with a right-click menu sits in this wrapper, which takes no room of its own. */
+.ui-menubar-slot {
+  display: contents;
+}
+
 .ui-menubar-trigger {
   position: relative;
   display: inline-flex;

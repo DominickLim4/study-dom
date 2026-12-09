@@ -168,6 +168,11 @@ export const settingsStrings = {
       menubarDescription:
         'As áreas numa barra no alto; cada uma abre um menu com o que tem dentro. A barra lateral aparece só em Notas.',
     },
+    areas: {
+      rowTitle: 'Áreas do app',
+      rowText:
+        'A ordem das áreas, os grupos e quais aparecem na barra. Cada área fica no grupo logo acima dela. Fica guardado com seus dados e vale em todos os aparelhos.',
+    },
     creator: {
       rowTitle: 'Seus temas',
       rowText:

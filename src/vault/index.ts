@@ -596,6 +596,16 @@ export {
   type HomeBlockEntry,
 } from './home-layout'
 export {
+  arrangeNavigation,
+  flattenNavigation,
+  navigationEntriesOf,
+  readNavigationLayout,
+  writeNavigation,
+  type ArrangedNavGroup,
+  type DefaultNavGroup,
+  type NavigationEntry,
+} from './navigation-layout'
+export {
   NOTES_TREE_LIMITS,
   NotesTreeError,
   addTreeSection,

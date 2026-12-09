@@ -5,6 +5,7 @@ import {
   useCallback,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -50,7 +51,8 @@ import { useFilesHost } from '@/app/files-host'
 import { useLogVersion } from '@/app/events-host'
 import { useNavCounts } from './nav-counts'
 import { NavList, routeLabel } from './NavList'
-import { areaOf } from './nav-model'
+import { areaOf, hiddenCommands } from './nav-model'
+import { useAreaActions, useNavLayout } from './nav-layout'
 import { ProfileEntry } from '@/app/profile-host'
 import { openShortcuts, ShortcutsHost } from '@/app/reading-host'
 import { useNavMode, useNavModeState } from '@/app/NavModeContext'
@@ -256,6 +258,9 @@ export function Shell({ sidebar, apple }: ShellProps) {
   // Tela enxuta hides the quiet numbers of the navigation.
   const counts = attention.lean ? NO_COUNTS : allCounts
   const menuBarRow = menubar && !attention.menuBarHidden
+  const layout = useNavLayout()
+  const areaActions = useAreaActions()
+  const hidden = useMemo(() => hiddenCommands(layout), [layout])
 
   const sidebarLabel = collapsed ? strings.shell.expandSidebar : strings.shell.collapseSidebar
   const paletteShortcut = formatShortcut('Mod+K', apple)
@@ -277,6 +282,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
         <nav aria-label={strings.nav.label} className="app-nav" data-tour="nav">
           <NavList
             current={route}
+            groups={layout.groups}
+            areaActions={areaActions}
             counts={counts}
             between={beside ? null : <SidebarFiles route={route} apple={apple} />}
             profile={<ProfileEntry current={areaOf(route) === 'profile'} />}
@@ -298,7 +305,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
             onClick={toggle}
           />
           <span className="app-phone-only">
-            <PhoneMenu route={route} apple={apple} counts={counts} />
+            <PhoneMenu route={route} apple={apple} counts={counts} groups={layout.groups} />
           </span>
           {menubar ? (
             <p className="app-module app-where app-desktop-only">
@@ -312,7 +319,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           ) : null}
           <p className="app-topbar-title app-phone-only">{routeLabel(route)}</p>
           <span className="app-desktop-only">
-            <NewMenu apple={apple} />
+            <NewMenu apple={apple} hiddenCommands={hidden} />
           </span>
         </div>
 
@@ -346,7 +353,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
             <PaneSwitcher />
           </span>
           <span className="app-phone-only">
-            <NewMenu apple={apple} compact />
+            <NewMenu apple={apple} compact hiddenCommands={hidden} />
           </span>
           <IconButton
             className="app-phone-only"
@@ -364,8 +371,14 @@ export function Shell({ sidebar, apple }: ShellProps) {
 
       {menuBarRow ? (
         <div className="app-menubar-row app-desktop-only" data-tour="nav">
-          <Suspense fallback={<MenuBarStandIn route={route} />}>
-            <LazyMenuBar route={route} counts={counts} showSidebar={showSidebar} />
+          <Suspense fallback={<MenuBarStandIn route={route} layout={layout} />}>
+            <LazyMenuBar
+              route={route}
+              counts={counts}
+              layout={layout}
+              areaActions={areaActions}
+              showSidebar={showSidebar}
+            />
           </Suspense>
           <div className="app-menubar-profile">
             <ProfileEntry current={areaOf(route) === 'profile'} />
@@ -385,6 +398,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         apple={apple}
         openerRef={paletteOpener}
         vault={paletteVault}
+        hiddenCommands={hidden}
       />
       {/* Mounted once, here, so no navigation, pane change or theme change ever remounts it. */}
       <MusicDockSlot />

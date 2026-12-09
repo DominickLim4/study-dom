@@ -74,6 +74,10 @@ export interface ReorderListProps<T> {
   /** Show the sentence on how to move rows (once per screen is enough). */
   showHint?: boolean
   className?: string
+  /** A kind per row, written as `data-kind` for the list's own styles (a divider row, say). */
+  rowKind?: (item: T) => string | undefined
+  /** What is said after a move, instead of "<name> agora é 3 de 9." (indexes before the move). */
+  movedMessage?: (from: number, to: number) => string
 }
 
 /**
@@ -92,6 +96,8 @@ export function ReorderList<T>({
   removeLabel = text.remove,
   showHint = true,
   className,
+  rowKind,
+  movedMessage,
 }: ReorderListProps<T>) {
   const id = useId()
   const handles = useRef(new Map<string, HTMLButtonElement>())
@@ -117,8 +123,9 @@ export function ReorderList<T>({
     const item = items[from]
     if (item === undefined || to < 0 || to >= items.length || to === from) return
     if (keepFocus) focusAfter.current = itemKey(item)
+    const said = movedMessage?.(from, to) ?? text.moved(itemName(item), to + 1, items.length)
     onMove(from, to)
-    setMessage(text.moved(itemName(item), to + 1, items.length))
+    setMessage(said)
   }
 
   const onHandleKey = (event: KeyboardEvent, index: number) => {
@@ -194,6 +201,7 @@ export function ReorderList<T>({
             <li
               key={key}
               className="ui-reorder-row"
+              data-kind={rowKind?.(item)}
               data-dragging={dragging === index || undefined}
               data-drop={dropSide(index)}
             >
