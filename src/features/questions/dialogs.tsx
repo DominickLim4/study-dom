@@ -20,7 +20,6 @@ import {
   createQuestionTopic,
   readPastedQuestions,
   updateQuestion,
-  type QuestionContent,
   type TopicQuestion,
 } from '@/vault/lazy'
 import {
@@ -199,9 +198,6 @@ function QuestionFormView({
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [expect, setExpect] = useState<QuestionContent | null>(
-    mode.kind === 'edit' ? mode.question.content : null,
-  )
   const root = useRef<HTMLFormElement>(null)
   const again = useRef(false)
 
@@ -235,13 +231,14 @@ function QuestionFormView({
             mode.path,
             mode.question.id,
             content,
-            expect ?? mode.question.content,
+            mode.question.content,
           )
           if (result.kind === 'saved') {
             onSaved(mode.path, f.saved)
             onClose()
           } else if (result.kind === 'question-changed') {
-            setExpect(result.current)
+            // Checked again against what this dialog showed, every time: a second press never
+            // writes over the change.
             setFailure(questionsStrings.topic.changed)
           } else {
             setFailure(questionsStrings.topic.gone)
@@ -249,6 +246,8 @@ function QuestionFormView({
           return
         }
         const path = await topicPath(vault.fs, where)
+        // Made now: a second try writes to it rather than making another.
+        if (where.kind === 'new') setDestination({ kind: 'topic', path })
         await session.flushPending(path)
         const result = await addQuestions(vault.fs, path, [content])
         if (result.kind !== 'saved') {
@@ -713,13 +712,12 @@ function PasteForm({
   const where = destination ?? initialDestination(topics, request.topic)
   const topicTitle =
     where.kind === 'topic'
-      ? (topics.find((topic) => topic.path === where.path)?.title ?? '')
+      ? (topics.find((topic) => topic.path === where.path)?.title ??
+        basename(where.path).replace(/\.md$/iu, ''))
       : where.title.trim()
-  const prompt = questionsPrompt({
-    topic: about.trim() === '' ? topicTitle : about.trim(),
-    count,
-    kind,
-  })
+  const subject = about.trim() === '' ? topicTitle : about.trim()
+  // Without a subject there is nothing to ask for: the field says so instead.
+  const prompt = subject === '' ? '' : questionsPrompt({ topic: subject, count, kind })
   const read = useMemo(() => (reply.trim() === '' ? null : readPastedQuestions(reply)), [reply])
   const ready = read !== null && !('error' in read) ? read.questions : []
   const whereError = destinationError(where)
@@ -749,6 +747,8 @@ function PasteForm({
     void (async () => {
       try {
         const path = await topicPath(vault.fs, where)
+        // Made now: a second try writes to it rather than making another.
+        if (where.kind === 'new') setDestination({ kind: 'topic', path })
         await session.flushPending(path)
         const result = await addQuestions(vault.fs, path, ready)
         if (result.kind !== 'saved') {
@@ -821,11 +821,15 @@ function PasteForm({
               />
             </div>
           </div>
-          <pre className="qz-prompt-text" tabIndex={0} aria-label={p.prompt}>
-            {prompt}
-          </pre>
+          {prompt === '' ? (
+            <p className="qz-quiet">{p.aboutMissing}</p>
+          ) : (
+            <pre className="qz-prompt-text" tabIndex={0} aria-label={p.prompt}>
+              {prompt}
+            </pre>
+          )}
           <div className="qz-prompt-actions">
-            <Button icon={<Copy />} onClick={copy}>
+            <Button icon={<Copy />} disabled={prompt === ''} onClick={copy}>
               {p.copy}
             </Button>
             <span className="qz-quiet" role="status">

@@ -107,3 +107,4 @@ export {
   type FaceRole,
 } from './faces'
 export { Tooltip, TooltipProvider } from './Tooltip'
+export { isTypingTarget } from './typing'

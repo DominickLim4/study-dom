@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { normalizePath } from '@/vault'
+import { isQuestionTopicPath, normalizePath } from '@/vault'
 import type { PlannedQuestion, PracticeCheck } from './plan'
 
 // A practice session as plain data: which questions, in which order, what was answered and where
@@ -142,13 +142,16 @@ function isVaultPath(value: string): boolean {
   }
 }
 
-const plannedSchema = z.object({
-  id: z.string().min(1).max(200),
-  path: z.string().max(4096).refine(isVaultPath),
-  source: z.enum(['own', 'course']),
-  title: z.string().max(400),
-  lesson: z.string().min(1).max(200).optional(),
-})
+const plannedSchema = z
+  .object({
+    id: z.string().min(1).max(200),
+    path: z.string().max(4096).refine(isVaultPath),
+    source: z.enum(['own', 'course']),
+    title: z.string().max(400),
+    lesson: z.string().min(1).max(200).optional(),
+  })
+  // A question of the bank is always in a topic under questions/ (its answers are logged by it).
+  .refine((item) => item.source !== 'own' || isQuestionTopicPath(item.path))
 
 const savedSchema = z
   .object({

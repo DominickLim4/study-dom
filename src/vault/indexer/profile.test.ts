@@ -149,6 +149,33 @@ describe('profile in the index', () => {
     ])
   })
 
+  it('names an answer to a question of the bank by its topic', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(
+      'questions/Informática/Redes.md',
+      '# Redes de computadores\n\n```quiz\nid: q-1\nquestion: O IP roteia?\noptions: [Certo, Errado]\nanswer: 0\n```\n',
+    )
+    await fs.write(
+      `${LOG_DIR}/mac-a1/2026-12.jsonl`,
+      lines([
+        event('mac-a1', 'activity', '2026-12-04T10:00:00.000Z', {
+          activity: 'q-1',
+          topic: 'questions/Informática/Redes.md',
+          kind: 'quiz',
+          correct: true,
+        }),
+      ]),
+    )
+    const index = await start(fs)
+    const page = await index.profileHistory(null, 20, 'UTC')
+    const [entry] = page.days.flatMap((day) => day.entries)
+    expect(entry?.label).toBe('Resposta de quiz')
+    expect(entry?.item).toMatchObject({
+      title: 'Redes de computadores',
+      path: 'questions/Informática/Redes.md',
+    })
+  })
+
   it('gives the same profile and history after the cache is dropped and the vault read again', async () => {
     const { fs } = await sample()
     const cache = createMemoryIndexCache()

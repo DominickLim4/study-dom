@@ -32,7 +32,13 @@ afterEach(() => {
 })
 
 async function mount(
-  options: { settings?: unknown; nav?: 'sidebar' | 'menubar'; hash?: string } = {},
+  options: {
+    settings?: unknown
+    nav?: 'sidebar' | 'menubar'
+    hash?: string
+    /** Called with the app's container before the app is rendered in it. */
+    before?: (container: HTMLElement) => void
+  } = {},
 ): Promise<Session> {
   const platform = createMemoryPlatform()
   await platform.local.set(GUIDES_KEY, 'off')
@@ -62,6 +68,7 @@ async function mount(
   document.body.append(container)
   root = createRoot(container)
   await session.open()
+  options.before?.(container)
   root.render(
     <App
       platform={platform}
@@ -96,20 +103,20 @@ describe('Áreas do app', () => {
   it('moves an area into another group by the keyboard, says where, and keeps it', async () => {
     const session = await mount({ hash: '#/configuracoes/aparencia' })
     const section = page.getByRole('group', { name: 'Áreas do app' })
-    const handle = section.getByRole('button', { name: /^Cursos, 5 de 12: mover/u })
+    const handle = section.getByRole('button', { name: /^Cursos, 5 de 13: mover/u })
     await expect.element(handle).toBeVisible()
     handle.element().focus()
     for (let step = 0; step < 4; step++) await userEvent.keyboard('{ArrowDown}')
     await expect
-      .element(section.getByText('Cursos agora está em Prática, 1 de 2.'))
+      .element(section.getByText('Cursos agora está em Prática, 1 de 3.'))
       .toBeInTheDocument()
     await expect
-      .element(section.getByRole('button', { name: /^Cursos, 9 de 12: mover/u }))
+      .element(section.getByRole('button', { name: /^Cursos, 9 de 13: mover/u }))
       .toHaveFocus()
     await expect.poll(sidebarGroups).toEqual([
       ['Hoje', ['Início', 'Tarefas', 'Revisão']],
       ['Biblioteca', ['Notas', 'Roadmaps', 'Flashcards', 'Leituras']],
-      ['Prática', ['Cursos', 'Problemas']],
+      ['Prática', ['Cursos', 'Problemas', 'Questões']],
       ['Escrita', ['Blog']],
     ])
     await expect
@@ -127,6 +134,7 @@ describe('Áreas do app', () => {
         { group: 'practice' },
         { area: 'courses' },
         { area: 'problems' },
+        { area: 'questions' },
         { group: 'writing' },
         { area: 'blog' },
       ])
@@ -154,7 +162,18 @@ describe('Áreas do app', () => {
   })
 
   it('shows the layout kept in the vault from the first frame, ignoring what it does not know', async () => {
+    // The sidebar as it first appears in the page, before anything could change it.
+    let first: [string, string[]][] | null = null
+    const watcher = new MutationObserver(() => {
+      if (first === null && document.querySelector('.app-sidebar .app-nav-group') !== null) {
+        first = sidebarGroups()
+        watcher.disconnect()
+      }
+    })
     await mount({
+      before: (container) => {
+        watcher.observe(container, { childList: true, subtree: true })
+      },
       settings: {
         navigation: {
           items: [
@@ -173,6 +192,8 @@ describe('Áreas do app', () => {
     expect(sidebarGroups()[0]).toEqual(['Hoje', ['Início', 'Tarefas', 'Revisão']])
     expect(sidebarGroups()[1]).toEqual(['Escrita', ['Blog']])
     expect(document.querySelector('.app-sidebar [data-area="decks"]')).toBeNull()
+    // No frame with another order before it: the first sidebar is already the one kept.
+    expect(first).toEqual(sidebarGroups())
   })
 })
 
@@ -193,6 +214,25 @@ describe('the right-click menu of the navigation', () => {
     await expect
       .element(page.getByText('A área Blog está oculta na navegação.'))
       .not.toBeInTheDocument()
+  })
+
+  it('undoes the hiding of an area alone, keeping what changed since', async () => {
+    await mount({ hash: '#/configuracoes/aparencia' })
+    await sidebar().getByRole('link', { name: 'Blog' }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Ocultar Blog' }).click()
+    await expect.element(sidebar().getByRole('link', { name: 'Blog' })).not.toBeInTheDocument()
+
+    // Meanwhile, Leituras is hidden in Configurações.
+    const section = page.getByRole('group', { name: 'Áreas do app' })
+    await section.getByRole('switch', { name: 'Mostrar Leituras' }).click()
+    await expect.element(sidebar().getByRole('link', { name: 'Leituras' })).not.toBeInTheDocument()
+
+    await page.getByRole('button', { name: 'Desfazer' }).click()
+    await expect.element(sidebar().getByRole('link', { name: 'Blog' })).toBeVisible()
+    await expect.element(sidebar().getByRole('link', { name: 'Leituras' })).not.toBeInTheDocument()
+    await expect
+      .element(section.getByRole('switch', { name: 'Mostrar Leituras' }))
+      .not.toBeChecked()
   })
 
   it('opens from the keyboard and leaves the keyboard on the next area after hiding one', async () => {
@@ -250,5 +290,34 @@ describe('a hidden area elsewhere', () => {
     await expect.element(palette.getByText('Criar nota “Blog”')).toBeVisible()
     await expect.element(palette.getByText('Ir para Blog')).not.toBeInTheDocument()
     await expect.element(palette.getByText('Novo post do blog')).not.toBeInTheDocument()
+  })
+})
+
+describe('Notas hidden', () => {
+  const hidden = { navigation: { items: [{ area: 'notes', hidden: true }] } }
+
+  it('takes "Minhas notas" out of the sidebar and the palette its folder commands', async () => {
+    await mount({ settings: hidden })
+    await expect.element(sidebar().getByRole('link', { name: 'Tarefas' })).toBeVisible()
+    expect(document.querySelector('.app-sidebar')?.textContent).not.toContain('Minhas notas')
+
+    await userEvent.keyboard('{Control>}k{/Control}')
+    const palette = page.getByRole('dialog')
+    await userEvent.keyboard('pasta')
+    await expect.element(palette.getByText('Criar nota “pasta”')).toBeVisible()
+    await expect.element(palette.getByText('Nova pasta')).not.toBeInTheDocument()
+    await userEvent.keyboard('{Control>}a{/Control}barra lateral')
+    await expect
+      .element(palette.getByText('Mostrar todos os arquivos na barra lateral'))
+      .not.toBeInTheDocument()
+  })
+
+  it('takes "Minhas notas" out of the phone menu', async () => {
+    await page.viewport(390, 844)
+    await mount({ settings: hidden })
+    await page.getByRole('button', { name: 'Abrir menu' }).click()
+    const menu = page.getByRole('dialog')
+    await expect.element(menu.getByRole('link', { name: 'Tarefas' })).toBeVisible()
+    expect(menu.element().textContent).not.toContain('Minhas notas')
   })
 })

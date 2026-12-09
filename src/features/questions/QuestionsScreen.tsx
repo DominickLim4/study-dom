@@ -14,6 +14,7 @@ import {
   buildTree,
   groupSelection,
   percentRight,
+  rightShare,
   toggleTopics,
   worstRecentTopic,
   type TreeGroup,
@@ -389,7 +390,7 @@ function Stats({
   counts: { total: number; answered: number; right: number; wrong: number }
 }) {
   const percent = percentRight(counts)
-  const ratio = counts.total === 0 ? 0 : counts.right / counts.total
+  const ratio = rightShare(counts)
   return (
     <span className="qz-stats">
       <span className="qz-stat-text">
@@ -504,6 +505,18 @@ function TopicRow({
         {topic.title}
       </a>
       <Stats counts={topic} />
+      {topic.broken.length > 0 ? (
+        <a
+          className="qz-row-problems"
+          href={services.topicHref(topic.path)}
+          onClick={(event) => {
+            event.preventDefault()
+            services.openTopic(topic.path, withModifier(event))
+          }}
+        >
+          {text.stats.problems(topic.broken.length)}
+        </a>
+      ) : null}
     </li>
   )
 }

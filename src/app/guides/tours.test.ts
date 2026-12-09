@@ -32,6 +32,18 @@ describe('the guides of the areas', () => {
     expect(tourOf('home').area).toBe('Início')
   })
 
+  it('name in Início’s guide only the areas shown in the navigation', () => {
+    const say = (hidden: ReadonlySet<string>, target: string) =>
+      tourOf('home', hidden).steps.find((step) => step.target === target)?.text ?? ''
+    expect(say(new Set(), 'nav')).toContain('Problemas, Questões e Blog')
+    const fewer = say(new Set(['decks', 'blog']), 'nav')
+    expect(fewer).toContain('Leituras, Problemas e Questões')
+    expect(fewer).not.toContain('Flashcards')
+    expect(fewer).not.toContain('Blog')
+    expect(say(new Set(), 'new')).toContain('um pacote de flashcards')
+    expect(say(new Set(['decks', 'courses']), 'new')).not.toMatch(/flashcards|curso/u)
+  })
+
   it('mark the steps whose part may not be on screen', () => {
     const notes = tourOf('notes').steps
     expect(notes.map((step) => step.optional === true)).toEqual([false, true, true, false, true])

@@ -81,14 +81,14 @@ describe('questions', () => {
       broken: [{ line: 23, message: expect.stringContaining('options') as string }],
     })
     expect(tcp?.questions).toEqual([
-      { id: 'q-1', line: 2, state: 'new', attempts: 0 },
-      { id: 'q-2', line: 9, state: 'new', attempts: 0 },
-      { id: 'q-3', line: 16, state: 'new', attempts: 0 },
+      { id: 'q-1', state: 'new' },
+      { id: 'q-2', state: 'new' },
+      { id: 'q-3', state: 'new' },
     ])
     expect(empty).toMatchObject({ total: 0, questions: [], broken: [] })
     expect(intro).toMatchObject({
       course: { dir: 'courses/Heap', title: 'Heaps', lesson: 'L1', target: '01-intro' },
-      questions: [{ id: 'q-10', state: 'new', attempts: 0 }],
+      questions: [{ id: 'q-10', state: 'new' }],
       total: 1,
     })
   })
@@ -113,9 +113,9 @@ describe('questions', () => {
 
     const [tcp, , intro] = (await index.questions()).topics
     expect(tcp?.questions).toEqual([
-      { id: 'q-1', line: 2, state: 'right', attempts: 2, lastAt: last },
-      { id: 'q-2', line: 9, state: 'wrong', attempts: 1, lastAt: expect.any(String) as string },
-      { id: 'q-3', line: 16, state: 'new', attempts: 0 },
+      { id: 'q-1', state: 'right', lastAt: last },
+      { id: 'q-2', state: 'wrong', lastAt: expect.any(String) as string },
+      { id: 'q-3', state: 'new' },
     ])
     expect(tcp).toMatchObject({ total: 3, answered: 2, right: 1, wrong: 1 })
     expect(tcp?.lastAt).toBe(tcp?.questions[1]?.lastAt)

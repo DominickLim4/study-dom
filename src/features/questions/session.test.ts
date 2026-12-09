@@ -115,5 +115,16 @@ describe('parseSavedPractice', () => {
         items: [{ ...ITEMS[0], path: '../x.md' }, ITEMS[1], ITEMS[2]],
       }),
     ).toBeNull()
+    // A question of the bank is always in a topic under questions/.
+    expect(
+      parseSavedPractice({
+        ...good,
+        items: [{ ...ITEMS[0], path: 'notes/x.md' }, ITEMS[1], ITEMS[2]],
+      }),
+    ).toBeNull()
+    const lesson = { ...q('l-1', 'courses/Redes/01.md', 'Aula'), source: 'course', lesson: 'L1' }
+    expect(parseSavedPractice({ ...good, items: [lesson, ITEMS[1], ITEMS[2]] })?.items[0]).toEqual(
+      lesson,
+    )
   })
 })

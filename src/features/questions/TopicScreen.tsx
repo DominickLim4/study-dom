@@ -12,8 +12,8 @@ import {
   Spinner,
 } from '@/ui'
 import { affectsQuestions, isTrueFalse, type QuestionState, type VaultIndex } from '@/vault'
-import { removeQuestion, undoRemoveQuestion } from '@/vault/lazy'
-import { readTopic, type TopicQuestion } from './data'
+import { removeQuestion } from '@/vault/lazy'
+import { readTopic, undoRemoval, type TopicQuestion } from './data'
 import { QuestionDialog, type QuestionDialogMode } from './dialogs'
 import { pickQuestions } from './plan'
 import { Practice } from './Practice'
@@ -149,7 +149,7 @@ export function TopicScreen({ path, headingRef, services }: TopicScreenProps) {
       services.announce(tt.trashed, 'positive', {
         label: tt.undo,
         run: () => {
-          undoRemoveQuestion(vault.fs, path, result.undo).then(
+          undoRemoval(session, vault.fs, path, result.undo).then(
             (outcome) => {
               if (outcome === 'missing-file') services.announce(tt.missing, 'negative')
               else services.announce(tt.restored, 'positive')

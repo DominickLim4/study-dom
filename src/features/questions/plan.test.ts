@@ -10,7 +10,6 @@ function topic(
   const questions = states.map((state, index) => ({
     id: `${path}#${String(index + 1)}`,
     state,
-    attempts: state === 'new' ? 0 : 1,
   }))
   return {
     path,
@@ -138,7 +137,7 @@ describe('pickQuestions', () => {
 
   it('takes a question copied into two topics once', () => {
     const copy = topic('questions/Copia.md', ['new'])
-    copy.questions = [{ ...A.questions[0], id: 'questions/A.md#1', state: 'new', attempts: 0 }]
+    copy.questions = [{ ...A.questions[0], id: 'questions/A.md#1', state: 'new' }]
     const picked = pickQuestions([A, copy], choice({ topics: [A.path, copy.path] }), Math.random)
     expect(ids(picked).filter((id) => id === 'questions/A.md#1')).toHaveLength(1)
   })

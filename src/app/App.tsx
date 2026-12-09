@@ -41,7 +41,7 @@ import { AttentionHostProvider } from './attention-host'
 import { GuidesHostProvider } from './guides/guides-host'
 import type { AttentionState } from './attention-state'
 import { ReadingProvider } from './ReadingContext'
-import { Opening } from './opening/Opening'
+import { VaultOpening } from './opening/Opening'
 import type { ReadingState } from './reading-state'
 
 // Development only: the palette command that loads example content. In the build this is null
@@ -175,7 +175,7 @@ export function App({
                                                           <ThemeCommands />
                                                           <CustomThemesSync />
                                                           {/* Over the shell, once, after a vault is created here. */}
-                                                          <Opening local={platform.local} />
+                                                          <VaultOpening local={platform.local} />
                                                           {SampleCommands === null ? null : (
                                                             <Suspense fallback={null}>
                                                               <SampleCommands />

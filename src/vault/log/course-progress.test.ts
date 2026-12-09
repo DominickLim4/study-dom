@@ -74,7 +74,17 @@ describe('lesson-done and activity events', () => {
         DEVICE,
       ),
     ).toThrow(InvalidEventError)
-    for (const topic of ['', '/questions/a.md', 'questions//a.md', 'a'.repeat(4097)]) {
+    for (const topic of [
+      '',
+      '/questions/a.md',
+      'questions//a.md',
+      'a'.repeat(4097),
+      // Always a topic of the bank: a file under questions/.
+      'notes/a.md',
+      'questions',
+      'questions/a.txt',
+      'questionsx/a.md',
+    ]) {
       expect(() =>
         newActivityEvent({ activity: 'q', topic, kind: 'quiz', correct: true }, DEVICE),
       ).toThrow(InvalidEventError)

@@ -1,6 +1,12 @@
 import { isVaultFsError, type VaultFS, type VaultPath } from '@/platform/types'
 import type { ActivityInput } from '@/vault'
-import { readTopicQuestions, type QuestionContent, type TopicQuestion } from '@/vault/lazy'
+import {
+  readTopicQuestions,
+  undoRemoveQuestion,
+  type QuestionContent,
+  type RemovedQuestion,
+  type TopicQuestion,
+} from '@/vault/lazy'
 import type { PlannedQuestion } from './plan'
 
 // The text of the questions, read from their files when they are shown: the index keeps only
@@ -72,6 +78,20 @@ export function answerEvent(question: PlannedQuestion, correct: boolean): Activi
         : { lesson: question.lesson }
       : { topic: question.path }),
   }
+}
+
+/**
+ * Brings back a question moved to the trash. Text typed in the topic and not saved yet is saved
+ * first, so the undo reads the file as it really is and never writes over that text.
+ */
+export async function undoRemoval(
+  session: { flushPending: (path?: VaultPath) => Promise<boolean> },
+  fs: VaultFS,
+  path: VaultPath,
+  removed: RemovedQuestion,
+): ReturnType<typeof undoRemoveQuestion> {
+  await session.flushPending(path)
+  return undoRemoveQuestion(fs, path, removed)
 }
 
 export type { QuestionContent, TopicQuestion }

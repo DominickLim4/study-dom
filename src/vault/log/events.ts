@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import { z } from 'zod'
 import { MARK_LIMITS } from '@/vault/marks'
 import { isValidName, normalizePath } from '@/vault/paths'
+import { isQuestionTopicPath } from '@/vault/question-format'
 import { SOLUTION_LANGS } from '@/vault/problems'
 
 /** Version of the event format; written as `v` on every line. Lines of a newer version are skipped. */
@@ -93,7 +94,9 @@ export const activityEventSchema = z
      * For a question of the bank (questions/…): the path of its topic's file when it was answered.
      * Never beside `lesson`. Answers are counted by `activity`, so moving the topic loses nothing.
      */
-    topic: vaultPath.optional(),
+    topic: vaultPath
+      .refine(isQuestionTopicPath, { error: 'a topic is a Markdown file under questions/' })
+      .optional(),
     kind: z.enum(ACTIVITY_EVENT_KINDS),
     correct: z.boolean(),
     /** For an exercise: cases passed out of the total. */

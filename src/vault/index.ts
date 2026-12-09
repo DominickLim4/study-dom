@@ -742,7 +742,6 @@ export {
   QUESTION_LIMITS,
   TRUE_FALSE_OPTIONS,
   affectsQuestions,
-  isInQuestionsDir,
   isQuestionTopicPath,
   isTrueFalse,
   topicFileText,

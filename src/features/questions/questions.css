@@ -252,6 +252,26 @@ li.qz-row:hover {
   outline-offset: 2px;
 }
 
+/* Blocks of the topic that cannot be read: a quiet line in the tone of attention, under its name. */
+.qz-row-problems {
+  grid-column: 2 / -1;
+  justify-self: start;
+  color: var(--warning);
+  font: var(--type-small);
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.qz-row-problems:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.qz-row-problems:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
 .qz-stats {
   display: grid;
   grid-template-columns: auto 72px 44px;
@@ -465,6 +485,16 @@ li.qz-row:hover {
   font-size: var(--fs-prose);
   line-height: var(--lh-prose);
   text-wrap: pretty;
+}
+
+.qz-question-text:focus {
+  outline: none;
+}
+
+.qz-question-text:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 4px;
 }
 
 .qz-options {

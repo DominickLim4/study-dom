@@ -215,7 +215,16 @@ export const AREA_COMMANDS: Readonly<Record<Destination, readonly string[]>> = {
   home: [],
   tasks: ['nav.tasks', 'tasks.capture'],
   review: ['nav.review', 'review.start'],
-  notes: ['nav.notes', 'notes.new', 'notes.daily', 'drawings.new'],
+  // The tree's own commands go with it; those of an open note stay (a note still opens from a link
+  // or a search), and so does the trash, which holds what every area moves there.
+  notes: [
+    'nav.notes',
+    'notes.new',
+    'notes.daily',
+    'drawings.new',
+    'files.new-folder',
+    'files.view',
+  ],
   courses: ['nav.courses', 'courses.new', 'courses.import'],
   tracks: ['nav.tracks', 'tracks.new', 'tracks.import', 'tracks.newCategory'],
   decks: ['nav.decks', 'decks.new', 'decks.newCategory'],

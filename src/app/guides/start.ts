@@ -1,3 +1,5 @@
+import { isTypingTarget } from '@/ui/typing'
+
 // When an area's guide starts by itself: guides are on, the opening is not on screen, the area has
 // not been seen on this device, no guide is already running, and the screen is free (no other
 // dialog or menu over it, no one typing). The facts are gathered by the guides' host; the rule is
@@ -39,22 +41,6 @@ export interface ScreenFacts {
 /** A guide never starts over another dialog or in the middle of typing; it waits. */
 export function screenFree(screen: ScreenFacts): boolean {
   return !screen.overlay && !screen.typing
-}
-
-/** Whether `element` is something one types into: a text field, a text area, an editor. */
-export function isTypingTarget(element: Element | null): boolean {
-  if (element === null) return false
-  const tag = element.tagName.toLowerCase()
-  if (tag === 'textarea' || tag === 'select') return true
-  if (tag === 'input') {
-    const type = (element.getAttribute('type') ?? 'text').toLowerCase()
-    return !['button', 'checkbox', 'radio', 'range', 'reset', 'submit', 'color', 'file'].includes(
-      type,
-    )
-  }
-  const editable = element.getAttribute('contenteditable')
-  if (editable !== null && editable !== 'false') return true
-  return element.closest('[contenteditable]:not([contenteditable="false"])') !== null
 }
 
 /**

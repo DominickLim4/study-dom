@@ -249,6 +249,40 @@ describe('removeQuestion and its undo', () => {
     expect(await listTrash(fs)).toEqual([])
   })
 
+  it('keeps one previous version, the one replaced, when the file changed between tries', async () => {
+    const fs = await vault({ [TOPIC]: WRITTEN })
+    const realWrite = fs.write.bind(fs)
+    const elsewhere = WRITTEN.replace('Fim.', 'Outra aba.')
+    let once = true
+    fs.write = async (path, data, options) => {
+      if (once && path === TOPIC) {
+        once = false
+        await realWrite(TOPIC, elsewhere)
+      }
+      return realWrite(path, data, options)
+    }
+    const removed = await removeQuestion(fs, TOPIC, 'q-1', TCP, NOW)
+    if (removed.kind !== 'saved') throw new Error(removed.kind)
+    const trash = await listTrash(fs)
+    expect(trash).toHaveLength(1)
+    expect(trash[0]?.id).toBe(removed.undo.trashId)
+    expect(await read(fs, `.studydom/trash/${removed.undo.trashId}/files/${TOPIC}`)).toBe(elsewhere)
+
+    expect(await undoRemoveQuestion(fs, TOPIC, removed.undo)).toBe('restored')
+    expect(await read(fs, TOPIC)).toBe(elsewhere)
+    expect(await listTrash(fs)).toEqual([])
+  })
+
+  it('keeps no copy when the removal could not be written', async () => {
+    const fs = await vault({ [TOPIC]: WRITTEN })
+    const realWrite = fs.write.bind(fs)
+    fs.write = (path, data, options) =>
+      path === TOPIC ? Promise.reject(new Error('disk full')) : realWrite(path, data, options)
+    await expect(removeQuestion(fs, TOPIC, 'q-1', TCP, NOW)).rejects.toThrow('disk full')
+    expect(await listTrash(fs)).toEqual([])
+    expect(await read(fs, TOPIC)).toBe(WRITTEN)
+  })
+
   it('appends the block again when the file changed since, unless it is back already', async () => {
     const fs = await vault({ [TOPIC]: WRITTEN })
     const removed = await removeQuestion(fs, TOPIC, 'q-1', TCP, NOW)
@@ -299,6 +333,21 @@ describe('readPastedQuestions', () => {
     ])
     expect(read.problems[0]?.where).toBe('answer')
     expect(read.problems[0]?.message).toContain('answer')
+  })
+
+  it('reads a block whose own id cannot be used, as if it had none', () => {
+    const read = readPastedQuestions(
+      [
+        block('id: 1\nquestion: O DNS usa UDP.\noptions: [Certo, Errado]\nanswer: 0'),
+        block('question: Qual porta usa o SSH?\nid: dois ids\noptions: ["22", "80"]\nanswer: 0'),
+      ].join('\n\n'),
+    )
+    if ('error' in read) throw new Error(read.error)
+    expect(read.problems).toEqual([])
+    expect(read.questions).toEqual([
+      { question: 'O DNS usa UDP.', options: ['Certo', 'Errado'], answer: [0] },
+      { question: 'Qual porta usa o SSH?', options: ['22', '80'], answer: [0] },
+    ])
   })
 
   it('refuses an empty or too large paste and leaves out what passes the limit', () => {

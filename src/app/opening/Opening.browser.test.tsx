@@ -16,13 +16,16 @@ afterEach(() => {
   history.replaceState(null, '', location.pathname)
 })
 
-function mount(local: ReturnType<typeof createMemoryPlatform>['local']): void {
+function mount(
+  local: ReturnType<typeof createMemoryPlatform>['local'],
+  hidden?: ReadonlySet<string>,
+): void {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   root.render(
     <TooltipProvider>
-      <Opening local={local} />
+      <Opening local={local} {...(hidden === undefined ? {} : { hidden })} />
     </TooltipProvider>,
   )
 }
@@ -71,5 +74,18 @@ describe('Opening', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(isOpeningShown()).toBe(false)
     expect(await local.get(OPENING_KEY)).toBe('pending')
+  })
+
+  it('offers no area hidden from the navigation', async () => {
+    const { local } = createMemoryPlatform()
+    await local.set(OPENING_KEY, 'pending')
+    mount(local, new Set(['decks', 'blog']))
+
+    const dialog = page.getByRole('dialog', { name: 'Por onde quer começar?' })
+    await expect.element(dialog.getByRole('button', { name: /^Roadmaps/ })).toBeVisible()
+    await expect
+      .element(dialog.getByRole('button', { name: /^Flashcards/ }))
+      .not.toBeInTheDocument()
+    await expect.element(dialog.getByRole('button', { name: /^Blog/ })).not.toBeInTheDocument()
   })
 })

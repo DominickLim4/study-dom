@@ -244,7 +244,7 @@ export function GuidesHostProvider({
         <Suspense fallback={null}>
           <Tour
             key={running.key}
-            tour={tourOf(running.id)}
+            tour={tourOf(running.id, layout.hidden)}
             here={here}
             opener={running.opener}
             onEnd={() => {

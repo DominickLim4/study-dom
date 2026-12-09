@@ -19,6 +19,7 @@ const DEFAULT_BAR = [
   'Flashcards',
   'Leituras',
   'Problemas',
+  'Questões',
   'Blog',
   'Configurações',
 ]
@@ -74,9 +75,9 @@ test.describe('the areas of the app, with the menu bar', () => {
     const section = page.getByRole('group', { name: 'Áreas do app' })
 
     // Cursos goes down past Roadmaps, Flashcards, Leituras and the divider of Prática.
-    await section.getByRole('button', { name: /^Cursos, 5 de 12: mover/u }).focus()
+    await section.getByRole('button', { name: /^Cursos, 5 de 13: mover/u }).focus()
     for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowDown')
-    await expect(section.getByText('Cursos agora está em Prática, 1 de 2.')).toBeAttached()
+    await expect(section.getByText('Cursos agora está em Prática, 1 de 3.')).toBeAttached()
 
     // Flashcards leaves the bar by its switch.
     const decks = section.getByRole('switch', { name: 'Mostrar Flashcards' })
@@ -93,6 +94,7 @@ test.describe('the areas of the app, with the menu bar', () => {
       'Leituras',
       'Cursos',
       'Problemas',
+      'Questões',
       'Blog',
       'Configurações',
     ]
@@ -112,6 +114,7 @@ test.describe('the areas of the app, with the menu bar', () => {
         { group: 'practice' },
         { area: 'courses' },
         { area: 'problems' },
+        { area: 'questions' },
         { group: 'writing' },
         { area: 'blog' },
       ])
@@ -156,17 +159,17 @@ test.describe('the areas of the app, with the sidebar', () => {
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 
     const nav = page.locator('.app-sidebar').getByRole('navigation')
-    await nav.getByRole('link', { name: 'Problemas' }).click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Ocultar Problemas' }).click()
-    // Prática had only Problemas: the group goes with it.
+    await nav.getByRole('link', { name: 'Blog' }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Ocultar Blog' }).click()
+    // Escrita had only Blog: the group goes with it.
     await expect
       .poll(() => sidebarGroups(page))
       .toEqual([
         ['Hoje', ['Início', 'Tarefas', 'Revisão']],
         ['Biblioteca', ['Notas', 'Cursos', 'Roadmaps', 'Flashcards', 'Leituras']],
-        ['Escrita', ['Blog']],
+        ['Prática', ['Problemas', 'Questões']],
       ])
-    await expect.poll(() => storedItems(page)).toContainEqual({ area: 'problems', hidden: true })
+    await expect.poll(() => storedItems(page)).toContainEqual({ area: 'blog', hidden: true })
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect.poll(() => sidebarGroups(page)).toHaveLength(3)
@@ -175,6 +178,6 @@ test.describe('the areas of the app, with the sidebar', () => {
     await page.getByRole('menuitem', { name: 'Organizar áreas…' }).click()
     const section = page.getByRole('group', { name: 'Áreas do app' })
     await expect(section).toBeFocused()
-    await expect(section.getByRole('switch', { name: 'Mostrar Problemas' })).not.toBeChecked()
+    await expect(section.getByRole('switch', { name: 'Mostrar Blog' })).not.toBeChecked()
   })
 })

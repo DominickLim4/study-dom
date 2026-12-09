@@ -4,6 +4,7 @@ import { isDeckPath } from '@/vault/deck-format'
 import { DRAWING_EXTENSION } from '@/vault/drawings'
 import { basename, dirname, pathKey } from '@/vault/paths'
 import { isProblemPath } from '@/vault/problems'
+import { isQuestionTopicPath, topicTitle } from '@/vault/question-format'
 import type { ProfileFacts } from '@/vault/profile/model'
 import type { HistoryItem, TitleLookup } from '@/vault/profile/summary'
 import { byPath, titleOf, type Picture } from './picture'
@@ -111,6 +112,11 @@ export function titleLookup(picture: Picture, courses: readonly IndexedCourse[])
       const id = lesson.id ?? record.id
       if (id !== undefined) keep(byKind.lesson, id, title, path)
       for (const activity of lesson.activities) keep(byKind.activity, activity.id, title, path)
+    }
+    // A question of the bank goes by its topic: its title and its file.
+    if (record.questions !== undefined && isQuestionTopicPath(path)) {
+      const title = topicTitle(path, record.headings)
+      for (const quiz of record.questions.quizzes) keep(byKind.activity, quiz.id, title, path)
     }
     for (const card of record.cards ?? []) {
       const front = cut(card.front, CARD_TITLE_LENGTH)

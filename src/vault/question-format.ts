@@ -33,12 +33,6 @@ const DIR_KEY = `${QUESTIONS_DIR}/`
 const LOG_KEY = '.studydom/log/'
 const COURSES_KEY = 'courses/'
 
-/** True for questions/ itself and everything under it, compared as the vault compares paths. */
-export function isInQuestionsDir(path: VaultPath): boolean {
-  const key = pathKey(path)
-  return key === QUESTIONS_DIR || key.startsWith(DIR_KEY)
-}
-
 /** True for a Markdown file under questions/, at any depth: a topic of the bank. */
 export function isQuestionTopicPath(path: VaultPath): boolean {
   const key = pathKey(path)

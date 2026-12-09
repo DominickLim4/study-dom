@@ -46,6 +46,7 @@ export const questionsStrings = {
     percentLabel: (value: number | null) =>
       value === null ? 'Nenhuma respondida' : `${String(value)}% de acerto`,
     wrong: (value: number) => plural(value, 'errada', 'erradas'),
+    problems: (value: number) => plural(value, 'questão com problema', 'questões com problema'),
     broken: (value: number) =>
       plural(value, 'bloco não pôde ser lido', 'blocos não puderam ser lidos'),
   },
@@ -92,11 +93,17 @@ export const questionsStrings = {
     wrong: 'Você errou.',
     rightAnswer: (letters: string) => `Resposta: ${letters}.`,
     statementIs: (truth: boolean) => `A afirmação está ${truth ? 'certa' : 'errada'}.`,
-    loading: 'Abrindo as questões…',
     loadError: 'Não foi possível abrir as questões desta prática.',
     gone: 'As questões desta prática não estão mais nos arquivos.',
     back: 'Voltar às questões',
-    keys: '1 a 5 ou A a E marcam; Enter responde.',
+    /** The keys that choose, for `options` options: digits up to 9, letters for all of them. */
+    keys: (options: number, letters: boolean) => {
+      if (!letters)
+        return `${options === 2 ? '1 ou 2' : `1 a ${count(options)}`} marcam; Enter responde.`
+      if (options === 2) return '1, 2, A ou B marcam; Enter responde.'
+      const last = letter(options - 1)
+      return `1 a ${count(Math.min(options, 9))} ou A a ${last} marcam; Enter responde.`
+    },
     notSaved: 'A resposta não foi registrada. As outras continuam valendo.',
   },
 
@@ -206,6 +213,7 @@ export const questionsStrings = {
       'Copie o pedido, cole numa IA de sua escolha e traga a resposta para cá. Nada é enviado pelo app.',
     about: 'Assunto',
     aboutHint: 'Do que as questões tratam. Ex.: camadas do modelo OSI',
+    aboutMissing: 'Escreva o assunto para montar o pedido.',
     count: 'Quantas',
     kind: 'Tipo',
     kindBoth: 'Os dois',

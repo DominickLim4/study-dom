@@ -138,6 +138,11 @@ export function percentRight(counts: { answered: number; right: number }): numbe
   return counts.answered === 0 ? null : Math.round((counts.right / counts.answered) * 100)
 }
 
+/** How full the bar of accuracy is, 0 to 1: the same share as percentRight, 0 before any answer. */
+export function rightShare(counts: { answered: number; right: number }): number {
+  return counts.answered === 0 ? 0 : counts.right / counts.answered
+}
+
 /** The topic whose wrong answer is the latest, for "Você errou N questões de …"; null if none. */
 export function worstRecentTopic(
   topics: readonly IndexedQuestionTopic[],

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createMemoryPlatform } from '@/platform/memory/memory'
 import { createSession, type Session } from '@/session'
-import { createIndex, createMemoryIndexCache } from '@/vault'
+import { createIndex, createMemoryIndexCache, readEvents } from '@/vault'
 import { App } from './App'
 import { GUIDES_KEY } from './guides/guides'
 import { createSidebarState } from './shell/sidebar-state'
@@ -104,6 +104,7 @@ describe('Questões', () => {
 
     // One right option: a letter chooses it, another letter moves the choice; Enter answers.
     await expect.element(page.getByText('Qual camada roteia pacotes?')).toBeVisible()
+    await expect.element(page.getByText('1 a 3 ou A a C marcam; Enter responde.')).toBeVisible()
     await userEvent.keyboard('a')
     await expect.element(page.getByRole('radio', { name: 'Enlace' })).toBeChecked()
     await userEvent.keyboard('b')
@@ -117,6 +118,7 @@ describe('Questões', () => {
 
     // Certo ou errado: the two options, without letters, as the two choices of the question.
     await expect.element(page.getByText('O UDP garante a entrega.')).toBeVisible()
+    await expect.element(page.getByText('1 ou 2 marcam; Enter responde.')).toBeVisible()
     const choices = page.getByRole('radiogroup', { name: 'O UDP garante a entrega.' })
     expect(choices.getByRole('radio').elements()).toHaveLength(2)
     expect(
@@ -137,9 +139,63 @@ describe('Questões', () => {
     await expect.element(page.getByText('Você acertou.')).toBeVisible()
     await userEvent.keyboard('{Enter}')
 
-    await expect.element(page.getByRole('heading', { level: 1, name: 'Resultado' })).toBeVisible()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Resultado' })).toHaveFocus()
     await expect.element(page.getByText('Você acertou 2 de 3 questões.')).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: 'Refazer as que errei' })).toBeVisible()
+  })
+
+  it('leaves the keys typed in a dialog over the practice to the dialog', async () => {
+    const session = await mount()
+    await startAll()
+    await expect.element(page.getByText('Qual camada roteia pacotes?')).toBeVisible()
+    await userEvent.click(page.getByText('Rede', { exact: true }))
+
+    // "Novo tema" from the palette, over the practice: its field has no type attribute.
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.keyboard('Novo tema')
+    await userEvent.keyboard('{Enter}')
+    const name = page.getByRole('textbox', { name: 'Nome do tema' })
+    await userEvent.click(name)
+    await userEvent.keyboard('Cabide')
+    await expect.element(name).toHaveValue('Cabide')
+    // The practice behind the dialog (hidden from the accessibility tree meanwhile) kept its choice.
+    const options = [...document.querySelectorAll<HTMLInputElement>('.qz-option-input')]
+    expect(options.map((option) => option.checked)).toEqual([false, true, false])
+
+    // Enter makes the topic, and answers nothing.
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Cabide' })).toBeVisible()
+    expect(document.body.textContent).not.toContain('Você acertou.')
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('no vault')
+    const { events } = await readEvents(fs)
+    expect(events.filter((event) => event.type === 'activity')).toEqual([])
+  })
+
+  it('takes the keyboard to the next question, so it is read out', async () => {
+    document.documentElement.dataset['motion'] = 'reduce'
+    await mount()
+    await startAll()
+    await userEvent.keyboard('b')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('button', { name: 'Próxima' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    const statement = page.getByText('O UDP garante a entrega.')
+    await expect.element(statement).toHaveFocus()
+    // From there the keys still answer.
+    await userEvent.keyboard('2')
+    await expect.element(page.getByRole('radio', { name: 'Errado' })).toBeChecked()
+  })
+
+  it('takes the keyboard to the next question when the correction comes at the end', async () => {
+    document.documentElement.dataset['motion'] = 'reduce'
+    await mount()
+    await userEvent.click(page.getByRole('checkbox', { name: 'Escolher Redes' }))
+    await userEvent.click(page.getByRole('radio', { name: 'No fim' }))
+    await userEvent.click(page.getByRole('button', { name: 'Começar (3 questões)' }))
+    await userEvent.keyboard('b')
+    await userEvent.click(page.getByRole('button', { name: 'Responder' }))
+    await expect.element(page.getByText('O UDP garante a entrega.')).toHaveFocus()
   })
 
   it('keeps a practice left in the middle and goes on from the same question', async () => {
@@ -171,5 +227,103 @@ describe('Questões', () => {
     await userEvent.click(page.getByRole('button', { name: 'Desfazer' }))
     await expect.element(page.getByText('O UDP garante a entrega.')).toBeVisible()
     expect((await fs?.readText('questions/Redes.md'))?.text).toBe(TOPIC)
+  })
+})
+
+describe('Questões, a question changed elsewhere while it is being edited', () => {
+  it('writes nothing over the change, however many times "Gravar alterações" is pressed', async () => {
+    const session = await mount()
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('no vault')
+    await userEvent.click(page.getByRole('link', { name: 'Redes' }))
+    await userEvent.click(page.getByRole('button', { name: 'Ações da questão 1' }))
+    await userEvent.click(page.getByRole('menuitem', { name: 'Editar questão' }))
+    const statement = page.getByRole('textbox', { name: 'Enunciado' })
+    await userEvent.fill(statement, 'Qual camada encaminha pacotes?')
+
+    const elsewhere = TOPIC.replace('Qual camada roteia pacotes?', 'Que camada roteia pacotes?')
+    await fs.write('questions/Redes.md', elsewhere)
+
+    const apply = page.getByRole('button', { name: 'Gravar alterações' })
+    await userEvent.click(apply)
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/mudou fora daqui/u)
+    await userEvent.click(apply)
+    await expect.element(apply).toBeEnabled()
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/mudou fora daqui/u)
+    expect((await fs.readText('questions/Redes.md')).text).toBe(elsewhere)
+  })
+})
+
+describe('Questões, a new topic made but its questions not written', () => {
+  it('writes them to that topic on the next try, without making a second one', async () => {
+    const session = await mount()
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('no vault')
+    // The first write of questions to the new topic fails; the topic itself is made.
+    const write = fs.write.bind(fs)
+    let failures = 1
+    fs.write = (path, data, options) => {
+      if (path === 'questions/Cabide.md' && options?.ifUnchanged != null && failures-- > 0) {
+        return Promise.reject(new Error('disk full'))
+      }
+      return write(path, data, options)
+    }
+
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.keyboard('Importar questões')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(
+      page.getByRole('textbox', { name: 'Resposta' }),
+      '```quiz\nquestion: Um cabide é?\noptions: [Certo, Errado]\nanswer: 0\n```\n',
+    )
+    await userEvent.selectOptions(page.getByRole('combobox', { name: 'Gravar em' }), 'Novo tema…')
+    await userEvent.fill(page.getByRole('textbox', { name: 'Nome do novo tema' }), 'Cabide')
+    const save = page.getByRole('button', { name: 'Gravar 1 questão' })
+    await userEvent.click(save)
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/Nada foi mudado/u)
+    await userEvent.click(save)
+    await expect.element(save).not.toBeInTheDocument()
+
+    const names = (await fs.list('questions')).map((entry) => entry.path)
+    expect(names.filter((path) => path.startsWith('questions/Cabide'))).toEqual([
+      'questions/Cabide.md',
+    ])
+    expect((await fs.readText('questions/Cabide.md')).text).toContain('Um cabide é?')
+  })
+})
+
+describe('Questões, Gerar com IA', () => {
+  it('asks for the subject before making a request without one', async () => {
+    await mount()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.keyboard('Gerar questões')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.selectOptions(page.getByRole('combobox', { name: 'Gravar em' }), 'Novo tema…')
+    await expect.element(page.getByText('Escreva o assunto para montar o pedido.')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Copiar pedido' })).toBeDisabled()
+    expect(document.body.textContent).not.toContain('sobre: .')
+
+    await userEvent.fill(page.getByRole('textbox', { name: 'Assunto' }), 'camadas do modelo OSI')
+    await expect.element(page.getByRole('button', { name: 'Copiar pedido' })).toBeEnabled()
+    expect(document.body.textContent).toContain('sobre: camadas do modelo OSI.')
+  })
+})
+
+describe('Questões, a topic with blocks that cannot be read', () => {
+  it('says how many in its row, and leads to the topic', async () => {
+    const session = await mount()
+    await session
+      .vaultFs()
+      ?.write(
+        'questions/SO.md',
+        '# SO\n\n```quiz\nid: q-so\nquestion: Sem opções\nanswer: 0\n```\n',
+      )
+    const problems = page.getByRole('link', { name: '1 questão com problema' })
+    await expect.element(problems).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: '1 questão com problema' }).nth(1))
+      .not.toBeInTheDocument()
+    await userEvent.click(problems)
+    await expect.element(page.getByRole('heading', { level: 1, name: 'SO' })).toBeVisible()
   })
 })

@@ -34,6 +34,17 @@ export const guidesStrings = {
     failed: 'Não foi possível gravar neste aparelho. Tente de novo.',
   },
 
+  /** Início's guide on the navigation, naming only the areas shown in it. */
+  homeAreas: (names: readonly string[]) =>
+    names.length === 0
+      ? 'Por aqui você chega às partes do app que deixou à mostra. Na primeira visita a cada uma, um guia como este mostra o caminho.'
+      : `Por aqui você chega a ${names.length === 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} e ${names.at(-1) ?? ''}`}. Na primeira visita a cada uma, um guia como este mostra o caminho.`,
+  /** Início's guide on "Novo", naming only what the areas shown make. */
+  homeNew: (things: readonly string[]) =>
+    things.length === 0
+      ? 'O botão Novo cria o que você precisa, de qualquer tela.'
+      : `O botão Novo cria ${things.join(', ')} e mais, de qualquer tela.`,
+
   /** The course screen's guide, named as the place it explains. */
   courseArea: 'Curso',
 
@@ -249,7 +260,7 @@ export const guidesStrings = {
       },
       {
         title: 'Responder',
-        text: 'Na prática, as teclas 1 a 5 ou A a E marcam uma alternativa e Enter responde. Se sair no meio, a prática fica guardada neste aparelho para você continuar.',
+        text: 'Na prática, o número ou a letra de uma alternativa a marca e Enter responde. Se sair no meio, a prática fica guardada neste aparelho para você continuar.',
       },
     ],
     blog: [

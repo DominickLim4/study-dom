@@ -424,7 +424,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 /** The questions of a topic, each with the state its last answer gives, and the topic's counts. */
 function questionTopic(
   topic: Omit<IndexedQuestionTopic, 'questions' | 'total' | 'answered' | 'right' | 'wrong'>,
-  quizzes: readonly { id: string; line?: number }[],
+  quizzes: readonly { id: string }[],
   progress: CourseProgress,
 ): IndexedQuestionTopic {
   let lastAt: string | undefined
@@ -433,9 +433,7 @@ function questionTopic(
     const question: IndexedQuestion = {
       id: quiz.id,
       state: answers === undefined ? 'new' : answers.correct ? 'right' : 'wrong',
-      attempts: answers?.attempts ?? 0,
     }
-    if (quiz.line !== undefined) question.line = quiz.line
     if (answers !== undefined) {
       question.lastAt = answers.lastAt
       if (lastAt === undefined || answers.lastAt > lastAt) lastAt = answers.lastAt

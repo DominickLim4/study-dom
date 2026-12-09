@@ -264,6 +264,8 @@ export function Shell({ sidebar, apple }: ShellProps) {
   const layout = useNavLayout()
   const areaActions = useAreaActions()
   const hidden = useMemo(() => hiddenCommands(layout), [layout])
+  // "Minhas notas" is the notes' own tree: it goes with Notas.
+  const filesShown = !layout.hidden.has('notes')
 
   const sidebarLabel = collapsed ? strings.shell.expandSidebar : strings.shell.collapseSidebar
   const paletteShortcut = formatShortcut('Mod+K', apple)
@@ -289,7 +291,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
             groups={layout.groups}
             areaActions={areaActions}
             counts={counts}
-            between={beside ? null : <SidebarFiles route={route} apple={apple} />}
+            between={beside || !filesShown ? null : <SidebarFiles route={route} apple={apple} />}
             profile={<ProfileEntry current={areaOf(route) === 'profile'} />}
           />
         </nav>
@@ -309,7 +311,13 @@ export function Shell({ sidebar, apple }: ShellProps) {
             onClick={toggle}
           />
           <span className="app-phone-only">
-            <PhoneMenu route={route} apple={apple} counts={counts} groups={layout.groups} />
+            <PhoneMenu
+              route={route}
+              apple={apple}
+              counts={counts}
+              groups={layout.groups}
+              files={filesShown}
+            />
           </span>
           {menubar ? (
             <p className="app-module app-where app-desktop-only">

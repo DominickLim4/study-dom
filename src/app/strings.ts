@@ -19,7 +19,6 @@ export const strings = {
     groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática', writing: 'Escrita' },
     hide: (area: string) => `Ocultar ${area}`,
     organize: 'Organizar áreas…',
-    areaMenu: (area: string) => `Opções de ${area}`,
     hiddenHere: (area: string) => `A área ${area} está oculta na navegação.`,
     showAgain: 'Mostrar',
     undo: 'Desfazer',
@@ -227,7 +226,6 @@ export const strings = {
     newQuestionTopic: 'Novo tema de questões',
     importQuestions: 'Importar questões…',
     generateQuestions: 'Gerar questões com IA',
-    practiceQuestions: 'Praticar questões',
     goCourses: 'Ir para Cursos',
     newCourse: 'Novo curso',
     importPackage: 'Importar curso ou problema',
@@ -347,10 +345,8 @@ export const strings = {
 
   questions: {
     openTopic: 'Abrir o tema',
-    loading: 'Carregando as questões…',
+    loading: 'Lendo as questões…',
     loadFailed: 'Não foi possível carregar as questões.',
-    recordFailed: 'Não foi possível registrar a resposta. Tente de novo.',
-    queued: 'Resposta guardada neste aparelho; vai para seus dados em seguida.',
   },
 
   decks: {

@@ -1,5 +1,5 @@
 import type { Route } from '@/app/router'
-import { areaOf, destinationLabel, type Destination } from '@/app/shell/nav-model'
+import { NAV_GROUPS, areaOf, destinationLabel, type Destination } from '@/app/shell/nav-model'
 import { guidesStrings, type StepText } from './strings'
 
 // Each area's guide: its steps, in order, each pointing at a part of the screen marked with
@@ -86,12 +86,43 @@ export function isTourId(value: string): value is TourId {
   return (TOUR_IDS as string[]).includes(value)
 }
 
-/** An area's guide, its texts and its targets together. */
-export function tourOf(id: TourId): Tour {
+/** What "Novo" makes, by the area it belongs to, in the order Início's guide names them. */
+const NEW_THINGS: readonly (readonly [string, Destination])[] = [
+  ['uma nota', 'notes'],
+  ['uma tarefa', 'tasks'],
+  ['um desenho', 'notes'],
+  ['um curso', 'courses'],
+  ['um pacote de flashcards', 'decks'],
+]
+
+/** Início's steps on the navigation and on "Novo" name only the areas shown. */
+function homeText(target: string | null, text: StepText, hidden: ReadonlySet<string>): StepText {
+  if (target === 'nav') {
+    const names = NAV_GROUPS.flatMap((group) => group.items)
+      .filter((area) => area !== 'home' && !hidden.has(area))
+      .map((area) => destinationLabel(area))
+    return { ...text, text: guidesStrings.homeAreas(names) }
+  }
+  if (target === 'new') {
+    const things = NEW_THINGS.filter(([, area]) => !hidden.has(area)).map(([thing]) => thing)
+    return { ...text, text: guidesStrings.homeNew(things) }
+  }
+  return text
+}
+
+const NO_AREAS: ReadonlySet<string> = new Set()
+
+/**
+ * An area's guide, its texts and its targets together. `hidden`: the areas hidden from the
+ * navigation, which Início's guide does not name.
+ */
+export function tourOf(id: TourId, hidden: ReadonlySet<string> = NO_AREAS): Tour {
   const texts = guidesStrings.tours[id]
   const targets = TARGETS[id]
-  const steps = texts.map((text, index): TourStep => {
+  const steps = texts.map((given, index): TourStep => {
     const target = targets[index] ?? null
+    const name = target === null || typeof target === 'string' ? target : target.target
+    const text = id === 'home' ? homeText(name, given, hidden) : given
     if (target === null || typeof target === 'string') return { ...text, target }
     return { ...text, target: target.target, optional: true }
   })

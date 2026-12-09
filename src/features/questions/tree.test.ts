@@ -4,6 +4,7 @@ import {
   buildTree,
   groupSelection,
   percentRight,
+  rightShare,
   toggleTopics,
   worstRecentTopic,
   type TreeNode,
@@ -110,25 +111,25 @@ describe('numbers', () => {
     expect(percentRight({ answered: 0, right: 0 })).toBeNull()
   })
 
+  it('fills the bar with the same share the percentage gives', () => {
+    // 3 of 4 answered right, out of 10: the bar is 75% full, as the number says.
+    expect(rightShare({ answered: 4, right: 3 })).toBe(0.75)
+    expect(rightShare({ answered: 0, right: 0 })).toBe(0)
+  })
+
   it('points to the topic of the latest wrong answer', () => {
     const withDates = [
       {
         ...redes,
-        questions: [
-          { id: 'r1', state: 'wrong' as const, attempts: 1, lastAt: '2026-12-01T10:00:00Z' },
-        ],
+        questions: [{ id: 'r1', state: 'wrong' as const, lastAt: '2026-12-01T10:00:00Z' }],
       },
       {
         ...aula,
-        questions: [
-          { id: 'a1', state: 'wrong' as const, attempts: 2, lastAt: '2026-12-05T10:00:00Z' },
-        ],
+        questions: [{ id: 'a1', state: 'wrong' as const, lastAt: '2026-12-05T10:00:00Z' }],
       },
       {
         ...crase,
-        questions: [
-          { id: 'c1', state: 'right' as const, attempts: 1, lastAt: '2026-12-08T10:00:00Z' },
-        ],
+        questions: [{ id: 'c1', state: 'right' as const, lastAt: '2026-12-08T10:00:00Z' }],
       },
     ]
     expect(worstRecentTopic(withDates)?.path).toBe(aula.path)

@@ -15,6 +15,7 @@ import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
 import { navIcons } from '@/app/shell/NavList'
 import { destinationLabel, destinationRoute, type Destination } from '@/app/shell/nav-model'
+import { useNavLayout } from '@/app/shell/nav-layout'
 import { finishOpening, loadOpening } from './opening-state'
 import './opening.css'
 
@@ -58,8 +59,25 @@ const TRAIL = [
 type Phase = 'waiting' | 'open' | 'closed'
 type Choice = OpeningArea | 'explore'
 
-/** Plays the opening when this device asked for it; renders nothing otherwise. */
-export function Opening({ local }: { local: LocalStore }) {
+const NO_AREAS: ReadonlySet<string> = new Set()
+
+/** The opening over the open vault: it offers only the areas shown in its navigation. */
+export function VaultOpening({ local }: { local: LocalStore }) {
+  const { hidden } = useNavLayout()
+  return <Opening local={local} hidden={hidden} />
+}
+
+/**
+ * Plays the opening when this device asked for it; renders nothing otherwise. `hidden`: the areas
+ * hidden from the navigation, which it does not offer.
+ */
+export function Opening({
+  local,
+  hidden = NO_AREAS,
+}: {
+  local: LocalStore
+  hidden?: ReadonlySet<string>
+}) {
   // Creating the vault, or the app starting with an opening still to play, already said it is
   // coming: then it covers the app from its very first frame, and the device only confirms.
   const [phase, setPhase] = useState<Phase>(() => (isOpeningShown() ? 'open' : 'waiting'))
@@ -118,7 +136,7 @@ export function Opening({ local }: { local: LocalStore }) {
             focusScreen()
           }}
         >
-          <OpeningScene onEnd={end} />
+          <OpeningScene areas={OPENING_AREAS.filter((area) => !hidden.has(area))} onEnd={end} />
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
@@ -337,7 +355,13 @@ function placeTrails(safe: HTMLElement, list: HTMLElement): void {
   }
 }
 
-function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => void }) {
+function OpeningScene({
+  areas,
+  onEnd,
+}: {
+  areas: readonly OpeningArea[]
+  onEnd: (choice: OpeningArea | 'explore') => void
+}) {
   const root = useRef<HTMLDivElement>(null)
   const safe = useRef<HTMLDivElement>(null)
   const skip = useRef<HTMLButtonElement>(null)
@@ -474,7 +498,7 @@ function OpeningScene({ onEnd }: { onEnd: (choice: OpeningArea | 'explore') => v
         </div>
 
         <ul ref={list} className="opening-balloons" aria-label={text.question} onKeyDown={onArrows}>
-          {OPENING_AREAS.map((area, index) => {
+          {areas.map((area, index) => {
             const Icon = navIcons[area]
             return (
               <li key={area} className="opening-slot">

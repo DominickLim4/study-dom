@@ -15,12 +15,15 @@ export function PhoneMenu({
   apple,
   counts,
   groups,
+  files,
 }: {
   route: Route
   apple: boolean
   counts: NavCounts
   /** The groups as the person arranged them. */
   groups: readonly NavGroup[]
+  /** Whether "Minhas notas" is shown: not while Notas is hidden. */
+  files: boolean
 }) {
   const [open, setOpen] = useState(false)
   const navigated = useRef(false)
@@ -79,15 +82,17 @@ export function PhoneMenu({
               />
             }
             between={
-              <SidebarFiles
-                route={route}
-                apple={apple}
-                variant="sheet"
-                onNavigate={() => {
-                  navigated.current = true
-                  setOpen(false)
-                }}
-              />
+              files ? (
+                <SidebarFiles
+                  route={route}
+                  apple={apple}
+                  variant="sheet"
+                  onNavigate={() => {
+                    navigated.current = true
+                    setOpen(false)
+                  }}
+                />
+              ) : null
             }
           />
         </nav>

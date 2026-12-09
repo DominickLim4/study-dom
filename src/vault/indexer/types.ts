@@ -627,10 +627,7 @@ export type QuestionState = 'new' | 'right' | 'wrong'
 /** A question of a topic: its quiz's id, where its block is, and what the log says about it. */
 export interface IndexedQuestion {
   id: string
-  /** The 0-based line of its block in the body; absent for a lesson's question. */
-  line?: number
   state: QuestionState
-  attempts: number
   /** The time of its last answer. */
   lastAt?: string
 }

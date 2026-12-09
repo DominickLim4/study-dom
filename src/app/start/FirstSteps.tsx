@@ -8,7 +8,8 @@ import { runCommand } from '@/app/commands/registry'
 import { useLogVersion } from '@/app/events-host'
 import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
-import { firstStepsShown, type FirstStepsDone } from './first-steps-model'
+import { useNavLayout } from '@/app/shell/nav-layout'
+import { firstStepsShown, visibleSteps, type FirstStepsDone } from './first-steps-model'
 import './first-steps.css'
 
 /** After the greeting, the date and the backup line (HomeScreen's entrance), before the retention line. */
@@ -23,17 +24,18 @@ export const FIRST_STEPS_KEY = 'first-steps'
 type Step = keyof typeof strings.firstSteps.items
 type Done = FirstStepsDone
 
-/** Three steps in the order a person new to the app takes them, each with its one action. */
-const STEPS: readonly { step: Step; run: () => void }[] = [
-  { step: 'note', run: () => runCommand('notes.new') },
-  { step: 'deck', run: () => runCommand('decks.new') },
-  {
-    step: 'review',
-    run: () => {
-      navigate({ name: 'review', start: false })
-    },
+/** Each step's one action. */
+const ACTIONS: Record<Step, () => void> = {
+  note: () => {
+    runCommand('notes.new')
   },
-]
+  deck: () => {
+    runCommand('decks.new')
+  },
+  review: () => {
+    navigate({ name: 'review', start: false })
+  },
+}
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -54,7 +56,10 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
   const titleId = useId()
   const mounted = useRef(true)
   const done = useStepsDone(isMine, stored === 'pending')
-  const shown = firstStepsShown(stored, done)
+  // A step of an area hidden from the navigation is left out; the others do not wait for it.
+  const { hidden } = useNavLayout()
+  const steps = visibleSteps(hidden)
+  const shown = firstStepsShown(stored, done, hidden)
 
   useEffect(() => {
     mounted.current = true
@@ -76,8 +81,9 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
     }
   }, [local])
 
-  // Every step happened: remembered on the device, so they do not come back.
-  const finished = stored === 'pending' && !shown
+  // Every step happened: remembered on the device, so they do not come back. (Every area hidden
+  // is not that: shown again, they come back.)
+  const finished = stored === 'pending' && done !== null && steps.length > 0 && !shown
   useEffect(() => {
     if (finished) void local.set(FIRST_STEPS_KEY, 'done').catch(() => undefined)
   }, [finished, local])
@@ -88,7 +94,7 @@ export function FirstSteps({ local, isMine }: FirstStepsProps) {
       <h2 id={titleId} className="first-steps-title">
         {text.title}
       </h2>
-      <Steps done={done} />
+      <Steps steps={steps} done={done} />
       <Button
         size="sm"
         variant="ghost"
@@ -138,12 +144,13 @@ function useStepsDone(isMine: (path: VaultPath) => boolean, wanted: boolean): Do
 }
 
 /** The steps; none is ticked until the index has answered. */
-function Steps({ done }: { done: Done | null }) {
+function Steps({ steps, done }: { steps: readonly Step[]; done: Done | null }) {
   const text = strings.firstSteps
 
   return (
     <ol className="first-steps-list">
-      {STEPS.map(({ step, run }) => {
+      {steps.map((step) => {
+        const run = ACTIONS[step]
         const finished = done?.[step] === true
         return (
           <li key={step} className="first-steps-item" data-done={finished ? '' : undefined}>

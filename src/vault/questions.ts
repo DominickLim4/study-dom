@@ -5,6 +5,7 @@ import {
   type VaultFS,
   type VaultPath,
 } from '@/platform/types'
+import { isMap, parseDocument } from 'yaml'
 import { activityKindOf, extractActivities, parseActivity, type ActivityBlock } from './activities'
 import {
   ActivityInputError,
@@ -181,13 +182,14 @@ type Edit<T> = { write: string } | { stop: T }
  * Reads the file, applies `edit` and writes the result over exactly the version read; when the
  * file changed in between, reads it again and lets `edit` decide again from what it holds now, so
  * a change made elsewhere is never written over. `before` runs with the text read, just before it
- * is replaced (to keep a copy of it). Null when there is no file at `path`.
+ * is replaced (to keep a copy of it); what it returns undoes it, and runs when that write fails,
+ * so only the version actually replaced is kept. Null when there is no file at `path`.
  */
 async function editFile<T>(
   fs: VaultFS,
   path: VaultPath,
   edit: (text: string) => Edit<T>,
-  before?: (text: string) => Promise<void>,
+  before?: (text: string) => Promise<() => Promise<void>>,
 ): Promise<{ text: string; stat: Stat; replaced: string } | { stop: T } | null> {
   for (let attempt = 1; ; attempt++) {
     let read: { text: string; stat: Stat }
@@ -200,11 +202,12 @@ async function editFile<T>(
     const outcome = edit(read.text)
     if ('stop' in outcome) return outcome
     if (outcome.write === read.text) return { ...read, replaced: read.text }
-    if (before !== undefined) await before(read.text)
+    const undo = before === undefined ? undefined : await before(read.text)
     try {
       const stat = await fs.write(path, outcome.write, { ifUnchanged: read.stat })
       return { text: outcome.write, stat, replaced: read.text }
     } catch (error) {
+      if (undo !== undefined) await undo()
       if (isVaultFsError(error, 'not-found')) return null
       const retry = isVaultFsError(error, 'changed') || isVaultFsError(error, 'exists')
       if (!retry || attempt >= MAX_TRIES) throw error
@@ -425,7 +428,9 @@ export async function removeQuestion(
       return { write: next }
     },
     async (text) => {
-      trashId = (await keepPreviousVersion(fs, path, text, now)).id
+      const kept = (await keepPreviousVersion(fs, path, text, now)).id
+      trashId = kept
+      return () => discardTrashItem(fs, kept)
     },
   )
   if (result === null) return { kind: 'missing-file' }
@@ -496,11 +501,18 @@ function lineAt(text: string, offset: number): number {
   return line
 }
 
-/** A pasted quiz's YAML read by the app's rules; a block without an id is read as if it had one. */
+/**
+ * A pasted quiz's YAML read by the app's rules. Its id is not kept (the writer gives a new one), so
+ * a block without one, or with one the app cannot use, is read with a stand-in in its place.
+ */
 function readPastedQuiz(yaml: string): QuizActivity | ActivityProblem {
   let read = parseActivity('quiz', yaml)
   if (read.activity === undefined && read.problems.every((problem) => problem.code === 'id')) {
-    read = parseActivity('quiz', `id: q-colado\n${yaml}`)
+    const document = parseDocument(yaml, { prettyErrors: false })
+    if (document.errors.length === 0 && isMap(document.contents)) {
+      document.set('id', 'q-colado')
+      read = parseActivity('quiz', document.toString())
+    }
   }
   if (read.activity?.kind === 'quiz') return read.activity
   return (

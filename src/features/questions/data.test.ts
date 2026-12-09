@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
-import { answerEvent, isRight, loadSessionQuestions, readTopic, toggleChoice } from './data'
+import { removeQuestion } from '@/vault/lazy'
+import {
+  answerEvent,
+  isRight,
+  loadSessionQuestions,
+  readTopic,
+  toggleChoice,
+  undoRemoval,
+} from './data'
 
 const TOPIC = `# Redes
 
@@ -63,5 +71,33 @@ describe('answers', () => {
         false,
       ),
     ).toEqual({ activity: 'q-2', kind: 'quiz', correct: false, lesson: 'L1' })
+  })
+})
+
+describe('undoing the removal of a question', () => {
+  it('saves the text typed in the topic first, and keeps it', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write('questions/Redes.md', TOPIC)
+    const removed = await removeQuestion(fs, 'questions/Redes.md', 'q-1', {
+      question: 'Qual camada roteia?',
+      options: ['Enlace', 'Rede'],
+      answer: [1],
+    })
+    if (removed.kind !== 'saved') throw new Error(removed.kind)
+    // The topic is open in the editor with a line typed and not saved yet.
+    const flushed: string[] = []
+    const session = {
+      flushPending: async (path?: string) => {
+        flushed.push(path ?? '')
+        const { text } = await fs.readText('questions/Redes.md')
+        await fs.write('questions/Redes.md', `${text}Uma linha nova.\n`)
+        return true
+      },
+    }
+    expect(await undoRemoval(session, fs, 'questions/Redes.md', removed.undo)).toBe('appended')
+    expect(flushed).toEqual(['questions/Redes.md'])
+    const { text } = await fs.readText('questions/Redes.md')
+    expect(text).toContain('Uma linha nova.')
+    expect(text).toContain('id: q-1')
   })
 })

@@ -143,7 +143,16 @@ describe('the navigation layout', () => {
     const layout = navLayoutOf(hideArea(navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'notes')), 'blog'))
     const commands = hiddenCommands(layout)
     expect([...commands].sort()).toEqual(
-      ['blog.newPost', 'drawings.new', 'nav.blog', 'nav.notes', 'notes.daily', 'notes.new'].sort(),
+      [
+        'blog.newPost',
+        'drawings.new',
+        'files.new-folder',
+        'files.view',
+        'nav.blog',
+        'nav.notes',
+        'notes.daily',
+        'notes.new',
+      ].sort(),
     )
     expect(hiddenCommands(DEFAULT_NAV_LAYOUT).size).toBe(0)
   })

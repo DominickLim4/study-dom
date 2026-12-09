@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/ui'
+import { isTypingTarget } from '@/ui/typing'
 import { reducedMotion } from '@/ui/motion'
 import { guidesStrings } from '@/app/guides/strings'
-import { isTypingTarget, OVERLAY_SELECTOR, readScreen, screenFree } from '@/app/guides/start'
+import { OVERLAY_SELECTOR, readScreen, screenFree } from '@/app/guides/start'
 import type { Tour as TourData } from '@/app/guides/tours'
 import { findTarget, isShown, stepsShown } from './targets'
 import {

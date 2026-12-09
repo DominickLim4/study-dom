@@ -117,9 +117,15 @@ export function useAreasRequested(): { requested: boolean; done: () => void } {
 
 /** Hide an area (said in the status line, with Desfazer) or show it again; organize them all. */
 export function useAreaActions(): AreaActions & { show: (name: Destination) => void } {
+  const { fs } = useOpenVault()
   const { layout, arrange } = useNavLayoutEditor()
   const announce = useAnnounce()
   return useMemo(() => {
+    /** The layout as it is when Desfazer is pressed, with what changed since the hiding. */
+    const current = () => {
+      const state = navigationLayoutStore(fs).get()
+      return state.status === 'ready' ? navLayoutOf(state.value.entries) : layout
+    }
     const show = (name: Destination) => {
       arrange(showArea(layout, name))
       announce(strings.nav.shownAgain(destinationLabel(name)), 'positive')
@@ -131,7 +137,7 @@ export function useAreaActions(): AreaActions & { show: (name: Destination) => v
           action: {
             label: strings.nav.undo,
             run: () => {
-              arrange(showArea(layout, name))
+              arrange(showArea(current(), name))
             },
           },
         })
@@ -139,5 +145,5 @@ export function useAreaActions(): AreaActions & { show: (name: Destination) => v
       show,
       organize: organizeAreas,
     }
-  }, [announce, arrange, layout])
+  }, [announce, arrange, fs, layout])
 }

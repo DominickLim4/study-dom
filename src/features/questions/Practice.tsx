@@ -2,6 +2,7 @@ import { Check, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type Ref } from 'react'
 import { useOpenVault } from '@/session'
 import { Button, InlineMarkdown, Spinner } from '@/ui'
+import { isTypingTarget } from '@/ui/typing'
 import { isTrueFalse } from '@/vault'
 import {
   answerEvent,
@@ -39,14 +40,22 @@ type Loaded =
   | { status: 'error' }
   | { status: 'ready'; contents: Map<string, QuestionContent> }
 
-/** Whether a key press belongs to a field or a control that uses it itself. */
-function ownsKey(target: EventTarget | null, key: string): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  if (
-    target.closest('input[type="text"], input[type="search"], textarea, select, [contenteditable]')
-  )
-    return true
-  return key === 'Enter' && target.closest('button, a[href]') !== null
+/**
+ * Whether a key press is the practice's to use: pressed inside it, or on the page or the pane
+ * holding it (where the keyboard lands when a control goes away) unless that holds another
+ * practice too; never one another handler took, nor one typed into a field, a dialog or a menu,
+ * nor Enter on a button or a link, which press it themselves.
+ */
+function practiceKey(practice: HTMLElement | null, event: KeyboardEvent): boolean {
+  if (practice === null || event.defaultPrevented) return false
+  if (event.altKey || event.ctrlKey || event.metaKey) return false
+  const target = event.target
+  if (!(target instanceof Element)) return false
+  if (!practice.contains(target)) {
+    return target.contains(practice) && target.querySelectorAll('.qz-practice').length === 1
+  }
+  if (isTypingTarget(target)) return false
+  return !(event.key === 'Enter' && target.closest('button, a[href]') !== null)
 }
 
 /**
@@ -90,7 +99,7 @@ export function Practice({ initial, services, onExit, headingRef }: PracticeProp
       <div className="qz-practice">
         <p className="qz-state" role="status">
           <Spinner size={14} label={null} />
-          {s.loading}
+          {questionsStrings.loading}
         </p>
       </div>
     )
@@ -166,6 +175,7 @@ function QuestionStep({
   const shown = state.shown && answer !== null
   const [chosen, setChosen] = useState<number[]>([])
   const nextRef = useRef<HTMLButtonElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const total = state.items.length
   const position = state.at + 1
 
@@ -179,6 +189,17 @@ function QuestionStep({
   useEffect(() => {
     if (shown) nextRef.current?.focus()
   }, [shown])
+
+  // A new question takes the keyboard to its statement, so a screen reader reads it out (the
+  // control that moved on, "PrÃ³xima" or "Responder", is gone with the old one). Not on the first:
+  // the practice's title has the keyboard then.
+  const statementRef = useRef<HTMLParagraphElement>(null)
+  const focusedAt = useRef(state.at)
+  useEffect(() => {
+    if (focusedAt.current === state.at) return
+    focusedAt.current = state.at
+    statementRef.current?.focus()
+  }, [state.at])
 
   const respond = useCallback(() => {
     if (question === null || content === undefined || shown || chosen.length === 0) return
@@ -201,7 +222,7 @@ function QuestionStep({
   useEffect(() => {
     if (content === undefined) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || ownsKey(event.target, event.key)) return
+      if (!practiceKey(rootRef.current, event)) return
       if (event.key === 'Enter') {
         event.preventDefault()
         if (shown) next()
@@ -237,7 +258,7 @@ function QuestionStep({
   const last = state.at + 1 >= total
 
   return (
-    <div className="qz-practice">
+    <div ref={rootRef} className="qz-practice">
       <header className="qz-practice-head">
         <h1 ref={headingRef} tabIndex={-1} className="ui-visually-hidden">
           {s.label}
@@ -277,7 +298,7 @@ function QuestionStep({
           else respond()
         }}
       >
-        <p className="qz-question-text" id={`${id}-q`}>
+        <p ref={statementRef} className="qz-question-text" id={`${id}-q`} tabIndex={-1}>
           <InlineMarkdown text={content.question} />
         </p>
         {many ? <p className="qz-quiet">{s.pickMany}</p> : null}
@@ -351,7 +372,7 @@ function QuestionStep({
               {s.answer}
             </Button>
           )}
-          <span className="qz-keys">{s.keys}</span>
+          <span className="qz-keys">{s.keys(content.options.length, !truefalse)}</span>
         </div>
       </form>
     </div>
@@ -372,12 +393,21 @@ function PracticeResult({
   onExit: () => void
 }) {
   const result = practiceResult(state)
+  // Coming from the last question, the control that ended it is gone: the keyboard goes to the
+  // title, so the result is read out.
+  const resultRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const focus = document.activeElement
+    if (focus === null || focus === document.body) {
+      resultRef.current?.querySelector<HTMLElement>('.qz-result-title')?.focus()
+    }
+  }, [])
   const lettersOf = (content: QuestionContent, indexes: readonly number[]) =>
     isTrueFalse(content.options)
       ? indexes.map((index) => content.options[index] ?? '').join(', ')
       : indexes.map((index) => letter(index)).join(', ')
   return (
-    <div className="qz-practice qz-result">
+    <div ref={resultRef} className="qz-practice qz-result">
       <header className="qz-result-head" data-rise="">
         <h1 ref={headingRef} tabIndex={-1} className="qz-result-title">
           {r.title}
