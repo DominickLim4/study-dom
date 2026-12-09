@@ -1,6 +1,6 @@
 import { isVaultFsError, type VaultPath } from '@/platform/types'
 import { frontmatterKeyValue } from '@/vault/frontmatter-edit'
-import { readNote, splitFrontmatter } from '@/vault/notes'
+import { joinFrontmatter, readNote, splitFrontmatter } from '@/vault/notes'
 import { PACKAGE_LIMITS } from '@/vault/package-format'
 import {
   parseRoadmapCategory,
@@ -23,6 +23,7 @@ import { ToolInputError, ToolStateError } from './errors'
 import type { CreateRoadmapInput, RoadmapNodeInput } from './inputs'
 import { findItem, findRoadmap, kindName, linkTargetOf, vaultItems, type VaultItem } from './lookup'
 import type { ToolOutput } from './output'
+import { revisionOf } from './revision'
 import type { OpenedVault } from './vault'
 
 // Roadmaps through the MCP server: listed and read from the index and the file, and created by
@@ -32,16 +33,16 @@ import type { OpenedVault } from './vault'
 
 const encoder = new TextEncoder()
 
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return text.replace(/\s+/gu, ' ').trim()
 }
 
 /** Text as a file holds it: LF line breaks, no blank lines or spaces at either end. */
-function tidyText(text: string | undefined): string {
+export function tidyText(text: string | undefined): string {
   return (text ?? '').replace(/\r\n?/gu, '\n').trim()
 }
 
-interface Draft {
+export interface Draft {
   roadmap: Roadmap
   /** The input's place of each node, for messages: 'bloco 2', 'bloco 2 › tópico 1'. */
   places: string[]
@@ -99,7 +100,7 @@ async function draftOf(
 }
 
 /** Where `back` (the roadmap as read from its text) differs from `asked`, as advice. */
-function difference(asked: Draft, back: Roadmap): string {
+export function difference(asked: Draft, back: Roadmap): string {
   if (back.description !== asked.roadmap.description) {
     return 'A descrição não volta igual depois de gravada: escreva-a como um ou dois parágrafos simples, sem títulos (##) nem itens de lista.'
   }
@@ -111,7 +112,7 @@ function difference(asked: Draft, back: Roadmap): string {
   return `O ${place} não volta igual depois de gravado: o texto de um bloco ou tópico deve ser parágrafo simples, sem títulos (##) nem itens de lista ("- ", "1. "); ponha itens como topics ou subtopics, e links como resources ou references.`
 }
 
-function plainError(error: unknown): string | null {
+export function plainError(error: unknown): string | null {
   if (error instanceof RoadmapInputError) return error.message
   if (isVaultFsError(error, 'invalid-path')) {
     return 'o título não tem nenhum caractere que um nome de arquivo aceite'
@@ -181,7 +182,7 @@ export async function createRoadmap(
   }
 
   const created = await createPlannedTrack(vault.fs, plan)
-  await verify(vault, created.path, draft.roadmap, input.title, category)
+  await verifyRoadmap(vault, created.path, draft.roadmap, input.title, category)
 
   const blocks = draft.roadmap.nodes.filter((node) => node.kind === 'main').length
   const topics = draft.roadmap.nodes.length - blocks
@@ -200,7 +201,7 @@ export async function createRoadmap(
 }
 
 /** Reads the written file again with the app's reader; throws loudly if it is not what was asked. */
-async function verify(
+export async function verifyRoadmap(
   vault: OpenedVault,
   path: VaultPath,
   roadmap: Roadmap,
@@ -217,7 +218,7 @@ async function verify(
     roadmapCategoryOf(text) === category
   if (!ok) {
     throw new ToolStateError(
-      `O roadmap foi gravado em ${path}, mas ao relê-lo o app não lê o que foi pedido. Abra-o no app para conferir; o servidor não apaga nem reescreve arquivos.`,
+      `O roadmap foi gravado em ${path}, mas ao relê-lo o app não lê o que foi pedido. Abra-o no app para conferir; o servidor não apaga o que gravou.`,
     )
   }
 }
@@ -247,8 +248,9 @@ function renderNode(
 ): string[] {
   const pad = '  '.repeat(depth)
   const out: string[] = []
-  if (node.kind === 'main') out.push('', `## ${node.title}`)
-  else out.push(`${pad}- ${node.title}`)
+  const key = `[chave: ${node.key}]`
+  if (node.kind === 'main') out.push('', `## ${node.title} ${key}`)
+  else out.push(`${pad}- ${node.title} ${key}`)
   const inner = node.kind === 'main' ? '' : `${pad}  `
   if (node.body !== '') out.push(...node.body.split('\n').map((line) => `${inner}${line}`))
   for (const link of node.links) {
@@ -279,9 +281,17 @@ export async function getRoadmap(
     if (node.parent === undefined) continue
     children.set(node.parent, [...(children.get(node.parent) ?? []), node])
   }
-  const lines = [`# ${track.title}`, `Arquivo: ${track.path}`]
+  const lines = [
+    `# ${track.title}`,
+    `Arquivo: ${track.path}`,
+    `Revisão: ${await revisionOf(joinFrontmatter(note.frontmatterRaw, note.body))} (para update_roadmap; cada bloco mostra a sua chave)`,
+  ]
   if (track.category !== undefined) lines.push(`Categoria: ${track.category}`)
-  if (reading.format === 'track') lines.push('Formato: trilha antiga (cada item é um bloco).')
+  if (reading.format === 'track') {
+    lines.push('Formato: trilha antiga (cada item é um bloco; edite-a no app, não pelo servidor).')
+  } else if (!reading.editable) {
+    lines.push('Este roadmap abre só para leitura no app (o servidor não o edita).')
+  }
   if (reading.roadmap.description !== '') lines.push('', reading.roadmap.description)
   for (const node of reading.roadmap.nodes) {
     if (node.kind === 'main') lines.push(...renderNode(node, children, 0))

@@ -427,6 +427,42 @@ export interface RemovedLesson {
 }
 
 /**
+ * Whether the file at `path` (holding `text`) is the course's own lesson: in the course's folder,
+ * `type: lesson`, and `course` naming this course's id (for a course without an id, no `course` at
+ * all). Null when it is; otherwise why it must be left where it is. Only a course's own lesson is
+ * moved to the trash with its item, or has its title or text changed for it.
+ */
+export function lessonOwnership(
+  course: { path: VaultPath; text: string },
+  path: VaultPath,
+  text: string,
+): Extract<RemovedLessonFile, { kind: 'kept' }> | null {
+  if (!isInside(path, dirname(course.path))) return { kind: 'kept', path, reason: 'outside' }
+  if (frontmatterKeyValue(text, 'type') !== LESSON_TYPE) {
+    return { kind: 'kept', path, reason: 'not-a-lesson' }
+  }
+  // A course without an id cannot claim a lesson that names a course: it may be another's.
+  const courseId = frontmatterKeyValue(course.text, 'id')
+  const owner = frontmatterKeyValue(text, 'course')
+  if (courseId === null ? owner !== null : owner !== courseId) {
+    return { kind: 'kept', path, reason: 'other-course' }
+  }
+  return null
+}
+
+/**
+ * The file an outline target of the course at `coursePath` names, as the course reads it (its own
+ * folder first, then the vault's link rule); null for a lesson not written yet.
+ */
+export function courseLessonFile(
+  fs: VaultFS,
+  coursePath: VaultPath,
+  target: string,
+): Promise<VaultPath | null> {
+  return lessonFile(fs, coursePath, target)
+}
+
+/**
  * Removes a lesson: its item (and the indented text under it) leaves the outline, then its file
  * goes to the trash, but only a file that is this course's lesson (in its folder, `type: lesson`,
  * `course` naming this course's id, or, for a course without an id, no `course` at all): any other
@@ -452,18 +488,8 @@ export async function removeCourseLesson(
   let keep: RemovedLessonFile | null = null
   if (path !== null) {
     const read = await readFile(fs, path)
-    const courseId = frontmatterKeyValue(course.text, 'id')
     if (!isInside(path, dirname(course.path))) keep = { kind: 'kept', path, reason: 'outside' }
-    else if (read === null) keep = { kind: 'none' }
-    else if (frontmatterKeyValue(read.text, 'type') !== LESSON_TYPE) {
-      keep = { kind: 'kept', path, reason: 'not-a-lesson' }
-    } else {
-      // A course without an id cannot claim a lesson that names a course: it may be another's.
-      const owner = frontmatterKeyValue(read.text, 'course')
-      if (courseId === null ? owner !== null : owner !== courseId) {
-        keep = { kind: 'kept', path, reason: 'other-course' }
-      }
-    }
+    else keep = read === null ? { kind: 'none' } : lessonOwnership(course, path, read.text)
   }
 
   const stat = await writeOver(fs, course.path, edited.text, course.stat)

@@ -14,6 +14,7 @@ import { TOOL_LIMITS, type CreateCourseInput } from './inputs'
 import { byteLength, describeProblems, importFiles, lessonBody } from './lessons'
 import { findCourse, titleKey } from './lookup'
 import type { ToolOutput } from './output'
+import { revisionOf } from './revision'
 import type { OpenedVault } from './vault'
 
 // Courses through the MCP server. A new course is planned by the app's own planCourse (ids, file
@@ -24,7 +25,8 @@ import type { OpenedVault } from './vault'
 // file the server makes, by the app's course-edit operation, over the version read), then its
 // file; if the file cannot be written the lesson is simply pending, and write_lesson can write it.
 
-const MAX_LESSON_TEXT = 200_000
+/** The longest lesson body get_course shows whole, and so the longest update_lesson edits. */
+export const MAX_LESSON_TEXT = 200_000
 
 function today(now: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0')
@@ -127,7 +129,7 @@ export async function createCourse(
     )
   if (!ok) {
     throw new ToolStateError(
-      `O curso foi gravado em ${dir}, mas ao relê-lo o app não lê o que foi pedido. Abra-o no app para conferir; o servidor não apaga nem reescreve arquivos.`,
+      `O curso foi gravado em ${dir}, mas ao relê-lo o app não lê o que foi pedido. Abra-o no app para conferir; o servidor não apaga o que gravou.`,
     )
   }
   const lines = [
@@ -163,7 +165,7 @@ export async function listCourses(vault: OpenedVault): Promise<ToolOutput> {
 }
 
 /** The lesson of `course` the model names, by its outline name or its exact title. */
-function findLesson(course: IndexedCourse, query: string): IndexedLesson {
+export function findLesson(course: IndexedCourse, query: string): IndexedLesson {
   const exact =
     course.lessons.find((lesson) => lesson.target === query) ??
     course.lessons.find((lesson) => pathKey(lesson.target) === pathKey(query))
@@ -213,7 +215,18 @@ export async function getCourse(
 ): Promise<ToolOutput> {
   const course = await findCourse(vault.index(), input.course)
   if (input.lesson === undefined) {
-    const lines = [`# ${course.title}`, `Pasta: ${course.dir}`]
+    const read = await vault.fs.readText(course.path)
+    // The outline shown comes from the index: its revision must be of the very text it read.
+    if (read.stat.size !== course.size || read.stat.mtime !== course.mtime) {
+      throw new ToolStateError(
+        `O course.md de "${course.title}" mudou enquanto era lido (talvez no app). Chame get_course de novo.`,
+      )
+    }
+    const lines = [
+      `# ${course.title}`,
+      `Pasta: ${course.dir}`,
+      `Revisão: ${await revisionOf(read.text)} (para update_course)`,
+    ]
     const facts = [
       ...(course.level === undefined ? [] : [`nível: ${course.level}`]),
       ...(course.category === undefined ? [] : [`categoria: ${course.category.join('/')}`]),
@@ -231,11 +244,15 @@ export async function getCourse(
       `A aula "${lesson.title}" (${lesson.target}) ainda está pendente: não tem texto. Escreva-a com write_lesson.`,
     )
   }
-  const { body } = splitFrontmatter((await vault.fs.readText(lesson.path)).text)
+  const whole = (await vault.fs.readText(lesson.path)).text
+  const { body } = splitFrontmatter(whole)
   const cut = body.length > MAX_LESSON_TEXT
   const text = [
     `# ${lesson.title}`,
     `Arquivo: ${lesson.path}`,
+    cut
+      ? 'Revisão: nenhuma (a aula é longa demais para ser editada pelo servidor; edite no app)'
+      : `Revisão: ${await revisionOf(whole)} (para update_lesson)`,
     '',
     cut ? body.slice(0, MAX_LESSON_TEXT) : body,
     ...(cut ? ['', `(texto cortado em ${String(MAX_LESSON_TEXT)} caracteres)`] : []),
@@ -303,7 +320,7 @@ export async function writeLesson(
   const lesson = findLesson(course, input.lesson)
   if (lesson.path !== null) {
     throw new ToolInputError(
-      `A aula "${lesson.title}" já tem texto (${lesson.path}); o servidor só escreve aulas pendentes e nunca reescreve. Para mudar o texto, edite no app; para outra aula, use add_lesson.`,
+      `A aula "${lesson.title}" já tem texto (${lesson.path}); write_lesson só escreve aulas pendentes. Para mudar o texto dela, leia-a com get_course (course e lesson) e use update_lesson com a revisão; para uma aula nova, use add_lesson.`,
     )
   }
   const id = courseId(course)

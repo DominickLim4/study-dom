@@ -733,6 +733,35 @@ function setBlockId(content: string, id: string): string {
   return `${content.slice(0, key.range[0])}id: ${idScalar(id)}${lineEnd === -1 ? '' : content.slice(lineEnd)}`
 }
 
+/**
+ * `body` with the id of each activity block (`blocks`, as extractActivities read them from `body`)
+ * set to `ids[i]`, touching only the blocks whose id changes and only their `id` line. Throws when
+ * a block whose id must be written does not start at the beginning of its line or is not written
+ * one field per line. The caller reads the result back to confirm it.
+ */
+export function withActivityIds(
+  body: string,
+  blocks: readonly ActivityBlock[],
+  ids: readonly (string | undefined)[],
+): string {
+  let result = body
+  // Later blocks first, so earlier offsets stay valid.
+  for (let index = blocks.length - 1; index >= 0; index--) {
+    const block = blocks[index]
+    const id = ids[index]
+    if (block === undefined || id === undefined || id === block.id) continue
+    if (body.charAt(block.start) !== '`' && body.charAt(block.start) !== '~') {
+      throw new Error(
+        'an activity whose id must be written has to start at the beginning of its line',
+      )
+    }
+    const content = result.slice(block.contentStart, block.contentEnd)
+    result =
+      result.slice(0, block.contentStart) + setBlockId(content, id) + result.slice(block.contentEnd)
+  }
+  return result
+}
+
 interface PreparedFile {
   file: CheckedFile
   to: VaultPath
@@ -749,7 +778,6 @@ async function prepareLesson(
   const text = file.text ?? ''
   const { frontmatterRaw, body } = splitFrontmatter(text)
   const blocks = extractActivities(body)
-  let newBody = body
   const seen = new Set<string>()
   const ids: string[] = []
   const offset = linesBefore(frontmatterRaw)
@@ -768,22 +796,7 @@ async function prepareLesson(
       ),
     )
   }
-  // Later blocks first, so earlier offsets stay valid.
-  for (let index = blocks.length - 1; index >= 0; index--) {
-    const block = blocks[index]
-    const id = ids[index]
-    if (block === undefined || id === undefined || id === block.id) continue
-    if (body.charAt(block.start) !== '`' && body.charAt(block.start) !== '~') {
-      throw new Error(
-        'an activity whose id must be written has to start at the beginning of its line',
-      )
-    }
-    const content = newBody.slice(block.contentStart, block.contentEnd)
-    newBody =
-      newBody.slice(0, block.contentStart) +
-      setBlockId(content, id) +
-      newBody.slice(block.contentEnd)
-  }
+  const newBody = withActivityIds(body, blocks, ids)
   const facts = readLessonFrontmatter(frontmatterRaw)
   const lessonId = await planner.decide(to, 'id', facts.id, text, '')
   const fields: Record<string, string> = {}

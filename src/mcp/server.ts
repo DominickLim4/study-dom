@@ -1,5 +1,6 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server'
 import { addLesson, createCourse, getCourse, listCourses, writeLesson } from './courses'
+import { updateCourse } from './course-update'
 import { describeFailure } from './errors'
 import { formatGuide } from './format-guide'
 import {
@@ -12,15 +13,25 @@ import {
   listCoursesInput,
   listRoadmapsInput,
   overviewInput,
+  updateCourseInput,
+  updateLessonInput,
+  updateRoadmapInput,
   writeLessonInput,
+  type UpdateCourseInput,
+  type UpdateLessonInput,
+  type UpdateRoadmapInput,
 } from './inputs'
+import { updateLesson } from './lesson-update'
 import type { ToolOutput } from './output'
 import { vaultOverview } from './overview'
+import { updateRoadmap } from './roadmap-update'
 import { createRoadmap, getRoadmap, listRoadmaps } from './roadmaps'
 import { withVault, type OpenedVault, type VaultSource } from './vault'
 
-// The study-dom MCP server: ten tools over the vault the app uses, as a second writer that only
-// reads and creates (see second-writer.ts). Each call finds and opens the vault anew, so a folder
+// The study-dom MCP server: thirteen tools over the vault the app uses, as a second writer that
+// reads, creates, and edits what it knows (courses, lessons, roadmaps) only over the version the
+// model read, keeping the previous version in the vault's trash (see second-writer.ts and
+// revision.ts). Each call finds and opens the vault anew, so a folder
 // chosen in the app meanwhile is the one used; calls run one at a time, so two writes of one
 // conversation never race each other. Descriptions are written for the model that calls them;
 // what the tools answer is short Portuguese text the model can relay to the person.
@@ -29,9 +40,10 @@ export const SERVER_NAME = 'study-dom'
 
 const INSTRUCTIONS = [
   'study-dom is a personal study app whose data is a folder of Markdown files (the vault).',
-  'This server reads the vault and creates roadmaps and courses the app shows at once.',
-  'Before creating anything, call format_guide once and follow it; call vault_overview to see the categories in use.',
-  'It never deletes, renames or rewrites what exists: to change a roadmap or a lesson that already has text, the person edits it in the app.',
+  'This server reads the vault, creates roadmaps and courses the app shows at once, and edits existing roadmaps, courses and lessons.',
+  'Before creating or editing anything, call format_guide once and follow it; call vault_overview to see the categories in use.',
+  'To edit, first read the thing (get_course, get_course with a lesson, get_roadmap) and pass the revision it gives: an edit made from an older read is refused, nothing is overwritten unseen, and the previous version goes to the vault trash, where the person can restore it in the app.',
+  'It never deletes anything for good, never renames folders or files, and does not touch notes outside courses and roadmaps.',
   'Write the content in the language the person uses (Portuguese by default). Answers of the tools are in Portuguese; relay them briefly.',
 ].join(' ')
 
@@ -44,6 +56,13 @@ const READ = {
 const CREATE = {
   readOnlyHint: false,
   destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+}
+/** Replaces content that exists (its previous version kept in the trash): clients may confirm. */
+const EDIT = {
+  readOnlyHint: false,
+  destructiveHint: true,
   idempotentHint: false,
   openWorldHint: false,
 }
@@ -98,7 +117,7 @@ export function createStudyDomServer(source: VaultSource, options: ServerOptions
     {
       title: 'Formato de roadmaps e cursos',
       description:
-        'Explains the formats create_roadmap, create_course, write_lesson and add_lesson accept: limits, how to write lessons, the activity blocks (quiz, exercise, card) the app runs, and an example roadmap. Read it before writing anything; it does not touch the vault.',
+        'Explains the formats create_roadmap, create_course, write_lesson and add_lesson accept, and how update_roadmap, update_course and update_lesson edit (revisions, keys and ids to keep, what goes to the trash): limits, how to write lessons, the activity blocks (quiz, exercise, card) the app runs, and an example roadmap. Read it before writing anything; it does not touch the vault.',
       inputSchema: formatGuideInput,
       annotations: READ,
     },
@@ -122,7 +141,7 @@ export function createStudyDomServer(source: VaultSource, options: ServerOptions
     {
       title: 'Ler um roadmap',
       description:
-        'Shows one roadmap as an outline: its blocks in order, their topics and subtopics, resources and links to vault items.',
+        'Shows one roadmap as an outline: its blocks in order with their keys, their topics and subtopics, resources and links to vault items, and the revision update_roadmap needs.',
       inputSchema: getRoadmapInput,
       annotations: READ,
     },
@@ -158,7 +177,7 @@ export function createStudyDomServer(source: VaultSource, options: ServerOptions
     {
       title: 'Ler um curso',
       description:
-        'Shows a course outline (modules and lessons, marking pending ones), or with "lesson" the text of one lesson.',
+        'Shows a course outline (modules and lessons, marking pending ones) with the revision update_course needs, or with "lesson" the text of one lesson with the revision update_lesson needs.',
       inputSchema: getCourseInput,
       annotations: READ,
     },
@@ -186,7 +205,7 @@ export function createStudyDomServer(source: VaultSource, options: ServerOptions
     {
       title: 'Escrever uma aula pendente',
       description:
-        'Writes the text of a pending lesson of a course (one listed in the outline without a file yet). It refuses a lesson that already has text: the server never rewrites lessons.',
+        'Writes the text of a pending lesson of a course (one listed in the outline without a file yet). It refuses a lesson that already has text: to change that text, use update_lesson.',
       inputSchema: writeLessonInput,
       annotations: CREATE,
     },
@@ -198,11 +217,47 @@ export function createStudyDomServer(source: VaultSource, options: ServerOptions
     {
       title: 'Adicionar uma aula',
       description:
-        'Adds a new lesson to an existing course: links it in the outline (at the end of a module, or at a 1-based position) and, with markdown, writes its text; without markdown it stays pending. This is the only change the server makes to an existing file, and it is refused if course.md changed meanwhile.',
+        'Adds a new lesson to an existing course: links it in the outline (at the end of a module, or at a 1-based position) and, with markdown, writes its text; without markdown it stays pending. It is refused if course.md changed meanwhile.',
       inputSchema: addLessonInput,
       annotations: CREATE,
     },
     onVault(addLesson),
+  )
+
+  server.registerTool(
+    'update_lesson',
+    {
+      title: 'Editar o texto de uma aula',
+      description:
+        'Replaces the whole body of a lesson that already has text. First call get_course with course and lesson: it gives the current text and its revision; pass that revision. Keep the "id:" line of every activity block that stays (progress and spaced repetition follow it); list in dropActivities the ids you remove; write new blocks without an id. Refused if the lesson changed since it was read. The previous text goes to the vault trash (restorable in the app); the lesson id, its course and its title do not change.',
+      inputSchema: updateLessonInput,
+      annotations: EDIT,
+    },
+    onVault((vault, input: UpdateLessonInput) => updateLesson(vault, input, now())),
+  )
+
+  server.registerTool(
+    'update_course',
+    {
+      title: 'Editar um curso',
+      description:
+        'Changes an existing course: title, level, category, presentation, and its outline (rename, reorder and add modules; reorder, move between modules and retitle lessons; take lessons out with removeLessons, their files going to the vault trash as the app does). First call get_course and pass its revision. With modules, give the whole outline: every lesson exactly once, or in removeLessons. The folder and the lesson files keep their names. Refused if course.md changed since it was read; the previous course.md goes to the trash.',
+      inputSchema: updateCourseInput,
+      annotations: EDIT,
+    },
+    onVault((vault, input: UpdateCourseInput) => updateCourse(vault, input, now())),
+  )
+
+  server.registerTool(
+    'update_roadmap',
+    {
+      title: 'Editar um roadmap',
+      description:
+        'Changes an existing roadmap: title, category, description and blocks, checked as create_roadmap checks them. First call get_roadmap and pass its revision. With blocks, give all the blocks as they should be, each kept block with its "key" (fields left out of a kept block stay as they were); list removed keys in removeBlocks. Refused if the roadmap changed since it was read; the previous version goes to the vault trash. The file keeps its name.',
+      inputSchema: updateRoadmapInput,
+      annotations: EDIT,
+    },
+    onVault((vault, input: UpdateRoadmapInput) => updateRoadmap(vault, input, now())),
   )
 
   return server

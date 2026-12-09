@@ -7,6 +7,7 @@ import { expectUntouched, files, twoTabs, withHooks } from './testing/fs-helpers
 import {
   TRASH_DIR,
   emptyTrash,
+  keepPreviousVersion,
   listTrash,
   moveToTrash,
   restoreFromTrash,
@@ -336,6 +337,51 @@ describe('restoreFromTrash', () => {
     const failure = results.find((result) => result.status === 'rejected')
     expect((failure?.reason as VaultFsError).code).toBe('not-found')
     expect(await files(tab1)).toEqual({ 'a.md': 'a' })
+  })
+})
+
+describe('keepPreviousVersion', () => {
+  it('keeps a copy of a version about to be replaced as a trash item, leaving the file', async () => {
+    const fs = await vault({ 'courses/C/01-a.md': 'nova\n' })
+
+    const item = await keepPreviousVersion(fs, 'courses/C/01-a.md', 'antiga\n', first)
+
+    expect(item).toEqual<TrashItem>({
+      id: item.id,
+      originalPath: 'courses/C/01-a.md',
+      deletedAt: '2026-12-01T10:00:00.000Z',
+      kind: 'file',
+    })
+    const all = await files(fs)
+    expect(all['courses/C/01-a.md']).toBe('nova\n')
+    expect(all[`.studydom/trash/${item.id}/files/courses/C/01-a.md`]).toBe('antiga\n')
+    expect(JSON.parse(all[`.studydom/trash/${item.id}/manifest.json`] ?? '')).toEqual({
+      v: 1,
+      ...item,
+      replaced: true,
+    })
+    expect(await listTrash(fs)).toEqual([item])
+  })
+
+  it('is restored by the app beside the current version, never over it', async () => {
+    const fs = await vault({ 'tracks/Git.md': 'atual\n' })
+    const item = await keepPreviousVersion(fs, 'tracks/Git.md', 'anterior\n', first)
+
+    expect(await restoreFromTrash(fs, item.id)).toBe('tracks/Git 2.md')
+
+    expect(outsideTrash(await files(fs))).toEqual({
+      'tracks/Git.md': 'atual\n',
+      'tracks/Git 2.md': 'anterior\n',
+    })
+  })
+
+  it('refuses the root and the metadata folder, writing nothing', async () => {
+    const fs = await vault({ 'a.md': 'a' })
+    for (const path of ['', '.studydom/settings.json']) {
+      await expectUntouched(fs, () =>
+        expectVaultFsError(keepPreviousVersion(fs, path, 'x', first), 'invalid-path'),
+      )
+    }
   })
 })
 
