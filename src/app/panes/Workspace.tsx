@@ -21,7 +21,7 @@ import { routeHref, type Route } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { routeLabel } from '@/app/shell/NavList'
 import { strings } from '@/app/strings'
-import { BesideNotes, type TreeVisibility } from './BesideNotes'
+import { BesideNotes } from './BesideNotes'
 import { DEFAULT_BESIDE } from './beside-prefs'
 import {
   arrangement,
@@ -198,12 +198,10 @@ function CompanionArrangement({
   companion,
   slot,
   apple,
-  tree,
 }: {
   companion: Companion
   slot: (pane: Pane) => ReactNode
   apple: boolean
-  tree: TreeVisibility
 }) {
   const { beside } = usePanes()
   const { notesSide: side } = companion
@@ -214,7 +212,6 @@ function CompanionArrangement({
       notesId={companion.notes.id}
       route={companion.notes.route}
       apple={apple}
-      tree={tree}
     >
       {slot(companion.notes)}
     </BesideNotes>
@@ -353,6 +350,7 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
       className="app-pane"
       data-pane-id={id}
       data-focused={split && focused ? '' : undefined}
+      aria-current={split && focused ? 'true' : undefined}
       tabIndex={-1}
       {...(split
         ? { role: 'region', 'aria-label': strings.panes.region(index + 1, count, title) }
@@ -395,7 +393,7 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
 // ---- the workspace --------------------------------------------------------------------------
 
 /** The panes in the sheet. With one pane the sheet looks and behaves as a single screen. */
-export function Workspace({ apple, tree }: { apple: boolean; tree: TreeVisibility }) {
+export function Workspace({ apple }: { apple: boolean }) {
   const { capacity } = usePanes()
   const layout = usePaneLayout()
   const parking = useRef<HTMLDivElement>(null)
@@ -431,7 +429,7 @@ export function Workspace({ apple, tree }: { apple: boolean; tree: TreeVisibilit
         {companion === null ? (
           <Arrangement visible={visible} slot={slot} />
         ) : (
-          <CompanionArrangement companion={companion} slot={slot} apple={apple} tree={tree} />
+          <CompanionArrangement companion={companion} slot={slot} apple={apple} />
         )}
       </Suspense>
       <div ref={parking} className="app-workspace-parking" hidden />

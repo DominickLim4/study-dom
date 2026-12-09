@@ -63,13 +63,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sheet);
   background: var(--sheet);
-  transition: box-shadow var(--duration-press) var(--ease-out);
 }
 
-.app-pane[data-focused] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
+/* The pane in focus has no outline of its own (owner, 2026-12-08): its title is a shade stronger,
+   and it is the current region for assistive technology (aria-current). */
 
 .app-pane-head {
   display: flex;
@@ -237,11 +234,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sheet);
   background: var(--sheet);
-}
-
-.app-beside-tile:has(.app-pane[data-focused]) {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .app-beside-pane {

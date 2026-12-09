@@ -51,7 +51,6 @@ const TARGETS: Record<TourId, Targets> = {
     'course-topics',
     'course-topics-toggle',
     { target: 'course-mode', optional: true },
-    { target: 'course-width', optional: true },
     { target: 'course-steps', optional: true },
   ],
   tracks: ['tracks-list', 'tracks-new', 'tracks-more', null],

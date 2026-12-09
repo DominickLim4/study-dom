@@ -49,7 +49,7 @@ import { GuidesSettingsSlot } from './guides/guides-host'
 import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
-import { useCompanion, usePaneScope, usePanes } from './panes/panes-host'
+import { useBesidePrefs, useCompanion, usePaneScope, usePanes } from './panes/panes-host'
 import { useProblemsHost, type LoadedProblems } from './problems-host'
 import { routeForFile, routeHref, type Route } from './router'
 import { OfflineHint, useOfflineControls } from './offline/OfflineContext'
@@ -958,9 +958,10 @@ function CourseRoute({
   const { open } = useCourseNavigation()
   const pane = usePaneScope()
   const paneActions = usePaneActions()
-  const { capacity } = usePanes()
+  const { capacity, beside: besideStore } = usePanes()
   const { companion, shown: besideShown } = useCompanion()
   const mine = companion?.course.id === pane.id
+  const besidePrefs = useBesidePrefs()
   const [notesFailed, setNotesFailed] = useState(false)
   const [notesAttempt, setNotesAttempt] = useState(0)
   const { ensure } = notes
@@ -1144,6 +1145,12 @@ function CourseRoute({
           else void paneActions.openNotesBeside(pane.id)
         },
         onSwap: paneActions.swapNotesBeside,
+        topics: {
+          open: besidePrefs.topics,
+          onChange: (open) => {
+            besideStore.set({ topics: open })
+          },
+        },
       }}
     />
   )

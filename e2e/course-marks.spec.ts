@@ -38,7 +38,8 @@ const files: Record<string, string> = {
     '',
   ].join('\n'),
   [LESSON]: lessonFile(),
-  'Rascunho.md': 'Uma nota minha.\n',
+  'Rascunho.md': 'Uma nota minha. Veja [[Outra]].\n',
+  'Outra.md': 'A outra nota.\n',
 }
 
 async function createVault(app: AppFixture): Promise<Page> {
@@ -195,4 +196,165 @@ test.describe('notes beside a course', () => {
     await button.click()
     await expect(page.locator('.app-beside')).toHaveAttribute('data-notes-side', 'left')
   })
+})
+
+test.describe('a note chosen in the notes beside a course', () => {
+  for (const side of ['right', 'left'] as const) {
+    test(`opens in the notes, never over the course (notes on the ${side})`, async ({ app }) => {
+      test.setTimeout(90_000)
+      await app.page.setViewportSize({ width: 1440, height: 900 })
+      const page = await createVault(app)
+      // The pane that will show the course showed this note before: its tab stays in that pane.
+      await page.evaluate(() => {
+        location.hash = '#/notes/Rascunho.md'
+      })
+      await expect(page.locator('.note-prose')).toContainText('Uma nota minha.')
+      await openLesson(page)
+
+      const button = page.getByRole('button', { name: 'Notas ao lado' })
+      await button.click()
+      const beside = page.locator('.app-beside')
+      await expect(beside).toHaveAttribute('data-notes-side', 'right')
+      if (side === 'left') {
+        await page.getByRole('button', { name: 'Trocar de lado' }).click()
+        await expect(beside).toHaveAttribute('data-notes-side', 'left')
+      }
+      const course = page.locator('.crs-reader')
+      const notes = beside.locator('.app-beside-pane')
+      const intact = async () => {
+        await expect(beside).toHaveAttribute('data-notes-side', side)
+        await expect(
+          course.getByRole('heading', { level: 1, name: 'Vértices e arestas' }),
+        ).toBeVisible()
+      }
+
+      // From the recent notes of the notes pane.
+      await notes.getByText('Rascunho', { exact: true }).first().click()
+      await expect(notes.locator('.note-prose')).toContainText('Uma nota minha.')
+      await intact()
+
+      // From the tree beside, after reading in the course (the course had the focus).
+      await course.locator('.note-prose').click()
+      await beside.getByRole('tree', { name: 'Minhas notas' }).getByText('Rascunho').click()
+      await expect(notes.locator('.note-prose')).toContainText('Uma nota minha.')
+      await intact()
+
+      // Back and forward stay in the notes pane.
+      await page.goBack()
+      await intact()
+      await page.goForward()
+      await expect(notes.locator('.note-prose')).toContainText('Uma nota minha.')
+      await intact()
+
+      // A link inside the note.
+      await notes.locator('.note-prose').getByRole('link', { name: 'Outra' }).click()
+      await expect(notes.locator('.note-prose')).toContainText('A outra nota.')
+      await intact()
+
+      // The tree by the keyboard.
+      const tree = beside.getByRole('tree', { name: 'Minhas notas' })
+      await tree.getByRole('treeitem', { name: 'Rascunho' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(notes.locator('.note-prose')).toContainText('Uma nota minha.')
+      await intact()
+
+      // The palette, with the notes pane in focus (the modifier the app announces).
+      await notes.locator('.note-prose').click()
+      const announced = await page.locator('.app-search').getAttribute('aria-keyshortcuts')
+      await page.keyboard.press(`${announced?.startsWith('Meta') === true ? 'Meta' : 'Control'}+k`)
+      const palette = page.getByRole('dialog', { name: 'Paleta de comandos' })
+      await expect(palette).toBeVisible()
+      await page.keyboard.type('Outra')
+      await expect(palette.getByRole('option', { name: /^Outra/ }).first()).toBeVisible()
+      await page.keyboard.press('Enter')
+      await expect(notes.locator('.note-prose')).toContainText('A outra nota.')
+      await intact()
+
+      // A new note, from the recent notes of the notes pane.
+      await notes.getByRole('link', { name: 'Notas recentes' }).click()
+      await notes.getByRole('button', { name: 'Nova nota' }).click()
+      await expect(notes.locator('.note-prose[contenteditable="true"]')).toBeVisible()
+      await intact()
+    })
+  }
+})
+
+test.describe('the columns beside a course', () => {
+  for (const side of ['right', 'left'] as const) {
+    test(`fold and come back on their own, and stay so (notes on the ${side})`, async ({ app }) => {
+      test.setTimeout(90_000)
+      // Wide enough for both columns beside their text (below, the topics are a drawer).
+      await app.page.setViewportSize({ width: 1920, height: 1000 })
+      const page = await createVault(app)
+      await openLesson(page)
+      await page.getByRole('button', { name: 'Notas ao lado' }).click()
+      const beside = page.locator('.app-beside')
+      await expect(beside).toHaveAttribute('data-notes-side', 'right')
+      if (side === 'left') {
+        await page.getByRole('button', { name: 'Trocar de lado' }).click()
+        await expect(beside).toHaveAttribute('data-notes-side', 'left')
+      }
+      const reader = page.locator('.crs-reader')
+      const text = page.locator('.crs-reader-main')
+      const notes = beside.locator('.app-beside-pane')
+      const tree = beside.getByRole('complementary', { name: 'Minhas notas' })
+      await expect(reader).toHaveAttribute('data-topics', 'side')
+      await expect(tree).toBeVisible()
+      const textWide = (await text.boundingBox())?.width ?? 0
+      const notesWide = (await notes.boundingBox())?.width ?? 0
+
+      // The tree folds by its own button; the topics stay; the note takes the width.
+      const hideTree = beside.getByRole('button', { name: 'Recolher a árvore de notas' })
+      await expect(hideTree).toHaveAttribute('aria-expanded', 'true')
+      await hideTree.click()
+      await expect(tree).toHaveCount(0)
+      const showTree = beside.getByRole('button', { name: 'Mostrar a árvore de notas' })
+      await expect(showTree).toHaveAttribute('aria-expanded', 'false')
+      await expect(showTree).toBeFocused()
+      await expect(reader).toHaveAttribute('data-topics', 'side')
+      expect((await notes.boundingBox())?.width ?? 0).toBeGreaterThan(notesWide + 100)
+      // The app's own sidebar is untouched.
+      await expect(page.locator('.app-shell')).toHaveAttribute('data-sidebar', 'expanded')
+
+      // The topics fold by theirs; the tree stays folded; the text takes the width.
+      const hideTopics = reader.getByRole('button', { name: 'Recolher tópicos' })
+      await expect(hideTopics).toHaveAttribute('aria-expanded', 'true')
+      await hideTopics.click()
+      await expect(reader).toHaveAttribute('data-topics', 'hidden')
+      const showTopics = reader.getByRole('button', { name: 'Mostrar tópicos' })
+      await expect(showTopics).toHaveAttribute('aria-expanded', 'false')
+      await expect(showTopics).toBeFocused()
+      expect((await text.boundingBox())?.width ?? 0).toBeGreaterThan(textWide + 100)
+      await expect(tree).toHaveCount(0)
+
+      // Both stay folded after a reload (this device), on the same side.
+      await page.reload()
+      await expect(
+        reader.getByRole('heading', { level: 1, name: 'Vértices e arestas' }),
+      ).toBeVisible()
+      await expect(beside).toHaveAttribute('data-notes-side', side)
+      await expect(reader).toHaveAttribute('data-topics', 'hidden')
+      await expect(tree).toHaveCount(0)
+
+      // The tree comes back by the keyboard; the topics stay folded.
+      await beside.getByRole('button', { name: 'Mostrar a árvore de notas' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(tree).toBeVisible()
+      await expect(hideTree).toBeFocused()
+      await expect(reader).toHaveAttribute('data-topics', 'hidden')
+
+      // The course read alone keeps its own choice: there its topics were never folded.
+      const pair = page.getByRole('button', { name: 'Notas ao lado' })
+      await pair.click()
+      await expect(beside).toHaveCount(0)
+      await expect(reader).toHaveAttribute('data-topics', 'side')
+      // Beside the notes again, they are folded as they were left; they come back.
+      await pair.click()
+      await expect(beside).toHaveAttribute('data-notes-side', side)
+      await expect(reader).toHaveAttribute('data-topics', 'hidden')
+      await reader.getByRole('button', { name: 'Mostrar tópicos' }).click()
+      await expect(reader).toHaveAttribute('data-topics', 'side')
+      await expect(reader.getByRole('button', { name: 'Recolher tópicos' })).toBeFocused()
+    })
+  }
 })
