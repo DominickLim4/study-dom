@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createMemoryPlatform } from '@/platform/memory/memory'
 import { createSession, type Session } from '@/session'
-import { SETTINGS_PATH, createIndex, createMemoryIndexCache, createVault } from '@/vault'
+import {
+  SETTINGS_PATH,
+  createIndex,
+  createMemoryIndexCache,
+  createVault,
+  exportVault,
+} from '@/vault'
 import { App } from './App'
 import { GUIDES_KEY } from './guides/guides'
 import { createNavModeState } from './shell/nav-mode'
@@ -14,7 +20,8 @@ import { DEFAULT_THEME_SETTING, createThemeController } from './theme/theme'
 // The areas' layout in the app: "Áreas do app" in Configurações (order by the keyboard, groups,
 // "Mostrar", "Restaurar a ordem padrão"), the right-click menu of the sidebar and of the menu bar,
 // "Novo" and the palette without a hidden area, the line over a hidden area's screen, and the layout
-// kept in the vault's settings (`navigation.items`) and shown from the first frame.
+// kept in the vault's settings (`navigation.items`), shown from the first frame and followed when it
+// is read again without taking the app down.
 
 let root: Root | undefined
 
@@ -194,6 +201,46 @@ describe('Áreas do app', () => {
     expect(document.querySelector('.app-sidebar [data-area="decks"]')).toBeNull()
     // No frame with another order before it: the first sidebar is already the one kept.
     expect(first).toEqual(sidebarGroups())
+  })
+})
+
+/** Blog alone in Escrita, right after Hoje. */
+const blogAfterToday = {
+  navigation: {
+    items: [{ group: 'today' }, { area: 'home' }, { group: 'writing' }, { area: 'blog' }],
+  },
+}
+
+describe('the layout read again', () => {
+  it('keeps the app on screen when a copy of the vault is restored, then shows its layout', async () => {
+    const session = await mount({ hash: '#/configuracoes/dados', settings: blogAfterToday })
+    await expect
+      .element(page.getByRole('button', { name: 'Fazer cópia de segurança' }))
+      .toBeVisible()
+    // A copy of this vault with Blog after Hoje; then the vault goes back to the default order.
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('no open vault')
+    const bytes = (await exportVault(fs)) as Uint8Array<ArrayBuffer>
+    await fs.write(SETTINGS_PATH, '{}')
+    await expect.poll(() => sidebarGroups()[1]?.[0]).toBe('Biblioteca')
+    // Whether the app gives way to the opening screen at any moment from here on.
+    let replaced = false
+    const watcher = new MutationObserver(() => {
+      if (document.querySelector('.setup-loading') !== null) replaced = true
+    })
+    watcher.observe(document.body, { childList: true, subtree: true })
+
+    await userEvent.upload(
+      page.getByLabelText('Arquivo da cópia de segurança'),
+      new File([bytes], 'copia.zip', { type: 'application/zip' }),
+    )
+    await page.getByRole('button', { name: 'Substituir meus dados' }).click()
+
+    // The import's own line stays: the screen that says it was never taken down.
+    await expect.element(page.getByText('Cópia restaurada: 2 arquivos.')).toBeVisible()
+    await expect.poll(() => sidebarGroups()[1]).toEqual(['Escrita', ['Blog']])
+    watcher.disconnect()
+    expect(replaced).toBe(false)
   })
 })
 

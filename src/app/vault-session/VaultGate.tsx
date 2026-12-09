@@ -34,10 +34,16 @@ function LoadingScreen() {
 
 /**
  * The open vault's app, once the areas' layout is read: the navigation shows in the chosen order
- * from its first frame (a slow read gives up after a moment, with the default order).
+ * from its first frame (a slow read gives up after a moment, with the default order). Only the
+ * first time: once shown, the app stays while the layout is read again (a restored copy or an
+ * import in another tab opens the vault anew while it stays ready), with the order it has until
+ * the new one is read. A vault that leaves 'ready' and comes back mounts a new Ready, which waits.
  */
 function Ready({ children }: { children: ReactNode }) {
-  return useNavLayoutSettled() ? children : <LoadingScreen />
+  const settled = useNavLayoutSettled()
+  const [shown, setShown] = useState(false)
+  if (settled && !shown) setShown(true)
+  return settled || shown ? children : <LoadingScreen />
 }
 
 /** Shows the app only once the vault is open; otherwise the screen for where the session stands. */
