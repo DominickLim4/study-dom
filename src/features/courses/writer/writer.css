@@ -207,10 +207,40 @@
   scroll-padding-top: 80px;
 }
 
-/* ---- the header's mode switch -------------------------------------------------------------------- */
+/* ---- the header in Escrever: a quiet mark and the way back to reading ----------------------------- */
 
-.crs-reader-mode {
+.crs-reader-editing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.crs-reader-editing-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.crs-reader-editing-mark svg {
+  width: 14px;
+  height: 14px;
   flex: none;
+}
+
+/* A narrow pane keeps the breadcrumb: the line above the title already says "Escrevendo a aula". */
+@container pane (max-width: 480px) {
+  .crs-reader-editing-mark {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .crs-reader-editing-mark {
+    display: none;
+  }
 }
 
 /* ---- the structure in the topics ---------------------------------------------------------------- */

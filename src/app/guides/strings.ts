@@ -150,12 +150,8 @@ export const guidesStrings = {
         text: 'Este botão recolhe as aulas para o texto ocupar a tela, e as traz de volta. Numa tela estreita, elas abrem por cima do texto.',
       },
       {
-        title: 'Ler ou escrever',
-        text: 'Escrever abre a aula no editor, como um post de blog: título, formatação, imagens e atividades. Na barra de tópicos você cria aulas e módulos e arrasta para mudar a ordem. Ler mostra como fica.',
-      },
-      {
-        title: 'Largura do texto',
-        text: 'Confortável mantém as linhas curtas, boas de ler. Ampla abre espaço para código, tabelas e imagens; o texto continua numa largura de leitura.',
+        title: 'Ler, escrever e a largura',
+        text: 'No menu ⋯, Escrever abre a aula no editor, como um post de blog, e Voltar a ler mostra como fica. Ali também fica a largura: Confortável mantém as linhas curtas; Ampla abre espaço para código, tabelas e imagens.',
       },
       {
         title: 'De uma aula para a outra',

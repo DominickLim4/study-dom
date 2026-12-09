@@ -48,7 +48,14 @@ export function useFloatingAt(
       void computePosition(reference, element, {
         strategy: 'fixed',
         placement,
-        middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 }), hide()],
+        // Above or below, on whichever side has room; with room on neither (a short window,
+        // large text), pulled back onto the screen over the text rather than cut off.
+        middleware: [
+          offset(8),
+          flip({ padding: 8 }),
+          shift({ padding: 8, crossAxis: true }),
+          hide(),
+        ],
       }).then(({ x, y, placement: side, middlewareData }) => {
         element.style.left = `${String(Math.round(x))}px`
         element.style.top = `${String(Math.round(y))}px`

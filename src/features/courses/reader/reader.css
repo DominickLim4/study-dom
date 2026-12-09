@@ -396,6 +396,7 @@
 .crs-reader-bar {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
   min-height: 52px;
@@ -459,11 +460,19 @@
   outline-offset: var(--focus-offset);
 }
 
+/*
+ * The actions keep one row while they fit; with large text or wide spacing they wrap to a second
+ * row at the right instead of running past the edge (WCAG 1.4.10, 1.4.12).
+ */
 .crs-reader-actions {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .crs-reader-scroll {
@@ -893,10 +902,6 @@ a.crs-lesson-read:focus-visible {
   .crs-reader-column {
     padding: 28px 24px 56px;
   }
-
-  .crs-reader-width {
-    display: none;
-  }
 }
 
 @container pane (max-width: 480px) {
@@ -966,11 +971,6 @@ a.crs-lesson-read:focus-visible {
 /* With the notes beside, the topics are a little narrower (the sheet is shared). */
 .crs-reader[data-beside] {
   --topics-width: 248px;
-}
-
-/* The column is narrow beside the notes, as in a narrow pane: no choice of reading width there. */
-.crs-reader[data-beside] .crs-reader-width {
-  display: none;
 }
 
 .crs-reader-beside {

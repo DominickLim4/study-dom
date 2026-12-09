@@ -208,9 +208,11 @@ interface Stamp {
 
 /**
  * The marks of `lesson` that are not removed, oldest first, from the log's events (any order,
- * copies allowed). Each field (colour, comment, removed) takes its last change by time and then
- * id, so two computers that changed a mark offline agree once both logs are read; a change to a
- * mark whose `mark` event is not there (yet) changes nothing.
+ * copies allowed). A mark starts as its `mark` event says; each field (colour, comment, removed)
+ * then takes its last change by time and then id, so two computers that changed a mark offline
+ * agree once both logs are read. Changes are ordered only among themselves: one whose time sorts
+ * before its mark's (a clock behind, the same instant) still applies. A change to a mark whose
+ * `mark` event is not there (yet) changes nothing.
  */
 export function lessonMarks(events: readonly LogEvent[], lesson: string): LessonMark[] {
   const made = new Map<string, MarkEvent>()
@@ -227,11 +229,11 @@ export function lessonMarks(events: readonly LogEvent[], lesson: string): Lesson
     {
       mark: LessonMark
       removed: boolean
-      stamps: { color: Stamp; comment: Stamp; removed: Stamp }
+      /** The change each field took its value from; null while it is the mark's own. */
+      stamps: { color: Stamp | null; comment: Stamp | null; removed: Stamp | null }
     }
   >()
   for (const event of made.values()) {
-    const stamp = { at: event.at, id: event.id }
     states.set(event.id, {
       mark: {
         id: event.id,
@@ -243,7 +245,7 @@ export function lessonMarks(events: readonly LogEvent[], lesson: string): Lesson
         at: event.at,
       },
       removed: false,
-      stamps: { color: stamp, comment: stamp, removed: stamp },
+      stamps: { color: null, comment: null, removed: null },
     })
   }
   const seen = new Set<string>()
@@ -253,15 +255,16 @@ export function lessonMarks(events: readonly LogEvent[], lesson: string): Lesson
     const state = states.get(change.mark)
     if (state === undefined) continue
     const stamp = { at: change.at, id: change.id }
-    if (change.color !== undefined && later(stamp, state.stamps.color)) {
+    const newer = (previous: Stamp | null) => previous === null || later(stamp, previous)
+    if (change.color !== undefined && newer(state.stamps.color)) {
       state.mark.color = change.color
       state.stamps.color = stamp
     }
-    if (change.comment !== undefined && later(stamp, state.stamps.comment)) {
+    if (change.comment !== undefined && newer(state.stamps.comment)) {
       state.mark.comment = change.comment
       state.stamps.comment = stamp
     }
-    if (change.removed !== undefined && later(stamp, state.stamps.removed)) {
+    if (change.removed !== undefined && newer(state.stamps.removed)) {
       state.removed = change.removed
       state.stamps.removed = stamp
     }

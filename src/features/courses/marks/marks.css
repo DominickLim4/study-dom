@@ -252,6 +252,17 @@ mark.rm-mark code {
   inline-size: min(340px, calc(100vw - 24px));
   padding: 6px;
 }
+/* In a mark's card the comment box takes the card's width, inside its padding. */
+.mk-card .mk-compose {
+  inline-size: auto;
+  padding: 0;
+}
+/* A comment box over a selection never runs off the window: what does not fit scrolls inside. */
+.mk-toolbar[data-composing] {
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .mk-compose-label {
   font-weight: 600;
 }
@@ -306,6 +317,8 @@ mark.rm-mark code {
 
 .mk-card {
   display: grid;
+  /* One column as wide as the card: nothing inside may widen it past its own edge. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   inline-size: min(340px, calc(100vw - 24px));
   max-block-size: calc(100vh - 24px);

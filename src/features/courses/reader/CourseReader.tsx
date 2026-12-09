@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   CircleCheck,
   FilePen,
@@ -11,6 +12,7 @@ import {
   NotebookPen,
   PanelLeftOpen,
   PanelRightOpen,
+  PenLine,
   Sparkles,
 } from 'lucide-react'
 import {
@@ -29,7 +31,18 @@ import {
 } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useSession } from '@/session'
-import { Button, IconButton, MenuItem, MoreMenu, Notice, SegmentedControl, Spinner } from '@/ui'
+import {
+  Button,
+  IconButton,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MoreMenu,
+  Notice,
+  Spinner,
+} from '@/ui'
 import { decorativeMotion, reducedMotion } from '@/ui/motion'
 import type { IndexedCourse, IndexedLesson } from '@/vault'
 import { CategoryDialog } from '@/features/courses/course/CategoryDialog'
@@ -109,6 +122,11 @@ export interface NotesBesideControls {
   onToggle: () => void
   /** The course and its notes change sides. */
   onSwap: () => void
+  /**
+   * Beside the notes, the topics fold on their own (this device's "Notas ao lado" prefs), apart
+   * from the course read alone: shown or not, and the change.
+   */
+  topics?: { open: boolean; onChange: (open: boolean) => void }
 }
 
 export interface CourseReaderProps {
@@ -246,7 +264,10 @@ export function CourseReader(props: CourseReaderProps) {
   const place = course === null || target === undefined ? null : lessonPlace(course, target)
   const key = courseKey(dir)
 
-  const collapsed = (prefs ?? DEFAULT_READER_PREFS).collapsed
+  const pairTopics = beside ? props.notesBeside?.topics : undefined
+  const collapsed =
+    pairTopics === undefined ? (prefs ?? DEFAULT_READER_PREFS).collapsed : !pairTopics.open
+  const sideId = useId()
   const width: ReaderWidth = (prefs ?? DEFAULT_READER_PREFS).width
   const sideShown = placement === 'side' && !collapsed && prefs !== null
   const drawerShown = placement === 'drawer' && drawerOpen
@@ -310,15 +331,20 @@ export function CourseReader(props: CourseReaderProps) {
   }
 
   // WebKit goes back in history on Backspace outside a field (after a click on the lesson read,
-  // the keyboard is on the page itself): on this screen Backspace only deletes typed text.
+  // the keyboard is on the page or the pane itself): on this screen Backspace only deletes typed text.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Backspace' || event.defaultPrevented || typesText(event.target)) return
       const target = event.target
+      const reader = root.current
+      // The page, the screen, or the pane holding it (where the keyboard lands when a button that
+      // was used goes away, like "Voltar a ler").
       const here =
         target === document.body ||
         target === document.documentElement ||
-        (target instanceof Node && root.current?.contains(target) === true)
+        (target instanceof Node &&
+          reader !== null &&
+          (reader.contains(target) || target.contains(reader)))
       if (here) event.preventDefault()
     }
     window.addEventListener('keydown', onKey)
@@ -340,6 +366,11 @@ export function CourseReader(props: CourseReaderProps) {
       closeDrawer()
       return
     }
+    if (pairTopics !== undefined) {
+      pairTopics.onChange(false)
+      requestAnimationFrame(() => showRef.current?.focus())
+      return
+    }
     void prefsStore.setCollapsed(true).then(() => {
       requestAnimationFrame(() => showRef.current?.focus())
     })
@@ -347,6 +378,11 @@ export function CourseReader(props: CourseReaderProps) {
   const showTopics = () => {
     if (placement === 'drawer') {
       setDrawerOpen(true)
+      return
+    }
+    if (pairTopics !== undefined) {
+      pairTopics.onChange(true)
+      requestAnimationFrame(() => hideRef.current?.focus())
       return
     }
     void prefsStore.setCollapsed(false).then(() => {
@@ -435,37 +471,76 @@ export function CourseReader(props: CourseReaderProps) {
 
   const [categoryOpen, setCategoryOpen] = useState(false)
   const lessonPath = place?.lesson.path ?? null
-  const moreMenu =
-    course === null ? null : (
-      <MoreMenu label={text.more}>
-        <MenuItem
-          icon={<FilePen />}
-          onSelect={() => {
-            setDetailsOpen(true)
-          }}
-        >
-          {write.details}
-        </MenuItem>
-        {writing ? null : (
+  // The tools of the screen (mode, width) live in the "⋯" menu, out of the way of the text: the
+  // bar keeps only where you are, the notes beside and the menu (owner, 2026-12-08: "mais clean").
+  const moreMenu = (
+    <MoreMenu label={text.more} data-tour="course-mode">
+      <MenuLabel>{write.mode}</MenuLabel>
+      <MenuRadioGroup<'read' | 'write'>
+        label={write.mode}
+        value={writing ? 'write' : 'read'}
+        values={['read', 'write']}
+        onValueChange={(next) => {
+          switchMode(next === 'write')
+        }}
+      >
+        <MenuRadioItem value="read" icon={<BookOpen aria-hidden="true" />}>
+          {write.read}
+        </MenuRadioItem>
+        <MenuRadioItem value="write" icon={<PenLine aria-hidden="true" />}>
+          {write.write}
+        </MenuRadioItem>
+      </MenuRadioGroup>
+      <MenuSeparator />
+      <MenuLabel>{text.width}</MenuLabel>
+      <MenuRadioGroup<ReaderWidth>
+        label={text.width}
+        value={width}
+        values={['comfortable', 'wide']}
+        onValueChange={(next) => {
+          void prefsStore.setWidth(next)
+        }}
+      >
+        <MenuRadioItem value="comfortable" hint={text.comfortableHint}>
+          {text.comfortable}
+        </MenuRadioItem>
+        <MenuRadioItem value="wide" hint={text.wideHint}>
+          {text.wide}
+        </MenuRadioItem>
+      </MenuRadioGroup>
+      {course === null ? null : (
+        <>
+          <MenuSeparator />
           <MenuItem
-            icon={<Folder />}
+            icon={<FilePen />}
             onSelect={() => {
-              setCategoryOpen(true)
+              setDetailsOpen(true)
             }}
           >
-            {coursesStrings.category.set}
+            {write.details}
           </MenuItem>
-        )}
-        <MenuItem
-          icon={<FileText />}
-          onSelect={() => {
-            props.onOpenInNotes(lessonPath ?? course.path, false)
-          }}
-        >
-          {write.openInNotes}
-        </MenuItem>
-      </MoreMenu>
-    )
+          {writing ? null : (
+            <MenuItem
+              icon={<Folder />}
+              onSelect={() => {
+                setCategoryOpen(true)
+              }}
+            >
+              {coursesStrings.category.set}
+            </MenuItem>
+          )}
+          <MenuItem
+            icon={<FileText />}
+            onSelect={() => {
+              props.onOpenInNotes(lessonPath ?? course.path, false)
+            }}
+          >
+            {write.openInNotes}
+          </MenuItem>
+        </>
+      )}
+    </MoreMenu>
+  )
 
   const showButton =
     placement === 'drawer' ? (
@@ -486,6 +561,7 @@ export function CourseReader(props: CourseReaderProps) {
         ref={showRef}
         label={text.showTopics}
         icon={topicsSide === 'end' ? <PanelRightOpen /> : <PanelLeftOpen />}
+        aria-expanded={false}
         data-tour="course-topics-toggle"
         onClick={showTopics}
       />
@@ -533,6 +609,8 @@ export function CourseReader(props: CourseReaderProps) {
         }}
         onHide={hideTopics}
         hideRef={hideRef}
+        edge={topicsSide}
+        columnId={sideId}
         justDone={justDone}
       />
     )
@@ -553,7 +631,7 @@ export function CourseReader(props: CourseReaderProps) {
       }}
     >
       {sideShown ? (
-        <div ref={sidebar} className="crs-reader-side">
+        <div ref={sidebar} id={sideId} className="crs-reader-side">
           {topics}
         </div>
       ) : null}
@@ -583,32 +661,25 @@ export function CourseReader(props: CourseReaderProps) {
             }}
           />
           <div className="crs-reader-actions">
-            <div className="crs-reader-mode" data-tour="course-mode">
-              <SegmentedControl<'read' | 'write'>
-                label={write.mode}
-                value={writing ? 'write' : 'read'}
-                options={[
-                  { value: 'read', label: write.read },
-                  { value: 'write', label: write.write },
-                ]}
-                onValueChange={(next) => {
-                  switchMode(next === 'write')
-                }}
-              />
-            </div>
-            <div className="crs-reader-width" data-tour="course-width">
-              <SegmentedControl<ReaderWidth>
-                label={text.width}
-                value={width}
-                options={[
-                  { value: 'comfortable', label: text.comfortable },
-                  { value: 'wide', label: text.wide },
-                ]}
-                onValueChange={(next) => {
-                  void prefsStore.setWidth(next)
-                }}
-              />
-            </div>
+            {writing ? (
+              <div className="crs-reader-editing">
+                <span className="crs-reader-editing-mark">
+                  <PenLine aria-hidden="true" />
+                  {text.editing}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<BookOpen />}
+                  collapsible
+                  onClick={() => {
+                    switchMode(false)
+                  }}
+                >
+                  {text.backToReading}
+                </Button>
+              </div>
+            ) : null}
             {props.notesBeside === undefined ? null : (
               <NotesBesideButtons controls={props.notesBeside} />
             )}
@@ -672,7 +743,13 @@ export function CourseReader(props: CourseReaderProps) {
 function NotesBesideButtons({ controls }: { controls: NotesBesideControls }) {
   if (controls.phone) {
     return (
-      <Button size="sm" variant="ghost" icon={<NotebookPen />} onClick={controls.onToggle}>
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={<NotebookPen />}
+        collapsible
+        onClick={controls.onToggle}
+      >
         {text.toNotes}
       </Button>
     )
