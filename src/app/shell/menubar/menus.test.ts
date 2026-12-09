@@ -142,6 +142,8 @@ describe('menu bar: the top items', () => {
       'review',
       'problems',
       'courses',
+      // Not in the saved list: it joins the end of its own group (Prática), shown.
+      'questions',
       'notes',
       'tracks',
       'readings',

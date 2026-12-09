@@ -122,7 +122,8 @@ describe('the navigation layout', () => {
     ])
     expect(layout.groups.map((group) => [group.label, group.items])).toEqual([
       ['Hoje', ['home', 'review']],
-      ['Prática', ['problems', 'courses']],
+      // Questões is not in this saved list: it joins the end of its own group, shown.
+      ['Prática', ['problems', 'courses', 'questions']],
       ['Biblioteca', ['notes', 'tracks', 'readings']],
     ])
     expect([...layout.hidden].sort()).toEqual(['blog', 'decks', 'tasks'])
