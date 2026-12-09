@@ -76,7 +76,7 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "Lista de cursos por categoria, com o progresso de cada um.",
+    "description": "Lista de cursos por categoria, com o progresso de cada um, “Continuar” e o botão de mover o curso para a lixeira.",
     "crop": false
   },
   {
@@ -746,7 +746,7 @@
     "width": 1648,
     "height": 382,
     "scale": 2,
-    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”.",
+    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar ao lado”.",
     "crop": true
   },
   {
@@ -756,7 +756,7 @@
     "width": 1648,
     "height": 382,
     "scale": 2,
-    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”, no tema escuro Grafite.",
+    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar ao lado”, no tema escuro Grafite.",
     "crop": true
   },
   {
@@ -796,7 +796,7 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "Lista de cursos por categoria, com o progresso de cada um, no tema escuro Grafite.",
+    "description": "Lista de cursos por categoria, com o progresso de cada um, “Continuar” e o botão de mover o curso para a lixeira, no tema escuro Grafite.",
     "crop": false
   },
   {
