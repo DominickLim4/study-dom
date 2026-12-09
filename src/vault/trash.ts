@@ -39,6 +39,13 @@ export interface TrashItem {
    * manifests written before it was kept have none, and a place that cannot be read is left out.
    */
   placement?: TrashPlacement
+  /**
+   * The item is a previous version of a file that is still there, kept by `keepPreviousVersion`
+   * before it was written over, not a deletion: its restore lands beside the current file. Only
+   * set when the manifest says `replaced: true`; a deletion, a manifest written before the field
+   * and an item read from its payload alone have none.
+   */
+  replaced?: true
 }
 
 const manifestSchema = z.object({
@@ -47,6 +54,7 @@ const manifestSchema = z.object({
   deletedAt: z.iso.datetime({ offset: true }),
   kind: z.enum(['file', 'dir']),
   placement: z.unknown().optional(),
+  replaced: z.unknown().optional(),
 })
 
 const placementSchema = z.object({
@@ -128,9 +136,14 @@ async function readManifest(
   if (!matches) return null
   // A place that cannot be read costs only the place: the item is still the manifest's.
   const placement = placementSchema.safeParse(parsed.data.placement)
-  return placement.success
-    ? { originalPath, deletedAt, kind, placement: placement.data }
-    : { originalPath, deletedAt, kind }
+  return {
+    originalPath,
+    deletedAt,
+    kind,
+    ...(placement.success ? { placement: placement.data } : {}),
+    // Anything but `true` reads as a deletion, as the field's absence does.
+    ...(parsed.data.replaced === true ? { replaced: true as const } : {}),
+  }
 }
 
 /**

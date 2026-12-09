@@ -99,6 +99,10 @@ export const notesStrings = {
       restored: (name: string) => `${name} voltou da lixeira.`,
       restoredAs: (name: string, path: string) =>
         `${name} voltou da lixeira como ${path}, porque o lugar original estava ocupado.`,
+      previousBeside: (name: string, path: string) =>
+        `A versão anterior de ${name} voltou como ${path}, ao lado da atual.`,
+      previousBack: (name: string, path: string) =>
+        `A versão anterior de ${name} voltou para ${path}.`,
       created: (name: string) => `${name} criada.`,
       folderCreated: (name: string) => `Pasta ${name} criada.`,
       emptied: 'Lixeira esvaziada.',
@@ -218,16 +222,32 @@ export const notesStrings = {
 
   trash: {
     title: 'Lixeira',
-    lead: (count: number) =>
-      count === 0
-        ? 'Nada foi excluído. O que você excluir fica aqui até a lixeira ser esvaziada.'
-        : `${plural(count, 'item', 'itens')}. Restaurar devolve cada um ao lugar de onde saiu.`,
+    /**
+     * `previous`: how many of the items are previous versions of a file still there (kept before
+     * it was written over), which come back beside it instead of to their place.
+     */
+    lead: (count: number, previous = 0) => {
+      if (count === 0)
+        return 'Nada foi excluído. O que você excluir fica aqui até a lixeira ser esvaziada.'
+      const items = plural(count, 'item', 'itens')
+      if (previous === 0) return `${items}. Restaurar devolve cada um ao lugar de onde saiu.`
+      if (previous === count)
+        return count === 1
+          ? `${items}. É uma versão anterior: Restaurar a põe ao lado da versão atual, sem substituí-la.`
+          : `${items}. São versões anteriores: Restaurar põe cada uma ao lado da versão atual, sem substituí-la.`
+      return `${items}. Restaurar devolve o que foi excluído ao lugar de onde saiu e põe uma versão anterior ao lado da atual, sem substituí-la.`
+    },
     empty: 'A lixeira está vazia.',
     emptyAction: 'Esvaziar lixeira',
     restore: 'Restaurar',
     restoreLabel: (name: string) => `Restaurar ${name}`,
     from: (folder: string) => `Estava em ${folder}`,
     deletedAt: (when: string) => `Excluído ${when}`,
+    /** A previous version of a file still there, kept before it was written over. */
+    replacedAt: (when: string) => `Versão anterior, substituída ${when}`,
+    restoreBeside: 'Restaurar ao lado',
+    restoreBesideLabel: (name: string) => `Restaurar ao lado: versão anterior de ${name}`,
+    restoreBesideHint: 'Volta ao lado da versão atual, com um número no nome, sem substituí-la.',
     confirmTitle: 'Esvaziar a lixeira?',
     confirmBody: (count: number) =>
       count === 1
@@ -249,7 +269,7 @@ export const notesStrings = {
         },
         {
           key: 'Restaurar',
-          text: 'devolve ao caminho de origem; se o lugar foi ocupado, ganha um número no nome.',
+          text: 'devolve ao caminho de origem; se o lugar foi ocupado, ganha um número no nome. Uma versão anterior volta ao lado da atual, sem substituí-la.',
         },
         {
           key: 'Esvaziar',

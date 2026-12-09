@@ -500,11 +500,18 @@ export class FileActions {
       return this.fail(reasonOf(error), item.originalPath, kind, text.what.restore)
     }
     const name = quote(nameOf(item.originalPath, kind))
-    this.deps.report({
-      message:
-        pathKey(restored) === pathKey(item.originalPath)
+    const inPlace = pathKey(restored) === pathKey(item.originalPath)
+    // A previous version (kept before the file was written over) lands beside the current file.
+    const message =
+      item.replaced === true
+        ? inPlace
+          ? text.previousBack(name, restored)
+          : text.previousBeside(name, restored)
+        : inPlace
           ? text.restored(name)
-          : text.restoredAs(name, restored),
+          : text.restoredAs(name, restored)
+    this.deps.report({
+      message,
       tone: 'positive',
     })
     return { ok: true, restored }

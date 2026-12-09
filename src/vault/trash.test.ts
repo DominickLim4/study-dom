@@ -360,7 +360,27 @@ describe('keepPreviousVersion', () => {
       ...item,
       replaced: true,
     })
-    expect(await listTrash(fs)).toEqual([item])
+    expect(await listTrash(fs)).toEqual([{ ...item, replaced: true }])
+  })
+
+  it('is listed as a previous version; a deletion, an old manifest and a false flag are not', async () => {
+    const fs = await vault({ 'a.md': 'a', 'b.md': 'b', 'c.md': 'c', 'd.md': 'd' })
+    const version = await keepPreviousVersion(fs, 'a.md', 'antes', first)
+    const deleted = await moveToTrash(fs, 'b.md', first)
+    // Manifests as an older app wrote them (no field), and one that says false.
+    const old = await moveToTrash(fs, 'c.md', second)
+    const notReplaced = await moveToTrash(fs, 'd.md', second)
+    await fs.write(
+      `.studydom/trash/${notReplaced.id}/manifest.json`,
+      JSON.stringify({ v: 1, ...notReplaced, replaced: false }),
+    )
+
+    const listed = new Map((await listTrash(fs)).map((item) => [item.id, item]))
+    expect(listed.get(version.id)?.replaced).toBe(true)
+    for (const item of [deleted, old, notReplaced]) {
+      expect(listed.get(item.id)).toEqual(item)
+      expect(listed.get(item.id)).not.toHaveProperty('replaced')
+    }
   })
 
   it('is restored by the app beside the current version, never over it', async () => {
@@ -549,7 +569,7 @@ describe('a course in the trash beside versions kept by the MCP server', () => {
     const version = await keepPreviousVersion(fs, 'courses/grafos/01.md', 'aula antiga', first)
     const course = await moveToTrash(fs, 'courses/grafos', second)
 
-    expect(await listTrash(fs)).toEqual([course, version])
+    expect(await listTrash(fs)).toEqual([course, { ...version, replaced: true }])
     expect(await restoreFromTrash(fs, course.id)).toBe('courses/grafos')
     expect(await restoreFromTrash(fs, version.id)).toBe('courses/grafos/01 2.md')
     expect(outsideTrash(await files(fs))).toEqual({

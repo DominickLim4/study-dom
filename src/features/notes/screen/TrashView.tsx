@@ -1,7 +1,7 @@
 import { ArchiveRestore, File, FileText, Folder } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode, type Ref } from 'react'
 import type { VaultFS } from '@/platform/types'
-import { Button, ConfirmDialog, EmptyState, Notice } from '@/ui'
+import { Button, ConfirmDialog, EmptyState, Notice, Tooltip } from '@/ui'
 import { TRASH_DIR, listTrash, pathKey, type TrashItem } from '@/vault'
 import type { FileActions } from '@/features/notes/files/actions'
 import { notesStrings } from '@/features/notes/strings'
@@ -96,6 +96,26 @@ export function TrashView({ fs, actions, headingRef }: TrashViewProps) {
           const Icon =
             item.kind === 'dir' ? Folder : /\.md$/i.test(item.originalPath) ? FileText : File
           const name = nameOf(item)
+          // A previous version of a file still there comes back beside it, never over it.
+          const previous = item.replaced === true
+          const when = changedWhen(Date.parse(item.deletedAt), now)
+          const restore = (
+            <Button
+              size="sm"
+              icon={<ArchiveRestore aria-hidden="true" />}
+              aria-label={previous ? text.restoreBesideLabel(name) : text.restoreLabel(name)}
+              busy={restoring === item.id}
+              disabled={restoring !== null && restoring !== item.id}
+              onClick={() => {
+                setRestoring(item.id)
+                void actions.restore(item).finally(() => {
+                  setRestoring(null)
+                })
+              }}
+            >
+              {previous ? text.restoreBeside : text.restore}
+            </Button>
+          )
           return (
             <li key={item.id} className="notes-recent-row trash-row">
               <Icon className="notes-recent-icon" aria-hidden="true" />
@@ -103,24 +123,10 @@ export function TrashView({ fs, actions, headingRef }: TrashViewProps) {
                 <span className="notes-recent-title">{name}</span>
                 <span className="notes-recent-folder">
                   {text.from(folderOf(item))} ·{' '}
-                  {text.deletedAt(changedWhen(Date.parse(item.deletedAt), now))}
+                  {previous ? text.replacedAt(when) : text.deletedAt(when)}
                 </span>
               </span>
-              <Button
-                size="sm"
-                icon={<ArchiveRestore aria-hidden="true" />}
-                aria-label={text.restoreLabel(name)}
-                busy={restoring === item.id}
-                disabled={restoring !== null && restoring !== item.id}
-                onClick={() => {
-                  setRestoring(item.id)
-                  void actions.restore(item).finally(() => {
-                    setRestoring(null)
-                  })
-                }}
-              >
-                {text.restore}
-              </Button>
+              {previous ? <Tooltip content={text.restoreBesideHint}>{restore}</Tooltip> : restore}
             </li>
           )
         })}
@@ -136,7 +142,9 @@ export function TrashView({ fs, actions, headingRef }: TrashViewProps) {
             {text.title}
           </h1>
           <p className="notes-recent-lead">
-            {listing.status === 'ready' ? text.lead(items.length) : text.loading}
+            {listing.status === 'ready'
+              ? text.lead(items.length, items.filter((item) => item.replaced === true).length)
+              : text.loading}
           </p>
         </div>
         <Button

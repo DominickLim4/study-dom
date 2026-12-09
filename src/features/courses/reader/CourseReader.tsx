@@ -317,6 +317,18 @@ export function CourseReader(props: CourseReaderProps) {
   })
   const [detailsOpen, setDetailsOpen] = useState(false)
 
+  // Where this screen is now (null once it is gone). A switch to reading waits for the save, and
+  // the person may follow a link meanwhile: the later move wins, so the switch only happens while
+  // the screen is still where it was asked.
+  const where = `${dir}\n${target ?? ''}\n${String(writing)}`
+  const here = useRef<string | null>(where)
+  useLayoutEffect(() => {
+    here.current = where
+    return () => {
+      here.current = null
+    }
+  }, [where])
+
   /** Reading and writing at the same place; text not saved yet is saved first. */
   const switchMode = (next: boolean) => {
     if (next === writing) return
@@ -325,8 +337,9 @@ export function CourseReader(props: CourseReaderProps) {
       props.onMode(next)
       return
     }
+    const asked = where
     void session.flushPending(path).finally(() => {
-      props.onMode(next)
+      if (here.current === asked) props.onMode(next)
     })
   }
 

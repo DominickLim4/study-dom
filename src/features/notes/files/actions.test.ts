@@ -10,6 +10,7 @@ import {
   readNotesTreeLayout,
   type RenameResult,
 } from '@/vault'
+import { keepPreviousVersion } from '@/vault/trash'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import { parseMarkdown } from '@/features/notes/markdown/codec'
 import { noteSchemaExtensions } from '@/features/notes/markdown/extensions'
@@ -389,6 +390,38 @@ describe('deleting', () => {
     expect(await fs.stat('notes/a.md')).not.toBeNull()
     expect(await fs.stat('notes/b.md')).toBeNull()
     expect(reports.at(-1)?.message).toBe('Lixeira esvaziada.')
+  })
+
+  it('says a previous version comes back beside the current file, and a deletion as before', async () => {
+    const { fs, actions, reports } = await setup()
+    await fs.write('notes/Aula.md', 'atual\n')
+    await fs.write('notes/Solta.md', 'solta\n')
+    await keepPreviousVersion(fs, 'notes/Aula.md', 'antes\n', now)
+    await actions.trash('notes/Solta.md', 'note')
+    const items = await listTrash(fs)
+    const version = items.find((item) => item.replaced === true)
+    const deleted = items.find((item) => item.replaced === undefined)
+    if (version === undefined || deleted === undefined) throw new Error('missing item')
+
+    expect(await actions.restore(version)).toEqual({ ok: true, restored: 'notes/Aula 2.md' })
+    expect(reports.at(-1)?.message).toBe(
+      'A versão anterior de “Aula” voltou como notes/Aula 2.md, ao lado da atual.',
+    )
+    expect((await fs.readText('notes/Aula.md')).text).toBe('atual\n')
+    expect(await actions.restore(deleted)).toEqual({ ok: true, restored: 'notes/Solta.md' })
+    expect(reports.at(-1)?.message).toBe('“Solta” voltou da lixeira.')
+  })
+
+  it('puts a previous version back in its place when the current file is gone', async () => {
+    const { fs, actions, reports } = await setup()
+    await fs.write('notes/Aula.md', 'atual\n')
+    await keepPreviousVersion(fs, 'notes/Aula.md', 'antes\n', now)
+    await fs.remove('notes/Aula.md')
+    const [version] = await listTrash(fs)
+    if (version === undefined) throw new Error('missing item')
+
+    expect(await actions.restore(version)).toEqual({ ok: true, restored: 'notes/Aula.md' })
+    expect(reports.at(-1)?.message).toBe('A versão anterior de “Aula” voltou para notes/Aula.md.')
   })
 })
 
