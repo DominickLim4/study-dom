@@ -3,6 +3,7 @@ import type { LocalStore } from '@/platform/types'
 import { useSessionSnapshot } from '@/session'
 import { Spinner } from '@/ui'
 import { strings } from '@/app/strings'
+import { useNavLayoutSettled } from '@/app/shell/nav-layout'
 import { FirstRunScreen } from './FirstRunScreen'
 import { SetupFrame } from './SetupFrame'
 import { VaultErrorScreen } from './VaultErrorScreen'
@@ -31,6 +32,14 @@ function LoadingScreen() {
   )
 }
 
+/**
+ * The open vault's app, once the areas' layout is read: the navigation shows in the chosen order
+ * from its first frame (a slow read gives up after a moment, with the default order).
+ */
+function Ready({ children }: { children: ReactNode }) {
+  return useNavLayoutSettled() ? children : <LoadingScreen />
+}
+
 /** Shows the app only once the vault is open; otherwise the screen for where the session stands. */
 export function VaultGate({ local, children }: { local: LocalStore; children: ReactNode }) {
   const { state } = useSessionSnapshot()
@@ -42,6 +51,6 @@ export function VaultGate({ local, children }: { local: LocalStore; children: Re
     case 'error':
       return <VaultErrorScreen problem={state.problem} />
     case 'ready':
-      return children
+      return <Ready>{children}</Ready>
   }
 }

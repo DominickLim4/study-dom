@@ -19,6 +19,7 @@ import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useNotesHost } from '@/app/notes-host'
 import { routeHref, type Route } from '@/app/router'
 import { RouteView } from '@/app/routes'
+import { HiddenAreaNotice } from '@/app/shell/HiddenAreaNotice'
 import { routeLabel } from '@/app/shell/NavList'
 import { strings } from '@/app/strings'
 import { BesideNotes } from './BesideNotes'
@@ -368,6 +369,7 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
           {chrome}
         </div>
       ) : null}
+      <HiddenAreaNotice route={pane.route} />
       <div
         ref={scroller}
         className="app-pane-scroll"

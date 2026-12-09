@@ -12,6 +12,7 @@ import {
   type CourseSummary,
   type MenuData,
 } from './data'
+import { DEFAULT_NAV_LAYOUT, hideArea, navLayoutOf } from '@/app/shell/nav-model'
 import { FEW_COURSES, buildMenus, type MenuContext } from './menus'
 
 function context(route: Route = { name: 'home' }) {
@@ -115,6 +116,76 @@ describe('menu bar: the top items', () => {
     menu(menus, 'courses').onActivate()
     menu(menus, 'decks').onActivate()
     expect(went).toEqual([{ name: 'courses' }, { name: 'decks', category: 'flashcards' }])
+  })
+
+  it('follows the layout the person chose: its order and groups, hidden areas left out', () => {
+    const { ctx } = context()
+    const layout = navLayoutOf([
+      { group: 'today' },
+      { area: 'home' },
+      { area: 'review' },
+      { group: 'practice' },
+      { area: 'problems' },
+      { area: 'courses' },
+      { group: 'library' },
+      { area: 'notes' },
+      { area: 'decks', hidden: true },
+      { area: 'tasks', hidden: true },
+      { group: 'writing' },
+      { area: 'blog', hidden: true },
+    ])
+    const menus = buildMenus(NO_MENU_DATA, { ...ctx, layout })
+    expect(menus.map((entry) => entry.id)).toEqual([
+      'home',
+      'review',
+      'problems',
+      'courses',
+      'notes',
+      'tracks',
+      'readings',
+      'settings',
+    ])
+    expect(menus.filter((entry) => entry.groupStart === true).map((entry) => entry.id)).toEqual([
+      'problems',
+      'notes',
+    ])
+  })
+
+  it('offers on a right click to hide an area and to organize them all; Início only organizes', () => {
+    const hid: string[] = []
+    let organized = 0
+    const { ctx } = context()
+    const menus = buildMenus(NO_MENU_DATA, {
+      ...ctx,
+      areaActions: {
+        hide: (name) => hid.push(name),
+        organize: () => {
+          organized++
+        },
+      },
+    })
+    const courses = menu(menus, 'courses').context ?? []
+    expect(courses.map((entry) => entry.label)).toEqual(['Ocultar Cursos', 'Organizar áreas…'])
+    courses[0]?.onSelect()
+    courses[1]?.onSelect()
+    expect(hid).toEqual(['courses'])
+    expect(organized).toBe(1)
+    expect((menu(menus, 'home').context ?? []).map((entry) => entry.label)).toEqual([
+      'Organizar áreas…',
+    ])
+    expect((menu(menus, 'settings').context ?? []).map((entry) => entry.label)).toEqual([
+      'Organizar áreas…',
+    ])
+    expect(menu(buildMenus(NO_MENU_DATA, ctx), 'courses').context).toBeUndefined()
+  })
+
+  it('leaves "Nota de hoje" out of Início while Notas is hidden', () => {
+    const { ctx } = context()
+    const layout = navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'notes'))
+    const labels = items(menu(buildMenus(NO_MENU_DATA, { ...ctx, layout }), 'home').entries()).map(
+      (entry) => entry.label,
+    )
+    expect(labels).toEqual(['Início', 'Perfil'])
   })
 
   it('says it is reading while an area has not been read yet', () => {

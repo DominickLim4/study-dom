@@ -15,7 +15,8 @@ export interface TaskCounts {
 export interface GreetingFacts {
   /** Files the person put in the vault. */
   files: number
-  tasks: TaskCounts
+  /** null: tasks are left out (Tarefas is hidden from the navigation). */
+  tasks: TaskCounts | null
   /** Reviews to do today (due and new cards, problems to redo); 0 when none or not known. */
   reviews?: number
 }
@@ -75,6 +76,7 @@ export function greetingFact(facts: GreetingFacts, today: string): string {
   const { files, tasks: counts } = facts
   const due = facts.reviews ?? 0
   if (files === 0) return `Ainda não há nada guardado${NBSP}aqui.`
+  if (counts === null) return due > 0 ? `${reviews(due)} para hoje.` : 'Nada vence hoje.'
   if (counts.today > 0) {
     const overdue =
       counts.overdue === 0

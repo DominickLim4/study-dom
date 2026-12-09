@@ -12,7 +12,17 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+  openContextMenuFromKeyboard,
+  tookFocus,
+} from './ContextMenu'
+import { useLayoutShift } from './motion'
 import './menu.css'
 import './menubar.css'
 
@@ -80,6 +90,16 @@ export interface MenuBarMenu {
   groupStart?: boolean
   /** Pushed to the end of the bar. */
   end?: boolean
+  /** What a right click (or Shift+F10, or the menu key) on the item offers. */
+  context?: readonly MenuBarContextItem[]
+}
+
+/** A row of a top item's right-click menu. */
+export interface MenuBarContextItem {
+  id: string
+  label: string
+  icon?: ReactNode
+  onSelect: () => void
 }
 
 export interface MenuBarProps {
@@ -234,6 +254,61 @@ function Entries({ get }: { get: () => readonly MenuBarEntry[] }) {
 }
 
 /** The application menu bar: see the comment at the top of this file. */
+/**
+ * A top item with its right-click menu, when it has one. The trigger is wrapped (the wrapper takes
+ * no room in the bar) so the right-click menu's state does not replace the bar's own on the item.
+ * An action that takes the item away (hiding an area) leaves the keyboard on a neighbour.
+ */
+function WithContextMenu({
+  menu,
+  bar,
+  children,
+}: {
+  menu: MenuBarMenu
+  bar: RefObject<HTMLDivElement | null>
+  children: ReactNode
+}) {
+  const wrapper = useRef<HTMLSpanElement>(null)
+  const neighbour = useRef<HTMLElement | null>(null)
+  if (menu.context === undefined) return children
+  return (
+    <ContextMenu
+      onOpenChange={(open) => {
+        if (!open) return
+        const triggers = [
+          ...(bar.current?.querySelectorAll<HTMLElement>('.ui-menubar-trigger') ?? []),
+        ]
+        const at = triggers.findIndex((trigger) => wrapper.current?.contains(trigger) === true)
+        neighbour.current = triggers[at + 1] ?? triggers[at - 1] ?? null
+      }}
+    >
+      <ContextMenuTrigger asChild>
+        <span ref={wrapper} className="ui-menubar-slot">
+          {children}
+        </span>
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        label={menu.label}
+        onCloseAutoFocus={(event) => {
+          if (tookFocus()) {
+            event.preventDefault()
+            return
+          }
+          if (wrapper.current?.isConnected === true) return
+          event.preventDefault()
+          neighbour.current?.focus()
+        }}
+      >
+        {menu.context.map((item) => (
+          <ContextMenuItem key={item.id} icon={item.icon} onSelect={item.onSelect}>
+            {item.label}
+          </ContextMenuItem>
+        ))}
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
 export function MenuBar({
   label,
   menus,
@@ -254,6 +329,11 @@ export function MenuBar({
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  // Items that change places (an area moved or shown again) slide there.
+  useLayoutShift(
+    root,
+    menus.map((menu) => menu.id),
+  )
 
   const clearOpen = useCallback(() => {
     if (openTimer.current !== null) clearTimeout(openTimer.current)
@@ -402,57 +482,61 @@ export function MenuBar({
       >
         {menus.map((menu) => (
           <RadixMenubar.Menu key={menu.id} value={menu.id}>
-            <RadixMenubar.Trigger
-              className="ui-menubar-trigger"
-              data-group-start={menu.groupStart === true ? '' : undefined}
-              data-end={menu.end === true ? '' : undefined}
-              aria-current={menu.current === true ? 'page' : undefined}
-              onPointerEnter={(event) => {
-                // Radix would switch menus here (and move the keyboard). Browsers also send this
-                // when the screen changes under a pointer at rest (a menu closing): the bar waits
-                // for the pointer to move over the item.
-                event.preventDefault()
-              }}
-              onPointerMove={(event) => {
-                if (event.pointerType !== 'mouse' || event.buttons !== 0) return
-                if (movedOver.current === menu.id) return
-                movedOver.current = menu.id
-                hoverTrigger(menu, event)
-              }}
-              onPointerLeave={(event) => {
-                if (movedOver.current === menu.id) movedOver.current = null
-                if (event.pointerType !== 'mouse') return
-                clearOpen()
-                if (current.current !== '') scheduleClose()
-              }}
-              onPointerDown={(event) => {
-                // Pressing does not open the menu (Radix would): a click goes to the place.
-                pointer.current = event.pointerType
-                event.preventDefault()
-              }}
-              onClick={() => {
-                if (pointer.current === 'touch' && current.current !== menu.id) {
-                  clearOpen()
-                  show(menu.id, 'press')
-                  return
-                }
-                activateMenu(menu)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+            <WithContextMenu menu={menu} bar={root}>
+              <RadixMenubar.Trigger
+                className="ui-menubar-trigger"
+                data-motion-key={menu.id}
+                data-group-start={menu.groupStart === true ? '' : undefined}
+                data-end={menu.end === true ? '' : undefined}
+                aria-current={menu.current === true ? 'page' : undefined}
+                onPointerEnter={(event) => {
+                  // Radix would switch menus here (and move the keyboard). Browsers also send this
+                  // when the screen changes under a pointer at rest (a menu closing): the bar waits
+                  // for the pointer to move over the item.
                   event.preventDefault()
+                }}
+                onPointerMove={(event) => {
+                  if (event.pointerType !== 'mouse' || event.buttons !== 0) return
+                  if (movedOver.current === menu.id) return
+                  movedOver.current = menu.id
+                  hoverTrigger(menu, event)
+                }}
+                onPointerLeave={(event) => {
+                  if (movedOver.current === menu.id) movedOver.current = null
+                  if (event.pointerType !== 'mouse') return
+                  clearOpen()
+                  if (current.current !== '') scheduleClose()
+                }}
+                onPointerDown={(event) => {
+                  // Pressing does not open the menu (Radix would): a click goes to the place.
+                  pointer.current = event.pointerType
+                  event.preventDefault()
+                }}
+                onClick={() => {
+                  if (pointer.current === 'touch' && current.current !== menu.id) {
+                    clearOpen()
+                    show(menu.id, 'press')
+                    return
+                  }
                   activateMenu(menu)
-                  return
-                }
-                openedBy.current = 'keyboard'
-                clearClose()
-                // Clicks that follow come from the keyboard, not a touch.
-                pointer.current = 'mouse'
-              }}
-            >
-              {menu.icon}
-              <Label label={menu.label} meta={menu.meta} name={menu.name} />
-            </RadixMenubar.Trigger>
+                }}
+                onKeyDown={(event) => {
+                  if (menu.context !== undefined && openContextMenuFromKeyboard(event)) return
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    activateMenu(menu)
+                    return
+                  }
+                  openedBy.current = 'keyboard'
+                  clearClose()
+                  // Clicks that follow come from the keyboard, not a touch.
+                  pointer.current = 'mouse'
+                }}
+              >
+                {menu.icon}
+                <Label label={menu.label} meta={menu.meta} name={menu.name} />
+              </RadixMenubar.Trigger>
+            </WithContextMenu>
             <RadixMenubar.Portal>
               <RadixMenubar.Content
                 className="ui-menu ui-menubar-menu"

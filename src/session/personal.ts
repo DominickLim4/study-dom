@@ -8,15 +8,18 @@ import {
   placeTreeFolder,
   readCustomThemes,
   readHomeLayout,
+  readNavigationLayout,
   readNotesTreeLayout,
   removeTreeSection,
   renameTreeSection,
   treeFolderMoved,
   writeHomeBlocks,
+  writeNavigation,
   writeNoteMarker,
   type CustomTheme,
   type HomeBlockEntry,
   type MarkerWriteResult,
+  type NavigationEntry,
   type NoteMarker,
   type NotesTreeLayout,
   type NotesTreeLayoutRead,
@@ -40,6 +43,12 @@ export interface SettingsStore<T> {
   reload: () => void
   /** Shows a value just written by this page, over any read still on its way. */
   show: (value: T) => void
+  /**
+   * Holds reads until `write` settles: while writes this page made are on their way, the file may
+   * still hold an older value than the one shown (the change a first write sets off would bring it
+   * back). The file is read once when the last one settles.
+   */
+  whileWriting: (write: Promise<unknown>) => void
 }
 
 /** A value read from the vault's settings, kept up to date while someone listens. */
@@ -49,6 +58,8 @@ export function createSettingsStore<T>(
 ): SettingsStore<T> {
   let state: Measured<T> = { status: 'loading' }
   let reading = 0
+  let writing = 0
+  let readAfterWrites = false
   let stopWatching: (() => void) | null = null
   const listeners = new Set<() => void>()
   const set = (next: Measured<T>) => {
@@ -74,6 +85,10 @@ export function createSettingsStore<T>(
       }
     },
     reload() {
+      if (writing > 0) {
+        readAfterWrites = true
+        return
+      }
       const mine = ++reading
       read(fs).then(
         (value) => {
@@ -87,6 +102,16 @@ export function createSettingsStore<T>(
     show(value) {
       reading++
       set({ status: 'ready', value })
+    },
+    whileWriting(write) {
+      writing++
+      const settled = () => {
+        writing--
+        if (writing > 0 || !readAfterWrites) return
+        readAfterWrites = false
+        store.reload()
+      }
+      write.then(settled, settled)
     },
   }
   return store
@@ -129,18 +154,23 @@ export function homeLayoutStore(fs: VaultFS): SettingsStore<HomeLayoutRead> {
 }
 
 /**
- * Shows `blocks` (every block Início has, in order) at once and writes them to the vault's
- * settings, after any write of the arrangement still on its way, so quick moves land in the order
- * they were made. A refused write (an unreadable settings file, a storage error) reads the file
- * again, so the screen shows what is really kept, and rejects.
+ * Shows `value` at once and writes it with `write`, after any write of the same thing still on its
+ * way (`writes` holds the last one per vault), so quick changes land in the order they were made.
+ * A refused write (an unreadable settings file, a storage error) reads the file again, so the
+ * screen shows what is really kept, and rejects.
  */
-export function saveHomeLayout(fs: VaultFS, blocks: readonly HomeBlockEntry[]): Promise<void> {
-  const store = homeLayoutStore(fs)
-  store.show({ blocks: [...blocks], unreadable: false })
-  const previous = homeWrites.get(fs) ?? Promise.resolve()
+function saveInOrder<T>(
+  fs: VaultFS,
+  store: SettingsStore<T>,
+  writes: WeakMap<VaultFS, Promise<unknown>>,
+  value: T,
+  write: () => Promise<unknown>,
+): Promise<void> {
+  store.show(value)
+  const previous = writes.get(fs) ?? Promise.resolve()
   const written = previous
     .catch(() => undefined)
-    .then(() => writeHomeBlocks(fs, blocks))
+    .then(write)
     .then(
       () => undefined,
       (error: unknown) => {
@@ -148,8 +178,61 @@ export function saveHomeLayout(fs: VaultFS, blocks: readonly HomeBlockEntry[]): 
         throw error
       },
     )
-  homeWrites.set(fs, written)
+  writes.set(fs, written)
+  store.whileWriting(written)
   return written
+}
+
+/**
+ * Shows `blocks` (every block Início has, in order) at once and writes them to the vault's
+ * settings, in the order the arrangements were made (see saveInOrder).
+ */
+export function saveHomeLayout(fs: VaultFS, blocks: readonly HomeBlockEntry[]): Promise<void> {
+  return saveInOrder(
+    fs,
+    homeLayoutStore(fs),
+    homeWrites,
+    { blocks: [...blocks], unreadable: false },
+    () => writeHomeBlocks(fs, blocks),
+  )
+}
+
+/** The areas' order, groups and hidden ones in the vault's settings (`navigation.items`). */
+export interface NavigationLayoutRead {
+  /** null: none chosen (the app's default). */
+  entries: NavigationEntry[] | null
+  /** The settings file is not JSON: nothing can be saved over it. */
+  unreadable: boolean
+}
+
+const navigationStores = new WeakMap<VaultFS, SettingsStore<NavigationLayoutRead>>()
+const navigationWrites = new WeakMap<VaultFS, Promise<unknown>>()
+
+/** The navigation layout of the vault in `fs`, one store per vault. */
+export function navigationLayoutStore(fs: VaultFS): SettingsStore<NavigationLayoutRead> {
+  return cached(navigationStores, fs, () =>
+    createSettingsStore(fs, async (vault) => {
+      const { entries, unreadable } = await readNavigationLayout(vault)
+      return { entries, unreadable }
+    }),
+  )
+}
+
+/**
+ * Shows `entries` (every divider and area the app has, in order) at once and writes them to the
+ * vault's settings, in the order the changes were made (see saveInOrder).
+ */
+export function saveNavigationLayout(
+  fs: VaultFS,
+  entries: readonly NavigationEntry[],
+): Promise<void> {
+  return saveInOrder(
+    fs,
+    navigationLayoutStore(fs),
+    navigationWrites,
+    { entries: [...entries], unreadable: false },
+    () => writeNavigation(fs, entries),
+  )
 }
 
 /** The created themes of the vault in `fs`, one store per vault. */

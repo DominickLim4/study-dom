@@ -55,6 +55,8 @@ const GROUPS: readonly (readonly Item[])[] = [
 
 export interface NewMenuProps {
   apple: boolean
+  /** Commands of the areas hidden from the navigation: left out of the menu. */
+  hiddenCommands?: ReadonlySet<string>
   /** On a phone's top bar: the icon alone, with "Novo" as its name and tooltip. */
   compact?: boolean
 }
@@ -66,7 +68,9 @@ const PHONE_QUERY = '(max-width: 640px)'
  * drawing, a problem, a course, a track, a folder). Each item runs the palette's own command,
  * after the menu has let go of the focus, so a dialog it opens takes the keyboard.
  */
-export function NewMenu({ apple, compact = false }: NewMenuProps) {
+const NONE: ReadonlySet<string> = new Set()
+
+export function NewMenu({ apple, compact = false, hiddenCommands = NONE }: NewMenuProps) {
   const commands = useCommands()
   const { actions } = useFilesHost()
   const after = useRef<(() => void) | null>(null)
@@ -100,32 +104,34 @@ export function NewMenu({ apple, compact = false }: NewMenuProps) {
           next()
         }}
       >
-        {GROUPS.map((group, at) => (
-          <div key={group[0]?.command ?? at} role="none">
-            {at === 0 ? null : <MenuSeparator />}
-            {group.map((item) => {
-              const command = commands.find((candidate) => candidate.id === item.command)
-              if (command === undefined) return null
-              return (
-                <MenuItem
-                  key={item.command}
-                  icon={item.icon}
-                  disabled={!isAvailable(command)}
-                  {...(command.shortcut === undefined
-                    ? {}
-                    : { shortcut: formatShortcut(command.shortcut, apple) })}
-                  onSelect={() => {
-                    run(item.command)
-                  }}
-                >
-                  {item.label}
-                </MenuItem>
-              )
-            })}
-          </div>
-        ))}
+        {GROUPS.map((all) => all.filter((item) => !hiddenCommands.has(item.command)))
+          .filter((group) => group.length > 0)
+          .map((group, at) => (
+            <div key={group[0]?.command ?? at} role="none">
+              {at === 0 ? null : <MenuSeparator />}
+              {group.map((item) => {
+                const command = commands.find((candidate) => candidate.id === item.command)
+                if (command === undefined) return null
+                return (
+                  <MenuItem
+                    key={item.command}
+                    icon={item.icon}
+                    disabled={!isAvailable(command)}
+                    {...(command.shortcut === undefined
+                      ? {}
+                      : { shortcut: formatShortcut(command.shortcut, apple) })}
+                    onSelect={() => {
+                      run(item.command)
+                    }}
+                  >
+                    {item.label}
+                  </MenuItem>
+                )
+              })}
+            </div>
+          ))}
         {/* A folder is named in the sidebar's tree; on a phone, from the tree's own options. */}
-        {matchMedia(PHONE_QUERY).matches ? null : (
+        {matchMedia(PHONE_QUERY).matches || hiddenCommands.has('notes.new') ? null : (
           <>
             <MenuSeparator />
             <MenuItem

@@ -16,6 +16,17 @@ export const strings = {
     settings: 'Configurações',
     profile: 'Perfil',
     groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática', writing: 'Escrita' },
+    hide: (area: string) => `Ocultar ${area}`,
+    organize: 'Organizar áreas…',
+    areaMenu: (area: string) => `Opções de ${area}`,
+    hiddenHere: (area: string) => `A área ${area} está oculta na navegação.`,
+    showAgain: 'Mostrar',
+    undo: 'Desfazer',
+    shownAgain: (area: string) => `${area} voltou para a navegação.`,
+    hidden: (area: string) => `${area} saiu da navegação. Os dados continuam guardados.`,
+    unreadable:
+      'As configurações dos seus dados não puderam ser lidas, então a ordem das áreas não foi salva.',
+    failed: 'Não foi possível salvar a ordem das áreas.',
     counts: {
       tasks: (n: number) =>
         `, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'tarefa para hoje' : 'tarefas para hoje'}`,
@@ -26,6 +37,24 @@ export const strings = {
 
   menubar: {
     label: 'Áreas',
+  },
+
+  navAreas: {
+    label: 'Áreas do app',
+    list: 'Ordem das áreas e dos grupos',
+    pinned: 'Sempre primeiro',
+    hint: 'Arraste pela alça, ou foque a alça e use ↑ e ↓. Os nomes dos grupos também se movem.',
+    show: (area: string) => `Mostrar ${area}`,
+    group: (name: string) => `Grupo ${name}`,
+    emptyGroup: 'Nenhuma área à mostra: o grupo some da barra.',
+    restore: 'Restaurar a ordem padrão',
+    restored: 'A ordem padrão das áreas voltou.',
+    movedArea: (area: string, group: string, position: number, total: number) =>
+      `${area} agora está em ${group}, ${String(position)} de ${String(total)}.`,
+    movedGroup: (group: string, position: number, total: number) =>
+      `O grupo ${group} agora é o ${String(position)} de ${String(total)}.`,
+    unreadable:
+      'As configurações dos seus dados não puderam ser lidas, então a ordem das áreas não pode ser mudada agora.',
   },
 
   shell: {

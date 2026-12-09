@@ -19,7 +19,7 @@ import { useLogVersion } from '@/app/events-host'
 import { useFilesHost } from '@/app/files-host'
 import { navigate, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
-import type { Destination } from '@/app/shell/nav-model'
+import type { AreaActions, Destination, NavLayout } from '@/app/shell/nav-model'
 import type { NavCounts } from '@/app/shell/NavList'
 import { useMenuData } from './data'
 import { buildMenus } from './menus'
@@ -41,12 +41,16 @@ const icons: Readonly<Record<Destination | 'settings', ReactNode>> = {
 export interface AppMenuBarProps {
   route: Route
   counts: NavCounts
+  /** The areas' order, groups and hidden ones. */
+  layout: NavLayout
+  /** What a right click on a top item offers. */
+  areaActions: AreaActions
   /** Makes sure the sidebar is shown (a folder of "Minhas notas" is shown in it). */
   showSidebar: () => void
 }
 
 /** The menu bar across the top, on a device that chose it over the sidebar. */
-export function AppMenuBar({ route, counts, showSidebar }: AppMenuBarProps) {
+export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: AppMenuBarProps) {
   const data = useMenuData(useLogVersion())
   const today = useToday()
   const { actions } = useFilesHost()
@@ -71,6 +75,8 @@ export function AppMenuBar({ route, counts, showSidebar }: AppMenuBarProps) {
         today,
         counts,
         icons,
+        layout,
+        areaActions,
         go: (next) => {
           navigate(next)
         },
@@ -79,7 +85,7 @@ export function AppMenuBar({ route, counts, showSidebar }: AppMenuBarProps) {
         },
         revealFolder,
       }),
-    [actions, counts, data, revealFolder, route, today],
+    [actions, areaActions, counts, data, layout, revealFolder, route, today],
   )
 
   return <MenuBar label={strings.menubar.label} menus={menus} className="app-menubar" />

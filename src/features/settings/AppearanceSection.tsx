@@ -49,6 +49,8 @@ export interface AppearanceControls {
   faces: NoteFacesControls
   /** Sidebar or menu bar, on this device. */
   navigation: { value: NavigationChoice; onChange: (choice: NavigationChoice) => void }
+  /** The areas' order, groups and which show (kept in the vault): from the app. */
+  areas?: ReactNode
 }
 
 const text = settingsStrings.appearance
@@ -339,6 +341,11 @@ export function AppearanceSection({ controls }: { controls: AppearanceControls }
       <SettingRow title={text.navigation.rowTitle} text={text.navigation.rowText}>
         <NavigationPicker controls={controls.navigation} />
       </SettingRow>
+      {controls.areas === undefined ? null : (
+        <SettingRow title={text.areas.rowTitle} text={text.areas.rowText}>
+          {controls.areas}
+        </SettingRow>
+      )}
       <SettingRow title={text.faces.rowTitle} text={text.faces.rowText}>
         <NoteFacesSetting controls={controls.faces} />
       </SettingRow>

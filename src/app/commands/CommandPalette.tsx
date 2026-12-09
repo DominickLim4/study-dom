@@ -75,7 +75,11 @@ export interface CommandPaletteProps {
    */
   openerRef?: RefObject<HTMLElement | null>
   vault?: PaletteVault | null
+  /** Commands left out of the list: those of the areas hidden from the navigation. */
+  hiddenCommands?: ReadonlySet<string>
 }
+
+const NONE: ReadonlySet<string> = new Set()
 
 function Highlighted({ text, ranges }: { text: string; ranges: readonly TextRange[] }) {
   return (
@@ -106,6 +110,7 @@ export function CommandPalette({
   apple,
   openerRef,
   vault = null,
+  hiddenCommands = NONE,
 }: CommandPaletteProps) {
   const chosen = useRef<(() => void) | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -143,6 +148,7 @@ export function CommandPalette({
           opening={openings.count}
           apple={apple}
           notes={vault}
+          hiddenCommands={hiddenCommands}
           onChoose={(run) => {
             chosen.current = run
             onOpenChange(false)
@@ -158,15 +164,19 @@ function PaletteBody({
   opening,
   apple,
   notes,
+  hiddenCommands,
   onChoose,
 }: {
   /** Counts openings; a new one empties the palette (it may reopen before it finished closing). */
   opening: number
   apple: boolean
   notes: PaletteVault | null
+  hiddenCommands: ReadonlySet<string>
   onChoose: (run: () => void) => void
 }) {
-  const commands = useCommands().filter((command) => command.hidden !== true)
+  const commands = useCommands().filter(
+    (command) => command.hidden !== true && !hiddenCommands.has(command.id),
+  )
   const [query, setQuery] = useState('')
   const [noteList, setNoteList] = useState<NoteRef[]>([])
   const [catalog, setCatalog] = useState<CatalogEntry[]>([])

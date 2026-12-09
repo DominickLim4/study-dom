@@ -37,6 +37,46 @@
   outline: none;
 }
 
+/* An area hidden from the navigation, opened by a link: one quiet line over its screen. */
+.app-hidden-area {
+  flex: none;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+  user-select: none;
+}
+
+/* In a narrow pane the screens start 16px in; the line starts with them. */
+@container pane (max-width: 760px) {
+  .app-hidden-area {
+    padding-inline: 16px;
+  }
+}
+
+.app-hidden-area-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+}
+
+.app-hidden-area-action:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.app-hidden-area-action:focus-visible {
+  border-radius: 4px;
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
 .app-pane-scroll {
   display: flex;
   flex: 1;

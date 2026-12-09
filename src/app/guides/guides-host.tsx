@@ -21,6 +21,8 @@ import { loadOpening } from '@/app/opening/opening-state'
 import { strings } from '@/app/strings'
 import { GUIDES_KEY, loadGuidesOn, useOpeningShown } from './guides'
 import { clearSeen, loadSeen, markSeen, withSeen } from './seen'
+import { hiddenAreaOf } from '@/app/shell/nav-model'
+import { useNavLayout } from '@/app/shell/nav-layout'
 import { mayStart, readScreen, screenFree } from './start'
 import { guidesStrings } from './strings'
 import './guides.css'
@@ -90,7 +92,9 @@ export function GuidesHostProvider({
   const [openingDue, setOpeningDue] = useState<boolean | null>(null)
   const nextKey = useRef(0)
   const here = tourIdFor(route)
-  const area = startingArea(route)
+  // An area hidden from the navigation never starts its guide by itself ("?" still shows it).
+  const layout = useNavLayout()
+  const area = hiddenAreaOf(layout, route) === null ? startingArea(route) : null
 
   useEffect(() => {
     let alive = true

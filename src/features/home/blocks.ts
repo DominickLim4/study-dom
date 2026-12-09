@@ -47,6 +47,27 @@ export function visibleBlocks(blocks: readonly ArrangedBlock[]): HomeBlockId[] {
   return blocks.flatMap((block) => (!block.hidden && isHomeBlock(block.id) ? [block.id] : []))
 }
 
+/**
+ * The areas of the app (as the navigation names them) whose content each block shows: a block goes
+ * when every one of its areas is hidden from the navigation. Blocks not listed show anyway.
+ */
+const BLOCK_AREAS: Partial<Record<HomeBlockId, readonly string[]>> = {
+  today: ['tasks'],
+  retention: ['review'],
+  continue: ['review', 'notes'],
+}
+
+/** `visible` without the blocks whose areas are all hidden (`hiddenAreas`: the areas' ids). */
+export function withoutHiddenAreas(
+  visible: readonly HomeBlockId[],
+  hiddenAreas: ReadonlySet<string>,
+): HomeBlockId[] {
+  return visible.filter((id) => {
+    const areas = BLOCK_AREAS[id]
+    return areas?.every((area) => hiddenAreas.has(area)) !== true
+  })
+}
+
 /** The list with the block at `from` moved to `to`. */
 export function moveBlock<T>(blocks: readonly T[], from: number, to: number): T[] {
   const next = [...blocks]

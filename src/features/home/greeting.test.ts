@@ -24,6 +24,11 @@ describe('daysBetween', () => {
 })
 
 describe('greetingFact', () => {
+  it('says nothing of tasks while Tarefas is hidden from the navigation', () => {
+    expect(greetingFact({ files: 4, tasks: null, reviews: 3 }, today)).toBe('3 revisões para hoje.')
+    expect(greetingFact({ files: 4, tasks: null, reviews: 0 }, today)).toBe('Nada vence hoje.')
+  })
+
   it('states that nothing is kept yet', () => {
     expect(greetingFact({ files: 0, tasks: none }, today)).toBe(
       'Ainda não há nada guardado\u00a0aqui.',

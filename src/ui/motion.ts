@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 // The one answer to "should this move?". The app writes it on <html> before the first render
 // (data-motion: the device's choice in Leitura e visão, or the system's prefers-reduced-motion
@@ -117,4 +117,70 @@ export function fadeThemeChange(update: () => unknown): void {
     .then(() => {
       delete rootElement.dataset['themeFade']
     })
+}
+
+// ---- items that change places -------------------------------------------------------------------
+
+/** --duration-panel on --ease-out (tokens.css): a row or a bar item sliding to its new place. */
+const SHIFT_MS = 200
+const SHIFT_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const SHIFT_ID = 'ui-layout-shift'
+
+/**
+ * When the order of the items in `container` (each marked `data-motion-key`) changes, those that
+ * moved slide from where they were (transform only) and one that was not there fades in, so the
+ * eye follows what changed. Only when `keys` change (never on a re-render), never under reduced
+ * motion. A slide still running when the order changes again is cut and measured from its place.
+ */
+export function useLayoutShift(
+  container: RefObject<HTMLElement | null>,
+  keys: readonly string[],
+): void {
+  const last = useRef<{ order: string; boxes: Map<string, DOMRect> } | null>(null)
+  const order = keys.join(' ')
+  useLayoutEffect(() => {
+    const element = container.current
+    if (element === null) return
+    const items = [...element.querySelectorAll<HTMLElement>('[data-motion-key]')]
+    for (const item of items) {
+      if (typeof item.getAnimations !== 'function') continue
+      for (const animation of item.getAnimations()) {
+        if (animation.id === SHIFT_ID) animation.cancel()
+      }
+    }
+    const boxes = new Map<string, DOMRect>()
+    for (const item of items) {
+      const key = item.dataset['motionKey']
+      if (key !== undefined) boxes.set(key, item.getBoundingClientRect())
+    }
+    const before = last.current
+    last.current = { order, boxes }
+    if (before === null || before.order === order || reducedMotion()) return
+    for (const item of items) {
+      const key = item.dataset['motionKey']
+      const to = key === undefined ? undefined : boxes.get(key)
+      if (to === undefined || typeof item.animate !== 'function') continue
+      const from = key === undefined ? undefined : before.boxes.get(key)
+      const frames =
+        from === undefined
+          ? [
+              { opacity: 0, transform: 'scale(0.96)' },
+              { opacity: 1, transform: 'none' },
+            ]
+          : [
+              {
+                transform: `translate(${String(from.left - to.left)}px, ${String(from.top - to.top)}px)`,
+              },
+              { transform: 'none' },
+            ]
+      if (
+        from !== undefined &&
+        Math.abs(from.left - to.left) < 1 &&
+        Math.abs(from.top - to.top) < 1
+      ) {
+        continue
+      }
+      item.animate(frames, { duration: SHIFT_MS, easing: SHIFT_EASING, id: SHIFT_ID })
+    }
+  }, [container, order])
 }

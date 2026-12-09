@@ -1,11 +1,48 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { ContextMenu as RadixContextMenu } from 'radix-ui'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { Kbd } from './Kbd'
 import './menu.css'
 
 export const ContextMenu = RadixContextMenu.Root
 export const ContextMenuTrigger = RadixContextMenu.Trigger
+
+/**
+ * For a menu's `onCloseAutoFocus`: whether an action already gave the keyboard to something (a
+ * section it opened), which then keeps it instead of the menu's trigger.
+ */
+export function tookFocus(): boolean {
+  const active = document.activeElement
+  return active !== null && active !== document.body && active.closest('[role="menu"]') === null
+}
+
+/** Shift+F10 or the menu key: the keys that open a context menu from the keyboard. */
+export function isContextMenuKey(
+  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>,
+): boolean {
+  if (event.key === 'ContextMenu') return true
+  return event.key === 'F10' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
+}
+
+/**
+ * Opens the context menu of the element a key was pressed on (Shift+F10, the menu key), under it,
+ * as a right click there would. Returns whether the key was one of those.
+ */
+export function openContextMenuFromKeyboard(event: KeyboardEvent<HTMLElement>): boolean {
+  if (!isContextMenuKey(event)) return false
+  event.preventDefault()
+  const element = event.currentTarget
+  const box = element.getBoundingClientRect()
+  element.dispatchEvent(
+    new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: box.left + Math.min(24, box.width / 2),
+      clientY: box.bottom - 2,
+    }),
+  )
+  return true
+}
 
 export interface ContextMenuContentProps {
   children: ReactNode

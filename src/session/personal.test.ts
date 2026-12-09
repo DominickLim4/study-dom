@@ -6,8 +6,10 @@ import {
   createSettingsStore,
   customThemesStore,
   homeLayoutStore,
+  navigationLayoutStore,
   notesTreeStore,
   saveHomeLayout,
+  saveNavigationLayout,
   setNoteMarker,
   type SettingsStore,
 } from './personal'
@@ -164,6 +166,69 @@ describe('home layout', () => {
       SettingsUnreadableError,
     )
     await until(store, (layout) => layout.unreadable && layout.blocks === null)
+    stop()
+  })
+})
+
+describe('navigation layout', () => {
+  it('shows each arrangement at once and writes them in order, the last one winning', async () => {
+    const fs = createMemoryVaultFS()
+    const store = navigationLayoutStore(fs)
+    const stop = store.subscribe(() => undefined)
+    await until(store, (layout) => layout.entries === null)
+    const first = saveNavigationLayout(fs, [{ group: 'today' }, { area: 'tasks', hidden: true }])
+    const last = [{ group: 'today' }, { area: 'review' }, { area: 'tasks' }]
+    const second = saveNavigationLayout(fs, last)
+    expect(store.get()).toEqual({ status: 'ready', value: { entries: last, unreadable: false } })
+    await Promise.all([first, second])
+    expect(JSON.parse((await fs.readText(SETTINGS_PATH)).text)).toEqual({
+      navigation: { items: last },
+    })
+    stop()
+  })
+
+  it('reads the file again when a write is refused, and passes the refusal on', async () => {
+    const fs = createMemoryVaultFS()
+    await fs.write(SETTINGS_PATH, '{"navigation":')
+    const store = navigationLayoutStore(fs)
+    const stop = store.subscribe(() => undefined)
+    await until(store, (layout) => layout.unreadable)
+    await expect(saveNavigationLayout(fs, [{ area: 'tasks' }])).rejects.toBeInstanceOf(
+      SettingsUnreadableError,
+    )
+    await until(store, (layout) => layout.unreadable && layout.entries === null)
+    stop()
+  })
+})
+
+describe('settings stores while writes are on their way', () => {
+  it('never shows an older layout read from the file after a newer one was shown', async () => {
+    const fs = createMemoryVaultFS()
+    const store = navigationLayoutStore(fs)
+    const seen: unknown[] = []
+    const stop = store.subscribe(() => {
+      const state = store.get()
+      if (state.status === 'ready') seen.push(state.value.entries)
+    })
+    await until(store, (layout) => layout.entries === null)
+    seen.length = 0
+    const steps = [
+      [{ area: 'tasks' }, { area: 'review' }, { area: 'notes' }],
+      [{ area: 'review' }, { area: 'tasks' }, { area: 'notes' }],
+      [{ area: 'review' }, { area: 'notes' }, { area: 'tasks' }],
+    ]
+    const saves = steps.map((entries) => saveNavigationLayout(fs, entries))
+    await Promise.all(saves)
+    await until(store, (layout) => JSON.stringify(layout.entries) === JSON.stringify(steps[2]))
+    // Let any read the last write set off come back.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const last = JSON.stringify(steps[2])
+    const after = seen.slice(seen.findIndex((entries) => JSON.stringify(entries) === last))
+    expect(after.every((entries) => JSON.stringify(entries) === last)).toBe(true)
+    expect(store.get()).toEqual({
+      status: 'ready',
+      value: { entries: steps[2], unreadable: false },
+    })
     stop()
   })
 })

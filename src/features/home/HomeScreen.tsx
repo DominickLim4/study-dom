@@ -28,7 +28,14 @@ import {
 } from '@/vault'
 import { RetentionLine } from './RetentionLine'
 import { FolderCopyNotice } from './FolderCopyNotice'
-import { HOME_BLOCKS, closeDayEmphasis, homeRows, visibleBlocks, type HomeBlockId } from './blocks'
+import {
+  HOME_BLOCKS,
+  closeDayEmphasis,
+  homeRows,
+  visibleBlocks,
+  withoutHiddenAreas,
+  type HomeBlockId,
+} from './blocks'
 import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
 import './home.css'
@@ -130,7 +137,14 @@ export interface HomeScreenProps {
   dayClosed?: boolean | null
   /** Says the outcome of an action of Início (the automatic copy) in the app's status line. */
   announce: (message: string, tone: 'positive' | 'negative') => void
+  /**
+   * The areas hidden from the navigation ('tasks', 'review', 'notes' matter here): their blocks,
+   * their part of "Continuar" and their count in the greeting are left out. Their data stays.
+   */
+  hiddenAreas?: ReadonlySet<string>
 }
+
+const NO_AREAS: ReadonlySet<string> = new Set()
 
 /** Início: the greeting states today's fact from the tasks; nothing here is invented. */
 export function HomeScreen({
@@ -155,7 +169,11 @@ export function HomeScreen({
   onCloseDay,
   dayClosed = null,
   announce,
+  hiddenAreas = NO_AREAS,
 }: HomeScreenProps) {
+  const tasksShown = !hiddenAreas.has('tasks')
+  const reviewShown = !hiddenAreas.has('review')
+  const notesShown = !hiddenAreas.has('notes')
   const now = useNow()
   // The heading is also where the keyboard goes when the copy line goes away under it.
   const greeting = useRef<HTMLElement>(null)
@@ -198,14 +216,21 @@ export function HomeScreen({
             { files: 0, tasks: { today: 0, overdue: 0, open: 0, total: 0, nextDue: null } },
             today,
           )
-        : taskCounts === null || reviews === null
+        : (tasksShown && taskCounts === null) || (reviewShown && reviews === null)
           ? null
-          : greetingFact({ files: files.length, tasks: taskCounts, reviews }, today)
+          : greetingFact(
+              {
+                files: files.length,
+                tasks: tasksShown ? taskCounts : null,
+                reviews: reviewShown ? (reviews ?? 0) : 0,
+              },
+              today,
+            )
 
   const [latest, ...earlier] = recent
 
   const arranged = useMemo(() => arrangeHomeBlocks(layout?.blocks ?? null, HOME_BLOCKS), [layout])
-  const rows = homeRows(visibleBlocks(arranged))
+  const rows = homeRows(withoutHiddenAreas(visibleBlocks(arranged), hiddenAreas))
   // After "Organizar Início" was used, the blocks come back sliding in, not dealt again.
   const [arrangedOnce, setArrangedOnce] = useState(false)
   if (editing && !arrangedOnce) setArrangedOnce(true)
@@ -257,62 +282,68 @@ export function HomeScreen({
     ),
     continue: () => (
       <Panel title={text.continueTitle} className="home-continue">
-        <div className="home-review">
-          {reviews === null ? (
-            <p className="home-muted" role="status">
-              {text.reviewsLoading}
-            </p>
-          ) : reviews === 0 ? (
-            <p className="home-muted">{text.noReviews}</p>
-          ) : (
-            <>
-              <p className="home-review-count">{text.reviewsDue(reviews)}</p>
-              <a
-                className="ui-button home-review-start"
-                data-variant="secondary"
-                data-size="sm"
-                href={reviewHref}
-              >
-                <span className="ui-button-label">{text.startReview}</span>
-              </a>
-            </>
-          )}
-        </div>
-
-        <h3 className="home-continue-heading">{text.recentTitle}</h3>
-        {notes.status === 'loading' ? (
-          <p className="home-muted" role="status">
-            {text.notesLoading}
-          </p>
-        ) : notes.status === 'error' ? (
-          <p className="home-muted">{text.notesFailed}</p>
-        ) : latest === undefined ? (
-          <p className="home-muted">{text.noNotes}</p>
-        ) : (
-          <ul className="home-recent-list" data-stagger={recentEntering ? '' : undefined}>
-            {[latest, ...earlier].map(({ note, place }, index) => (
-              <li key={note.path}>
+        {reviewShown ? (
+          <div className="home-review">
+            {reviews === null ? (
+              <p className="home-muted" role="status">
+                {text.reviewsLoading}
+              </p>
+            ) : reviews === 0 ? (
+              <p className="home-muted">{text.noReviews}</p>
+            ) : (
+              <>
+                <p className="home-review-count">{text.reviewsDue(reviews)}</p>
                 <a
-                  className="home-recent-item"
-                  data-latest={index === 0 ? '' : undefined}
-                  href={noteHref(note.path)}
-                  onClick={(event) => {
-                    if (event.button !== 0 || event.metaKey || event.ctrlKey) return
-                    if (event.shiftKey) return
-                    event.preventDefault()
-                    openNote(note.path)
-                  }}
+                  className="ui-button home-review-start"
+                  data-variant="secondary"
+                  data-size="sm"
+                  href={reviewHref}
                 >
-                  <span className="home-recent-title">{shownNoteTitle(note, today)}</span>
-                  <span className="home-recent-meta">
-                    <span className="home-recent-folder">{place}</span>
-                    <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>
-                  </span>
+                  <span className="ui-button-label">{text.startReview}</span>
                 </a>
-              </li>
-            ))}
-          </ul>
-        )}
+              </>
+            )}
+          </div>
+        ) : null}
+
+        {notesShown ? (
+          <>
+            <h3 className="home-continue-heading">{text.recentTitle}</h3>
+            {notes.status === 'loading' ? (
+              <p className="home-muted" role="status">
+                {text.notesLoading}
+              </p>
+            ) : notes.status === 'error' ? (
+              <p className="home-muted">{text.notesFailed}</p>
+            ) : latest === undefined ? (
+              <p className="home-muted">{text.noNotes}</p>
+            ) : (
+              <ul className="home-recent-list" data-stagger={recentEntering ? '' : undefined}>
+                {[latest, ...earlier].map(({ note, place }, index) => (
+                  <li key={note.path}>
+                    <a
+                      className="home-recent-item"
+                      data-latest={index === 0 ? '' : undefined}
+                      href={noteHref(note.path)}
+                      onClick={(event) => {
+                        if (event.button !== 0 || event.metaKey || event.ctrlKey) return
+                        if (event.shiftKey) return
+                        event.preventDefault()
+                        openNote(note.path)
+                      }}
+                    >
+                      <span className="home-recent-title">{shownNoteTitle(note, today)}</span>
+                      <span className="home-recent-meta">
+                        <span className="home-recent-folder">{place}</span>
+                        <span className="ui-num">{modifiedLabel(note.mtime, now)}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : null}
       </Panel>
     ),
     'close-day': () =>

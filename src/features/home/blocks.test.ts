@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { HOME_BLOCKS, closeDayEmphasis, homeRows, moveBlock, visibleBlocks } from './blocks'
+import {
+  HOME_BLOCKS,
+  closeDayEmphasis,
+  homeRows,
+  moveBlock,
+  visibleBlocks,
+  withoutHiddenAreas,
+} from './blocks'
 
 describe('homeRows', () => {
   it('puts "Para hoje" and "Continuar" side by side when they come one after the other', () => {
@@ -52,5 +59,21 @@ describe('closeDayEmphasis', () => {
     expect(closeDayEmphasis(new Date(2026, 11, 6, 18, 0))).toBe(true)
     expect(closeDayEmphasis(new Date(2026, 11, 6, 23, 59))).toBe(true)
     expect(closeDayEmphasis(new Date(2026, 11, 7, 0, 30))).toBe(false)
+  })
+})
+
+describe('blocks of hidden areas', () => {
+  it('leaves out the blocks whose area is hidden from the navigation', () => {
+    const all = [...HOME_BLOCKS]
+    expect(withoutHiddenAreas(all, new Set())).toEqual(all)
+    expect(withoutHiddenAreas(all, new Set(['tasks']))).toEqual(all.filter((id) => id !== 'today'))
+    expect(withoutHiddenAreas(all, new Set(['review']))).toEqual(
+      all.filter((id) => id !== 'retention'),
+    )
+    // "Continuar" holds the review of today and the last notes: it goes when both areas are hidden.
+    expect(withoutHiddenAreas(all, new Set(['notes']))).toEqual(all)
+    expect(withoutHiddenAreas(all, new Set(['notes', 'review']))).toEqual(
+      all.filter((id) => id !== 'retention' && id !== 'continue'),
+    )
   })
 })
