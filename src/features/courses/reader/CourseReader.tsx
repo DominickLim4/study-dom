@@ -6,8 +6,11 @@ import {
   FilePen,
   FileText,
   Folder,
+  ArrowLeftRight,
   ListTree,
+  NotebookPen,
   PanelLeftOpen,
+  PanelRightOpen,
   Sparkles,
 } from 'lucide-react'
 import {
@@ -34,6 +37,8 @@ import { courseAt, useCoursesData } from '@/features/courses/data'
 import { useConclude } from '@/features/courses/lesson/conclude'
 import type { CoursesServices } from '@/features/courses/services'
 import { coursesStrings } from '@/features/courses/strings'
+import { useHighlighter } from '@/features/courses/marks/Highlighter'
+import type { LessonAnnotations } from '@/features/courses/marks/useLessonMarks'
 import { CourseOverview } from './CourseOverview'
 import { LessonPretest } from './LessonPretest'
 import { buildOutline, lessonPlace, type LessonPlace, type OutlineModule } from './outline'
@@ -91,6 +96,20 @@ export interface LessonImages {
 
 /** Below this width of the screen the topics are a drawer over the text instead of beside it. */
 export const SIDE_TOPICS_MIN_WIDTH = 860
+/** The same, with the notes beside the course (the topics are narrower there). */
+export const SIDE_TOPICS_MIN_WIDTH_BESIDE = 720
+
+/** "Notas ao lado": the course's notes in a pane beside it, as the app's panes have them. */
+export interface NotesBesideControls {
+  /** The notes are open beside this course (pressed). */
+  open: boolean
+  /** One pane at a time (a phone): the button goes to the notes instead of opening them beside. */
+  phone: boolean
+  /** Opens or closes the notes beside; on a phone, goes to them. */
+  onToggle: () => void
+  /** The course and its notes change sides. */
+  onSwap: () => void
+}
 
 export interface CourseReaderProps {
   dir: VaultPath
@@ -113,7 +132,12 @@ export interface CourseReaderProps {
    * The lesson's text, drawn by the app with the notes' reader (one editor in the app), not
    * editable; the activities in it are the app's blocks, as in any note.
    */
-  renderLesson: (path: VaultPath, label: string, images: LessonImages) => ReactNode
+  renderLesson: (
+    path: VaultPath,
+    label: string,
+    images: LessonImages,
+    annotations?: LessonAnnotations,
+  ) => ReactNode
   coursesHref: string
   categoryHref: (category: string) => string
   /** The course screen at a lesson, or at the presentation without one. */
@@ -126,6 +150,12 @@ export interface CourseReaderProps {
   /** "Abrir no editor de notas": the lesson's (or course.md's) file in the notes area. */
   onOpenInNotes: (path: VaultPath, beside: boolean) => void
   announce: (message: string, tone?: 'positive' | 'negative') => void
+  /**
+   * Which edge the topics are on: 'end' when the notes are beside the course on its left, so the
+   * topics stay on the outer edge and the lesson sits next to the notes.
+   */
+  topicsSide?: 'start' | 'end'
+  notesBeside?: NotesBesideControls
 }
 
 function withModifier(event: MouseEvent): boolean {
@@ -133,14 +163,17 @@ function withModifier(event: MouseEvent): boolean {
 }
 
 /** Beside the text, or a drawer over it, by the width the screen has (a pane, a phone). */
-function usePlacement(root: RefObject<HTMLElement | null>): 'side' | 'drawer' | null {
+function usePlacement(
+  root: RefObject<HTMLElement | null>,
+  minWidth: number,
+): 'side' | 'drawer' | null {
   const [placement, setPlacement] = useState<'side' | 'drawer' | null>(null)
   useLayoutEffect(() => {
     const element = root.current
     if (element === null) return
     const measure = () => {
       const width = element.getBoundingClientRect().width
-      if (width > 0) setPlacement(width >= SIDE_TOPICS_MIN_WIDTH ? 'side' : 'drawer')
+      if (width > 0) setPlacement(width >= minWidth ? 'side' : 'drawer')
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -148,7 +181,7 @@ function usePlacement(root: RefObject<HTMLElement | null>): 'side' | 'drawer' | 
     return () => {
       observer.disconnect()
     }
-  }, [root])
+  }, [minWidth, root])
   return placement
 }
 
@@ -198,7 +231,12 @@ export function CourseReader(props: CourseReaderProps) {
   const session = useSession()
   const prefs = useSyncExternalStore(prefsStore.subscribe, prefsStore.getSnapshot)
   const root = useRef<HTMLDivElement>(null)
-  const placement = usePlacement(root)
+  const beside = props.notesBeside?.open === true && !props.notesBeside.phone
+  const topicsSide = props.topicsSide ?? 'start'
+  const placement = usePlacement(
+    root,
+    beside ? SIDE_TOPICS_MIN_WIDTH_BESIDE : SIDE_TOPICS_MIN_WIDTH,
+  )
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const drawerId = useId()
@@ -447,7 +485,7 @@ export function CourseReader(props: CourseReaderProps) {
       <IconButton
         ref={showRef}
         label={text.showTopics}
-        icon={<PanelLeftOpen />}
+        icon={topicsSide === 'end' ? <PanelRightOpen /> : <PanelLeftOpen />}
         data-tour="course-topics-toggle"
         onClick={showTopics}
       />
@@ -504,6 +542,8 @@ export function CourseReader(props: CourseReaderProps) {
       ref={root}
       className="crs-reader"
       data-placement={placement ?? undefined}
+      data-topics-side={topicsSide}
+      data-beside={beside ? '' : undefined}
       data-topics={sideShown ? 'side' : drawerShown ? 'drawer' : 'hidden'}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && drawerShown) {
@@ -569,6 +609,9 @@ export function CourseReader(props: CourseReaderProps) {
                 }}
               />
             </div>
+            {props.notesBeside === undefined ? null : (
+              <NotesBesideButtons controls={props.notesBeside} />
+            )}
             {moreMenu}
           </div>
         </div>
@@ -621,6 +664,33 @@ export function CourseReader(props: CourseReaderProps) {
           current={course.category}
           announce={props.announce}
         />
+      ) : null}
+    </div>
+  )
+}
+
+function NotesBesideButtons({ controls }: { controls: NotesBesideControls }) {
+  if (controls.phone) {
+    return (
+      <Button size="sm" variant="ghost" icon={<NotebookPen />} onClick={controls.onToggle}>
+        {text.toNotes}
+      </Button>
+    )
+  }
+  return (
+    <div className="crs-reader-beside" data-tour="course-notes-beside">
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={<NotebookPen />}
+        collapsible
+        aria-pressed={controls.open}
+        onClick={controls.onToggle}
+      >
+        {text.notesBeside}
+      </Button>
+      {controls.open ? (
+        <IconButton label={text.swapSides} icon={<ArrowLeftRight />} onClick={controls.onSwap} />
       ) : null}
     </div>
   )
@@ -759,6 +829,8 @@ function ReaderContent({
   }
   return (
     <LessonView
+      // A lesson's own state (its marks, its step before the text) starts anew with each lesson.
+      key={place.lesson.target}
       {...props}
       course={course}
       place={place}
@@ -874,6 +946,15 @@ function LessonView({
   // has saved that it was seen (or without saving, when its quizzes could not be read).
   const [passed, setPassed] = useState<string | null>(null)
   const decision = passed === lesson.target || done ? 'text' : pretestDecision(lesson, pretestState)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  // Marks need the lesson's and the course's ids (they name the lesson in the log).
+  const highlighter = useHighlighter({
+    lesson: lesson.path === null ? null : (lesson.id ?? null),
+    course: course.id ?? null,
+    path: lesson.path ?? course.path,
+    services,
+    root: bodyRef,
+  })
 
   const goToText = (remember: boolean) => {
     const key = pretestKey(lesson)
@@ -917,7 +998,12 @@ function LessonView({
   } else if (decision === 'wait') {
     body = null
   } else {
-    body = renderLesson(lesson.path, text.lessonLabel(lesson.title), images)
+    body = renderLesson(
+      lesson.path,
+      text.lessonLabel(lesson.title),
+      images,
+      highlighter.annotations,
+    )
   }
 
   return (
@@ -934,11 +1020,13 @@ function LessonView({
               {text.concluded}
             </span>
           ) : null}
+          {decision === 'text' ? highlighter.list : null}
         </p>
       </header>
-      <div className="crs-read-body" aria-busy={decision === 'wait' || undefined}>
+      <div ref={bodyRef} className="crs-read-body" aria-busy={decision === 'wait' || undefined}>
         {body}
       </div>
+      {decision === 'text' ? highlighter.layer : null}
       <nav className="crs-read-foot" aria-label={text.footLabel} data-tour="course-steps">
         <StepLink
           direction="previous"

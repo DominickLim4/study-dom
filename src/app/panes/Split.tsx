@@ -13,17 +13,32 @@ export default function Split({
   orientation,
   first,
   second,
+  remember,
 }: {
-  groupKey: GroupKey
+  groupKey: GroupKey | 'beside'
   orientation: 'horizontal' | 'vertical'
   first: ReactNode
   second: ReactNode
+  /**
+   * Where the sizes live instead of the layout's (the notes beside a course keep theirs on the
+   * device): the sizes to start with, and what to do when the person moves or resets the divider.
+   */
+  remember?: {
+    initial: readonly number[]
+    onChange: (sizes: readonly number[]) => void
+    onReset: () => readonly number[]
+  }
 }) {
   const { store } = usePanes()
   const groupRef = useGroupRef()
   const a = `split-${groupKey}-a`
   const b = `split-${groupKey}-b`
-  const [initial] = useState(() => store.getSnapshot().sizes[groupKey] ?? EQUAL)
+  const [initial] = useState(
+    () =>
+      remember?.initial ??
+      (groupKey === 'beside' ? undefined : store.getSnapshot().sizes[groupKey]) ??
+      EQUAL,
+  )
   return (
     <Group
       className="app-split"
@@ -33,7 +48,8 @@ export default function Split({
       onLayoutChanged={(layout, meta) => {
         if (!meta.isUserInteraction) return
         const sizes = [layout[a] ?? 50, layout[b] ?? 50]
-        store.update((current) => resize(current, groupKey, sizes))
+        if (remember !== undefined) remember.onChange(sizes)
+        else if (groupKey !== 'beside') store.update((current) => resize(current, groupKey, sizes))
       }}
     >
       <Panel id={a} className="app-split-panel" minSize="15%">
@@ -45,8 +61,13 @@ export default function Split({
         aria-label={strings.panes.resize}
         disableDoubleClick
         onDoubleClick={() => {
+          if (remember !== undefined) {
+            const [x = 50, y = 50] = remember.onReset()
+            groupRef.current?.setLayout({ [a]: x, [b]: y })
+            return
+          }
           groupRef.current?.setLayout({ [a]: 50, [b]: 50 })
-          store.update((current) => resize(current, groupKey, null))
+          if (groupKey !== 'beside') store.update((current) => resize(current, groupKey, null))
         }}
       />
       <Panel id={b} className="app-split-panel" minSize="15%">

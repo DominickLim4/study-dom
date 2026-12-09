@@ -29,6 +29,7 @@ export const INDEX_METHODS = [
   'profileHistory',
   'readings',
   'health',
+  'marks',
 ] as const
 
 export type IndexMethod = (typeof INDEX_METHODS)[number]
@@ -75,6 +76,7 @@ export const argsSchemas = {
   ]),
   readings: z.tuple([]),
   health: z.tuple([]),
+  marks: z.tuple([z.string().min(1).max(128)]),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const withPath = z.looseObject({ path: z.string() })
@@ -275,6 +277,14 @@ export const resultSchemas = {
     ),
     total: z.number(),
   }),
+  marks: z.array(
+    z.looseObject({
+      type: z.enum(['mark', 'mark-change']),
+      id: z.string(),
+      at: z.string(),
+      lesson: z.string(),
+    }),
+  ),
 } satisfies Record<IndexMethod, z.ZodType>
 
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u

@@ -70,6 +70,10 @@ function dispatch(index: VaultIndex, method: IndexMethod, args: unknown[]): Prom
     case 'health':
       argsSchemas.health.parse(args)
       return index.health()
+    case 'marks': {
+      const [lesson] = argsSchemas.marks.parse(args)
+      return index.marks(lesson)
+    }
     case 'tracks':
       argsSchemas.tracks.parse(args)
       return index.tracks()

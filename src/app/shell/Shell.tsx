@@ -33,6 +33,7 @@ import { useHealthCommands } from '@/app/health-host'
 import { useHomeCommands } from '@/app/home-host'
 import { DayCloseSlot, useDayCloseCommands } from '@/app/day-close-host'
 import { usePaneCommands, usePaneNotes } from '@/app/panes/commands'
+import { useCompanion } from '@/app/panes/panes-host'
 import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
 import { navigate, useRoute } from '@/app/router'
 import { strings } from '@/app/strings'
@@ -134,7 +135,11 @@ export function Shell({ sidebar, apple }: ShellProps) {
   const menubar = navMode === 'menubar'
   // With the menu bar, the sidebar belongs to Notas: it shows only "Minhas notas", and only there.
   const inNotes = areaOf(route) === 'notes'
-  const sidebarHidden = menubar && !inNotes
+  // Notes beside a course have their tree in their own pane, on its outer edge: not here.
+  const beside = useCompanion().shown
+  const sidebarHidden = menubar && (!inNotes || beside)
+  // The toggle still folds that tree (it shares the sidebar's state).
+  const toggleHidden = sidebarHidden && !beside
   const [paletteOpen, setPaletteOpen] = useState(false)
   const paletteOpener = useRef<HTMLElement | null>(null)
   const sidebarId = useId()
@@ -189,7 +194,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           shortcut: 'Mod+B',
           keywords: ['barra lateral', 'sidebar'],
           run: toggle,
-          when: () => !matchMedia(PHONE_QUERY).matches && !sidebarHidden,
+          when: () => !matchMedia(PHONE_QUERY).matches && !toggleHidden,
         },
         {
           id: 'nav.mode',
@@ -222,7 +227,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           run: openShortcuts,
         },
       ]),
-    [announce, collapsed, menubar, navModeState, session, sidebarHidden, theme, toggle],
+    [announce, collapsed, menubar, navModeState, session, theme, toggle, toggleHidden],
   )
   useGlobalShortcuts(apple)
   useNotesCommands()
@@ -273,7 +278,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
           <NavList
             current={route}
             counts={counts}
-            between={<SidebarFiles route={route} apple={apple} />}
+            between={beside ? null : <SidebarFiles route={route} apple={apple} />}
             profile={<ProfileEntry current={areaOf(route) === 'profile'} />}
           />
         </nav>
@@ -283,7 +288,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         <div className="app-topbar-start">
           <IconButton
             className="app-desktop-only app-sidebar-toggle"
-            hidden={sidebarHidden}
+            hidden={toggleHidden}
             label={sidebarLabel}
             icon={<PanelLeft />}
             shortcut={formatShortcut('Mod+B', apple)}
@@ -371,7 +376,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
       <main className="app-sheet" data-route={route.name}>
         <AttentionStripSlot />
         <StudyStripSlot />
-        <Workspace apple={apple} />
+        <Workspace apple={apple} tree={{ collapsed, toggle }} />
       </main>
 
       <CommandPalette

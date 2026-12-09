@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import type { CoursesServices } from '@/features/courses'
+import type { CoursesServices, LessonMarksCommands, LessonMarksRegistry } from '@/features/courses'
 import type {
   FencedBlockProps,
   FencedBlockRenderers,
@@ -25,7 +25,8 @@ import { registerCommands } from './commands/registry'
 import { formatShortcut } from './commands/shortcuts'
 import { useEventsHost } from './events-host'
 import { usePaneActions } from './panes/pane-actions'
-import { usePanes } from './panes/panes-host'
+import { companionOf, companionShown } from './panes/layout'
+import { usePaneLayout, usePanes } from './panes/panes-host'
 import { navigate, routeForFile, routeHref, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
@@ -164,16 +165,39 @@ export function CoursesHostProvider({
   useLayoutEffect(() => {
     latest.current = { events, announce, session, routeFor, requestEdit }
   })
+  const lessonMarks = useMemo<LessonMarksRegistry>(() => {
+    const byPath = new Map<string, LessonMarksCommands>()
+    return {
+      set: (path, commands) => {
+        if (commands === null) byPath.delete(pathKey(path))
+        else byPath.set(pathKey(path), commands)
+      },
+      get: (path) => byPath.get(pathKey(path)) ?? null,
+    }
+  }, [])
   const services = useMemo<CoursesServices>(
     () => ({
       vaultId,
+      lessonMarks,
       local,
       recordActivity: (input) =>
         latest.current.events.record((log, device) => log.newActivityEvent(input, device)),
       recordLessonDone: (input) =>
         latest.current.events.record((log, device) => log.newLessonDoneEvent(input, device)),
-      announce: (message, tone = 'positive') => {
-        latest.current.announce(message, tone)
+      recordMark: (input, made) =>
+        latest.current.events.record((log, device) => {
+          const event = log.newMarkEvent(input, device)
+          made(event)
+          return event
+        }),
+      recordMarkChange: (input, made) =>
+        latest.current.events.record((log, device) => {
+          const event = log.newMarkChangeEvent(input, device)
+          made(event)
+          return event
+        }),
+      announce: (message, tone = 'positive', options) => {
+        latest.current.announce(message, tone, options ?? {})
       },
       courseHref: (dir) => routeHref({ name: 'course', dir }),
       openCourse: (dir, beside = false) => {
@@ -216,7 +240,7 @@ export function CoursesHostProvider({
         aria: apple ? 'Meta+Enter' : 'Control+Enter',
       },
     }),
-    [apple, local, vaultId],
+    [apple, lessonMarks, local, vaultId],
   )
 
   const slots = useMemo(() => {
@@ -369,6 +393,8 @@ export function useCoursesCommands(): void {
     () => catalog.version(),
   )
   const prefs = useSyncExternalStore(readerPrefs.subscribe, readerPrefs.getSnapshot)
+  // The command says whether it opens or closes the notes beside.
+  const besideOpen = companionOf(usePaneLayout()) !== null
 
   useEffect(() => {
     const focusedRoute = () => {
@@ -384,6 +410,13 @@ export function useCoursesCommands(): void {
       return null
     }
     const topicsCollapsed = () => readerPrefs.getSnapshot()?.collapsed ?? false
+    /** The highlighter of the lesson read in the focused pane (not in write mode). */
+    const focusedMarks = () => {
+      const route = focusedRoute()
+      if (route?.name !== 'course' || route.write === true) return null
+      const path = focusedLesson()?.lesson.path
+      return path == null ? null : services.lessonMarks.get(path)
+    }
     return registerCommands([
       {
         id: 'nav.courses',
@@ -468,6 +501,73 @@ export function useCoursesCommands(): void {
         },
       },
       {
+        id: 'courses.mark',
+        title: strings.commands.markSelection,
+        group: strings.commands.groups.courses,
+        keywords: ['marca-texto', 'marcar', 'destacar', 'grifar', 'trecho', 'highlight'],
+        run: () => {
+          focusedMarks()?.markSelection()
+        },
+        when: () => focusedMarks()?.hasSelection() === true,
+      },
+      {
+        id: 'courses.comment',
+        title: strings.commands.commentSelection,
+        group: strings.commands.groups.courses,
+        keywords: ['comentar', 'comentário', 'nota', 'trecho', 'marca-texto', 'comment'],
+        run: () => {
+          focusedMarks()?.commentSelection()
+        },
+        when: () => focusedMarks()?.hasSelection() === true,
+      },
+      {
+        id: 'courses.marks',
+        title: strings.commands.showMarks,
+        group: strings.commands.groups.courses,
+        keywords: ['marcas', 'marca-texto', 'comentários', 'destaques', 'lista'],
+        run: () => {
+          focusedMarks()?.showList()
+        },
+        when: () => focusedMarks() !== null,
+      },
+      {
+        id: 'courses.notesBeside',
+        title: besideOpen
+          ? strings.commands.panes.closeNotesBeside
+          : strings.commands.panes.notesBeside,
+        group: strings.commands.groups.courses,
+        keywords: [
+          'notas ao lado',
+          'bloco de notas',
+          'dividir',
+          'tela dividida',
+          'anotar',
+          'curso',
+        ],
+        run: () => {
+          const layout = panes.store.getSnapshot()
+          if (companionOf(layout) !== null && panes.capacity >= 2) {
+            void actions.closeNotesBeside()
+            return
+          }
+          const course = layout.panes.find(
+            (pane) => pane.id === layout.focused && pane.route.name === 'course',
+          )
+          const target = course ?? companionOf(layout)?.course ?? null
+          if (target !== null) void actions.openNotesBeside(target.id)
+        },
+        when: () =>
+          focusedRoute()?.name === 'course' || companionOf(panes.store.getSnapshot()) !== null,
+      },
+      {
+        id: 'courses.swapBeside',
+        title: strings.commands.panes.swapNotesBeside,
+        group: strings.commands.groups.courses,
+        keywords: ['trocar', 'lado', 'notas ao lado', 'inverter', 'curso'],
+        run: actions.swapNotesBeside,
+        when: () => companionShown(panes.store.getSnapshot(), panes.capacity),
+      },
+      {
         id: 'courses.topics',
         title: topicsCollapsed() ? strings.commands.showTopics : strings.commands.hideTopics,
         group: strings.commands.groups.courses,
@@ -478,7 +578,19 @@ export function useCoursesCommands(): void {
         when: () => focusedRoute()?.name === 'course',
       },
     ])
-  }, [catalog, flushPending, openImport, openNew, panes.store, prefs, readerPrefs, services])
+  }, [
+    actions,
+    besideOpen,
+    catalog,
+    flushPending,
+    openImport,
+    openNew,
+    panes.capacity,
+    panes.store,
+    prefs,
+    readerPrefs,
+    services,
+  ])
 }
 
 /** Configurações › Revisão › Aulas: "Perguntar antes da aula", on this device. */

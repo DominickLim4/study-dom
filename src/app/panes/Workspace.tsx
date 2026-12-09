@@ -1,4 +1,4 @@
-import { Check, Columns2, Maximize2, Minimize2, X } from 'lucide-react'
+import { ArrowLeft, Check, Columns2, Maximize2, Minimize2, X } from 'lucide-react'
 import {
   Suspense,
   lazy,
@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import type { TypedNotes } from '@/features/notes'
-import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
+import { Button, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
 import { playEntrance } from '@/ui/motion'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useNotesHost } from '@/app/notes-host'
@@ -21,7 +21,18 @@ import { routeHref, type Route } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { routeLabel } from '@/app/shell/NavList'
 import { strings } from '@/app/strings'
-import { arrangement, focusPane, visiblePanes, type Pane } from './layout'
+import { BesideNotes, type TreeVisibility } from './BesideNotes'
+import { DEFAULT_BESIDE } from './beside-prefs'
+import {
+  arrangement,
+  companionOf,
+  companionShown,
+  focusPane,
+  visiblePanes,
+  type Companion,
+  type Pane,
+} from './layout'
+import { focusInto, lastFocus } from './focus'
 import { usePaneActions } from './pane-actions'
 import { PaneScopeContext, usePaneLayout, usePanes, type PaneScope } from './panes-host'
 import './panes.css'
@@ -68,10 +79,9 @@ function ownsHeader(route: Route): boolean {
   )
 }
 
-// ---- focus and scroll across moves ----------------------------------------------------------
+export { focusInto }
 
-/** The element that last had the keyboard focus in each pane, to give it back. */
-const lastFocus = new WeakMap<HTMLElement, HTMLElement>()
+// ---- focus and scroll across moves ----------------------------------------------------------
 
 interface Kept {
   focus: HTMLElement | null
@@ -107,20 +117,6 @@ function giveBack(kept: Kept | undefined): void {
       restoring = false
     }
   }
-}
-
-/** Puts the keyboard in a pane: where it was last, else its title, else the pane itself. */
-export function focusInto(id: string): void {
-  requestAnimationFrame(() => {
-    const pane = document.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(id)}"]`)
-    if (pane === null || pane.contains(document.activeElement)) return
-    const last = lastFocus.get(pane)
-    const target =
-      last !== undefined && last.isConnected && pane.contains(last)
-        ? last
-        : pane.querySelector<HTMLElement>('h1[tabindex]')
-    ;(target ?? pane).focus({ preventScroll: true })
-  })
 }
 
 const kept = new WeakMap<HTMLElement, Kept>()
@@ -194,6 +190,60 @@ function Arrangement({ visible, slot }: { visible: Pane[]; slot: (pane: Pane) =>
   }
 }
 
+/**
+ * A course and the notes beside it: side by side, the notes' tree on their outer edge, the divider
+ * sized as this device last left it. Swapping sides draws it anew (keyed by the side).
+ */
+function CompanionArrangement({
+  companion,
+  slot,
+  apple,
+  tree,
+}: {
+  companion: Companion
+  slot: (pane: Pane) => ReactNode
+  apple: boolean
+  tree: TreeVisibility
+}) {
+  const { beside } = usePanes()
+  const { notesSide: side } = companion
+  const [share] = useState(() => beside.getSnapshot().share)
+  const notes = (
+    <BesideNotes
+      side={side}
+      notesId={companion.notes.id}
+      route={companion.notes.route}
+      apple={apple}
+      tree={tree}
+    >
+      {slot(companion.notes)}
+    </BesideNotes>
+  )
+  const course = slot(companion.course)
+  const notesFirst = side === 'left'
+  return (
+    <Split
+      key={side}
+      groupKey="beside"
+      orientation="horizontal"
+      first={notesFirst ? notes : course}
+      second={notesFirst ? course : notes}
+      remember={{
+        initial: notesFirst ? [share, 100 - share] : [100 - share, share],
+        onChange: (sizes) => {
+          const value = notesFirst ? sizes[0] : sizes[1]
+          if (value !== undefined) beside.set({ share: Math.round(value) })
+        },
+        onReset: () => {
+          const reset = DEFAULT_BESIDE.share
+          beside.set({ share: reset })
+          return notesFirst ? [reset, 100 - reset] : [100 - reset, reset]
+        },
+      }}
+    />
+  )
+}
+
 // ---- one pane -------------------------------------------------------------------------------
 
 /**
@@ -222,8 +272,19 @@ function PaneChrome({
   canMaximize,
 }: Pick<PaneViewProps, 'pane' | 'maximized' | 'canMaximize'>) {
   const actions = usePaneActions()
+  const { capacity } = usePanes()
+  const layout = usePaneLayout()
+  const companion = companionOf(layout)
+  // On a phone the notes of a course show alone: a way back to the lesson.
+  const back =
+    companion !== null && companion.notes.id === pane.id && !companionShown(layout, capacity)
   return (
     <span className="app-pane-actions">
+      {back ? (
+        <Button size="sm" variant="ghost" icon={<ArrowLeft />} onClick={actions.backToCourse}>
+          {strings.beside.backToCourse}
+        </Button>
+      ) : null}
       {canMaximize ? (
         <IconButton
           label={maximized ? strings.panes.restore : strings.panes.maximize}
@@ -334,7 +395,7 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
 // ---- the workspace --------------------------------------------------------------------------
 
 /** The panes in the sheet. With one pane the sheet looks and behaves as a single screen. */
-export function Workspace({ apple }: { apple: boolean }) {
+export function Workspace({ apple, tree }: { apple: boolean; tree: TreeVisibility }) {
   const { capacity } = usePanes()
   const layout = usePaneLayout()
   const parking = useRef<HTMLDivElement>(null)
@@ -358,13 +419,20 @@ export function Workspace({ apple }: { apple: boolean }) {
 
   const visible = visiblePanes(layout, capacity)
   const count = layout.panes.length
+  const companion = companionShown(layout, capacity) ? companionOf(layout) : null
+  const slot = (pane: Pane) => <PaneSlot key={pane.id} node={nodeOf(pane.id)} parking={parking} />
   return (
-    <div className="app-workspace" data-arrangement={arrangement(visible.length)}>
+    <div
+      className="app-workspace"
+      data-arrangement={arrangement(visible.length)}
+      data-beside={companion?.notesSide}
+    >
       <Suspense fallback={null}>
-        <Arrangement
-          visible={visible}
-          slot={(pane) => <PaneSlot key={pane.id} node={nodeOf(pane.id)} parking={parking} />}
-        />
+        {companion === null ? (
+          <Arrangement visible={visible} slot={slot} />
+        ) : (
+          <CompanionArrangement companion={companion} slot={slot} apple={apple} tree={tree} />
+        )}
       </Suspense>
       <div ref={parking} className="app-workspace-parking" hidden />
       {layout.panes.map((pane, index) =>

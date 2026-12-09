@@ -186,11 +186,14 @@ function compareItems(a: { at: string; id: string }, b: { at: string; id: string
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-/** The events the profile counts: a block of a roadmap marked by hand earns nothing. */
-type ProfileEvent = Exclude<LogEvent, { type: 'roadmap-node' }>
+/**
+ * The events the profile counts: a block of a roadmap marked by hand earns nothing, and neither
+ * does a highlighter mark on a lesson.
+ */
+type ProfileEvent = Exclude<LogEvent, { type: 'roadmap-node' | 'mark' | 'mark-change' }>
 
 function counts(event: LogEvent): event is ProfileEvent {
-  return event.type !== 'roadmap-node'
+  return event.type !== 'roadmap-node' && event.type !== 'mark' && event.type !== 'mark-change'
 }
 
 /**

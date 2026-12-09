@@ -13,6 +13,8 @@ import { useOpenVault } from '@/session'
 import { navigate as navigateTo, parseHash, routeHref, type Route } from '@/app/router'
 import {
   capacityFor,
+  companionOf,
+  companionShown,
   focusPane,
   focusedPane,
   initialLayout,
@@ -21,8 +23,10 @@ import {
   replaceGone,
   sameRoute,
   setRoute,
+  type Companion,
   type PaneLayout,
 } from './layout'
+import { createBesideStore, type BesideStore } from './beside-prefs'
 import { createPaneStore, loadPaneLayout, type PaneStore } from './store'
 
 // The panes of the open vault and the address bar, kept in step. The address is always the
@@ -46,6 +50,8 @@ interface PanesHost {
   navigateIn: (id: string, route: Route, options?: { replace?: boolean }) => void
   focus: (id: string) => void
   setNoteOwner: (owner: NoteOwner | null) => void
+  /** "Notas ao lado" on this device: their side and width. */
+  beside: BesideStore
 }
 
 const PanesContext = createContext<PanesHost | null>(null)
@@ -179,6 +185,7 @@ export function PanesProvider({ local, children }: { local: LocalStore; children
   } | null>(null)
   // Read only when the address changes; set by the notes area when it loads.
   const [owner] = useState(createOwnerSlot)
+  const [beside] = useState(() => createBesideStore(local))
   const capacity = useSyncExternalStore(subscribeWidth, currentCapacity, () => 1)
 
   useEffect(() => {
@@ -249,8 +256,9 @@ export function PanesProvider({ local, children }: { local: LocalStore; children
               store.update((layout) => focusPane(layout, id, capacity))
             },
             setNoteOwner,
+            beside,
           },
-    [capacity, setNoteOwner, store],
+    [beside, capacity, setNoteOwner, store],
   )
 
   // The shell waits for the layout (a single read of the device, at most 400 ms).
@@ -281,4 +289,11 @@ export function usePaneScope(): PaneScope {
   const scope = useContext(PaneScopeContext)
   if (scope === null) throw new Error('usePaneScope needs a pane above it')
   return scope
+}
+
+/** The notes beside a course, if the panes are a course and its notes; `shown` side by side. */
+export function useCompanion(): { companion: Companion | null; shown: boolean } {
+  const { capacity } = usePanes()
+  const layout = usePaneLayout()
+  return { companion: companionOf(layout), shown: companionShown(layout, capacity) }
 }

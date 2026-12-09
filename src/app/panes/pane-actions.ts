@@ -6,15 +6,20 @@ import { useAnnounce } from '@/app/shell/Announcer'
 import { strings } from '@/app/strings'
 import {
   closePane,
+  companionOf,
   focusPane,
+  isNotesArea,
   openBeside,
+  openCompanion,
   paneById,
   sameRoute,
   setRoute,
+  swapCompanion,
   toggleMaximize,
   type PaneLayout,
 } from './layout'
 import { addHistoryEntry, usePanes } from './panes-host'
+import { focusInto } from './focus'
 
 export interface PaneActions {
   /**
@@ -31,6 +36,20 @@ export interface PaneActions {
   toggleMaximize: (id: string) => void
   /** A pane was asked to show `path`, which the tab group `group` has: show it there. */
   reveal: (from: string, path: VaultPath, group: string) => void
+  /**
+   * "Notas ao lado" from the course in pane `courseId`: the notes area in a pane beside it, on the
+   * side this device remembers, at the recent notes (the note last open may be a lesson, which
+   * would show as its course). Notes already beside take the
+   * keyboard. With one pane at a time (a phone), goes to a pane of the notes, making one if needed;
+   * with other panes open, opens the notes beside as any pane opens.
+   */
+  openNotesBeside: (courseId: string) => Promise<void>
+  /** Closes the notes beside the course (saved first, as any pane closes). */
+  closeNotesBeside: () => Promise<void>
+  /** The course and its notes change sides; the side is remembered. */
+  swapNotesBeside: () => void
+  /** From the notes (on a phone), back to their course. */
+  backToCourse: () => void
 }
 
 const RECENT: Route = { name: 'notes', resume: false }
@@ -40,7 +59,7 @@ function noteOrList(path: VaultPath | null): Route {
 }
 
 export function usePaneActions(): PaneActions {
-  const { store } = usePanes()
+  const { store, capacity, beside } = usePanes()
   const { ensure, loaded } = useNotesHost()
   const announce = useAnnounce()
 
@@ -48,7 +67,7 @@ export function usePaneActions(): PaneActions {
     const update = (change: (layout: PaneLayout) => PaneLayout) => {
       store.update(change)
     }
-    return {
+    const actions: PaneActions = {
       async openBeside(route) {
         if (route.name === 'drawing' || route.name === 'problem') {
           // One editor per drawing or problem: a pane that shows it already takes the focus.
@@ -127,6 +146,61 @@ export function usePaneActions(): PaneActions {
             : setRoute(back, group, route)
         })
       },
+
+      async openNotesBeside(courseId) {
+        const layout = store.getSnapshot()
+        const companion = companionOf(layout)
+        if (companion !== null) {
+          // Already there, maybe behind a maximized pane: shown again, with the keyboard.
+          update((current) => {
+            const restored = current.maximized === null ? current : { ...current, maximized: null }
+            return focusPane(restored, companion.notes.id)
+          })
+          focusInto(companion.notes.id)
+          return
+        }
+        if (capacity < 2) {
+          // One pane at a time: a pane of the notes already open, else a new one.
+          const shown = layout.panes.find((pane) => isNotesArea(pane.route))
+          if (shown !== undefined) {
+            update((current) => focusPane(current, shown.id))
+            focusInto(shown.id)
+            return
+          }
+          await actions.openBeside(RECENT)
+          return
+        }
+        if (layout.panes.length !== 1) {
+          await actions.openBeside(RECENT)
+          return
+        }
+        addHistoryEntry()
+        update((current) => openCompanion(current, courseId, beside.getSnapshot().side, RECENT))
+      },
+
+      async closeNotesBeside() {
+        const companion = companionOf(store.getSnapshot())
+        if (companion === null) return
+        const course = companion.course.id
+        await actions.close(companion.notes.id)
+        update((current) => focusPane(current, course))
+        focusInto(course)
+      },
+
+      swapNotesBeside() {
+        const companion = companionOf(store.getSnapshot())
+        if (companion === null) return
+        beside.set({ side: companion.notesSide === 'left' ? 'right' : 'left' })
+        update(swapCompanion)
+      },
+
+      backToCourse() {
+        const companion = companionOf(store.getSnapshot())
+        if (companion === null) return
+        update((current) => focusPane(current, companion.course.id))
+        focusInto(companion.course.id)
+      },
     }
-  }, [announce, ensure, loaded, store])
+    return actions
+  }, [announce, beside, capacity, ensure, loaded, store])
 }

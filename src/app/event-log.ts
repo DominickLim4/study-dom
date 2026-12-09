@@ -6,6 +6,8 @@ export {
   newActivityEvent,
   newAttemptEvent,
   newLessonDoneEvent,
+  newMarkChangeEvent,
+  newMarkEvent,
   newReviewEvent,
   newRoadmapNodeEvent,
   newStudiedEvent,
