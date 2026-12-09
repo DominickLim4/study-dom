@@ -1,0 +1,197 @@
+---
+/**
+ * The two plans, side by side: Grátis on a field of the accent, with R$ 0, everything the app does
+ * today (each item links to its page) and the action; Pago with "Em breve" and one honest line.
+ * Used on the home, under the price sentence, and on Preços. Every item is in docs/site/fatos.md.
+ */
+import { APP_URL, MACOS_AVAILABLE, href } from '@/config'
+
+interface Props {
+  /** A heading for the pair ("Os planos"); without it, the plans follow the section's heading. */
+  title?: string
+  /** Prefix for the ids of the headings, unique on the page. */
+  id?: string
+}
+
+const { title, id = 'planos' } = Astro.props
+
+const included: { text: string; path: string }[] = [
+  { text: 'Notas em Markdown, com links, desenhos e código que roda', path: 'funcionalidades/notas/' },
+  { text: 'Problemas com testes em JavaScript, TypeScript e Python', path: 'funcionalidades/problemas/' },
+  { text: 'Cursos para ler e para escrever, com perguntas e exercícios', path: 'funcionalidades/cursos/' },
+  { text: 'Revisão espaçada pelo FSRS e flashcards', path: 'funcionalidades/revisao/' },
+  { text: 'Roadmaps numa tela infinita', path: 'funcionalidades/roadmaps/' },
+  { text: 'Estudar agora, tarefas e a linha de retenção', path: 'funcionalidades/estudar-agora/' },
+  { text: 'Timer de foco, player de música e modo Atenção', path: 'funcionalidades/foco/' },
+  { text: 'Perfil, pontos e 17 conquistas', path: 'funcionalidades/perfil/' },
+  { text: '13 temas, o criador de temas e a escolha de fontes', path: 'funcionalidades/personalizacao/' },
+  { text: 'Tarefas, desenhos, blog e fila de leituras', path: 'funcionalidades/notas/' },
+  { text: 'Cópias de segurança e uso sem internet', path: 'funcionalidades/seus-dados/' },
+  {
+    text: MACOS_AVAILABLE ? 'O app para Windows e macOS' : 'O app para Windows',
+    path: 'baixar/',
+  },
+  { text: 'O servidor local para o Claude criar e editar roadmaps e cursos', path: 'funcionalidades/claude/' },
+]
+---
+
+<div class="plans grid">
+  {title && <h2 id={`${id}-titulo`} class="t-head plans__title">{title}</h2>}
+
+  <article class="plan plan--free" aria-labelledby={`${id}-gratis`}>
+    <div class="plan__head">
+      <h3 id={`${id}-gratis`} class="t-title">Grátis</h3>
+      <p class="plan__price t-display nums">R$&nbsp;0</p>
+      <p class="plan__line">Tudo o que o app faz hoje, sem limite de tempo.</p>
+    </div>
+    <ul class="plan__list">
+      {
+        included.map((item) => (
+          <li>
+            <a href={href(item.path)}>{item.text}</a>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="plan__action">
+      <a class="button plan__button" href={APP_URL}>Testar o app</a>
+      <p class="t-small">Abre no navegador. Sem conta e nada para instalar.</p>
+    </div>
+  </article>
+
+  <article class="plan plan--paid" aria-labelledby={`${id}-pago`}>
+    <div class="plan__head">
+      <h3 id={`${id}-pago`} class="t-title">Pago</h3>
+      <p class="plan__price t-display">Em breve</p>
+      <p class="plan__line">
+        Um plano pago está planejado. O preço e o que ele inclui ainda não foram definidos.
+      </p>
+    </div>
+  </article>
+</div>
+
+<style>
+  .plans {
+    row-gap: var(--gutter);
+    align-items: stretch;
+  }
+
+  .plans__title {
+    grid-column: 1 / -1;
+    margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .plan {
+    display: grid;
+    gap: clamp(2rem, 3.5vw, 3rem);
+    align-content: start;
+    padding: clamp(1.75rem, 3.5vw, 3.25rem);
+    border-radius: var(--radius-plate);
+  }
+
+  /* The highlighted plan: a whole field of the accent, its text in the accent's own ink. */
+  .plan--free {
+    grid-column: 1 / span 8;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .plan--paid {
+    grid-column: 9 / -1;
+    background: var(--field);
+  }
+
+  .plan__head {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .plan__price {
+    font-size: clamp(3rem, 1.6rem + 4.4vw, 6rem);
+    margin-block: 0.25rem 0.5rem;
+  }
+
+  .plan--paid .plan__price {
+    color: var(--muted);
+  }
+
+  .plan__line {
+    max-width: 34ch;
+  }
+
+  .plan__list {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem var(--gutter);
+  }
+
+  .plan__list li {
+    position: relative;
+    padding-left: 1.4rem;
+  }
+
+  .plan__list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 0.6rem;
+    height: 3px;
+    background: currentColor;
+  }
+
+  .plan__list a {
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .plan__list a:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .plan__action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+  }
+
+  /* On the accent field the button turns over: the accent's ink as its fill. */
+  .plan__button {
+    background: var(--on-accent);
+    color: var(--accent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .plan__button:hover {
+      background: color-mix(in srgb, var(--on-accent) 88%, var(--accent));
+    }
+  }
+
+  .plan__button:active {
+    background: color-mix(in srgb, var(--on-accent) 80%, var(--accent));
+  }
+
+  .plan--free :focus-visible {
+    outline-color: var(--on-accent);
+  }
+
+  @media (max-width: 63.99rem) {
+    .plan--free,
+    .plan--paid {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .plan__list {
+      grid-template-columns: 1fr;
+    }
+
+    .plan__button {
+      width: 100%;
+    }
+  }
+</style>

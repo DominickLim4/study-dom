@@ -1,0 +1,1092 @@
+[
+  {
+    "file": "inicio--light.png",
+    "screen": "Início",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Início do study-dom: saudação com as tarefas e revisões do dia, o botão Estudar agora e a linha de retenção com semanas de estudo.",
+    "crop": false
+  },
+  {
+    "file": "notas-editor--light.png",
+    "screen": "Notas › nota aberta",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota “Índices no PostgreSQL” aberta no editor, com a árvore de pastas com ícones e cores, um bloco de código SQL e o painel de menções.",
+    "crop": false
+  },
+  {
+    "file": "notas-entrada--light.png",
+    "screen": "Notas › entrada",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Entrada da área de Notas, com as pastas e as notas mexidas por último.",
+    "crop": false
+  },
+  {
+    "file": "problema--light.png",
+    "screen": "Problemas › espaço de trabalho",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Problema “Busca binária”: enunciado ao lado, solução em Python no editor de código e os sete casos de teste passando.",
+    "crop": false
+  },
+  {
+    "file": "problemas-lista--light.png",
+    "screen": "Problemas › lista",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Lista de problemas com dificuldade, tópicos, padrões e situação de cada um.",
+    "crop": false
+  },
+  {
+    "file": "curso-ler--light.png",
+    "screen": "Cursos › aula no modo Ler",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Ler, com a barra de tópicos do curso, módulos e aulas concluídas.",
+    "crop": false
+  },
+  {
+    "file": "curso-escrever--light.png",
+    "screen": "Cursos › modo Escrever",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Escrever: barra de formatação fixa e a estrutura do curso editável na lateral.",
+    "crop": false
+  },
+  {
+    "file": "cursos-lista--light.png",
+    "screen": "Cursos › lista",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Lista de cursos por categoria, com o progresso de cada um.",
+    "crop": false
+  },
+  {
+    "file": "roadmap--light.png",
+    "screen": "Roadmaps › roadmap",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Roadmap “Backend com Python”: blocos principais ligados, tópicos dos dois lados e as marcas de feito e estudando.",
+    "crop": false
+  },
+  {
+    "file": "revisao-frente--light.png",
+    "screen": "Revisão › cartão (frente)",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Sessão de revisão espaçada: a pergunta de um cartão, com o progresso da fila.",
+    "crop": false
+  },
+  {
+    "file": "revisao-verso--light.png",
+    "screen": "Revisão › cartão (resposta)",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Um cartão de revisão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar.",
+    "crop": false
+  },
+  {
+    "file": "flashcards--light.png",
+    "screen": "Flashcards › pacotes",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Pacotes de flashcards por categoria, cada um com vencidos, novos e domínio.",
+    "crop": false
+  },
+  {
+    "file": "flashcards-estudo--light.png",
+    "screen": "Flashcards › estudo",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Estudo de um pacote de flashcards: o cartão virado mostra a resposta, com Acertei e Errei.",
+    "crop": false
+  },
+  {
+    "file": "tarefas--light.png",
+    "screen": "Tarefas › Próximas",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Tarefas tiradas das notas, agrupadas por data, cada uma com a nota de origem.",
+    "crop": false
+  },
+  {
+    "file": "foco--light.png",
+    "screen": "Foco",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Sessão de foco em andamento, aberta pela barra superior, sobre a nota de estudo.",
+    "crop": false
+  },
+  {
+    "file": "perfil--light.png",
+    "screen": "Perfil",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Perfil com nível, pontos, dias seguidos e as próximas conquistas.",
+    "crop": false
+  },
+  {
+    "file": "blog--light.png",
+    "screen": "Blog › lista",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Blog pessoal com os posts publicados, etiquetas e arquivo por mês.",
+    "crop": false
+  },
+  {
+    "file": "blog-post--light.png",
+    "screen": "Blog › post",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Um post do blog aberto: “Revisão espaçada para quem programa”, com o arquivo e o autor ao lado.",
+    "crop": false
+  },
+  {
+    "file": "diagrama--light.png",
+    "screen": "Diagramas",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Diagrama de arquitetura desenhado no Excalidraw, guardado como arquivo junto com as notas.",
+    "crop": false
+  },
+  {
+    "file": "paleta--light.png",
+    "screen": "Paleta de comandos",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Paleta de comandos (Ctrl/⌘ K) encontrando notas, aulas, problemas e comandos ao digitar.",
+    "crop": false
+  },
+  {
+    "file": "menu-navegacao--light.png",
+    "screen": "Barra de menus",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Barra de menus horizontal com o menu de Notas aberto: pastas e notas a um clique.",
+    "crop": false
+  },
+  {
+    "file": "atencao--light.png",
+    "screen": "Modo Atenção",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Modo Atenção ligado: barra de tempo do foco, o próximo passo quebrado em partes no topo e a tela enxuta.",
+    "crop": false
+  },
+  {
+    "file": "configuracoes-temas--light.png",
+    "screen": "Configurações › Aparência",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Configurações › Aparência: os temas claros e escuros, cada um como amostra viva.",
+    "crop": false
+  },
+  {
+    "file": "estudar-agora--light.png",
+    "screen": "Estudar agora",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Estudar agora: a sessão montada em etapas, revisões, um problema e a próxima aula.",
+    "crop": false
+  },
+  {
+    "file": "saude--light.png",
+    "screen": "Saúde dos dados",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Saúde dos dados: conferência de links, cartões e arquivos, sem nada para arrumar.",
+    "crop": false
+  },
+  {
+    "file": "leituras--light.png",
+    "screen": "Leituras",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Fila de leituras com artigos e documentação, cada um como quero, lendo ou lido.",
+    "crop": false
+  },
+  {
+    "file": "inicio--aurora.png",
+    "screen": "Início",
+    "theme": "aurora",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Início do study-dom no tema Aurora.",
+    "crop": false
+  },
+  {
+    "file": "notas-editor--aurora.png",
+    "screen": "Notas › nota aberta",
+    "theme": "aurora",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota aberta no editor, com a árvore de pastas, no tema Aurora.",
+    "crop": false
+  },
+  {
+    "file": "inicio--geada.png",
+    "screen": "Início",
+    "theme": "geada",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Início do study-dom no tema Geada.",
+    "crop": false
+  },
+  {
+    "file": "notas-editor--geada.png",
+    "screen": "Notas › nota aberta",
+    "theme": "geada",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota aberta no editor, com a árvore de pastas, no tema Geada.",
+    "crop": false
+  },
+  {
+    "file": "inicio--dark.png",
+    "screen": "Início",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Início do study-dom no tema Grafite.",
+    "crop": false
+  },
+  {
+    "file": "notas-editor--dark.png",
+    "screen": "Notas › nota aberta",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota aberta no editor, com a árvore de pastas, no tema Grafite.",
+    "crop": false
+  },
+  {
+    "file": "inicio--madrugada.png",
+    "screen": "Início",
+    "theme": "madrugada",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Início do study-dom no tema Madrugada.",
+    "crop": false
+  },
+  {
+    "file": "notas-editor--madrugada.png",
+    "screen": "Notas › nota aberta",
+    "theme": "madrugada",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota aberta no editor, com a árvore de pastas, no tema Madrugada.",
+    "crop": false
+  },
+  {
+    "file": "inicio--cerrado.png",
+    "screen": "Início",
+    "theme": "cerrado",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Início do study-dom no tema Cerrado.",
+    "crop": false
+  },
+  {
+    "file": "notas-editor--cerrado.png",
+    "screen": "Notas › nota aberta",
+    "theme": "cerrado",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota aberta no editor, com a árvore de pastas, no tema Cerrado.",
+    "crop": false
+  },
+  {
+    "file": "problema--dark.png",
+    "screen": "Problemas › espaço de trabalho",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Problema “Busca binária” com os testes passando, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "roadmap--dark.png",
+    "screen": "Roadmaps › roadmap",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Roadmap “Backend com Python” no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "recorte-linha-de-retencao--light.png",
+    "screen": "Início › linha de retenção",
+    "theme": "light",
+    "width": 2200,
+    "height": 210,
+    "scale": 2,
+    "description": "Linha de retenção: dias estudados à esquerda, revisões previstas à direita, hoje no meio.",
+    "crop": true
+  },
+  {
+    "file": "recorte-grade-de-atividade--light.png",
+    "screen": "Perfil › grade de atividade",
+    "theme": "light",
+    "width": 2120,
+    "height": 388,
+    "scale": 2,
+    "description": "Grade de atividade do último ano, um quadrado por dia.",
+    "crop": true
+  },
+  {
+    "file": "recorte-conquistas--light.png",
+    "screen": "Perfil › conquistas",
+    "theme": "light",
+    "width": 2152,
+    "height": 1234,
+    "scale": 2,
+    "description": "Conquistas desenhadas como medalhas de bronze, prata e ouro.",
+    "crop": true
+  },
+  {
+    "file": "recorte-flashcard--light.png",
+    "screen": "Flashcards › cartão",
+    "theme": "light",
+    "width": 1512,
+    "height": 1092,
+    "scale": 2,
+    "description": "Um flashcard de SQL durante o estudo.",
+    "crop": true
+  },
+  {
+    "file": "recorte-quiz--light.png",
+    "screen": "Cursos › pergunta da aula",
+    "theme": "light",
+    "width": 1156,
+    "height": 638,
+    "scale": 2,
+    "description": "Pergunta de múltipla escolha dentro de uma aula, respondida certo, com a explicação.",
+    "crop": true
+  },
+  {
+    "file": "recorte-codigo-e-testes--light.png",
+    "screen": "Problemas › código e testes",
+    "theme": "light",
+    "width": 1406,
+    "height": 1584,
+    "scale": 2,
+    "description": "Editor de código com a solução em Python e os casos de teste passando.",
+    "crop": true
+  },
+  {
+    "file": "recorte-roadmap--light.png",
+    "screen": "Roadmaps › trecho",
+    "theme": "light",
+    "width": 2844,
+    "height": 1322,
+    "scale": 2,
+    "description": "Trecho de um roadmap: blocos principais, tópicos e marcas de progresso.",
+    "crop": true
+  },
+  {
+    "file": "recorte-arvore-de-notas--light.png",
+    "screen": "Notas › árvore",
+    "theme": "light",
+    "width": 416,
+    "height": 864,
+    "scale": 2,
+    "description": "Árvore de notas com separadores, pastas com ícones e cores e uma nota fixada.",
+    "crop": true
+  },
+  {
+    "file": "recorte-foco--light.png",
+    "screen": "Foco › timer",
+    "theme": "light",
+    "width": 640,
+    "height": 410,
+    "scale": 2,
+    "description": "Timer de foco em andamento, com pausar e encerrar.",
+    "crop": true
+  },
+  {
+    "file": "recorte-temas--light.png",
+    "screen": "Configurações › temas",
+    "theme": "light",
+    "width": 1416,
+    "height": 2388,
+    "scale": 2,
+    "description": "Seletor de temas com amostras dos temas claros, escuros e aconchegantes.",
+    "crop": true
+  },
+  {
+    "file": "celular-inicio--light.png",
+    "screen": "Início (tela estreita)",
+    "theme": "light",
+    "width": 780,
+    "height": 1688,
+    "scale": 2,
+    "description": "Início numa tela estreita de 390 px, com o layout de telefone do app web.",
+    "crop": false
+  },
+  {
+    "file": "celular-nota--light.png",
+    "screen": "Notas (tela estreita)",
+    "theme": "light",
+    "width": 780,
+    "height": 1688,
+    "scale": 2,
+    "description": "Nota aberta numa tela estreita de 390 px.",
+    "crop": false
+  },
+  {
+    "file": "celular-revisao--light.png",
+    "screen": "Revisão (tela estreita)",
+    "theme": "light",
+    "width": 780,
+    "height": 1688,
+    "scale": 2,
+    "description": "Revisão de um cartão numa tela estreita de 390 px.",
+    "crop": false
+  },
+  {
+    "file": "nota-codigo-executado--light.png",
+    "screen": "Notas › código executado",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota “Programação dinâmica” com um bloco de Python executado ali mesmo: o botão Executar e a saída logo abaixo.",
+    "crop": false
+  },
+  {
+    "file": "recorte-codigo-executado--light.png",
+    "screen": "Notas › bloco de código e saída",
+    "theme": "light",
+    "width": 1158,
+    "height": 892,
+    "scale": 2,
+    "description": "Bloco de Python dentro de uma nota, executado no navegador, com a saída impressa.",
+    "crop": true
+  },
+  {
+    "file": "nota-menu-blocos--light.png",
+    "screen": "Notas › menu de blocos",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Editor de notas com o menu “/” aberto: títulos, listas, código, tabela, cartão e outros blocos.",
+    "crop": false
+  },
+  {
+    "file": "recorte-menu-blocos--light.png",
+    "screen": "Notas › menu de blocos (recorte)",
+    "theme": "light",
+    "width": 642,
+    "height": 674,
+    "scale": 2,
+    "description": "O menu “/” do editor de notas, com os blocos que dá para inserir.",
+    "crop": true
+  },
+  {
+    "file": "configuracoes-dados--light.png",
+    "screen": "Configurações › Dados",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Configurações › Dados: onde os dados ficam, exportar e importar, a cópia automática e o uso sem internet.",
+    "crop": false
+  },
+  {
+    "file": "revisao-problema--light.png",
+    "screen": "Revisão › problema para refazer",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Na revisão, um problema que venceu para refazer, com o atalho para abrir e o de deixar para depois.",
+    "crop": false
+  },
+  {
+    "file": "recorte-curso-escrever--light.png",
+    "screen": "Cursos › editor da aula (modo Escrever)",
+    "theme": "light",
+    "width": 2268,
+    "height": 1200,
+    "scale": 2,
+    "description": "Aula sendo editada no modo Escrever, com a barra de formatação fixa no alto.",
+    "crop": true
+  },
+  {
+    "file": "destaque-nota-texto--light.png",
+    "screen": "Notas › texto da nota",
+    "theme": "light",
+    "width": 1640,
+    "height": 1308,
+    "scale": 2,
+    "description": "O texto de uma nota: título, parágrafos e um bloco de SQL com cores.",
+    "crop": true
+  },
+  {
+    "file": "destaque-problema--light.png",
+    "screen": "Problemas › código e resultados",
+    "theme": "light",
+    "width": 1726,
+    "height": 1984,
+    "scale": 2,
+    "description": "Espaço de trabalho de um problema: a solução em Python e os sete casos passando.",
+    "crop": true
+  },
+  {
+    "file": "destaque-aula-quiz--light.png",
+    "screen": "Cursos › texto da aula com pergunta",
+    "theme": "light",
+    "width": 1640,
+    "height": 1152,
+    "scale": 2,
+    "description": "Texto de uma aula com uma pergunta de múltipla escolha respondida certo.",
+    "crop": true
+  },
+  {
+    "file": "destaque-roadmap--light.png",
+    "screen": "Roadmaps › árvore",
+    "theme": "light",
+    "width": 1964,
+    "height": 1700,
+    "scale": 2,
+    "description": "Roadmap “Backend com Python” inteiro: blocos principais, ramos dos dois lados e as marcas de progresso.",
+    "crop": true
+  },
+  {
+    "file": "destaque-revisao-cartao--light.png",
+    "screen": "Revisão › cartão com as respostas",
+    "theme": "light",
+    "width": 1640,
+    "height": 782,
+    "scale": 2,
+    "description": "Cartão de revisão com a resposta e os quatro botões, cada um com quando o cartão volta.",
+    "crop": true
+  },
+  {
+    "file": "destaque-flashcards-pacotes--light.png",
+    "screen": "Flashcards › estante de pacotes",
+    "theme": "light",
+    "width": 2360,
+    "height": 1370,
+    "scale": 2,
+    "description": "Estante de pacotes de flashcards, por categoria, com vencidos, novos e domínio de cada um.",
+    "crop": true
+  },
+  {
+    "file": "destaque-perfil-atividade--light.png",
+    "screen": "Perfil › nível, pontos e atividade",
+    "theme": "light",
+    "width": 2296,
+    "height": 3366,
+    "scale": 2,
+    "description": "Perfil com nível, pontos e dias seguidos no alto, os números do estudo e a grade de atividade do ano.",
+    "crop": true
+  },
+  {
+    "file": "destaque-foco-musica--light.png",
+    "screen": "Foco › timer e música",
+    "theme": "light",
+    "width": 2000,
+    "height": 1640,
+    "scale": 2,
+    "description": "Janela estreita com uma nota: o timer de foco em andamento no alto e o painel de música com as playlists guardadas.",
+    "crop": false
+  },
+  {
+    "file": "destaque-estudar-agora--light.png",
+    "screen": "Estudar agora › etapas",
+    "theme": "light",
+    "width": 1640,
+    "height": 1050,
+    "scale": 2,
+    "description": "Estudar agora: revisões, um problema e a próxima aula, em etapas, com o botão Começar.",
+    "crop": true
+  },
+  {
+    "file": "destaque-saude--light.png",
+    "screen": "Saúde dos dados › tudo em ordem",
+    "theme": "light",
+    "width": 1640,
+    "height": 440,
+    "scale": 2,
+    "description": "Saúde dos dados: links, cartões e arquivos conferidos, tudo em ordem.",
+    "crop": true
+  },
+  {
+    "file": "curso-marcas--light.png",
+    "screen": "Cursos › marcas na aula",
+    "theme": "light",
+    "width": 1640,
+    "height": 668,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Ler com trechos marcados em amarelo, azul, verde e rosa, e o balão do comentário aberto sobre a marca rosa.",
+    "crop": true
+  },
+  {
+    "file": "curso-marcas--dark.png",
+    "screen": "Cursos › marcas na aula",
+    "theme": "dark",
+    "width": 1640,
+    "height": 668,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Ler com trechos marcados em amarelo, azul, verde e rosa, e o balão do comentário aberto sobre a marca rosa, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "curso-notas-ao-lado--light.png",
+    "screen": "Cursos › notas ao lado",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” com as notas ao lado: a nota “Cache com Redis” aberta junto da aula e a árvore “Minhas notas” na borda direita.",
+    "crop": false
+  },
+  {
+    "file": "curso-notas-ao-lado--dark.png",
+    "screen": "Cursos › notas ao lado",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” com as notas ao lado: a nota “Cache com Redis” aberta junto da aula e a árvore “Minhas notas” na borda direita, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "curso-notas-ao-lado-esquerda--light.png",
+    "screen": "Cursos › notas ao lado, à esquerda",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Notas ao lado trocadas de lado: a árvore “Minhas notas” na borda esquerda, a nota “Cache com Redis”, a aula “Tabelas hash” e os tópicos do curso na borda direita.",
+    "crop": false
+  },
+  {
+    "file": "curso-notas-ao-lado-esquerda--dark.png",
+    "screen": "Cursos › notas ao lado, à esquerda",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Notas ao lado trocadas de lado: a árvore “Minhas notas” na borda esquerda, a nota “Cache com Redis”, a aula “Tabelas hash” e os tópicos do curso na borda direita, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "claude-lixeira--light.png",
+    "screen": "Notas › Lixeira depois de uma edição pelo servidor MCP",
+    "theme": "light",
+    "width": 1648,
+    "height": 382,
+    "scale": 2,
+    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”.",
+    "crop": true
+  },
+  {
+    "file": "claude-lixeira--dark.png",
+    "screen": "Notas › Lixeira depois de uma edição pelo servidor MCP",
+    "theme": "dark",
+    "width": 1648,
+    "height": 382,
+    "scale": 2,
+    "description": "A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "curso-ler--dark.png",
+    "screen": "Cursos › aula no modo Ler",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Ler, com a barra de tópicos do curso, módulos e aulas concluídas, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "estudar-agora--dark.png",
+    "screen": "Estudar agora",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Estudar agora: a sessão montada em etapas, revisões, um problema e a próxima aula, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "revisao-verso--dark.png",
+    "screen": "Revisão › cartão (resposta)",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Um cartão de revisão com a resposta à mostra e os quatro botões De novo, Difícil, Bom e Fácil, cada um com o intervalo até voltar, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "cursos-lista--dark.png",
+    "screen": "Cursos › lista",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Lista de cursos por categoria, com o progresso de cada um, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "tarefas--dark.png",
+    "screen": "Tarefas › Próximas",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Tarefas tiradas das notas, agrupadas por data, cada uma com a nota de origem, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "paleta--dark.png",
+    "screen": "Paleta de comandos",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Paleta de comandos (Ctrl/⌘ K) encontrando notas, aulas, problemas e comandos ao digitar, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "diagrama--dark.png",
+    "screen": "Diagramas",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Diagrama de arquitetura desenhado no Excalidraw, guardado como arquivo junto com as notas, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "curso-escrever--dark.png",
+    "screen": "Cursos › modo Escrever",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Aula “Tabelas hash” no modo Escrever: barra de formatação fixa e a estrutura do curso editável na lateral, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "recorte-linha-de-retencao--dark.png",
+    "screen": "Início › linha de retenção",
+    "theme": "dark",
+    "width": 2200,
+    "height": 210,
+    "scale": 2,
+    "description": "Linha de retenção: dias estudados à esquerda, revisões previstas à direita, hoje no meio, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-grade-de-atividade--dark.png",
+    "screen": "Perfil › grade de atividade",
+    "theme": "dark",
+    "width": 2120,
+    "height": 388,
+    "scale": 2,
+    "description": "Grade de atividade do último ano, um quadrado por dia, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-conquistas--dark.png",
+    "screen": "Perfil › conquistas",
+    "theme": "dark",
+    "width": 2152,
+    "height": 1234,
+    "scale": 2,
+    "description": "Conquistas desenhadas como medalhas de bronze, prata e ouro, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-flashcard--dark.png",
+    "screen": "Flashcards › cartão",
+    "theme": "dark",
+    "width": 1512,
+    "height": 1092,
+    "scale": 2,
+    "description": "Um flashcard de SQL durante o estudo, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-quiz--dark.png",
+    "screen": "Cursos › pergunta da aula",
+    "theme": "dark",
+    "width": 1156,
+    "height": 638,
+    "scale": 2,
+    "description": "Pergunta de múltipla escolha dentro de uma aula, respondida certo, com a explicação, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-codigo-e-testes--dark.png",
+    "screen": "Problemas › código e testes",
+    "theme": "dark",
+    "width": 1406,
+    "height": 1584,
+    "scale": 2,
+    "description": "Editor de código com a solução em Python e os casos de teste passando, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-roadmap--dark.png",
+    "screen": "Roadmaps › trecho",
+    "theme": "dark",
+    "width": 2844,
+    "height": 1322,
+    "scale": 2,
+    "description": "Trecho de um roadmap: blocos principais, tópicos e marcas de progresso, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-arvore-de-notas--dark.png",
+    "screen": "Notas › árvore",
+    "theme": "dark",
+    "width": 416,
+    "height": 864,
+    "scale": 2,
+    "description": "Árvore de notas com separadores, pastas com ícones e cores e uma nota fixada, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-foco--dark.png",
+    "screen": "Foco › timer",
+    "theme": "dark",
+    "width": 640,
+    "height": 410,
+    "scale": 2,
+    "description": "Timer de foco em andamento, com pausar e encerrar, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-temas--dark.png",
+    "screen": "Configurações › temas",
+    "theme": "dark",
+    "width": 1416,
+    "height": 2388,
+    "scale": 2,
+    "description": "Seletor de temas com amostras dos temas claros, escuros e aconchegantes, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-nota-texto--dark.png",
+    "screen": "Notas › texto da nota",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1308,
+    "scale": 2,
+    "description": "O texto de uma nota: título, parágrafos e um bloco de SQL com cores, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-problema--dark.png",
+    "screen": "Problemas › código e resultados",
+    "theme": "dark",
+    "width": 1726,
+    "height": 1984,
+    "scale": 2,
+    "description": "Espaço de trabalho de um problema: a solução em Python e os sete casos passando, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-aula-quiz--dark.png",
+    "screen": "Cursos › texto da aula com pergunta",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1152,
+    "scale": 2,
+    "description": "Texto de uma aula com uma pergunta de múltipla escolha respondida certo, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-roadmap--dark.png",
+    "screen": "Roadmaps › árvore",
+    "theme": "dark",
+    "width": 1964,
+    "height": 1700,
+    "scale": 2,
+    "description": "Roadmap “Backend com Python” inteiro: blocos principais, ramos dos dois lados e as marcas de progresso, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-revisao-cartao--dark.png",
+    "screen": "Revisão › cartão com as respostas",
+    "theme": "dark",
+    "width": 1640,
+    "height": 782,
+    "scale": 2,
+    "description": "Cartão de revisão com a resposta e os quatro botões, cada um com quando o cartão volta, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-flashcards-pacotes--dark.png",
+    "screen": "Flashcards › estante de pacotes",
+    "theme": "dark",
+    "width": 2360,
+    "height": 1370,
+    "scale": 2,
+    "description": "Estante de pacotes de flashcards, por categoria, com vencidos, novos e domínio de cada um, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-perfil-atividade--dark.png",
+    "screen": "Perfil › nível, pontos e atividade",
+    "theme": "dark",
+    "width": 2296,
+    "height": 3366,
+    "scale": 2,
+    "description": "Perfil com nível, pontos e dias seguidos no alto, os números do estudo e a grade de atividade do ano, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-foco-musica--dark.png",
+    "screen": "Foco › timer e música",
+    "theme": "dark",
+    "width": 2000,
+    "height": 1640,
+    "scale": 2,
+    "description": "Janela estreita com uma nota: o timer de foco em andamento no alto e o painel de música com as playlists guardadas, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "destaque-estudar-agora--dark.png",
+    "screen": "Estudar agora › etapas",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1050,
+    "scale": 2,
+    "description": "Estudar agora: revisões, um problema e a próxima aula, em etapas, com o botão Começar, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "destaque-saude--dark.png",
+    "screen": "Saúde dos dados › tudo em ordem",
+    "theme": "dark",
+    "width": 1640,
+    "height": 440,
+    "scale": 2,
+    "description": "Saúde dos dados: links, cartões e arquivos conferidos, tudo em ordem, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "recorte-curso-escrever--dark.png",
+    "screen": "Cursos › editor da aula (modo Escrever)",
+    "theme": "dark",
+    "width": 2268,
+    "height": 1200,
+    "scale": 2,
+    "description": "Aula sendo editada no modo Escrever, com a barra de formatação fixa no alto, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "saude-achados--light.png",
+    "screen": "Saúde dos dados › achados",
+    "theme": "light",
+    "width": 1640,
+    "height": 1362,
+    "scale": 2,
+    "description": "Saúde dos dados com três achados: um link quebrado, uma nota solta e um arquivo vazio, cada um com o lugar onde está.",
+    "crop": true
+  },
+  {
+    "file": "saude-achados--dark.png",
+    "screen": "Saúde dos dados › achados",
+    "theme": "dark",
+    "width": 1640,
+    "height": 1362,
+    "scale": 2,
+    "description": "Saúde dos dados com três achados: um link quebrado, uma nota solta e um arquivo vazio, cada um com o lugar onde está, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "problema-licao--light.png",
+    "screen": "Problemas › lição depois de errar",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Depois de uma tentativa que falhou, “O que você errou?”: a lição vira um cartão de revisão no próprio problema.",
+    "crop": false
+  },
+  {
+    "file": "problema-licao--dark.png",
+    "screen": "Problemas › lição depois de errar",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Depois de uma tentativa que falhou, “O que você errou?”: a lição vira um cartão de revisão no próprio problema, no tema escuro Grafite.",
+    "crop": false
+  }
+]

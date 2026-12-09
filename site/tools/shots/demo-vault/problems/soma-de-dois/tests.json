@@ -1,0 +1,121 @@
+{
+  "v": 1,
+  "entry": "somaDeDois",
+  "cases": [
+    {
+      "id": "c1",
+      "name": "exemplo",
+      "args": [
+        [
+          2,
+          7,
+          11,
+          15
+        ],
+        9
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "par no meio",
+      "args": [
+        [
+          3,
+          2,
+          4
+        ],
+        6
+      ],
+      "expected": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "valores repetidos",
+      "args": [
+        [
+          3,
+          3
+        ],
+        6
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "c4",
+      "name": "vários pares: menor j",
+      "args": [
+        [
+          1,
+          5,
+          5,
+          1
+        ],
+        6
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "c5",
+      "name": "negativos",
+      "args": [
+        [
+          -3,
+          4,
+          3,
+          90
+        ],
+        0
+      ],
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": "c6",
+      "name": "lista vazia",
+      "args": [
+        [],
+        1
+      ],
+      "expected": []
+    },
+    {
+      "id": "c7",
+      "name": "um elemento",
+      "args": [
+        [
+          5
+        ],
+        10
+      ],
+      "expected": []
+    },
+    {
+      "id": "c8",
+      "name": "sem par",
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        7
+      ],
+      "expected": []
+    }
+  ]
+}

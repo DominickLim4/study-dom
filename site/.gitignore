@@ -1,0 +1,6 @@
+# Astro's generated types and the build
+.astro/
+dist/
+
+# Screenshots and reports of the review checks (looked at, never published)
+.review/

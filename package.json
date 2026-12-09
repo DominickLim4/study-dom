@@ -10,6 +10,7 @@
     "build": "vite build",
     "build:desktop": "vite build --mode desktop",
     "build:mcp": "vite build --config vite.mcp.config.ts",
+    "assemble:pages": "node build/assemble-pages.ts",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
     "desktop:build:mac": "CI=true tauri build --target universal-apple-darwin",

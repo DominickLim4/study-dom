@@ -1,0 +1,601 @@
+/*
+ * The site's system. Colours and faces are the app's own (study-dom src/ui/tokens.css): Papel for a
+ * light system setting, Grafite for a dark one. Everything downstream uses these tokens only; a raw
+ * colour in a component is a second palette starting.
+ */
+
+/* ---- Colour roles --------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  /* Ground, the two tone steps used as section fields, and the ink. Papel: sheet, frame, active. */
+  --bg: #ffffff;
+  --field: #f6f6f4;
+  --field-2: #ebebe8;
+  --ink: #1f201d;
+  --muted: #636361;
+  /* The one accent: the action ("Testar o app"), the price block and links' hover. */
+  --accent: #1b6e66;
+  --accent-hover: #175f58;
+  --accent-pressed: #13504a;
+  --on-accent: #ffffff;
+  --focus: #1b6e66;
+  --selection: #cfe6e2;
+  /* The closing field (footer): the other scheme of the brand. Here Grafite. */
+  --close-bg: #191a18;
+  --close-field: #20211f;
+  --close-ink: #ecece8;
+  --close-muted: #a3a39d;
+  --close-accent: #4fb3a8;
+  --close-accent-hover: #5fc0b5;
+  --close-accent-pressed: #45a095;
+  --close-on-accent: #121311;
+  --close-focus: #4fb3a8;
+  /* Code blocks: the app's code colours on the field. */
+  --code-keyword: #7a3e9d;
+  --code-string: #2e7d32;
+  --code-key: #1b5e8a;
+  --code-number: #9a4f00;
+  --code-comment: #6b6b67;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    /* Grafite: sheet, surface, active. On a dark page depth comes from a lighter step. */
+    --bg: #191a18;
+    --field: #20211f;
+    --field-2: #2c2d2a;
+    --ink: #ecece8;
+    --muted: #a3a39d;
+    --accent: #4fb3a8;
+    --accent-hover: #5fc0b5;
+    --accent-pressed: #45a095;
+    --on-accent: #121311;
+    --focus: #4fb3a8;
+    --selection: #2d4a46;
+    /* The closing field turns to Papel: the brand's other face, inverted. */
+    --close-bg: #f6f6f4;
+    --close-field: #ebebe8;
+    --close-ink: #1f201d;
+    --close-muted: #636361;
+    --close-accent: #1b6e66;
+    --close-accent-hover: #175f58;
+    --close-accent-pressed: #13504a;
+    --close-on-accent: #ffffff;
+    --close-focus: #1b6e66;
+    --code-keyword: #c79bea;
+    --code-string: #8fcf8c;
+    --code-key: #7fb7e6;
+    --code-number: #e6a35c;
+    --code-comment: #a3a39d;
+  }
+}
+
+/* ---- Type ------------------------------------------------------------------------------------ */
+:root {
+  --font: 'Jost Variable', 'Jost Fallback', system-ui, sans-serif;
+  --font-code: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* literal code only (pre, code) */
+
+  /* Five sizes, far apart. Each role is one decision: size, leading, tracking, weight. */
+  --step-small: clamp(0.875rem, 0.84rem + 0.15vw, 0.9375rem); /* 14–15px: legal, captions */
+  --step-body: clamp(1.0625rem, 1.01rem + 0.22vw, 1.1875rem); /* 17–19px: running text */
+  --step-lead: clamp(1.3125rem, 1.15rem + 0.65vw, 1.75rem); /* 21–28px: supporting lines, row titles */
+  --step-head: clamp(2.25rem, 1.2rem + 3vw, 4rem); /* 36–64px: the hero sentence, section headings */
+  --step-display: clamp(3.25rem, 0.9rem + 8.4vw, 9.5rem); /* 52–152px: the price sentence, theme names */
+
+  /* Measures. */
+  --measure: 62ch;
+  --measure-narrow: 34ch;
+}
+
+/* ---- Space and motion ------------------------------------------------------------------------ */
+:root {
+  --margin: clamp(1rem, 2.2vw, 2rem); /* 16–32px: the page's one pair of outer margins */
+  --gutter: clamp(0.75rem, 1.4vw, 1.5rem);
+  --section: clamp(5rem, 11vw, 10rem); /* 80–160px between sections */
+  --radius-picture: 8px; /* every screenshot */
+  --radius-plate: 16px; /* the tinted field a screenshot or a tile sits on */
+  --plate-pad: clamp(1rem, 2.6vw, 2.5rem); /* room around a screenshot on its plate */
+  --radius-control: 999px; /* every button: fully round, as in the app */
+  --header-height: 4.5rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  --t-press: 140ms;
+  --t-hover: 180ms;
+  --t-ui: 240ms;
+  --t-reveal: 800ms;
+  --stagger: 80ms;
+}
+
+/* ---- Reset ----------------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-padding-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:focus-within {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--step-body);
+  line-height: 1.55;
+  font-weight: 400;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+img,
+picture,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+figure,
+blockquote,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 500;
+  text-wrap: balance;
+  hyphens: none;
+}
+
+p,
+li,
+dd {
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--ink);
+}
+
+/* ---- Text roles ------------------------------------------------------------------------------ */
+.t-display {
+  font-size: var(--step-display);
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  font-weight: 500;
+}
+
+.t-head {
+  font-size: var(--step-head);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+}
+
+.t-lead {
+  font-size: var(--step-lead);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-weight: 400;
+}
+
+.t-title {
+  font-size: var(--step-lead);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+.t-small {
+  font-size: var(--step-small);
+  line-height: 1.45;
+}
+
+.t-muted {
+  color: var(--muted);
+}
+
+.prose {
+  max-width: var(--measure);
+}
+
+.prose > * + * {
+  margin-top: 0.9em;
+}
+
+.nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Links and buttons ----------------------------------------------------------------------- */
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  transition: text-decoration-color var(--t-hover) ease, color var(--t-hover) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* A link that reads as a short action: plain text, underlined, one per place. */
+.text-link {
+  font-weight: 500;
+}
+
+/* The one button. Fully round like the app's controls, one fill: the accent. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 3rem;
+  padding: 0.7em 1.45em;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--step-body);
+  font-weight: 500;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform var(--t-press) var(--ease-out),
+    background-color var(--t-hover) ease;
+}
+
+.button--small {
+  min-height: 2.75rem;
+  padding: 0.55em 1.15em;
+  font-size: var(--step-small);
+}
+
+.button:active {
+  background: var(--accent-pressed);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:active {
+    transform: scale(0.97);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    background: var(--accent-hover);
+  }
+}
+
+/* ---- Focus ----------------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.button:focus-visible {
+  border-radius: var(--radius-control);
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--margin);
+  top: 0.75rem;
+  z-index: 10;
+  padding: 0.6rem 1rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 500;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Frame ----------------------------------------------------------------------------------- */
+.wrap {
+  padding-inline: var(--margin);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+}
+
+.section {
+  padding-block: var(--section);
+}
+
+/* ---- Pictures (screenshots of the app) ------------------------------------------------------- */
+.shot {
+  display: block;
+  margin: 0;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-picture);
+  background: var(--field);
+}
+
+.shot figcaption {
+  margin-top: 0.75rem;
+  font-size: var(--step-small);
+  line-height: 1.45;
+  color: var(--muted);
+  max-width: 48ch;
+}
+
+/*
+ * The picture treatment. Every screenshot sits on a plate: a field of one of the app's tints
+ * (src/data/tints.ts), one step deeper than the ground, with room around the picture. Depth comes
+ * from that tone step, never from a shadow. A plate may let its picture run off one edge (bleed):
+ * the picture then touches that edge, square, and the plate clips it.
+ */
+.plate {
+  display: grid;
+  place-items: center;
+  padding: var(--plate-pad);
+  border-radius: var(--radius-plate);
+  background: var(--tint-deep);
+  overflow: hidden;
+}
+
+.plate--bottom {
+  padding-bottom: 0;
+  align-items: end;
+}
+
+.plate--right {
+  padding-right: 0;
+  justify-items: end;
+}
+
+.plate--left {
+  padding-left: 0;
+  justify-items: start;
+}
+
+.plate .shot {
+  width: 100%;
+}
+
+.plate .shot--natural {
+  width: auto;
+}
+
+/* A region has no width of its own (the image inside is positioned): it takes the room, up to
+   the capture's own size. */
+.plate .shot--natural:has(.shot__region) {
+  width: 100%;
+}
+
+.plate--bottom .shot img,
+.plate--bottom .shot__region {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.plate--right .shot img,
+.plate--right .shot__region {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.plate--left .shot img,
+.plate--left .shot__region {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* A caption stays inside the plate's room even when the picture runs off that side. */
+.plate .shot figcaption {
+  color: var(--tint-muted);
+}
+
+.plate--left .shot figcaption {
+  padding-left: var(--plate-pad);
+}
+
+.plate--right .shot figcaption {
+  padding-right: var(--plate-pad);
+}
+
+/* A whole section painted in a tint: its field, its ink, and its accent on the action. */
+.tinted {
+  background: var(--tint-bg);
+  color: var(--tint-ink);
+}
+
+.tinted .button {
+  background: var(--tint-accent);
+  color: var(--tint-on-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tinted .button:hover {
+    background: color-mix(in srgb, var(--tint-accent) 86%, var(--tint-ink));
+  }
+}
+
+.tinted .button:active {
+  background: color-mix(in srgb, var(--tint-accent) 78%, var(--tint-ink));
+}
+
+.tinted :focus-visible {
+  outline-color: var(--tint-ink);
+}
+
+/* ---- Real code (file excerpts) --------------------------------------------------------------- */
+pre,
+code {
+  font-family: var(--font-code);
+  font-size: 0.86em;
+}
+
+pre {
+  margin: 0;
+  padding: 1.25rem 1.4rem;
+  overflow-x: auto;
+  background: var(--field);
+  border-radius: var(--radius-picture);
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+:not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--field);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+
+pre .k {
+  color: var(--code-keyword);
+}
+pre .s {
+  color: var(--code-string);
+}
+pre .p {
+  color: var(--code-key);
+}
+pre .n {
+  color: var(--code-number);
+}
+pre .c {
+  color: var(--code-comment);
+}
+
+/* ---- Motion: entrances, once, only with script and without reduced motion ------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal] > * {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity 700ms var(--ease-out),
+      transform var(--t-reveal) var(--ease-expo);
+    transition-delay: calc(var(--i, 0) * var(--stagger));
+  }
+
+  .js [data-reveal].is-in > * {
+    opacity: 1;
+    transform: none;
+  }
+
+  .js [data-reveal-picture] {
+    clip-path: inset(0 0 12% 0);
+    opacity: 0;
+    transform: translateY(32px);
+    transition:
+      clip-path 1100ms var(--ease-in-out),
+      opacity 600ms var(--ease-out),
+      transform 1100ms var(--ease-expo);
+  }
+
+  .js [data-reveal-picture].is-in {
+    clip-path: inset(0);
+    opacity: 1;
+    transform: none;
+  }
+
+  /* A tile or a block that arrives on its own: it rises a little and fades in, once. */
+  .js [data-rise] {
+    opacity: 0;
+    transform: translateY(40px);
+    transition:
+      opacity 700ms var(--ease-out),
+      transform 900ms var(--ease-expo);
+    transition-delay: calc(var(--i, 0) * var(--stagger));
+  }
+
+  .js [data-rise].is-in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The skip link moves focus to <main>; it is a landing point, not a control, so no ring. */
+#conteudo:focus {
+  outline: none;
+}
+
+/* Keeps a name such as study-dom from breaking at its hyphen. */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Taps act at once (no double-tap zoom wait) on the things that take taps. */
+a,
+button,
+label,
+summary {
+  touch-action: manipulation;
+}

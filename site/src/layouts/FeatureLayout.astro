@@ -1,0 +1,65 @@
+---
+/**
+ * The frame of every feature page (/funcionalidades/<slug>/): the document, the page's own
+ * sections in the slot (inside the feature's tint, so every plate on the page takes its colour),
+ * then "Veja também" with the neighbouring pages. Everything that varies
+ * is in the page file; notas.astro and problemas.astro are the models.
+ *
+ * A page whose entry in src/data/features.mjs is still 'pending' fails a production build, so it
+ * can never ship by accident. ALLOW_PENDING=1 lets a preview build through; the page then shows
+ * a visible notice that it is unfinished.
+ */
+import Base from '@/layouts/Base.astro'
+import SeeAlso from '@/components/feature/SeeAlso.astro'
+import { featureBySlug } from '@/data/features.mjs'
+
+interface Props {
+  slug: string
+  /** The <title> and sharing title; defaults to the feature's title. */
+  title?: string
+  description: string
+}
+
+const { slug, title, description } = Astro.props
+const feature = featureBySlug(slug)
+const pending = feature.status === 'pending'
+
+if (pending && import.meta.env.PROD && process.env.ALLOW_PENDING !== '1') {
+  throw new Error(
+    `A página /funcionalidades/${slug}/ ainda está pendente (src/data/features.mjs). ` +
+      'Termine o corpo dela (o modelo é notas.astro) e marque status: "complete", ' +
+      'ou use ALLOW_PENDING=1 só para pré-visualizar.',
+  )
+}
+---
+
+<Base
+  title={title ?? feature.title}
+  description={description}
+  path={`funcionalidades/${slug}/`}
+  current="funcionalidades"
+  noindex={pending}
+>
+  {
+    pending && (
+      <aside class="pending-notice wrap" role="note">
+        <p>
+          <strong>Página pendente, não publicar.</strong> O roteiro dela está em
+          src/data/features.mjs.
+        </p>
+      </aside>
+    )
+  }
+  <div class={`tint-${feature.tint}`}>
+    <slot />
+  </div>
+  <SeeAlso current={slug} />
+</Base>
+
+<style>
+  .pending-notice {
+    padding-block: 1rem;
+    background: var(--field-2);
+    font-size: var(--step-small);
+  }
+</style>

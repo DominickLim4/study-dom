@@ -1,0 +1,69 @@
+{
+  "v": 1,
+  "entry": "saoAnagramas",
+  "cases": [
+    {
+      "id": "c1",
+      "name": "amor e roma",
+      "args": [
+        "amor",
+        "roma"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c2",
+      "name": "gato e toga",
+      "args": [
+        "gato",
+        "toga"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c3",
+      "name": "letras diferentes",
+      "args": [
+        "rato",
+        "arte"
+      ],
+      "expected": false
+    },
+    {
+      "id": "c4",
+      "name": "vazias",
+      "args": [
+        "",
+        ""
+      ],
+      "expected": true
+    },
+    {
+      "id": "c5",
+      "name": "tamanhos diferentes",
+      "args": [
+        "a",
+        "aa"
+      ],
+      "expected": false
+    },
+    {
+      "id": "c6",
+      "name": "mesmas letras, contagens diferentes",
+      "args": [
+        "aab",
+        "abb"
+      ],
+      "expected": false
+    },
+    {
+      "id": "c7",
+      "name": "maiúscula conta",
+      "args": [
+        "Amor",
+        "roma"
+      ],
+      "expected": false
+    }
+  ]
+}

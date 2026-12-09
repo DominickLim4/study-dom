@@ -1,0 +1,123 @@
+---
+/**
+ * Perfil, pontos e conquistas. Complete page. Facts: docs/site/fatos.md › Perfil,
+ * pontos e conquistas, Roadmaps (marking blocks earns nothing). The points table is the app's own
+ * (src/vault/profile/points.ts, rules v1); the 17 achievements and their tiers are in
+ * src/vault/profile/badges.ts (sixteen tiered, "Primeiros passos" single).
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+
+const points = [
+  {
+    name: 'Foco',
+    text: '1 ponto por minuto com o Foco ligado, até 120 por sessão.',
+  },
+  {
+    name: 'Revisão',
+    text: '2 pontos por cartão ou problema revisado, seja qual for a resposta.',
+  },
+  {
+    name: 'Problemas',
+    text: '3 pontos por tentativa registrada. Na primeira vez que um problema passa em todos os casos, 10, 20 ou 40, conforme a dificuldade.',
+  },
+  {
+    name: 'Aulas e cursos',
+    text: '3 pontos por quiz ou exercício certo, 15 por aula concluída e 100 por curso terminado.',
+  },
+  {
+    name: 'Notas e blog',
+    text: '5 pontos por nota marcada como estudada e 25 por post do blog que sai do rascunho.',
+  },
+  {
+    name: 'Níveis',
+    text: 'Os pontos somam e não se gastam. O nível 2 pede 100 pontos, o 3 pede 300, o 17 pede 13.600.',
+  },
+]
+
+const limits = [
+  'Tudo é calculado no seu aparelho, a partir do seu histórico de estudo. Os pontos nem são gravados: o app soma de novo a cada vez.',
+  'Não há ranking, amigos nem nada social: os pontos servem para você ver o caminho feito.',
+  'Pontos não se gastam: não existe loja.',
+  'Aulas, notas, quizzes e problemas valem pontos só na primeira vez. Marcar blocos de um roadmap não dá pontos.',
+  'Criar um pacote de flashcards não rende pontos, mas conta nos números e numa conquista.',
+]
+---
+
+<FeatureLayout
+  slug="perfil"
+  description="Pontos, níveis, 17 conquistas e a grade do seu ano de estudo, calculados no seu aparelho a partir do seu próprio histórico. Sem ranking e sem loja."
+>
+  <FeatureHero
+    title="Cada estudo vale pontos"
+    lead="Foco, revisões, problemas e aulas viram pontos, níveis e 17 conquistas, calculados no seu aparelho a partir do seu histórico."
+    shot="perfil--light.png"
+  />
+
+  <ClaimRow
+    id="conquistas"
+    title="17 conquistas para ganhar"
+    shot="recorte-conquistas--light.png"
+    side="right"
+    natural
+  >
+    <p>
+      Sequência, Maratona, Resolvedor, Desafio difícil, Madrugador, Coruja e outras: são 17
+      conquistas, desenhadas como medalhas. Dezesseis delas têm bronze, prata e ouro.
+    </p>
+    <p>
+      Cada uma mostra quanto falta para o próximo degrau, e “Próximas conquistas” traz as que estão
+      mais perto.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="ano"
+    title="Um quadrado por dia do ano"
+    shot="recorte-grade-de-atividade--light.png"
+    side="left"
+  >
+    <p>
+      “Atividade no último ano” mostra 53 semanas, um quadrado por dia, com a cor mais forte nos
+      dias que renderam mais pontos.
+    </p>
+    <p>
+      Embaixo, uma frase resume o ano: quantos dias de estudo, o mês e o dia da semana mais ativos e
+      o dia mais forte.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="numeros"
+    title="Números que você confere"
+    shot="destaque-perfil-atividade--light.png"
+    side="right"
+    region={[0, 0.413, 1, 0.165]}
+    alt="“Seus números” no Perfil: tempo de foco, dias com estudo, revisões feitas, problemas resolvidos, aulas concluídas e notas estudadas."
+  >
+    <p>
+      “Seus números” soma o tempo de foco, os dias com estudo, as revisões, os problemas resolvidos
+      por dificuldade, as aulas concluídas e as notas estudadas.
+    </p>
+    <p>
+      “Progresso” compara “Hoje”, “Esta semana” e “Sempre”, e “Histórico” lista cada estudo registrado
+      com os pontos que rendeu.
+    </p>
+    <p>
+      No alto do Perfil, o anel mostra quanto falta para o próximo nível, ao lado de um banner: uma
+      imagem sua ou ondas nas cores do tema.
+    </p>
+  </ClaimRow>
+
+  <FactList
+    id="pontos"
+    title="Como ganhar pontos"
+    intro="A tabela é fixa e aparece no próprio Perfil, em “Como ganhar pontos”."
+    items={points}
+  />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

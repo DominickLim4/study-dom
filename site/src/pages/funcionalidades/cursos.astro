@@ -1,0 +1,191 @@
+---
+/**
+ * Cursos. Complete page. Facts: docs/site/fatos.md › Cursos, Integração com o Claude.
+ * The highlighter and "Notas ao lado" (v0.27.0): captures curso-marcas and curso-notas-ao-lado,
+ * made through the app's interface by tools/shots (the marks are undone after the capture). The
+ * course bar keeps only the path, "Notas ao lado" and "⋯": the mode and the text width are in
+ * that menu (the app's src/features/courses/reader/CourseReader.tsx).
+ * The excerpt is the real course.md of the course in the screenshots
+ * (tools/shots/demo-vault/courses/estruturas-de-dados-essenciais/course.md), in the format the app
+ * writes; the id line (generated per vault) and the end of the summary are left out.
+ */
+import FeatureLayout from '@/layouts/FeatureLayout.astro'
+import FeatureHero from '@/components/feature/FeatureHero.astro'
+import ClaimRow from '@/components/feature/ClaimRow.astro'
+import FileExcerpt from '@/components/feature/FileExcerpt.astro'
+import FactList from '@/components/feature/FactList.astro'
+import GoodToKnow from '@/components/feature/GoodToKnow.astro'
+import { href } from '@/config'
+
+const outline = `---
+type: course
+category: Fundamentos/Estruturas de dados
+title: "Estruturas de dados essenciais"
+level: "iniciante"
+language: pt
+---
+Um curso curto sobre as estruturas que aparecem em quase todo programa: …
+
+## Sequências
+
+- [[01-vetores-e-custo-das-operacoes|Vetores e o custo das operações]]
+- [[02-pilhas-e-filas|Pilhas e filas]]
+
+## Busca e hierarquia
+
+- [[03-tabelas-hash|Tabelas hash]]
+- [[04-arvores-binarias-e-percursos|Árvores binárias e percursos]]`
+
+const more = [
+  {
+    name: 'Modo Ler',
+    text: 'Uma aula por vez, centrada e sem edição, com “Anterior”, “Próxima” e “Concluir aula”. A largura, “Confortável” ou “Ampla”, fica no menu “⋯”.',
+  },
+  {
+    name: 'Barra de tópicos',
+    text: 'Os módulos abrem e fecham, cada um com o seu progresso (“2/3”), e a aula em que você está fica destacada.',
+  },
+  {
+    name: 'Novo curso',
+    text: '“Novo curso” começa um curso para você escrever à mão, aula por aula.',
+  },
+  {
+    name: 'Gerar com uma IA',
+    text: 'O app monta um pedido para você copiar e colar no assistente que preferir. Você cola a resposta de volta, e o app confere antes de importar.',
+  },
+  {
+    name: 'Importar',
+    text: '“Importar curso…” aceita um pacote .zip ou texto colado. Nada é sobrescrito: o que for diferente vai para uma pasta “Nome 2”.',
+  },
+  {
+    name: 'Exercícios de código',
+    text: 'Um exercício traz o enunciado, o código inicial e os casos de teste, e roda dentro da aula como nos problemas.',
+  },
+]
+
+const limits = [
+  'O app não tem IA própria. “Gerar com uma IA” só monta o pedido; quem responde é o assistente que você escolher, ou o seu Claude pelo servidor local.',
+  '“Antes de ler” só aparece numa aula ainda não concluída que tem perguntas, e pode ser desligado.',
+  'As marcas só aparecem no modo “Ler”. Perguntas, exercícios e cartões não podem ser marcados.',
+  'Marcar numa tela de toque e usar as marcas com um leitor de tela ainda não foram testados à mão.',
+  'As categorias vão até quatro níveis, como Backend/Python.',
+  'No navegador, os cursos ficam guardados pelo próprio navegador, como o resto dos dados: limpar os dados do site apaga tudo. Faça cópias de segurança em Configurações › Dados.',
+]
+---
+
+<FeatureLayout
+  slug="cursos"
+  description="Cursos com aulas em Markdown, perguntas, exercícios de código e cartões de revisão, num leitor sem distrações ou num editor de estilo blog."
+>
+  <FeatureHero
+    title="Cursos para ler e escrever"
+    lead="Cada curso é uma pasta de aulas. No modo “Ler”, uma aula por vez, centrada e sem distrações; no modo “Escrever”, um editor com a barra de formatação sempre à mão."
+    shot="curso-ler--light.png"
+    dark="curso-ler--dark.png"
+  />
+
+  <ClaimRow
+    id="atividades"
+    title="Atividades dentro da aula"
+    shot="destaque-aula-quiz--light.png"
+    side="right"
+    natural
+  >
+    <p>
+      Uma aula pode ter perguntas de múltipla escolha, exercícios de código com casos de teste e
+      cartões de revisão. Você responde ali mesmo e vê a explicação.
+    </p>
+    <p>
+      Numa aula que você ainda não concluiu, “Antes de ler” faz até 3&nbsp;perguntas antes do texto.
+      Dá para desligar em Configurações › Revisão › Aulas.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="marcas"
+    title="Marque e comente a aula"
+    shot="curso-marcas--light.png"
+    side="left"
+    natural
+  >
+    <p>
+      No modo “Ler”, selecione um trecho e escolha uma de cinco cores, ou “Comentar”. O comentário
+      aparece num balão sobre a marca, e “Marcas” lista todas as da aula.
+    </p>
+    <p>
+      As marcas ficam no histórico do aparelho, nunca no arquivo da aula. Se a aula muda, elas
+      acompanham o trecho; o que não for achado vai para “Sem lugar”, sem sumir.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="notas-ao-lado"
+    title="Suas notas ao lado da aula"
+    shot="curso-notas-ao-lado--light.png"
+    side="right"
+  >
+    <p>
+      “Notas ao lado” abre as suas notas junto do curso. A árvore “Minhas notas” vai para a borda, e
+      a aula e a nota ficam lado a lado, no meio da tela.
+    </p>
+    <p>
+      A nota que você escolhe abre no painel das notas, sem cobrir a aula. Os tópicos do curso e a
+      árvore das notas se recolhem cada um por si, quando você quer mais espaço.
+    </p>
+    <p>
+      “Trocar de lado” põe as notas à esquerda. O lado, a largura e as colunas ficam guardados no
+      aparelho.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="escrever"
+    title="Escrever como num blog"
+    shot="curso-escrever--light.png"
+    side="left"
+    region={[0.006, 0.11, 0.988, 0.6]}
+  >
+    <p>
+      Escolha “Escrever” no menu “⋯”: a barra de formatação fica fixa no alto, e as imagens vão
+      para a pasta do curso. Perguntas, exercícios e cartões entram pelo menu “Atividade” e se
+      preenchem num formulário. “Voltar a ler” mostra como ficou.
+    </p>
+    <p>
+      Na lateral, “Nova aula” e “Novo módulo”. Renomeie, arraste para reordenar, use “Mover para…” ou
+      mande para a lixeira, com “Desfazer”.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="lista"
+    title="Todos os cursos, por categoria"
+    shot="cursos-lista--light.png"
+    side="right"
+    region={[0.18, 0.13, 0.64, 0.26]}
+  >
+    <p>
+      A lista agrupa os cursos por categoria e mostra quantas aulas você já fez e qual é a próxima.
+      “Continuar” abre o curso onde você parou.
+    </p>
+  </ClaimRow>
+
+  <FileExcerpt
+    id="arquivo"
+    title="O sumário é um arquivo"
+    path="courses/estruturas-de-dados-essenciais/course.md (o id e o fim do resumo foram omitidos)"
+    code={outline}
+  >
+    <p>
+      Um curso é uma pasta com um <code translate="no">course.md</code> e uma nota <code translate="no">.md</code> para cada aula. No sumário, cada <code translate="no">##</code> é um
+      módulo e cada linha é um link para uma aula.
+    </p>
+    <p>
+      O Claude, pelo servidor local, cria e edita cursos nesse mesmo formato.{' '}
+      <a href={href('funcionalidades/claude/')}>Como pedir um curso ao Claude</a>
+    </p>
+  </FileExcerpt>
+
+  <FactList id="mais" title="Criar, ler e importar" items={more} />
+
+  <GoodToKnow items={limits} />
+</FeatureLayout>

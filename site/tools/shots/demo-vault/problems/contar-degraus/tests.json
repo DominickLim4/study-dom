@@ -1,0 +1,62 @@
+{
+  "v": 1,
+  "entry": "contarDegraus",
+  "cases": [
+    {
+      "id": "c1",
+      "name": "zero degraus",
+      "args": [
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "id": "c2",
+      "name": "um degrau",
+      "args": [
+        1
+      ],
+      "expected": 1
+    },
+    {
+      "id": "c3",
+      "name": "dois degraus",
+      "args": [
+        2
+      ],
+      "expected": 2
+    },
+    {
+      "id": "c4",
+      "name": "três degraus",
+      "args": [
+        3
+      ],
+      "expected": 3
+    },
+    {
+      "id": "c5",
+      "name": "cinco degraus",
+      "args": [
+        5
+      ],
+      "expected": 8
+    },
+    {
+      "id": "c6",
+      "name": "dez degraus",
+      "args": [
+        10
+      ],
+      "expected": 89
+    },
+    {
+      "id": "c7",
+      "name": "quarenta e cinco",
+      "args": [
+        45
+      ],
+      "expected": 1836311903
+    }
+  ]
+}

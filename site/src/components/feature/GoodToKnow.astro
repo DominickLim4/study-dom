@@ -1,0 +1,69 @@
+---
+/**
+ * "Bom saber": the honest limits of the feature, from the fact sheet, on a tone-step field.
+ * Stating what the app does not do is part of the argument; the page never hides a limit that
+ * changes whether someone can use the feature.
+ *
+ */
+interface Props {
+  items: string[]
+  title?: string
+}
+
+const { items, title = 'Bom saber' } = Astro.props
+---
+
+<section class="know section" aria-labelledby="bom-saber-titulo">
+  <div class="wrap grid">
+    <h2 id="bom-saber-titulo" class="t-head know__title">{title}</h2>
+    <ul class="know__list" data-reveal>
+      {items.map((item) => <li>{item}</li>)}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .know {
+    background: var(--field);
+  }
+
+  .know .grid {
+    row-gap: 2rem;
+    align-items: start;
+  }
+
+  .know__title {
+    grid-column: 1 / span 4;
+  }
+
+  .know__list {
+    grid-column: 6 / -1;
+    list-style: none;
+    display: grid;
+    gap: 1.25rem;
+    max-width: var(--measure);
+  }
+
+  .know__list li {
+    padding-left: 1.4rem;
+    position: relative;
+  }
+
+  /* A short filled bar as the bullet: the accent is kept for the action. */
+  .know__list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 0.6rem;
+    height: 3px;
+    background: var(--ink);
+  }
+
+  @media (max-width: 63.99rem) {
+    .know__title,
+    .know__list {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

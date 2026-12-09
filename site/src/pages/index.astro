@@ -1,0 +1,1604 @@
+---
+/**
+ * Início. The page is a series of sentences with their evidence (DESIGN-site.md):
+ *
+ * 1. Hero: the sentence "Seus estudos | num app só seu" at two corners, and between its halves a
+ *    large window (a plate of the brand tint) onto a reel of the app's real screens that passes
+ *    through it as you scroll (sticky stage, no script).
+ * 2. What it does: all eleven feature pages as a grid of tiles of different sizes, each painted in
+ *    one of the app's own themes and filled with a close crop of its screen.
+ * 3. A day of study: four stops on a track (radio buttons) swap the clause and a large screen.
+ * 4. Your data: the statement on the inverse field, with the folders of a vault as its picture.
+ * 5. Themes (the live thing): pick one of six captured themes and the section repaints itself,
+ *    with the note editor in that theme.
+ * 6. The desktop app, on a Matcha field. 7. Claude. 8. The price, with the two plans.
+ *
+ * No image file appears twice on the page. Every claim is in docs/site/fatos.md.
+ */
+import Base from '@/layouts/Base.astro'
+import Shot from '@/components/Shot.astro'
+import Plate from '@/components/Plate.astro'
+import PriceSentence from '@/components/PriceSentence.astro'
+import Plans from '@/components/Plans.astro'
+import { APP_URL, MACOS_AVAILABLE, href } from '@/config'
+import { featureBySlug } from '@/data/features.mjs'
+import { darkOf } from '@/data/shots'
+import { themes } from '@/data/themes'
+
+/*
+ * 1. The reel: four whole screens, each with its dark-theme capture. The note editor is not here:
+ * it is the picture of the themes section.
+ */
+const reel: { file: string; dark?: string }[] = [
+  { file: 'inicio--light.png', dark: 'inicio--dark.png' },
+  { file: 'diagrama--light.png', dark: 'diagrama--dark.png' },
+  { file: 'problema--light.png', dark: 'problema--dark.png' },
+  { file: 'roadmap--light.png', dark: 'roadmap--dark.png' },
+]
+
+/*
+ * 2. The tiles, in rows of the 12-column grid (spans add up to 12 per row). Each tile takes its
+ * page's tint (features.mjs). Pictures are close crops at their own size; `fit` lets a wide one
+ * scale to the tile, `strip` keeps a long one at its size and lets it run off the right edge.
+ */
+interface Tile {
+  slug: string
+  span: number
+  height: 'tall' | 'mid' | 'low'
+  shot?: string
+  dark?: string
+  region?: [number, number, number, number]
+  wide?: boolean
+  /** What the tile shows: the crop runs off the tile's bottom edge, so the manifest says too much. */
+  alt?: string
+}
+
+const tiles: Tile[] = [
+  {
+    slug: 'notas',
+    span: 7,
+    height: 'tall',
+    shot: 'destaque-nota-texto--light.png',
+    alt: 'Nota “Índices no PostgreSQL” no editor: o título e os primeiros parágrafos.',
+  },
+  {
+    slug: 'problemas',
+    span: 5,
+    height: 'tall',
+    shot: 'destaque-problema--light.png',
+    alt: 'Problema “Busca binária”: a solução em Python e os primeiros casos de teste.',
+  },
+  { slug: 'cursos', span: 5, height: 'mid', shot: 'destaque-aula-quiz--light.png' },
+  {
+    slug: 'revisao',
+    span: 7,
+    height: 'mid',
+    shot: 'destaque-flashcards-pacotes--light.png',
+    alt: 'Estante de flashcards: as categorias e os pacotes, cada um na sua cor.',
+  },
+  {
+    slug: 'roadmaps',
+    span: 12,
+    height: 'mid',
+    // The inverse tile: dark capture on a light page, light capture on a dark page.
+    shot: 'recorte-roadmap--dark.png',
+    dark: 'recorte-roadmap--light.png',
+    wide: true,
+  },
+  {
+    slug: 'estudar-agora',
+    span: 7,
+    height: 'mid',
+    shot: 'destaque-estudar-agora--light.png',
+    alt: 'Estudar agora: a sessão do dia em etapas, começando pelas revisões e por um problema.',
+  },
+  {
+    slug: 'foco',
+    span: 5,
+    height: 'mid',
+    shot: 'destaque-foco-musica--light.png',
+    alt: 'Uma nota aberta com o painel do foco em andamento, aberto pela barra superior.',
+  },
+  {
+    slug: 'personalizacao',
+    span: 5,
+    height: 'mid',
+    shot: 'recorte-temas--light.png',
+    alt: 'Seletor de temas: “Sistema” e os temas claros Papel, Aurora e Geada.',
+  },
+  {
+    slug: 'perfil',
+    span: 7,
+    height: 'mid',
+    shot: 'recorte-conquistas--light.png',
+    region: [0, 0, 1, 0.64],
+  },
+  { slug: 'seus-dados', span: 6, height: 'low', shot: 'destaque-saude--light.png' },
+  { slug: 'claude', span: 6, height: 'low' },
+]
+
+const tileData = tiles.map((tile) => ({
+  ...tile,
+  feature: featureBySlug(tile.slug),
+  dark: tile.dark ?? (tile.shot ? darkOf(tile.shot) : undefined),
+}))
+
+/* 3. The day: four stops, each a clause, a sentence and its own screen, brought close. */
+const stages: {
+  id: string
+  stop: string
+  clause: string
+  text: string
+  shot: string
+  /* The part of the screen on a wide layout, and a closer one that reads on a phone. */
+  region: [number, number, number, number]
+  narrow: [number, number, number, number]
+}[] = [
+  {
+    id: 'hoje',
+    stop: 'Hoje',
+    clause: 'Primeiro, o que é para hoje',
+    text: 'As tarefas saem das listas das suas notas, com data e prioridade. O Início junta o que vence hoje com as revisões que esperam.',
+    shot: 'tarefas--light.png',
+    region: [0.19, 0.11, 0.62, 0.62],
+    narrow: [0.205, 0.14, 0.29, 0.45],
+  },
+  {
+    id: 'aula',
+    stop: 'Aula',
+    clause: 'Depois, a próxima aula',
+    text: 'No modo Ler, a aula fica no centro, sem distrações, com os módulos do curso ao lado e “Concluir aula” no fim.',
+    shot: 'curso-ler--light.png',
+    region: [0, 0.1, 0.825, 0.825],
+    narrow: [0.385, 0.19, 0.425, 0.415],
+  },
+  {
+    id: 'problema',
+    stop: 'Problema',
+    clause: 'Então, um problema com testes',
+    text: 'Se a tentativa falha, “O que você errou?” guarda a lição como um cartão de revisão, no próprio problema.',
+    shot: 'problema-licao--light.png',
+    region: [0.2, 0.22, 0.6, 0.6],
+    narrow: [0.333, 0.268, 0.333, 0.464],
+  },
+  {
+    id: 'cartoes',
+    stop: 'Revisão',
+    clause: 'Por fim, os cartões do dia',
+    text: 'A revisão traz os cartões que vencem hoje. Você responde De novo, Difícil, Bom ou Fácil, e cada botão mostra quando o cartão volta.',
+    shot: 'revisao-verso--light.png',
+    region: [0.24, 0.27, 0.52, 0.52],
+    narrow: [0.295, 0.35, 0.41, 0.385],
+  },
+]
+
+/* 4. The folders of a vault: the sample vault the screenshots were made from. */
+const vault = `notes/
+  Bancos de dados/
+    Índices no PostgreSQL.md
+    Transações e isolamento.md
+problems/
+  busca-binaria/
+    problem.md
+    tests.json
+courses/
+  estruturas-de-dados-essenciais/
+    course.md
+    03-tabelas-hash.md
+tracks/
+  Backend com Python.md
+blog/
+  Índices não são mágica.md`
+
+/* 5. The themes that have a capture of the app; the rest are named in the text. Aurora first. */
+const captured = ['aurora', 'light', 'geada', 'dark', 'madrugada', 'cerrado']
+const shown = captured.map((id) => {
+  const theme = themes.find((t) => t.id === id)
+  if (!theme) throw new Error(`Tema desconhecido: ${id}`)
+  return theme
+})
+const others = themes.filter((t) => !captured.includes(t.id)).map((t) => t.name)
+const othersText = `${others.slice(0, -1).join(', ')} e ${others.at(-1)}`
+const first = shown[0]
+
+/*
+ * The repaint, written from the app's own token values: the first theme is the section's resting
+ * state (so a browser without :has() shows it), and each choice repaints it.
+ */
+const paint = (t: (typeof shown)[number]) =>
+  `--t-frame:${t.frame};--t-sheet:${t.sheet};--t-active:${t.active};--t-text:${t.text};--t-muted:${t.muted};--t-accent:${t.accent};--t-on-accent:${t.onAccent};color-scheme:${t.scheme}`
+const themeCss =
+  `.themes{${paint(first)}}` +
+  `.themes [data-theme-shot="${first.id}"]{opacity:1;visibility:visible}` +
+  `.themes [data-theme-note="${first.id}"]{display:block}` +
+  `@supports selector(:has(*)){.themes [data-theme-shot="${first.id}"]{opacity:0;visibility:hidden}.themes [data-theme-note="${first.id}"]{display:none}}` +
+  shown
+    .map(
+      (t) =>
+        `.themes:has(#tema-${t.id}:checked){${paint(t)}}` +
+        `.themes:has(#tema-${t.id}:checked) [data-theme-shot="${t.id}"]{opacity:1;visibility:visible;transition-delay:0s}` +
+        `.themes:has(#tema-${t.id}:checked) [data-theme-note="${t.id}"]{display:block}`,
+    )
+    .join('')
+---
+
+<Base
+  title="study-dom: seus estudos num app só seu"
+  fullTitle
+  description="Notas, problemas com código que roda, cursos, revisão espaçada e roadmaps num app de estudos grátis. Abre no navegador, sem conta, e guarda tudo no seu aparelho."
+  path=""
+  current={null}
+>
+  <Fragment slot="head">
+    <style is:inline set:html={themeCss} />
+  </Fragment>
+
+  <!-- 1. The sentence and the reel -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero__pin wrap">
+      <h1 id="hero-title" class="hero__sentence">
+        <span class="hero__half hero__half--a">Seus estudos</span>
+        <span class="hero__gap" aria-hidden="true"></span>
+        <span class="hero__half hero__half--b">num app só seu</span>
+      </h1>
+      <div class="hero__support">
+        <p class="t-lead">
+          Notas, problemas com código que roda, cursos, revisão e roadmaps num app grátis. Abre no
+          navegador, sem conta, e guarda tudo no seu aparelho.
+        </p>
+        <div class="hero__actions">
+          <a class="button" href={APP_URL}>Testar o app</a>
+          <a class="text-link" href={href('baixar/')}>
+            {MACOS_AVAILABLE ? 'Baixar para Windows e macOS' : 'Baixar para Windows'}
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="hero__stage tint-marca" aria-hidden="true">
+      <div class="hero__plate"></div>
+    </div>
+    <ol class="hero__reel tint-marca" aria-label="Telas do study-dom">
+      {
+        reel.map((frame, i) => (
+          <li class="hero__frame">
+            <Shot
+              file={frame.file}
+              dark={frame.dark}
+              priority={i === 0}
+              class="hero__wide"
+              sizes="(min-width: 72rem) 60vw, (min-width: 40rem) 92vw, 1px"
+            />
+            {i === 0 && (
+              <Shot
+                file="celular-inicio--light.png"
+                class="hero__narrow"
+                region={[0, 0.06, 1, 0.49]}
+                sizes="(max-width: 39.99rem) 92vw, 1px"
+                widths={[640]}
+              />
+            )}
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <!-- 2. What it does: every feature as a tile -->
+  <section class="does wrap section" aria-labelledby="faz-titulo">
+    <div class="does__head">
+      <h2 id="faz-titulo" class="t-head">O que o <span class="nowrap">study-dom</span> faz</h2>
+      <p class="does__intro t-lead">
+        Onze partes num app só, com os seus arquivos. Cada uma tem a sua página.{' '}
+        <a class="text-link" href={href('funcionalidades/')}>Todas as funcionalidades</a>
+      </p>
+    </div>
+    <ul class="bento">
+      {
+        tileData.map((tile, i) => (
+          <li
+            class:list={[`bento__cell bento__cell--${tile.height}`, tile.wide && 'bento__cell--wide']}
+            style={`--span: ${tile.span}`}
+          >
+            <a
+              class:list={['tile', `tint-${tile.feature.tint}`, tile.wide && 'tile--wide']}
+              href={href(`funcionalidades/${tile.slug}/`)}
+              aria-labelledby={`tile-${tile.slug}`}
+              aria-describedby={`tile-${tile.slug}-texto`}
+              data-rise
+              style={`--i: ${i % 2}`}
+            >
+              <div class="tile__text">
+                <h3 id={`tile-${tile.slug}`} class="tile__title">
+                  {tile.feature.title}
+                </h3>
+                <p id={`tile-${tile.slug}-texto`} class="tile__summary">
+                  {tile.feature.summary}
+                </p>
+              </div>
+              {tile.shot ? (
+                <div class="tile__picture">
+                  <Shot
+                    file={tile.shot}
+                    dark={tile.dark}
+                    region={tile.region}
+                    alt={tile.alt}
+                    natural={!tile.region}
+                    sizes={
+                      tile.span === 12
+                        ? '(min-width: 64rem) 62vw, 100vw'
+                        : `(min-width: 64rem) ${Math.round((tile.span / 12) * 92)}vw, 100vw`
+                    }
+                    widths={[640, 960, 1280, 1640, 2360]}
+                  />
+                </div>
+              ) : (
+                <p class="tile__ask">
+                  “Usando o <span class="nowrap">study-dom</span>, monte um roadmap destes
+                  tópicos…”
+                </p>
+              )}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <!-- 3. A day of study -->
+  <section class="day tinted tint-gelo" aria-labelledby="dia-titulo">
+    <div class="day__body wrap grid">
+      <div class="day__words">
+        <h2 id="dia-titulo" class="t-title">Um dia de estudo</h2>
+        <div class="day__stages">
+          {
+            stages.map((stage) => (
+              <div class="day__stage" data-stage={stage.id}>
+                <p class="day__clause t-head">{stage.clause}</p>
+                <p class="day__text">{stage.text}</p>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+      <div class="day__screen">
+        {
+          stages.map((stage) => (
+            <Plate class="day__shot" data-stage={stage.id}>
+              <Shot
+                file={stage.shot}
+                dark={darkOf(stage.shot)}
+                region={stage.region}
+                class="day__wide"
+                sizes={`(min-width: 64rem) ${Math.round(60 / stage.region[2])}vw, (min-width: 40rem) ${Math.round(96 / stage.region[2])}vw, 1px`}
+                widths={[960, 1280, 1920, 2560, 2880]}
+              />
+              <Shot
+                file={stage.shot}
+                dark={darkOf(stage.shot)}
+                region={stage.narrow}
+                class="day__narrow"
+                sizes={`(max-width: 39.99rem) ${Math.round(92 / stage.narrow[2])}vw, 1px`}
+                widths={[960, 1280, 1920, 2560, 2880]}
+              />
+            </Plate>
+          ))
+        }
+      </div>
+      <fieldset class="day__track">
+        <legend class="sr-only">Etapa do dia</legend>
+        <div class="day__stops">
+          {
+            stages.map((stage, i) => (
+              <label class="day__stop">
+                <input
+                  type="radio"
+                  name="etapa"
+                  value={stage.id}
+                  id={`etapa-${stage.id}`}
+                  checked={i === 0}
+                />
+                <span class="day__thumb" aria-hidden="true" />
+                <span class="day__name">{stage.stop}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- 4. Your data, on the inverse field -->
+  <section class="data tinted tint-grafite section" aria-labelledby="dados-titulo">
+    <div class="wrap grid">
+      <div class="data__words" data-reveal>
+        <h2 id="dados-titulo" class="t-head">Seus dados ficam com você</h2>
+        <p class="t-lead">
+          O <span class="nowrap">study-dom</span> não tem conta nem servidor. Os seus estudos são
+          arquivos comuns, guardados no seu aparelho, que abrem em qualquer editor.
+        </p>
+        <dl class="data__facts">
+          <div>
+            <dt>Conta</dt>
+            <dd>Nenhuma</dd>
+          </div>
+          <div>
+            <dt>Formato</dt>
+            <dd>Markdown e JSON</dd>
+          </div>
+          <div>
+            <dt>Telemetria</dt>
+            <dd>Nenhuma</dd>
+          </div>
+          <div>
+            <dt>Internet</dt>
+            <dd>Só o player de música, se você ligar, e a busca por versões novas no app de computador</dd>
+          </div>
+        </dl>
+        <p class="data__more">
+          No navegador, os dados ficam com o próprio navegador: limpar os dados do site apaga tudo,
+          então faça cópias em Configurações › Dados. No computador, o app usa uma pasta que você
+          escolhe.{' '}
+          <a href={href('funcionalidades/seus-dados/')}>Como cuidar dos seus dados</a>
+        </p>
+      </div>
+      <figure class="data__vault" data-reveal>
+        <pre translate="no" tabindex="0" aria-label="As pastas de um cofre">{vault}</pre>
+        <figcaption>Um cofre por dentro: pastas e arquivos comuns, como os das capturas acima.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 5. Themes: the live thing -->
+  <section class="themes section" aria-labelledby="temas-titulo">
+    <div class="wrap grid">
+      <div class="themes__words">
+        <h2 id="temas-titulo" class="t-head">Na cor que você quiser</h2>
+        <p class="themes__intro">
+          O <span class="nowrap">study-dom</span> tem 13 temas, claros e escuros. Escolha um e veja o app nele.
+        </p>
+        <fieldset class="themes__choice">
+          <legend class="sr-only">Tema</legend>
+          {
+            shown.map((t, i) => (
+              <label class="themes__option">
+                <input type="radio" name="tema" id={`tema-${t.id}`} value={t.id} checked={i === 0} />
+                <span class="themes__mark" aria-hidden="true" />
+                <span class="themes__name">{t.name}</span>
+              </label>
+            ))
+          }
+        </fieldset>
+        {
+          shown.map((t) => (
+            <p class="themes__note" data-theme-note={t.id}>
+              {t.name}: {t.description.charAt(0).toLowerCase() + t.description.slice(1)}
+            </p>
+          ))
+        }
+        <p class="themes__more">
+          Há mais sete: {othersText}. E “Criar tema” monta o seu, com contraste conferido.{' '}
+          <a href={href('funcionalidades/personalizacao/')}>Temas e fontes</a>
+        </p>
+      </div>
+      <div class="themes__screen">
+        {
+          shown.map((t) => (
+            <div class="themes__shot" data-theme-shot={t.id}>
+              <Shot
+                file={`notas-editor--${t.id}.png`}
+                sizes="(min-width: 64rem) 60vw, 92vw"
+                widths={[640, 960, 1280, 1920]}
+              />
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. The desktop app -->
+  <section class="desk tinted tint-cha section" aria-labelledby="computador-titulo">
+    <div class="wrap grid">
+      <div class="desk__words" data-reveal>
+        <h2 id="computador-titulo" class="t-head">O mesmo app, no computador</h2>
+        <p class="t-lead">
+          {
+            MACOS_AVAILABLE
+              ? 'Para Windows e macOS, do mesmo código da versão web.'
+              : 'Para Windows, do mesmo código da versão web.'
+          }{' '}
+          Os estudos ficam numa pasta que você escolhe, como a do Google Drive.
+        </p>
+        <dl class="desk__facts">
+          <div>
+            <dt>Windows</dt>
+            <dd>Um instalador .exe, só para o seu usuário.</dd>
+          </div>
+          {
+            MACOS_AVAILABLE && (
+              <div>
+                <dt>macOS</dt>
+                <dd>Um .dmg para Apple Silicon e Intel, do macOS 13 Ventura em diante.</dd>
+              </div>
+            )
+          }
+          <div>
+            <dt>Versões novas</dt>
+            <dd>O app avisa, salva o que está aberto e instala quando você aceita.</dd>
+          </div>
+        </dl>
+        <div class="desk__action">
+          <a class="button" href={href('baixar/')}>Baixar para o computador</a>
+          <p class="t-small">
+            {
+              MACOS_AVAILABLE
+                ? 'Os instaladores não têm certificado de código: na primeira abertura, o Windows avisa e o macOS bloqueia até você liberar.'
+                : 'O instalador não tem certificado de código, então o Windows avisa na primeira abertura.'
+            }{' '}
+            A página Baixar mostra o que fazer.
+          </p>
+        </div>
+      </div>
+      <Plate class="desk__picture" bleed="right">
+        <Shot
+          file="paleta--light.png"
+          dark={darkOf('paleta--light.png')}
+          sizes="(min-width: 64rem) 56vw, 100vw"
+          caption="A paleta de comandos: Ctrl K no Windows, ⌘ K no Mac."
+          reveal
+        />
+      </Plate>
+    </div>
+  </section>
+
+  <!-- 7. Claude -->
+  <section class="claude wrap grid section" aria-labelledby="claude-titulo">
+    <Plate class="claude__picture" tint="lilas" bleed="left">
+      <Shot
+        file="recorte-curso-escrever--light.png"
+        dark={darkOf('recorte-curso-escrever--light.png')}
+        sizes="(min-width: 64rem) 56vw, 100vw"
+        caption="Uma aula aberta no modo Escrever, para você editar."
+        reveal
+      />
+    </Plate>
+    <div class="claude__words" data-reveal>
+      <h2 id="claude-titulo" class="t-head">Peça ao Claude um roadmap</h2>
+      <p class="t-lead">
+        Com o servidor MCP do <span class="nowrap">study-dom</span>, o Claude do seu computador
+        cria e edita roadmaps e cursos no seu cofre, quando você pede.
+      </p>
+      <ol class="claude__steps">
+        <li>
+          Você pede numa conversa: “Usando o <span class="nowrap">study-dom</span>, monte um roadmap
+          destes tópicos…”.
+        </li>
+        <li>
+          O servidor grava o roadmap ou o curso como arquivos no seu cofre. Para editar, parte da
+          versão que acabou de ler e guarda a anterior na Lixeira: nada é apagado de vez.
+        </li>
+        <li>Ele abre no app como qualquer outro, para você estudar e editar.</li>
+      </ol>
+      <p class="claude__note t-small">
+        Feito para o Claude desktop e o Claude Code, com o cofre numa pasta, a do app de computador.
+        A instalação ainda é manual, e o uso real com o Claude ainda não foi conferido. O app em si
+        não tem IA: é o seu Claude, com a sua conta.{' '}
+        <a href={href('funcionalidades/claude/')}>Como funciona</a>
+      </p>
+    </div>
+  </section>
+
+  <!-- 8. The price, with the two plans -->
+  <PriceSentence level="h2" linkToPrices>
+    <Plans id="planos-inicio" />
+  </PriceSentence>
+</Base>
+
+<style>
+  /* ---- 1. Hero ------------------------------------------------------------------------------ */
+  .hero {
+    position: relative;
+  }
+
+  .hero__sentence {
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+
+  .hero__half {
+    display: block;
+  }
+
+  .hero__support {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: start;
+  }
+
+  .hero__support p {
+    max-width: 30ch;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .hero__reel {
+    list-style: none;
+  }
+
+  .hero__frame :global(img),
+  .hero__frame :global(.shot__region) {
+    border-radius: var(--radius-picture);
+  }
+
+  .hero__frame :global(.hero__narrow) {
+    display: none;
+  }
+
+  /*
+   * Desktop: the first half of the sentence top left, the second half bottom right, and between
+   * them, against the right margin, a window: a plate of the brand tint about two thirds of the
+   * width. The stage holds (sticky) while the reel of screens scrolls through the window; bands of
+   * the ground above and below the window hide the rest of the reel. The support and the action
+   * sit in the left column, beside the window.
+   */
+  @media (min-width: 72rem) {
+    .hero {
+      --avail: calc(100svh - var(--header-height));
+      --line: min(6vw, 9.5svh);
+      --pad: clamp(0.75rem, 2.4svh, 1.5rem);
+      --row-gap: clamp(0.5rem, 1.4svh, 0.875rem);
+      --inset: clamp(1rem, 2.6svh, 1.75rem);
+      --window-top: calc(var(--pad) + var(--line) + var(--row-gap));
+      --window-h: calc(var(--avail) - 2 * var(--pad) - 2 * var(--line) - 2 * var(--row-gap));
+      --frame-h: calc(var(--window-h) - 2 * var(--inset));
+      --frame-w: min(calc(var(--frame-h) * 1.7), calc(66vw - 2 * var(--inset)));
+      --window-w: calc(var(--frame-w) + 2 * var(--inset));
+    }
+
+    .hero__pin {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      height: 100svh;
+      display: grid;
+      grid-template-rows:
+        var(--pad) var(--line) var(--row-gap) var(--window-h) var(--row-gap)
+        var(--line) 1fr;
+      pointer-events: none;
+    }
+
+    .hero__pin::before,
+    .hero__pin::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      background: var(--bg);
+      z-index: -1;
+    }
+
+    .hero__pin::before {
+      top: 0;
+      height: var(--window-top);
+    }
+
+    .hero__pin::after {
+      top: calc(var(--window-top) + var(--window-h));
+      bottom: 0;
+    }
+
+    .hero__sentence {
+      grid-row: 2 / 7;
+      grid-column: 1;
+      display: grid;
+      grid-template-rows: var(--line) 1fr var(--line);
+      font-size: var(--line);
+    }
+
+    .hero__half {
+      white-space: nowrap;
+    }
+
+    .hero__half--b {
+      justify-self: end;
+    }
+
+    .hero__support {
+      grid-row: 4;
+      grid-column: 1;
+      align-self: start;
+      width: calc(100% - var(--window-w) - 2 * var(--gutter));
+      padding-top: var(--inset);
+      pointer-events: auto;
+    }
+
+    .hero__stage {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      height: 100svh;
+      margin-top: -100svh;
+      pointer-events: none;
+    }
+
+    .hero__plate {
+      position: absolute;
+      top: var(--window-top);
+      right: var(--margin);
+      width: var(--window-w);
+      height: var(--window-h);
+      border-radius: var(--radius-plate);
+      background: var(--tint-deep);
+    }
+
+    .hero__reel {
+      position: relative;
+      z-index: 2;
+      width: var(--frame-w);
+      margin: -100svh calc(var(--margin) + var(--inset)) 0 auto;
+      padding-top: calc(var(--window-top) + var(--inset));
+      padding-bottom: calc(100svh - var(--window-top) - var(--inset) - var(--frame-h));
+      display: grid;
+      gap: calc(2 * var(--inset));
+    }
+
+    .hero__frame :global(.hero__wide img) {
+      height: var(--frame-h);
+      width: var(--frame-w);
+      object-fit: cover;
+      object-position: top left;
+    }
+  }
+
+  /*
+   * Narrower: the halves stack with the first screen between them, on its plate. On a phone the
+   * screen is the app's own phone layout, so it reads at a glance.
+   */
+  @media (max-width: 71.99rem) {
+    .hero {
+      --hero-top: clamp(1.5rem, 5vw, 3.5rem);
+      container-type: inline-size;
+      padding-top: var(--hero-top);
+      padding-bottom: calc(var(--section) / 2);
+    }
+
+    .hero > * {
+      --size: clamp(2.5rem, 10.5cqw, 5.5rem);
+      --space: clamp(0.75rem, 3cqw, 1.25rem);
+      --inset: clamp(0.75rem, 3cqw, 1.5rem);
+      --ratio: 1.6;
+      --shot-w: calc(100cqw - 2 * var(--margin) - 2 * var(--inset));
+      --plate-h: calc(var(--shot-w) / var(--ratio) + 2 * var(--inset));
+    }
+
+    .hero__sentence {
+      font-size: var(--size);
+    }
+
+    .hero__gap {
+      display: block;
+      height: calc(var(--plate-h) + 2 * var(--space));
+    }
+
+    .hero__half--b {
+      text-align: right;
+    }
+
+    .hero__support {
+      margin-top: clamp(1.25rem, 4cqw, 2.25rem);
+    }
+
+    .hero__stage {
+      display: none;
+    }
+
+    .hero__reel {
+      position: absolute;
+      left: var(--margin);
+      right: var(--margin);
+      top: calc(var(--hero-top) + var(--size) + var(--space));
+    }
+
+    .hero__frame {
+      padding: var(--inset);
+      border-radius: var(--radius-plate);
+      background: var(--tint-deep);
+    }
+
+    .hero__frame + .hero__frame {
+      display: none;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .hero > * {
+      --ratio: calc(780 / 827);
+    }
+
+    .hero__frame :global(.hero__wide) {
+      display: none;
+    }
+
+    .hero__frame :global(.hero__narrow) {
+      display: block;
+    }
+  }
+
+  /* ---- 2. What it does: the tiles ---------------------------------------------------------- */
+  .does {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .does__head {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    row-gap: 1.25rem;
+    align-items: end;
+  }
+
+  .does__head h2 {
+    grid-column: 1 / span 6;
+  }
+
+  .does__intro {
+    grid-column: 8 / -1;
+    max-width: 34ch;
+  }
+
+  .bento {
+    --tile-pad: clamp(1.25rem, 2.4vw, 2.25rem);
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--gutter);
+  }
+
+  .bento__cell {
+    grid-column: span var(--span);
+    display: grid;
+  }
+
+  .bento__cell--tall {
+    --tile-h: clamp(32rem, 40vw, 40rem);
+  }
+
+  .bento__cell--mid {
+    --tile-h: clamp(26rem, 32vw, 32rem);
+  }
+
+  .bento__cell--low {
+    --tile-h: clamp(18rem, 22vw, 22rem);
+  }
+
+  .tile {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: clamp(1.25rem, 2vw, 1.75rem);
+    height: var(--tile-h);
+    padding: var(--tile-pad) var(--tile-pad) 0;
+    border-radius: var(--radius-plate);
+    background: var(--tint-deep);
+    color: var(--tint-ink);
+    text-decoration: none;
+    overflow: hidden;
+  }
+
+  .tile__text {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+    max-width: 44ch;
+  }
+
+  .tile__title {
+    font-size: var(--step-lead);
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    font-weight: 600;
+    max-width: 22ch;
+    text-decoration: underline;
+    text-decoration-thickness: 0.06em;
+    text-underline-offset: 0.16em;
+    text-decoration-color: transparent;
+  }
+
+  .tile__summary {
+    color: var(--tint-muted);
+    max-width: 40ch;
+  }
+
+  /* The picture sits on the tile's floor and runs off its bottom edge when it is taller. */
+  .tile__picture {
+    align-self: end;
+    justify-self: start;
+    width: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-picture) var(--radius-picture) 0 0;
+  }
+
+  .tile__picture :global(img) {
+    border-radius: 0;
+  }
+
+  .tile:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: var(--radius-plate);
+  }
+
+  .tile:focus-visible .tile__title {
+    text-decoration-color: currentColor;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover .tile__title {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tile__picture {
+      transition: transform 600ms var(--ease-expo);
+    }
+
+    .tile__title {
+      transition: text-decoration-color var(--t-hover) ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .tile:hover .tile__picture {
+        transform: translateY(-8px);
+      }
+    }
+  }
+
+  /* The wide tile: its words on the left third, the picture on the rest, against the right edge. */
+  .tile--wide {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: calc(2 * var(--gutter));
+    padding-right: 0;
+  }
+
+  .tile--wide .tile__picture {
+    justify-self: end;
+    border-radius: var(--radius-picture) 0 0 0;
+  }
+
+  /* Claude's tile has no screen of its own: the request itself, set large, is its picture. */
+  .tile__ask {
+    align-self: end;
+    padding-bottom: var(--tile-pad);
+    font-size: clamp(1.375rem, 1rem + 1.2vw, 2rem);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    max-width: 24ch;
+  }
+
+  @media (max-width: 63.99rem) {
+    .does__head h2,
+    .does__intro {
+      grid-column: 1 / -1;
+    }
+
+    .bento__cell {
+      grid-column: span 12;
+    }
+
+    .bento__cell--tall,
+    .bento__cell--mid {
+      --tile-h: clamp(26rem, 70vw, 36rem);
+    }
+
+    .tile--wide {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      padding-right: var(--tile-pad);
+    }
+
+    .tile--wide .tile__picture {
+      justify-self: start;
+      border-radius: var(--radius-picture) var(--radius-picture) 0 0;
+    }
+  }
+
+  @media (min-width: 40rem) and (max-width: 63.99rem) {
+    .bento__cell--low {
+      grid-column: span 6;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .bento__cell--tall,
+    .bento__cell--mid {
+      --tile-h: auto;
+    }
+
+    .tile {
+      height: auto;
+      min-height: 0;
+    }
+
+    .tile__picture {
+      max-height: 22rem;
+    }
+
+    .bento__cell--low {
+      --tile-h: auto;
+    }
+
+    .tile__ask {
+      padding-top: 0.5rem;
+    }
+  }
+
+  /* ---- 3. A day of study ------------------------------------------------------------------- */
+  .day {
+    padding-block: clamp(4rem, 8vw, 7rem) clamp(3rem, 6vw, 5rem);
+  }
+
+  .day__body {
+    row-gap: clamp(2rem, 4vw, 3rem);
+    align-items: start;
+  }
+
+  .day__words {
+    grid-column: 1 / span 4;
+    display: grid;
+    gap: 1.5rem;
+    align-content: start;
+  }
+
+  .day__stages {
+    display: grid;
+  }
+
+  .day__stage,
+  :global(.day__shot) {
+    grid-area: 1 / 1;
+  }
+
+  .day__stage {
+    display: grid;
+    gap: 1.5rem;
+    align-content: start;
+  }
+
+  .day__clause {
+    max-width: 11ch;
+  }
+
+  .day__text {
+    max-width: 36ch;
+  }
+
+  .day__screen {
+    grid-column: 5 / -1;
+    display: grid;
+  }
+
+  .day__track {
+    grid-column: 1 / -1;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .day__stops {
+    --done: 0;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* The track: a solid 8px bar, the part already passed in full ink. */
+  .day__stops::before,
+  .day__stops::after {
+    content: '';
+    position: absolute;
+    top: 12px;
+    left: 0;
+    height: 8px;
+    border-radius: 4px;
+  }
+
+  .day__stops::before {
+    right: 0;
+    background: var(--tint-ink);
+    opacity: 0.18;
+  }
+
+  .day__stops::after {
+    width: calc(var(--done) * 100% / 4 + 16px);
+    background: var(--tint-ink);
+  }
+
+  .day__stop {
+    position: relative;
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+    cursor: pointer;
+    color: var(--tint-muted);
+    z-index: 1;
+  }
+
+  .day__stop input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .day__thumb {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: var(--tint-bg);
+    border: 3px solid var(--tint-ink);
+  }
+
+  .day__name {
+    font-size: var(--step-body);
+  }
+
+  .day__stop:has(input:checked) {
+    color: var(--tint-ink);
+  }
+
+  .day__stop:has(input:checked) .day__thumb {
+    background: var(--tint-accent);
+    border-color: var(--tint-accent);
+  }
+
+  .day__stop:has(input:focus-visible) .day__thumb {
+    outline: 2px solid var(--tint-ink);
+    outline-offset: 3px;
+  }
+
+  .day:has(#etapa-aula:checked) .day__stops {
+    --done: 1;
+  }
+
+  .day:has(#etapa-problema:checked) .day__stops {
+    --done: 2;
+  }
+
+  .day:has(#etapa-cartoes:checked) .day__stops {
+    --done: 3;
+  }
+
+  /* Only the chosen stage shows; without :has() every stage stays in view, one after another. */
+  @supports selector(:has(*)) {
+    .day__stage,
+    .day :global(.day__shot) {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .day:has(#etapa-hoje:checked) :global([data-stage='hoje']),
+    .day:has(#etapa-aula:checked) :global([data-stage='aula']),
+    .day:has(#etapa-problema:checked) :global([data-stage='problema']),
+    .day:has(#etapa-cartoes:checked) :global([data-stage='cartoes']) {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .day__stage,
+      .day :global(.day__shot) {
+        transition:
+          opacity 240ms var(--ease-out),
+          visibility 0s linear 240ms;
+      }
+
+      .day:has(#etapa-hoje:checked) :global([data-stage='hoje']),
+      .day:has(#etapa-aula:checked) :global([data-stage='aula']),
+      .day:has(#etapa-problema:checked) :global([data-stage='problema']),
+      .day:has(#etapa-cartoes:checked) :global([data-stage='cartoes']) {
+        transition-delay: 0s;
+      }
+
+      .day__stops::after {
+        transition: width var(--t-ui) var(--ease-out);
+      }
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .day__words,
+    .day__screen {
+      grid-column: 1 / -1;
+    }
+
+    .day__screen {
+      grid-row: 3;
+    }
+
+    .day__track {
+      grid-row: 2;
+    }
+  }
+
+  /* On a phone each stage shows a closer part of its screen, so its words read. */
+  .day :global(.day__narrow) {
+    display: none;
+  }
+
+  @media (max-width: 39.99rem) {
+    .day__name {
+      font-size: var(--step-small);
+    }
+
+    .day :global(.day__wide) {
+      display: none;
+    }
+
+    .day :global(.day__narrow) {
+      display: block;
+    }
+  }
+
+  /* ---- 4. Your data -------------------------------------------------------------------------- */
+  .data .grid {
+    row-gap: 3rem;
+    align-items: center;
+  }
+
+  .data__words {
+    grid-column: 1 / span 6;
+    display: grid;
+    gap: clamp(1.25rem, 2.4vw, 2rem);
+    align-content: start;
+  }
+
+  .data__words h2 {
+    max-width: 12ch;
+  }
+
+  .data__words .t-lead {
+    max-width: 34ch;
+  }
+
+  .data__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem var(--gutter);
+    max-width: 36rem;
+  }
+
+  .data__facts dt {
+    color: var(--tint-muted);
+    font-size: var(--step-small);
+  }
+
+  .data__facts dd {
+    font-weight: 600;
+  }
+
+  .data__more {
+    color: var(--tint-muted);
+    max-width: 52ch;
+  }
+
+  .data__more a {
+    color: var(--tint-ink);
+  }
+
+  .data__vault {
+    grid-column: 8 / -1;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .data__vault pre {
+    background: var(--tint-deep);
+    color: var(--tint-ink);
+    border-radius: var(--radius-plate);
+    padding: clamp(1.5rem, 3vw, 2.5rem);
+    font-size: clamp(0.875rem, 0.8rem + 0.3vw, 1.0625rem);
+    line-height: 1.75;
+  }
+
+  .data__vault figcaption {
+    color: var(--tint-muted);
+    font-size: var(--step-small);
+  }
+
+  @media (max-width: 63.99rem) {
+    .data__words,
+    .data__vault {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .data__facts {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ---- 5. Themes ------------------------------------------------------------------------- */
+  .themes {
+    background: var(--t-frame);
+    color: var(--t-text);
+    min-height: min(88svh, 62rem);
+    display: grid;
+    align-content: center;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .themes {
+      transition:
+        background-color 320ms var(--ease-out),
+        color 320ms var(--ease-out);
+    }
+  }
+
+  .themes .grid {
+    row-gap: 3rem;
+    align-items: center;
+  }
+
+  .themes__words {
+    grid-column: 1 / span 4;
+    display: grid;
+    gap: 1.5rem;
+    align-content: start;
+  }
+
+  .themes__words h2 {
+    max-width: 9ch;
+  }
+
+  .themes__choice {
+    border: 0;
+    padding: 0;
+    margin: 0.5rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem var(--gutter);
+  }
+
+  .themes__option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+    font-size: var(--step-lead);
+  }
+
+  .themes__option input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .themes__mark {
+    flex: none;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 2px;
+    border: 2px solid currentColor;
+  }
+
+  .themes__option:has(input:checked) .themes__mark {
+    background: var(--t-accent);
+    border-color: var(--t-accent);
+  }
+
+  .themes__option:has(input:checked) .themes__name {
+    font-weight: 600;
+  }
+
+  .themes__option:has(input:focus-visible) {
+    outline: 2px solid var(--t-accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  .themes__note {
+    display: none;
+    font-size: var(--step-body);
+  }
+
+  .themes__more {
+    max-width: 38ch;
+  }
+
+  .themes__more a {
+    color: inherit;
+  }
+
+  .themes__screen {
+    grid-column: 5 / -1;
+    display: grid;
+    margin-right: calc(-1 * var(--margin));
+    padding: var(--plate-pad) 0 var(--plate-pad) var(--plate-pad);
+    border-radius: var(--radius-plate) 0 0 var(--radius-plate);
+    background: var(--t-active);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .themes__screen {
+      transition: background-color 320ms var(--ease-out);
+    }
+  }
+
+  .themes__shot {
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .themes__shot :global(img) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    background: var(--t-sheet);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .themes__shot {
+      transition:
+        opacity 320ms var(--ease-out),
+        visibility 0s linear 320ms;
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .themes__words,
+    .themes__screen {
+      grid-column: 1 / -1;
+    }
+
+    .themes__words h2 {
+      max-width: 14ch;
+    }
+  }
+
+  /* ---- 6. The desktop app --------------------------------------------------------------------- */
+  .desk .grid {
+    row-gap: 3rem;
+    align-items: center;
+  }
+
+  .desk__words {
+    grid-column: 1 / span 5;
+    display: grid;
+    gap: clamp(1.25rem, 2.4vw, 2rem);
+    align-content: start;
+  }
+
+  .desk__words h2 {
+    max-width: 12ch;
+  }
+
+  .desk__facts {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .desk__facts dt {
+    font-weight: 600;
+  }
+
+  .desk__facts dd {
+    color: var(--tint-muted);
+  }
+
+  .desk__action {
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+  }
+
+  .desk__action p {
+    color: var(--tint-muted);
+    max-width: 44ch;
+  }
+
+  .desk :global(.desk__picture) {
+    grid-column: 7 / -1;
+    margin-right: calc(-1 * var(--margin));
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  @media (max-width: 63.99rem) {
+    .desk__words,
+    .desk :global(.desk__picture) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* ---- 7. Claude ----------------------------------------------------------------------------- */
+  .claude {
+    row-gap: 3rem;
+    align-items: center;
+  }
+
+  .claude :global(.claude__picture) {
+    grid-column: 1 / span 6;
+    grid-row: 1;
+    margin-left: calc(-1 * var(--margin));
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .claude__words {
+    grid-column: 8 / -1;
+    grid-row: 1;
+    display: grid;
+    gap: clamp(1.25rem, 2.4vw, 2rem);
+    align-content: start;
+  }
+
+  .claude__words h2 {
+    max-width: 14ch;
+  }
+
+  .claude__steps {
+    list-style: none;
+    display: grid;
+    gap: 1rem;
+    max-width: 44ch;
+  }
+
+  .claude__steps li {
+    position: relative;
+    padding-left: 1.4rem;
+  }
+
+  .claude__steps li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 0.6rem;
+    height: 3px;
+    background: var(--ink);
+  }
+
+  .claude__note {
+    color: var(--muted);
+    max-width: 52ch;
+  }
+
+  .claude__note a {
+    color: var(--ink);
+  }
+
+  @media (max-width: 63.99rem) {
+    .claude :global(.claude__picture),
+    .claude__words {
+      grid-column: 1 / -1;
+    }
+
+    .claude__words {
+      grid-row: 1;
+    }
+
+    .claude :global(.claude__picture) {
+      grid-row: 2;
+    }
+  }
+</style>

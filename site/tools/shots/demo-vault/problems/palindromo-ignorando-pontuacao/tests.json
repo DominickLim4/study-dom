@@ -1,0 +1,70 @@
+{
+  "v": 1,
+  "entry": "ehPalindromo",
+  "cases": [
+    {
+      "id": "c1",
+      "name": "frase",
+      "args": [
+        "Roma me tem amor."
+      ],
+      "expected": true
+    },
+    {
+      "id": "c2",
+      "name": "frase longa",
+      "args": [
+        "Socorram-me, subi no onibus em Marrocos!"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c3",
+      "name": "não é",
+      "args": [
+        "abc"
+      ],
+      "expected": false
+    },
+    {
+      "id": "c4",
+      "name": "vazia",
+      "args": [
+        ""
+      ],
+      "expected": true
+    },
+    {
+      "id": "c5",
+      "name": "só pontuação",
+      "args": [
+        " ,.!"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c6",
+      "name": "uma letra",
+      "args": [
+        "a"
+      ],
+      "expected": true
+    },
+    {
+      "id": "c7",
+      "name": "dígito e letra",
+      "args": [
+        "0P"
+      ],
+      "expected": false
+    },
+    {
+      "id": "c8",
+      "name": "dígitos",
+      "args": [
+        "12-3-21"
+      ],
+      "expected": true
+    }
+  ]
+}

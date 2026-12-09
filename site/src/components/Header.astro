@@ -1,0 +1,268 @@
+---
+/**
+ * The header: the wordmark, three plain links and the one action. No bar, no border, no
+ * background of its own; it sits on the page ground at the page's margins. On a phone the links
+ * fold into a sheet opened by "Menu" (the native popover: no script).
+ */
+import { APP_URL, href } from '@/config'
+import type { Section } from '@/layouts/Base.astro'
+import icon from '@/assets/brand/icon.png'
+import { Image } from 'astro:assets'
+
+interface Props {
+  current: Section
+}
+
+const { current } = Astro.props
+const links: { section: Exclude<Section, null>; label: string; path: string }[] = [
+  { section: 'funcionalidades', label: 'Funcionalidades', path: 'funcionalidades/' },
+  { section: 'precos', label: 'Preços', path: 'precos/' },
+  { section: 'baixar', label: 'Baixar', path: 'baixar/' },
+]
+const homePath = href()
+const isHome = Astro.url.pathname === homePath
+---
+
+<header class="site-header wrap">
+  <a class="wordmark" href={homePath} aria-current={isHome ? 'page' : undefined}>
+    <Image src={icon} alt="" width={28} height={28} densities={[1, 2]} loading="eager" />
+    <span>study-dom</span>
+  </a>
+
+  <nav class="site-nav" aria-label="Principal">
+    <ul>
+      {
+        links.map((link) => (
+          <li>
+            <a
+              href={href(link.path)}
+              aria-current={current === link.section ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+
+  <div class="site-actions">
+    <a class="button button--small" href={APP_URL}>Testar o app</a>
+    <button class="menu-toggle" type="button" popovertarget="menu-folha">
+      Menu
+    </button>
+  </div>
+
+  <div id="menu-folha" class="menu-sheet wrap" popover role="dialog" aria-label="Menu">
+    <div class="menu-sheet__top">
+      <span class="wordmark" aria-hidden="true">
+        <Image src={icon} alt="" width={28} height={28} densities={[1, 2]} />
+        <span>study-dom</span>
+      </span>
+      <button class="menu-toggle" type="button" popovertarget="menu-folha" popovertargetaction="hide">
+        Fechar
+      </button>
+    </div>
+    <nav aria-label="Principal no telefone">
+      <ul>
+        <li><a href={homePath} aria-current={isHome ? 'page' : undefined}>Início</a></li>
+        {
+          links.map((link) => (
+            <li>
+              <a
+                href={href(link.path)}
+                aria-current={current === link.section ? 'page' : undefined}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <a class="button" href={APP_URL}>Testar o app</a>
+    <p class="t-small t-muted">Abre no navegador. Nada para instalar, sem conta.</p>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    display: flex;
+    align-items: center;
+    gap: var(--gutter);
+    min-height: var(--header-height);
+    padding-block: 0.75rem;
+    position: relative;
+    z-index: 5;
+  }
+
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-right: auto;
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .wordmark img {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+
+  .site-nav ul {
+    display: flex;
+    gap: clamp(1rem, 2.4vw, 2.25rem);
+    list-style: none;
+  }
+
+  .site-nav a {
+    display: inline-block;
+    padding-block: 0.6rem;
+    font-size: var(--step-small);
+    font-weight: 500;
+    text-decoration-color: transparent;
+  }
+
+  .site-nav a[aria-current='page'] {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .site-nav a:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .site-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: clamp(0.5rem, 2vw, 1.5rem);
+  }
+
+  .menu-toggle {
+    display: none;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--field);
+    font-size: var(--step-small);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--t-hover) ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .menu-toggle:hover {
+      background: var(--field-2);
+    }
+  }
+
+  /* The sheet: the whole screen, the links at a size a thumb can't miss. */
+  .menu-sheet {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding-block: 0.75rem 2rem;
+    background: var(--bg);
+    color: var(--ink);
+    overflow-y: auto;
+  }
+
+  .menu-sheet:popover-open {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .menu-sheet__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: calc(var(--header-height) - 1.5rem);
+  }
+
+  .menu-sheet .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .menu-sheet ul {
+    list-style: none;
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .menu-sheet nav a {
+    display: block;
+    padding-block: 0.4rem;
+    font-size: var(--step-head);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .menu-sheet nav a[aria-current='page'] {
+    text-decoration: underline;
+    text-decoration-thickness: 0.06em;
+  }
+
+  .menu-sheet .button {
+    align-self: flex-start;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .menu-sheet:popover-open {
+      animation: sheet-in var(--t-ui) var(--ease-out);
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+  }
+
+  @media (max-width: 47.99rem) {
+    .site-nav {
+      display: none;
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .site-actions {
+      margin-left: 0;
+    }
+  }
+
+  /* On the narrowest phones the icon stands for the name (still read as "study-dom"), so the
+     action and the menu keep their full size. */
+  @media (max-width: 23.5rem) {
+    .site-header .wordmark span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>

@@ -1,0 +1,118 @@
+---
+/**
+ * The page GitHub Pages serves for any address that does not exist. It says so in one line and
+ * offers the places people usually look for, including the app (an old link to the app may land
+ * here) and every feature page that is published.
+ */
+import Base from '@/layouts/Base.astro'
+import { APP_URL, href } from '@/config'
+import { features } from '@/data/features.mjs'
+
+const allowPending = process.env.ALLOW_PENDING === '1' || import.meta.env.DEV
+const listed = features.filter((f) => f.status === 'complete' || allowPending)
+---
+
+<Base
+  title="Página não encontrada"
+  description="Este endereço não existe no site do study-dom."
+  path="404/"
+  current={null}
+  noindex
+>
+  <section class="lost wrap grid" aria-labelledby="lost-title">
+    <div class="lost__text" data-reveal>
+      <h1 id="lost-title" class="lost__title">Esta página não existe</h1>
+      <p class="t-lead">
+        O endereço pode ter mudado ou ter sido digitado com um erro. Se você procurava o app, ele
+        abre aqui:
+      </p>
+      <div class="lost__action">
+        <a class="button" href={APP_URL}>Abrir o app</a>
+        <a class="text-link" href={href()}>Voltar ao início</a>
+      </div>
+    </div>
+
+    <nav class="lost__nav" aria-labelledby="lost-nav-title" data-reveal>
+      <h2 id="lost-nav-title" class="t-title">Talvez você procure</h2>
+      <ul>
+        <li><a href={href('funcionalidades/')}>Funcionalidades</a></li>
+        {
+          listed.map((f) => (
+            <li>
+              <a href={href(`funcionalidades/${f.slug}/`)}>{f.name}</a>
+            </li>
+          ))
+        }
+        <li><a href={href('precos/')}>Preços</a></li>
+        <li><a href={href('baixar/')}>Baixar</a></li>
+      </ul>
+    </nav>
+  </section>
+</Base>
+
+<style>
+  .lost {
+    padding-top: clamp(3rem, 8vw, 7rem);
+    padding-bottom: var(--section);
+    row-gap: 4rem;
+    min-height: min(70svh, 48rem);
+    align-content: start;
+  }
+
+  .lost__text {
+    grid-column: 1 / span 7;
+    display: grid;
+    gap: clamp(1.5rem, 2.4vw, 2rem);
+    align-content: start;
+  }
+
+  .lost__title {
+    font-size: min(var(--step-display), 8.4vw);
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
+    max-width: 9ch;
+  }
+
+  .lost__text .t-lead {
+    max-width: 34ch;
+  }
+
+  .lost__action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.75rem;
+  }
+
+  .lost__nav {
+    grid-column: 9 / -1;
+    display: grid;
+    gap: 1.25rem;
+    align-content: start;
+  }
+
+  .lost__nav ul {
+    list-style: none;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .lost__nav a {
+    font-size: var(--step-lead);
+    text-decoration-color: transparent;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .lost__nav a:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .lost__text,
+    .lost__nav {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

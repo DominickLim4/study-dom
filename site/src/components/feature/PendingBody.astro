@@ -1,0 +1,55 @@
+---
+/**
+ * The body of a feature page that has not been written yet: its title, its one-line summary and
+ * the outline of its argument, so a preview shows what the page will say. It throws in any
+ * production build (even with the registry flipped to 'complete'): replace it with the page's
+ * real sections.
+ */
+import { featureBySlug } from '@/data/features.mjs'
+import { APP_URL } from '@/config'
+
+interface Props {
+  slug: string
+}
+
+const feature = featureBySlug(Astro.props.slug)
+
+if (import.meta.env.PROD && process.env.ALLOW_PENDING !== '1') {
+  throw new Error(
+    `/funcionalidades/${feature.slug}/ ainda usa <PendingBody>: escreva as seções da página pela receita.`,
+  )
+}
+---
+
+<section class="pending wrap section" aria-labelledby="pending-title">
+  <h1 id="pending-title" class="t-head">{feature.title}</h1>
+  <p class="t-lead pending__summary">{feature.summary}</p>
+  <h2 class="t-title">Roteiro desta página</h2>
+  <ol class="pending__outline">
+    {feature.outline.map((item) => <li>{item}</li>)}
+  </ol>
+  <a class="button" href={APP_URL}>Testar o app</a>
+</section>
+
+<style>
+  .pending {
+    display: grid;
+    gap: 2rem;
+    max-width: 60rem;
+  }
+
+  .pending__summary {
+    max-width: 40ch;
+  }
+
+  .pending__outline {
+    display: grid;
+    gap: 0.75rem;
+    padding-left: 1.25rem;
+    max-width: var(--measure);
+  }
+
+  .pending .button {
+    justify-self: start;
+  }
+</style>

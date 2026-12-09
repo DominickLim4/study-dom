@@ -1,0 +1,26 @@
+---
+/**
+ * The picture treatment: a screenshot on a field of one of the app's tints,
+ * with room around it. Without `tint` the plate takes the tint of the scope it is in (a feature
+ * page sets its own), or Papel.
+ *
+ * bleed: the side where the picture runs to the plate's edge, square, instead of having room.
+ */
+import type { Tint } from '@/data/tints'
+
+interface Props {
+  tint?: Tint
+  bleed?: 'none' | 'bottom' | 'right' | 'left'
+  class?: string
+}
+
+// `rest` carries the parent's scope attribute, so the parent's scoped styles reach this element.
+const { tint, bleed = 'none', class: className, ...rest } = Astro.props
+---
+
+<div
+  class:list={['plate', tint && `tint-${tint}`, bleed !== 'none' && `plate--${bleed}`, className]}
+  {...rest}
+>
+  <slot />
+</div>

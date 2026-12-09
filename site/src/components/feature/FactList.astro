@@ -1,0 +1,79 @@
+---
+/**
+ * Several smaller facts that belong together and need no picture each: a heading on the left
+ * third and the facts in two columns on the right, each a short name and one or two sentences.
+ * Separated by space, never by lines or boxes. On a phone, one column.
+ *
+ */
+interface Props {
+  title: string
+  /** Optional sentence under the heading. */
+  intro?: string
+  items: { name: string; text: string }[]
+  id?: string
+}
+
+const { title, intro, items, id = 'tambem' } = Astro.props
+const headingId = `${id}-titulo`
+---
+
+<section class="facts wrap grid section" id={id} aria-labelledby={headingId}>
+  <div class="facts__head" data-reveal>
+    <h2 id={headingId} class="t-head">{title}</h2>
+    {intro && <p class="t-lead">{intro}</p>}
+  </div>
+  <dl class="facts__list" data-reveal>
+    {
+      items.map((item) => (
+        <div class="facts__item">
+          <dt class="t-title">{item.name}</dt>
+          <dd>{item.text}</dd>
+        </div>
+      ))
+    }
+  </dl>
+</section>
+
+<style>
+  .facts {
+    row-gap: 3rem;
+    align-items: start;
+  }
+
+  .facts__head {
+    grid-column: 1 / span 4;
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .facts__head h2 {
+    max-width: 11ch;
+  }
+
+  .facts__list {
+    grid-column: 6 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2rem, 3.5vw, 3rem) var(--gutter);
+  }
+
+  .facts__item {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+    max-width: 36ch;
+  }
+
+  @media (max-width: 63.99rem) {
+    .facts__head,
+    .facts__list {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .facts__list {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
