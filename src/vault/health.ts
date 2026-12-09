@@ -3,6 +3,7 @@ import { isCoursePath } from './course-format'
 import { isDeckPath } from './deck-format'
 import { basename } from './paths'
 import { isProblemPath } from './problems'
+import { isQuestionTopicPath } from './question-format'
 import { isTrackPath } from './tracks'
 
 // The vault's health: what to tidy, derived from what the index already knows (no file is read for
@@ -16,12 +17,16 @@ import { isTrackPath } from './tracks'
 // - orphan note: a plain note with no link out to another file and no link in from another note.
 //   A link to itself or to nothing does not count. Left out: notes that live by their date or on
 //   their own screen (the daily notes, the blog, roadmaps, lessons and courses, problem statements,
-//   flashcard packs, readings), a note the index could not read (its links are unknown) and an
-//   empty one (listed as an empty file instead).
+//   flashcard packs, readings, topics of the question bank), a note the index could not read (its
+//   links are unknown) and an empty one (listed as an empty file instead).
 // - cards: a card block that cannot be reviewed; a card id written in more than one note (one
 //   card, several sources: a copied block or a conflict copy).
 // - empty file: any file of 0 bytes (folders and the vault's own files aside).
 // - problems with issues, roadmap items that point to nothing, readings with something wrong.
+//
+// A topic of the question bank is otherwise checked as a lesson is: its links, its card blocks and
+// its emptiness. Its quiz blocks that cannot be read are not listed here: Questões counts them on
+// the topic ("N questões com problema"), as a course's screen does for a lesson's activities.
 
 /** The kinds of finding, in the order the report lists them. */
 export const HEALTH_KINDS = [
@@ -38,10 +43,19 @@ export type HealthKind = (typeof HEALTH_KINDS)[number]
 
 /**
  * What a note is, for the orphan rule: 'note' is a plain note of the person's; the others live by
- * their date or on a screen of their own.
+ * their date or on a screen of their own ('topic': a topic of the question bank, in Questões).
  */
 export type NoteRole =
-  'note' | 'daily' | 'blog' | 'track' | 'lesson' | 'course' | 'problem' | 'deck' | 'reading'
+  | 'note'
+  | 'daily'
+  | 'blog'
+  | 'track'
+  | 'lesson'
+  | 'course'
+  | 'problem'
+  | 'deck'
+  | 'reading'
+  | 'topic'
 
 const DAILY = /^daily\/\d{4}-\d{2}-\d{2}\.md$/iu
 
@@ -58,6 +72,7 @@ export function noteRole(path: VaultPath, facts: { lesson: boolean; reading: boo
   if (isCoursePath(path)) return 'course'
   if (isProblemPath(path)) return 'problem'
   if (isDeckPath(path)) return 'deck'
+  if (isQuestionTopicPath(path)) return 'topic'
   if (facts.lesson) return 'lesson'
   if (facts.reading) return 'reading'
   return 'note'

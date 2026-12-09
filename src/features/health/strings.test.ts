@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HealthGroup, HealthKind } from '@/vault'
-import { canCreateNote, healthSummary, lineText } from './strings'
+import { canCreateNote, healthSummary, kindWords, lineText } from './strings'
 
 function group(kind: HealthKind, count: number): HealthGroup {
   return { kind, count, findings: [] }
@@ -32,6 +32,12 @@ describe('healthSummary', () => {
         group('reading', 1),
       ]),
     ).toBe('8 coisas para arrumar: 4 arquivos vazios, 2 links quebrados e mais 2.')
+  })
+})
+
+describe('the words of a kind', () => {
+  it('names every kind of note the loose notes leave out, the topics of questions too', () => {
+    expect(kindWords.orphan.about).toMatch(/temas de questões/u)
   })
 })
 

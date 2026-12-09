@@ -172,9 +172,23 @@ describe('vault health: orphan notes', () => {
       'problem',
       'deck',
       'reading',
+      'topic',
     ] as const
     const notes = roles.map((role) => note(`x/${role}.md`, { role }))
     expect(kinds({ notes })).toEqual([])
+  })
+
+  it('still checks the links and cards of a topic of the question bank', () => {
+    // Questões shows the quizzes that cannot be read; a topic's links and cards are reported here.
+    const topic = note('questions/Redes.md', {
+      role: 'topic',
+      links: [link('Sumida', 2, null)],
+      brokenCards: [{ line: 6, message: 'back: missing' }],
+    })
+    expect(kinds({ notes: [topic] })).toEqual([
+      ['broken-link', 1],
+      ['broken-card', 1],
+    ])
   })
 
   it('leaves out a note it could not read, and an empty one (listed as empty)', () => {
@@ -202,6 +216,13 @@ describe('vault health: what each note is', () => {
     expect(noteRole('courses/py/course.md', plain)).toBe('course')
     expect(noteRole('problems/two-sum/problem.md', plain)).toBe('problem')
     expect(noteRole('flashcards/Redes/TCP/deck.md', plain)).toBe('deck')
+  })
+
+  it('knows a topic of the question bank by its place, at any depth', () => {
+    expect(noteRole('questions/Redes.md', plain)).toBe('topic')
+    expect(noteRole('Questions/Informática/Redes/TCP.md', plain)).toBe('topic')
+    expect(noteRole('questions/Redes.md', { lesson: true, reading: true })).toBe('topic')
+    expect(noteRole('notes/questions/Redes.md', plain)).toBe('note')
   })
 
   it('knows a lesson and a reading by their type, wherever they are', () => {
