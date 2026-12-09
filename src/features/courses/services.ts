@@ -1,5 +1,30 @@
 import type { LocalStore, VaultPath } from '@/platform/types'
-import type { ActivityInput, LessonDoneInput, RecordResult } from '@/vault'
+import type {
+  ActivityInput,
+  LessonDoneInput,
+  MarkChangeEvent,
+  MarkChangeInput,
+  MarkEvent,
+  MarkInput,
+  RecordResult,
+} from '@/vault'
+
+/** What the palette can ask of the highlighter of a lesson on screen. */
+export interface LessonMarksCommands {
+  /** Marks the text selected in the lesson (or the one last selected there); false without one. */
+  markSelection: () => boolean
+  /** Opens the comment box for the selected text; false without a selection. */
+  commentSelection: () => boolean
+  /** Opens the list of the lesson's marks. */
+  showList: () => void
+  hasSelection: () => boolean
+}
+
+/** The highlighters of the lessons on screen, by lesson path (for the palette's commands). */
+export interface LessonMarksRegistry {
+  set: (path: VaultPath, commands: LessonMarksCommands | null) => void
+  get: (path: VaultPath) => LessonMarksCommands | null
+}
 
 /** What the courses screens and activities need from the app around them; one per open vault. */
 export interface CoursesServices {
@@ -10,7 +35,27 @@ export interface CoursesServices {
   recordActivity: (input: ActivityInput) => Promise<RecordResult>
   /** Writes a finished lesson to the event log, through the device's outbox. */
   recordLessonDone: (input: LessonDoneInput) => Promise<RecordResult>
-  announce: (message: string, tone?: 'positive' | 'negative') => void
+  /**
+   * Writes a highlighter mark to the event log, through the device's outbox; `made` gets the
+   * event as soon as it exists (before it is written), so the screen can show it at once.
+   */
+  recordMark: (input: MarkInput, made: (event: MarkEvent) => void) => Promise<RecordResult>
+  /** The highlighters of the lessons on screen, so the palette reaches the focused one. */
+  lessonMarks: LessonMarksRegistry
+  /** Writes a change to a mark (colour, comment, removed), as recordMark writes a mark. */
+  recordMarkChange: (
+    input: MarkChangeInput,
+    made: (event: MarkChangeEvent) => void,
+  ) => Promise<RecordResult>
+  /**
+   * Says something to a screen reader and on screen; with `action`, a button beside it (the app's
+   * "Desfazer").
+   */
+  announce: (
+    message: string,
+    tone?: 'positive' | 'negative',
+    options?: { action?: { label: string; run: () => void } },
+  ) => void
   courseHref: (dir: VaultPath) => string
   /** Shows a course in the pane of the caller (or beside it). */
   openCourse: (dir: VaultPath, beside?: boolean) => void

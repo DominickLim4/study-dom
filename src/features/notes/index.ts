@@ -1,5 +1,13 @@
 export { NoteReader, type NoteReaderProps } from './reader/NoteReader'
 export {
+  annotationHandle,
+  type ReaderAnnotationEvent,
+  type ReaderAnnotations,
+  type ReaderHandle,
+  type ReaderRun,
+  type ReaderSelection,
+} from './reader/annotations'
+export {
   NoteWriter,
   type NoteWriterProps,
   type WriterAttachments,

@@ -137,6 +137,9 @@ export const strings = {
         up: 'Focar painel acima',
         down: 'Focar painel abaixo',
       },
+      notesBeside: 'Abrir notas ao lado do curso',
+      closeNotesBeside: 'Fechar notas ao lado do curso',
+      swapNotesBeside: 'Trocar curso e notas de lado',
       move: {
         left: 'Mover painel para a esquerda',
         right: 'Mover painel para a direita',
@@ -190,6 +193,9 @@ export const strings = {
     newCourse: 'Novo curso',
     importPackage: 'Importar curso ou problema',
     concludeLesson: 'Concluir aula',
+    markSelection: 'Marcar trecho selecionado',
+    commentSelection: 'Comentar trecho selecionado',
+    showMarks: 'Ver marcas da aula',
     showTopics: 'Mostrar tópicos do curso',
     hideTopics: 'Recolher tópicos do curso',
     writeCourse: 'Escrever no curso',
@@ -346,6 +352,14 @@ export const strings = {
       `O desenho ${name} tem alterações recuperadas que precisam da sua escolha: abra-o.`,
   },
 
+  beside: {
+    tree: 'Minhas notas',
+    showTree: 'Mostrar a árvore de notas',
+    hideTree: 'Recolher a árvore de notas',
+    closeTree: 'Fechar a árvore de notas',
+    backToCourse: 'Voltar à aula',
+    resize: 'Redimensionar curso e notas',
+  },
   panes: {
     region: (index: number, count: number, title: string) =>
       `Painel ${String(index)} de ${String(count)}: ${title}`,

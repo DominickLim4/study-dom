@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import { z } from 'zod'
+import { MARK_LIMITS } from '@/vault/marks'
 import { isValidName } from '@/vault/paths'
 import { SOLUTION_LANGS } from '@/vault/problems'
 
@@ -161,6 +162,59 @@ export const roadmapNodeEventSchema = z.object({
   status: z.enum(ROADMAP_MARKS).nullable(),
 })
 
+/**
+ * A mark's colour: one of MARK_COLORS (marks.ts), or a name a newer version knows, which this one
+ * draws in its first colour rather than dropping the mark.
+ */
+const markColor = z.string().regex(/^[a-z][a-z-]{0,23}$/u)
+
+/** Where a mark is: the passage itself, a little of the text around it, and where it began. */
+export const markAnchorSchema = z.object({
+  exact: z.string().min(1).max(MARK_LIMITS.quote),
+  prefix: z.string().max(MARK_LIMITS.context),
+  suffix: z.string().max(MARK_LIMITS.context),
+  /** Offset of the passage in the lesson's text when it was marked: a hint, not an address. */
+  start: z.number().int().min(0).max(100_000_000),
+})
+
+/**
+ * A passage of a lesson marked with the highlighter (and maybe a comment). The mark is this
+ * event: its `id` names it in later changes. The lesson's text is never written.
+ */
+export const markEventSchema = z.object({
+  ...envelope,
+  type: z.literal('mark'),
+  /** The `id` in the lesson's frontmatter. */
+  lesson: fileId,
+  /** The `id` of the lesson's course. */
+  course: fileId,
+  anchor: markAnchorSchema,
+  color: markColor,
+  comment: z.string().min(1).max(MARK_LIMITS.comment).optional(),
+})
+
+/**
+ * A change to a mark: its colour, its comment (null takes it away), or whether it is removed
+ * (false brings it back). Each field of a mark takes its last change, by time and then id.
+ */
+export const markChangeEventSchema = z
+  .object({
+    ...envelope,
+    type: z.literal('mark-change'),
+    /** The `id` of the mark's `mark` event. */
+    mark: z.string().regex(ULID),
+    /** The mark's lesson, so a lesson's marks are found without the mark itself. */
+    lesson: fileId,
+    color: markColor.optional(),
+    comment: z.string().min(1).max(MARK_LIMITS.comment).nullable().optional(),
+    removed: z.boolean().optional(),
+  })
+  .refine(
+    (event) =>
+      event.color !== undefined || event.comment !== undefined || event.removed !== undefined,
+    { error: 'a change changes something' },
+  )
+
 /** Every kind of event; later phases add theirs to this union. */
 export const logEventSchema = z.discriminatedUnion('type', [
   attemptEventSchema,
@@ -170,6 +224,8 @@ export const logEventSchema = z.discriminatedUnion('type', [
   studiedEventSchema,
   focusEventSchema,
   roadmapNodeEventSchema,
+  markEventSchema,
+  markChangeEventSchema,
 ])
 
 export type AttemptEvent = z.infer<typeof attemptEventSchema>
@@ -181,6 +237,11 @@ export type FocusEvent = z.infer<typeof focusEventSchema>
 export type FocusSubject = z.infer<typeof focusSubjectSchema>
 export type RoadmapNodeEvent = z.infer<typeof roadmapNodeEventSchema>
 export type RoadmapMark = (typeof ROADMAP_MARKS)[number]
+export type MarkEvent = z.infer<typeof markEventSchema>
+export type MarkChangeEvent = z.infer<typeof markChangeEventSchema>
+export type MarkAnchor = z.infer<typeof markAnchorSchema>
+export type MarkInput = Omit<MarkEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
+export type MarkChangeInput = Omit<MarkChangeEvent, 'v' | 'id' | 'at' | 'device' | 'type'>
 export type ReviewKind = (typeof REVIEW_KINDS)[number]
 export type ReviewRating = (typeof REVIEW_RATINGS)[number]
 export type LogEvent = z.infer<typeof logEventSchema>
@@ -288,4 +349,18 @@ export function newRoadmapNodeEvent(
   now: Date = new Date(),
 ): RoadmapNodeEvent {
   return newEvent<RoadmapNodeEvent>('roadmap-node', input, device, now)
+}
+
+/** A new mark of `device` on a lesson's passage; throws InvalidEventError for unusable input. */
+export function newMarkEvent(input: MarkInput, device: string, now: Date = new Date()): MarkEvent {
+  return newEvent<MarkEvent>('mark', input, device, now)
+}
+
+/** A new change of `device` to the mark `input.mark`; throws InvalidEventError for unusable input. */
+export function newMarkChangeEvent(
+  input: MarkChangeInput,
+  device: string,
+  now: Date = new Date(),
+): MarkChangeEvent {
+  return newEvent<MarkChangeEvent>('mark-change', input, device, now)
 }

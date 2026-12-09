@@ -4,7 +4,7 @@ import type { ActivityKind } from '@/vault/activity-format'
 import type { DeckColor, DeckIssue, DeckMedia } from '@/vault/deck-format'
 import type { FolderAppearance } from '@/vault/folder-appearance'
 import type { NoteMarker } from '@/vault/note-marker'
-import type { ReviewRating } from '@/vault/log/events'
+import type { MarkChangeEvent, MarkEvent, ReviewRating } from '@/vault/log/events'
 import type { CourseIssue, LessonIssue } from '@/vault/course-format'
 import type { CourseMediaProblem } from '@/vault/course-media'
 import type { StudySummary } from '@/vault/activity-summary'
@@ -212,7 +212,8 @@ export interface VaultIndex
     DeckIndex,
     ProfileIndex,
     ReadingIndex,
-    HealthIndex {
+    HealthIndex,
+    MarkIndex {
   status(): Promise<IndexStatus>
   /** Available as soon as the vault is listed, before the notes are read. */
   tree(): Promise<TreeEntry[]>
@@ -617,6 +618,12 @@ export interface IndexedReading extends Omit<ReadingFacts, 'title'> {
 export interface ReadingIndex {
   /** Every note with `type: reading`, by path. */
   readings(): Promise<IndexedReading[]>
+}
+
+/** Highlighter marks of lessons (see marks.ts): they live in the event log, never in a lesson. */
+export interface MarkIndex {
+  /** The `mark` and `mark-change` events of the lesson whose id is `lesson`, in log order. */
+  marks(lesson: string): Promise<(MarkEvent | MarkChangeEvent)[]>
 }
 
 /** Vault health queries of the index. */

@@ -203,6 +203,7 @@ describe('index client and worker host', () => {
       profileHistory: (cursor, limit, timeZone) => base.profileHistory(cursor, limit, timeZone),
       readings: () => base.readings(),
       health: () => base.health(),
+      marks: (lesson) => base.marks(lesson),
       subscribe: (listener) => base.subscribe(listener),
       dispose: () => {
         base.dispose()

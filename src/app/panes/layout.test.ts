@@ -5,17 +5,21 @@ import {
   arrangement,
   capacityFor,
   closePane,
+  companionOf,
+  companionShown,
   focusPane,
   initialLayout,
   movePane,
   navigate,
   neighbor,
   openBeside,
+  openCompanion,
   parseLayout,
   replaceGone,
   resize,
   serializeLayout,
   setRoute,
+  swapCompanion,
   toggleMaximize,
   visiblePanes,
   type PaneLayout,
@@ -297,5 +301,55 @@ describe('stored layout (P3)', () => {
       tasks,
     ])
     expect(replaceGone(layout, () => false)).toBe(layout)
+  })
+})
+
+describe('notes beside a course', () => {
+  const course: Route = { name: 'course', dir: 'courses/grafos', lesson: '01-introducao' }
+  const notes: Route = { name: 'notes', resume: true }
+
+  it('opens the notes on the side asked, focused, and knows them as the course’s companion', () => {
+    const right = openCompanion(initialLayout(course), 'p1', 'right', notes)
+    expect(right.panes.map((pane) => pane.route.name)).toEqual(['course', 'notes'])
+    expect(right.focused).toBe(right.panes[1]?.id)
+    expect(companionOf(right)).toMatchObject({ notesSide: 'right', course: { id: 'p1' } })
+
+    const left = openCompanion(initialLayout(course), 'p1', 'left', notes)
+    expect(left.panes.map((pane) => pane.route.name)).toEqual(['notes', 'course'])
+    expect(companionOf(left)).toMatchObject({ notesSide: 'left', course: { id: 'p1' } })
+  })
+
+  it('is a companion only with exactly a course and a pane of the notes area', () => {
+    expect(companionOf(initialLayout(course))).toBeNull()
+    expect(companionOf(layoutOf(course, home))).toBeNull()
+    expect(companionOf(layoutOf(course, note('a.md'), note('b.md')))).toBeNull()
+    expect(companionOf(layoutOf(note('a.md'), course))).toMatchObject({ notesSide: 'left' })
+    expect(companionOf(layoutOf(course, { name: 'trash' }))).toMatchObject({ notesSide: 'right' })
+    expect(companionOf(layoutOf(course, { name: 'drawing', path: 'x.excalidraw' }))).not.toBeNull()
+  })
+
+  it('swaps the sides and keeps the focus where it was', () => {
+    const opened = openCompanion(initialLayout(course), 'p1', 'right', notes)
+    const swapped = swapCompanion(opened)
+    expect(swapped.panes.map((pane) => pane.route.name)).toEqual(['notes', 'course'])
+    expect(swapped.focused).toBe(opened.focused)
+    expect(companionOf(swapped)?.notesSide).toBe('left')
+    expect(swapCompanion(initialLayout(course))).toEqual(initialLayout(course))
+  })
+
+  it('does not stack a second companion, and leaves other arrangements alone', () => {
+    const opened = openCompanion(initialLayout(course), 'p1', 'right', notes)
+    expect(openCompanion(opened, 'p1', 'left', notes).panes).toEqual(opened.panes)
+    const busy = layoutOf(course, home)
+    expect(openCompanion(busy, busy.panes[0]?.id ?? '', 'right', notes)).toBe(busy)
+  })
+
+  it('is shown only with room for two panes and nothing maximized', () => {
+    const opened = openCompanion(initialLayout(course), 'p1', 'right', notes)
+    expect(companionShown(opened, 4)).toBe(true)
+    expect(companionShown(opened, 2)).toBe(true)
+    expect(companionShown(opened, 1)).toBe(false)
+    expect(companionShown(toggleMaximize(opened, 'p1'), 4)).toBe(false)
+    expect(companionShown(initialLayout(course), 4)).toBe(false)
   })
 })

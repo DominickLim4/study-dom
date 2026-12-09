@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import type { VaultFS } from '@/platform/types'
-import { newActivityEvent, newLessonDoneEvent } from '@/vault/log/events'
+import {
+  newActivityEvent,
+  newLessonDoneEvent,
+  newMarkChangeEvent,
+  newMarkEvent,
+} from '@/vault/log/events'
 import { appendEvent } from '@/vault/log/log'
 import { countReads, fullSnapshot, readOnly } from '@/vault/testing/index-helpers'
 import { createIndex, whenIdle, type IndexOptions } from './core'
@@ -203,6 +208,39 @@ describe('index: courses', () => {
       ['./assets/velho.bmp', 'type'],
     ])
     expect(heap?.lessons[1]?.mediaProblems).toBeUndefined()
+  })
+
+  it("gives a lesson's highlighter marks and reports the lesson when they change", async () => {
+    const fs = await sample()
+    const index = await start(fs)
+    expect(await index.marks('L1')).toEqual([])
+    const events: IndexEvent[] = []
+    index.subscribe((event) => events.push(event))
+    const anchor = { exact: 'Texto', prefix: '', suffix: '.', start: 0 }
+    const mark = newMarkEvent(
+      { lesson: 'L1', course: 'C1', anchor, color: 'green' },
+      DEVICE,
+      next(),
+    )
+    const other = newMarkEvent(
+      { lesson: 'L9', course: 'C2', anchor, color: 'blue' },
+      'win-b2',
+      next(),
+    )
+    await appendEvent(fs, DEVICE, mark)
+    await appendEvent(fs, 'win-b2', other)
+    const change = newMarkChangeEvent(
+      { mark: mark.id, lesson: 'L1', comment: 'ver' },
+      DEVICE,
+      next(),
+    )
+    await appendEvent(fs, DEVICE, change)
+    await whenIdle(index)
+    expect((await index.marks('L1')).map((event) => event.id)).toEqual([mark.id, change.id])
+    expect((await index.marks('L9')).map((event) => event.id)).toEqual([other.id])
+    const changed = new Set(events.flatMap((event) => event.changed))
+    expect(changed).toContain('courses/Heap/01-intro.md')
+    expect(changed).toContain('courses/Outro/01-intro.md')
   })
 
   it('follows the log: lessons done, activity results, the next lesson', async () => {
