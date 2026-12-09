@@ -7,6 +7,7 @@
     "moduleResolution": "bundler",
     "types": ["node"],
     "allowImportingTsExtensions": true,
+    "paths": { "@/*": ["./src/*"] },
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -35,5 +36,5 @@
     "build",
     "scripts/perf"
   ],
-  "exclude": ["e2e/harness/main.ts"]
+  "exclude": ["e2e/harness/main.ts", "e2e/migration/legacy"]
 }

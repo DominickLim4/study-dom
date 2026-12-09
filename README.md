@@ -2,7 +2,7 @@
 
 Plataforma pessoal de estudos de tecnologia: notas, prática de problemas de algoritmos com execução de código, diagramas, tarefas, revisão espaçada e foco, num único aplicativo.
 
-**Estado: em construção.** Versão web em https://dominicklim4.github.io/study-dom/
+**Estado: em construção.** Versão web em https://dominicklim4.github.io/study-dom/app/ (o endereço https://dominicklim4.github.io/study-dom/ mostra o site do projeto; quem usava o app nele é levado ao endereço novo com os mesmos dados).
 
 ## O que já funciona
 
@@ -100,6 +100,8 @@ npm run build      # build estático em dist/
 npm test           # testes de unidade
 npm run lint && npm run typecheck
 ```
+
+O GitHub Pages publica o site (pasta `site/`, projeto à parte) na raiz e o app em `app/`. Para montar a pasta publicada localmente: `npm run build`, depois `cd site && npm ci && npm run build`, e `npm run assemble:pages` (gera `pages-dist/`).
 
 ## Licença
 

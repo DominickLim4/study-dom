@@ -134,6 +134,31 @@ export default defineConfig(
     },
   },
 
+  // What build/assemble-pages.ts puts at the site's root: a service worker, and a script inline in
+  // the site's pages. Plain scripts, served as they are.
+  {
+    files: ['deploy/root/sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: Object.fromEntries(
+        ['self', 'caches', 'BroadcastChannel', 'URL', 'setTimeout', 'clearTimeout', 'console'].map(
+          (name) => [name, 'readonly'],
+        ),
+      ),
+    },
+  },
+  {
+    files: ['deploy/root/head-redirect.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: Object.fromEntries(
+        ['window', 'location', 'navigator'].map((name) => [name, 'readonly']),
+      ),
+    },
+  },
+  // Released files of v0.26.0, kept byte for byte for the migration test: never edited.
+  { ignores: ['e2e/migration/legacy/**'] },
+
   restrictImports(['src/**/*.{ts,tsx}'], []),
   restrictImports(['src/platform/**/*.{ts,tsx}'], [appShell], { node: true }),
   restrictImports(['src/platform/tauri/**/*.{ts,tsx}'], [appShell], { tauri: true, node: true }),

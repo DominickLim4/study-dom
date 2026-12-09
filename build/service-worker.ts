@@ -150,7 +150,11 @@ function report(files: BuildFile[]): string {
     .join('\n')
 }
 
-export function serviceWorker(options: { version: string }): Plugin {
+export function serviceWorker(options: {
+  version: string
+  /** The worker's source; the migration test builds the released worker of an older version. */
+  entry?: string
+}): Plugin {
   let enabled = false
   let outDir = ''
   let minify = true
@@ -223,7 +227,7 @@ export function serviceWorker(options: { version: string }): Plugin {
           minify,
           sourcemap: false,
           reportCompressedSize: false,
-          lib: { entry: workerEntry, formats: ['iife'], name: 'studyDomWorker' },
+          lib: { entry: options.entry ?? workerEntry, formats: ['iife'], name: 'studyDomWorker' },
         },
       })
       const outputs = (Array.isArray(result) ? result : [result]) as {
