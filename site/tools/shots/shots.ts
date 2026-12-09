@@ -226,7 +226,7 @@ const full: Shot[] = [
     screen: 'Cursos › lista',
     theme: 'light',
     hash: '/courses',
-    description: 'Lista de cursos por categoria, com o progresso de cada um.',
+    description: 'Lista de cursos por categoria, com o progresso de cada um, “Continuar” e o botão de mover o curso para a lixeira.',
   },
   {
     file: 'roadmap--light.png',
@@ -1224,7 +1224,7 @@ let editClock = new Date(0)
  * The safety net of the MCP server's edits: the built server rewrites the lesson "Tabelas hash" of
  * a copy of the demo vault (read with get_course, edited with update_lesson from that revision);
  * the edited lesson and the previous version it put in the trash are written to the app's vault,
- * and the app's Lixeira lists that previous version (labelled "Excluído", a known limit). The
+ * and the app's Lixeira lists that previous version ("Versão anterior", "Restaurar ao lado"). The
  * page's clock is moved to just after the edit, so the age shown is the real one; `undo` puts the
  * lesson back, removes the trash item and the clock.
  */
@@ -1234,7 +1234,7 @@ const mcpTrash = (theme: string, file: string, suffix = ''): Shot => ({
   theme,
   hash: '/notes?lixeira',
   viewport: { width: 1440, height: 900 },
-  description: `A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar”${suffix}.`,
+  description: `A Lixeira do app com a versão anterior da aula “Tabelas hash”, que o servidor local guardou antes de editar a aula, e o botão “Restaurar ao lado”${suffix}.`,
   run: async (page, demo) => {
     editVault = ''
     editClock = demo.now
