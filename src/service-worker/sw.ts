@@ -37,7 +37,7 @@ declare const __BUILD_MANIFEST__: BuildManifest
 
 const manifest = __BUILD_MANIFEST__
 const scope = self.registration.scope
-const ownCache = cacheName(manifest.build)
+const ownCache = cacheName(scope, manifest.build)
 const byPath = new Map<string, BuildFile>(manifest.files.map((file) => [file.path, file]))
 const known = new Set(byPath.keys())
 
@@ -88,7 +88,7 @@ async function inBatches<T>(items: readonly T[], work: (item: T) => Promise<void
 }
 
 async function appCaches(): Promise<string[]> {
-  return (await caches.keys()).filter((name) => buildOfCache(name) !== null)
+  return (await caches.keys()).filter((name) => buildOfCache(name, scope) !== null)
 }
 
 async function cachedPaths(cache: Cache): Promise<Set<string>> {
@@ -106,7 +106,7 @@ async function cachedPaths(cache: Cache): Promise<Set<string>> {
  */
 async function carryOver(cache: Cache): Promise<void> {
   const have = await cachedPaths(cache)
-  for (const name of otherBuildCaches(await appCaches(), manifest.build)) {
+  for (const name of otherBuildCaches(await appCaches(), scope, manifest.build)) {
     const older = await caches.open(name)
     for (const request of await older.keys()) {
       const path = pathInScope(request.url, scope)
@@ -163,7 +163,7 @@ async function tellMissing(clientId: string, file: BuildFile): Promise<void> {
 }
 
 async function fromOtherBuilds(url: string): Promise<Response | undefined> {
-  for (const name of otherBuildCaches(await appCaches(), manifest.build)) {
+  for (const name of otherBuildCaches(await appCaches(), scope, manifest.build)) {
     const hit = await (await caches.open(name)).match(url)
     if (hit !== undefined) return hit
   }
@@ -246,7 +246,7 @@ function newerWorkerPending(): boolean {
 
 async function status(): Promise<StatusReply> {
   const cache = await caches.open(ownCache)
-  const others = otherBuildCaches(await appCaches(), manifest.build)
+  const others = otherBuildCaches(await appCaches(), scope, manifest.build)
   return cacheStatus(manifest, await cachedPaths(cache), others.length)
 }
 
@@ -264,7 +264,8 @@ async function warm(paths: readonly string[]): Promise<void> {
 
 async function deleteOtherBuilds(): Promise<void> {
   if (newerWorkerPending()) return
-  for (const name of otherBuildCaches(await appCaches(), manifest.build)) await caches.delete(name)
+  for (const name of otherBuildCaches(await appCaches(), scope, manifest.build))
+    await caches.delete(name)
 }
 
 async function clear(): Promise<void> {

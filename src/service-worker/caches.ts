@@ -1,26 +1,35 @@
 import { FILE_GROUPS, type BuildManifest, type GroupStatus, type StatusReply } from './protocol'
 
-// Cache naming and bookkeeping. One cache per build, named after it: a build's cache holds only
-// that build's files (checked against their hashes), so a page never gets files of two builds
-// mixed under one name. Caches of other names are never touched.
+// Cache naming and bookkeeping. One cache per build, named after the folder the worker serves and
+// the build: a build's cache holds only that build's files (checked against their hashes), so a
+// page never gets files of two builds mixed under one name. Caches belong to the whole site, not to
+// a folder, so the folder is in the name: a worker of another folder of the same site (the app's
+// worker before it moved to app/, still running in some browsers) never takes these for its own,
+// and this one never takes its. Caches of other names are never touched.
 
-export const CACHE_PREFIX = 'study-dom-app-'
+const CACHE_PREFIX = 'study-dom-app:'
 
-export function cacheName(build: string): string {
-  return `${CACHE_PREFIX}${build}`
+/** The start of the names of the caches of the worker that serves `scope`. */
+function prefixFor(scope: string): string {
+  return `${CACHE_PREFIX}${new URL(scope).pathname}:`
 }
 
-/** The build a cache belongs to, or null for a cache that is not the worker's. */
-export function buildOfCache(name: string): string | null {
-  if (!name.startsWith(CACHE_PREFIX)) return null
-  const build = name.slice(CACHE_PREFIX.length)
+export function cacheName(scope: string, build: string): string {
+  return `${prefixFor(scope)}${build}`
+}
+
+/** The build a cache belongs to, or null for a cache that is not this worker's. */
+export function buildOfCache(name: string, scope: string): string | null {
+  const prefix = prefixFor(scope)
+  if (!name.startsWith(prefix)) return null
+  const build = name.slice(prefix.length)
   return /^[0-9a-f]{8,64}$/u.test(build) ? build : null
 }
 
 /** The worker's caches that belong to other builds. */
-export function otherBuildCaches(names: readonly string[], build: string): string[] {
+export function otherBuildCaches(names: readonly string[], scope: string, build: string): string[] {
   return names.filter((name) => {
-    const owner = buildOfCache(name)
+    const owner = buildOfCache(name, scope)
     return owner !== null && owner !== build
   })
 }

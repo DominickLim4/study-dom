@@ -40,7 +40,7 @@ function notCachedYet(page: Page): Promise<string[]> {
     const folder = new URL('./', document.baseURI).href
     const cached = new Set<string>()
     for (const name of await caches.keys()) {
-      if (!name.startsWith('study-dom-app-')) continue
+      if (!name.startsWith('study-dom-app:')) continue
       for (const request of await (await caches.open(name)).keys()) cached.add(request.url)
     }
     return performance

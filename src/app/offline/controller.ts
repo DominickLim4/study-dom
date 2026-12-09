@@ -53,7 +53,15 @@ export interface OfflineOptions {
   base: string
 }
 
-const CHANNEL = 'study-dom-app'
+/**
+ * The tabs of the app talk on a channel named after the app's folder. The app's pages of v0.26.0
+ * and earlier (served from the site's root folder, before the app moved to app/) use
+ * 'study-dom-app' and act on what they hear there; the retiring worker at that address uses it to
+ * have them save before it carries them over. This app's tabs must neither hear nor answer that.
+ */
+function channelName(scope: string): string {
+  return `study-dom-app:${new URL(scope).pathname}`
+}
 /** How often an open app asks for a new version. */
 const CHECK_EVERY_MS = 30 * 60_000
 /** Tabs answer an update request within this time, then report once their edits are saved. */
@@ -147,6 +155,25 @@ function activated(worker: ServiceWorker): Promise<void> {
   })
 }
 
+/**
+ * Asks every worker registered for a folder that encloses the app's (the site's root, where the
+ * app lived before it moved to app/) to look for a new version of itself. What the site serves
+ * there now is a worker that retires the old registration and its caches; browsers look for it
+ * when a page of that folder opens, and this makes it happen also for someone who only opens the
+ * app at its new address. An update check changes nothing when the script is the same.
+ */
+async function updateEnclosingWorkers(container: ServiceWorkerContainer, scope: string) {
+  try {
+    for (const other of await container.getRegistrations()) {
+      if (other.scope !== scope && scope.startsWith(other.scope)) {
+        other.update().catch(() => undefined)
+      }
+    }
+  } catch {
+    // Nothing to ask, or the browser refuses: the old worker still retires on a visit to its folder.
+  }
+}
+
 export function startOffline(options: OfflineOptions): OfflineController {
   const listeners = new Set<() => void>()
   let snapshot: OfflineSnapshot = { ...INACTIVE, support: 'starting' }
@@ -159,9 +186,22 @@ export function startOffline(options: OfflineOptions): OfflineController {
   }
 
   const entry = pathUnder(options.entryUrl, options.base)
+  const scope = new URL('./', options.base).href
+  const workerUrl = new URL(WORKER_SCRIPT, options.base).href
   const tab = randomId()
-  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null
+  const channel =
+    typeof BroadcastChannel === 'function' ? new BroadcastChannel(channelName(scope)) : null
   const container = 'serviceWorker' in navigator ? navigator.serviceWorker : null
+  /**
+   * The worker controlling this page, when it is the app's own. A page can be controlled by the
+   * worker of an enclosing folder (the app's worker from before it moved to app/, until it retires,
+   * on the first visit to the new address): that one is not a version of this app, and nothing is
+   * asked of it.
+   */
+  const ownController = (): ServiceWorker | null => {
+    const controller = container?.controller ?? null
+    return controller?.scriptURL === workerUrl ? controller : null
+  }
   let registration: ServiceWorkerRegistration | null = null
   /** Another tab accepted an update: when the new version takes over, this page reloads too. */
   let acceptedElsewhere = false
@@ -276,7 +316,7 @@ export function startOffline(options: OfflineOptions): OfflineController {
       case 'go':
         acceptedElsewhere = true
         // A page the worker does not control (opened with a forced reload) hears no takeover.
-        if (container?.controller === null) {
+        if (ownController() === null) {
           const waiting = registration?.waiting
           if (waiting !== null && waiting !== undefined) {
             void activated(waiting).then(reloadAfterSaving)
@@ -321,7 +361,7 @@ export function startOffline(options: OfflineOptions): OfflineController {
   }
 
   async function onControllerChange(): Promise<void> {
-    const controller = container?.controller ?? null
+    const controller = ownController()
     if (controller === null) return
     const accepted =
       acceptedElsewhere ||
@@ -351,10 +391,7 @@ export function startOffline(options: OfflineOptions): OfflineController {
     })
     container.startMessages()
     try {
-      registration = await container.register(new URL(WORKER_SCRIPT, options.base), {
-        scope: new URL('./', options.base).href,
-        updateViaCache: 'none',
-      })
+      registration = await container.register(workerUrl, { scope, updateViaCache: 'none' })
     } catch {
       // A private window, a browser that refuses service workers: the app works as without one.
       set({ support: 'failed' })
@@ -371,8 +408,9 @@ export function startOffline(options: OfflineOptions): OfflineController {
     void consider(current.waiting)
     check()
     setInterval(check, CHECK_EVERY_MS)
+    void updateEnclosingWorkers(container, scope)
 
-    const controller = container.controller
+    const controller = ownController()
     if (controller !== null) {
       const hello = await ask<HelloReply>(controller, { type: 'hello' })
       if (hello !== null && hello.entry !== entry) dispatch({ type: 'found', how: 'reload' })
@@ -395,7 +433,7 @@ export function startOffline(options: OfflineOptions): OfflineController {
   })
 
   async function refreshStorage(): Promise<void> {
-    const controller = container?.controller ?? null
+    const controller = ownController()
     if (controller === null) {
       set({ storage: null })
       return
@@ -434,7 +472,7 @@ export function startOffline(options: OfflineOptions): OfflineController {
   }
 
   async function downloadAll(): Promise<void> {
-    const controller = container?.controller ?? null
+    const controller = ownController()
     if (downloading !== null || controller === null) return
     const abort = new AbortController()
     downloading = abort
@@ -487,7 +525,7 @@ export function startOffline(options: OfflineOptions): OfflineController {
       downloading?.abort()
     },
     async clearCache() {
-      const controller = container?.controller ?? null
+      const controller = ownController()
       if (controller === null) return false
       downloading?.abort()
       const reply = await ask(controller, { type: 'clear' }, 60_000)

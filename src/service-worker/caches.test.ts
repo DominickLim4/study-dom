@@ -23,29 +23,51 @@ const manifest: BuildManifest = {
   ],
 }
 
+const SCOPE = 'https://user.github.io/study-dom/app/'
+const OWN = 'study-dom-app:/study-dom/app/:'
+
 describe('cache names', () => {
-  it('names a cache after its build and reads the build back', () => {
-    expect(cacheName('0123456789abcdef')).toBe('study-dom-app-0123456789abcdef')
-    expect(buildOfCache('study-dom-app-0123456789abcdef')).toBe('0123456789abcdef')
+  it('names a cache after the folder the worker serves and its build, and reads the build back', () => {
+    expect(cacheName(SCOPE, '0123456789abcdef')).toBe(`${OWN}0123456789abcdef`)
+    expect(buildOfCache(`${OWN}0123456789abcdef`, SCOPE)).toBe('0123456789abcdef')
   })
 
   it("never claims a cache that is not the worker's", () => {
-    for (const name of ['study-dom', 'study-dom-app-', 'study-dom-app-XYZ', 'other-cache', '']) {
-      expect(buildOfCache(name)).toBeNull()
+    for (const name of ['study-dom', OWN, `${OWN}XYZ`, 'other-cache', '']) {
+      expect(buildOfCache(name, SCOPE)).toBeNull()
     }
+  })
+
+  it('never claims the caches of a worker of another folder of the same site', () => {
+    // The app before it moved to app/ (v0.26.0 and earlier) and a copy under another folder.
+    for (const name of [
+      'study-dom-app-0123456789abcdef',
+      'study-dom-app:/study-dom/:0123456789abcdef',
+      'study-dom-app:/study-dom/app/other/:0123456789abcdef',
+    ]) {
+      expect(buildOfCache(name, SCOPE)).toBeNull()
+    }
+  })
+
+  it('gives names the worker of v0.26.0 and earlier never takes for its own', () => {
+    // That worker, still running in browsers, deletes every cache this pattern matches but its own.
+    const released = /^study-dom-app-[0-9a-f]{8,64}$/u
+    expect(released.test(cacheName(SCOPE, '0123456789abcdef'))).toBe(false)
+    expect(released.test(cacheName('https://user.github.io/', '0123456789abcdef'))).toBe(false)
   })
 
   it("lists only the worker's caches of other builds", () => {
     const names = [
-      'study-dom-app-0123456789abcdef',
-      'study-dom-app-fedcba9876543210',
+      `${OWN}0123456789abcdef`,
+      `${OWN}fedcba9876543210`,
       'some-secret-cache',
-      'study-dom-app-nothex',
-    ]
-    expect(otherBuildCaches(names, '0123456789abcdef')).toEqual(['study-dom-app-fedcba9876543210'])
-    expect(otherBuildCaches(names, 'ffffffffffffffff')).toEqual([
-      'study-dom-app-0123456789abcdef',
+      `${OWN}nothex`,
       'study-dom-app-fedcba9876543210',
+    ]
+    expect(otherBuildCaches(names, SCOPE, '0123456789abcdef')).toEqual([`${OWN}fedcba9876543210`])
+    expect(otherBuildCaches(names, SCOPE, 'ffffffffffffffff')).toEqual([
+      `${OWN}0123456789abcdef`,
+      `${OWN}fedcba9876543210`,
     ])
   })
 })

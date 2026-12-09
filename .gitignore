@@ -33,6 +33,7 @@ dist/
 dist-e2e/
 dist-desktop/
 dist-mcp/
+pages-dist/
 dist-ssr/
 coverage/
 playwright-report/

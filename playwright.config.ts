@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
+import { APP_BASE } from './build/pages.ts'
 import { harnessBase, harnessPort, harnessURL } from './e2e/harness/harness-api.ts'
 
 const port = 4173
-// Served under a subpath, like GitHub Pages, to prove the build only uses relative URLs.
-const basePath = '/study-dom/'
+// Served at the app's address on GitHub Pages, to prove the build only uses relative URLs.
+const basePath = APP_BASE
 const baseURL = `http://localhost:${String(port)}${basePath}`
 
 export default defineConfig({
