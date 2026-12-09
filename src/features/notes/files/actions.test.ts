@@ -354,6 +354,24 @@ describe('deleting', () => {
     expect(workspace.getSnapshot().tabs).toEqual(['notes/x 2/a.md'])
   })
 
+  it('names a folder by the label it is given, and refuses while text inside is unsaved', async () => {
+    const refusing = await setup({ refuseFlush: true })
+    await refusing.fs.write('courses/grafos/course.md', 'curso\n')
+
+    const refused = await refusing.actions.trash('courses/grafos', 'dir', { label: 'Grafos' })
+
+    expect(refused).toEqual({ ok: false, reason: 'unsaved' })
+    expect(await refusing.fs.stat('courses/grafos/course.md')).not.toBeNull()
+    expect(refusing.reports.at(-1)?.message).toMatch(/^“Grafos” tem texto que não pôde ser salvo/u)
+
+    const { fs, actions, reports, removed } = await setup()
+    await fs.write('courses/grafos/course.md', 'curso\n')
+    const outcome = await actions.trash('courses/grafos', 'dir', { label: 'Grafos' })
+    expect(outcome.ok).toBe(true)
+    expect(reports.at(-1)?.message).toBe('“Grafos” foi para a lixeira.')
+    expect(removed).toEqual(['courses/grafos'])
+  })
+
   it('restores and empties from the trash screen', async () => {
     const { fs, actions, reports } = await setup()
     await fs.write('notes/a.md', 'A\n')

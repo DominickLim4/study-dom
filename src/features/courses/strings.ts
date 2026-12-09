@@ -80,6 +80,29 @@ export const coursesStrings = {
     issues: 'O que não pôde ser lido',
   },
 
+  /** "Mover para a lixeira": the whole course folder, recoverable from Notas › Lixeira. */
+  trash: {
+    row: (title: string) => `Mover “${title}” para a lixeira`,
+    button: 'Mover curso para a lixeira',
+    title: (title: string) => `Mover “${title}” para a lixeira?`,
+    what: (lessons: number | null, images: number) => {
+      const parts = [
+        lessons === null ? null : count(lessons, 'aula', 'aulas'),
+        images === 0 ? null : count(images, 'imagem', 'imagens'),
+      ].filter((part): part is string => part !== null)
+      const goes = parts.length === 0 ? 'a pasta inteira' : `${parts.join(' e ')} da pasta`
+      return `O curso sai de Cursos, com ${goes}. Ele fica na Lixeira, em Notas › Lixeira, de onde “Restaurar” o devolve ao mesmo lugar.`
+    },
+    kept: 'Seu progresso, as revisões dos cartões e as marcas ficam guardados e voltam com ele.',
+    counting: 'Contando o que vai junto…',
+    confirm: 'Mover para a lixeira',
+    busy: 'Um curso está sendo importado ou criado agora. Espere terminar e tente de novo; nada foi movido.',
+    unsaved:
+      'Uma aula deste curso tem texto que não pôde ser salvo. Resolva na aula e tente de novo; nada foi movido.',
+    notFound: 'A pasta deste curso não está mais no cofre; a lista vai se atualizar.',
+    failed: 'Não foi possível mover o curso para a lixeira. Nada se perdeu; tente de novo.',
+  },
+
   lesson: {
     barLabel: 'Aula do curso',
     place: (n: number, total: number) => `Aula ${String(n)} de ${String(total)}`,

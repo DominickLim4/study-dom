@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import { VaultFsError, type VaultFS } from '@/platform/types'
 import { formatBundle } from '@/vault'
+import { withHooks } from '@/vault/testing/fs-helpers'
 import {
   courseOf,
   createImportFlow,
@@ -11,6 +12,7 @@ import {
   textInput,
   type ImportFlowState,
 } from './flow'
+import { courseWorkRunning } from '@/features/courses/work'
 
 // The import flow over the real package reader and importer, on an in-memory vault: each outcome
 // of the report, a reply cut off, a broken package, a storage failure, and checks that supersede
@@ -266,5 +268,24 @@ describe('the import flow', () => {
     expect(flow.getState().phase).toBe('ready')
     await flow.check(null)
     expect(flow.getState()).toEqual({ phase: 'empty' })
+  })
+
+  it('says a course write is under way while it imports, and not after, even when it fails', async () => {
+    const fs = createMemoryVaultFS()
+    const flow = await checked(fs, coursePackage())
+    const during: boolean[] = []
+    flow.subscribe(() => during.push(courseWorkRunning()))
+    await flow.run()
+    expect(during).toEqual([true, false])
+    expect(courseWorkRunning()).toBe(false)
+
+    const broken = withHooks(createMemoryVaultFS(), {
+      beforeWrite: () => {
+        throw new Error('disk gone')
+      },
+    })
+    const failing = await checked(broken, coursePackage())
+    await failing.run()
+    expect(courseWorkRunning()).toBe(false)
   })
 })

@@ -143,7 +143,7 @@ export interface Session {
    */
   registerPendingWrite: (path: VaultPath, flush: PendingFlush) => () => void
   /**
-   * Saves what buffers hold for `path` (or for every path) and waits. Call it before writing a
+   * Saves what buffers hold for `path` (a folder: everything inside it; or every path) and waits. Call it before writing a
    * file from elsewhere. Resolves false when some of that text could not be saved.
    */
   flushPending: (path?: VaultPath) => Promise<boolean>

@@ -219,11 +219,20 @@ export class FileActions {
     })
   }
 
-  /** Moves `path` to the trash; the report offers to undo it. */
-  trash(path: VaultPath, kind: TreeKind): Promise<Outcome<Trashed>> {
+  /**
+   * Moves `path` to the trash; the report offers to undo it. `label` names it in the reports
+   * instead of its file name (a course by its title).
+   */
+  trash(
+    path: VaultPath,
+    kind: TreeKind,
+    options: { label?: string } = {},
+  ): Promise<Outcome<Trashed>> {
     return this.serial(async () => {
       const workspace = await this.deps.workspace()
-      if (!(await this.settle(path, workspace))) return this.fail('unsaved', path, kind)
+      if (!(await this.settle(path, workspace))) {
+        return this.fail('unsaved', path, kind, undefined, options.label)
+      }
       const shown = workspace?.tabsWithin(path).find((tab) => this.deps.isShown(tab)) ?? null
       const release = workspace?.hold(path)
       let trashed: Trashed
@@ -236,12 +245,12 @@ export class FileActions {
         if (kind === 'dir') await this.followLayout(path, null)
         this.deps.removed?.(path)
       } catch (error) {
-        return this.fail(reasonOf(error), path, kind, text.what.trash)
+        return this.fail(reasonOf(error), path, kind, text.what.trash, options.label)
       } finally {
         release?.()
       }
       this.deps.report({
-        message: text.trashed(quote(nameOf(path, kind))),
+        message: text.trashed(quote(options.label ?? nameOf(path, kind))),
         tone: 'positive',
         action: {
           label: text.undo,
@@ -511,8 +520,9 @@ export class FileActions {
     path: VaultPath,
     kind: TreeKind,
     what?: string,
+    label?: string,
   ): { ok: false; reason: FailReason } {
-    const name = quote(nameOf(path, kind))
+    const name = quote(label ?? nameOf(path, kind))
     const message = {
       unsaved: () => text.unsaved(name),
       exists: () => text.exists(quote(baseName(path))),

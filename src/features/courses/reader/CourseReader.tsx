@@ -864,6 +864,9 @@ function ReaderContent({
         onCreated={(lesson) => {
           props.onNavigate(lesson, false)
         }}
+        onTrash={(opener) => {
+          props.services.askTrashCourse(props.dir, opener)
+        }}
       />
     )
   }
@@ -878,6 +881,9 @@ function ReaderContent({
         onOpenLesson={props.onNavigate}
         onOpenCategory={props.onOpenCategory}
         onGenerate={props.onGenerate}
+        onTrash={(opener) => {
+          props.services.askTrashCourse(props.dir, opener)
+        }}
       />
     )
   }

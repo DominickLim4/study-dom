@@ -139,6 +139,8 @@ async function mount(options: { hold?: Promise<void> } = {}) {
     editLesson: () => undefined,
     openLink: () => undefined,
     runShortcut: { label: 'Ctrl+↵', aria: 'Control+Enter' },
+    askTrashCourse: () => undefined,
+    trashCourse: () => Promise.resolve({ ok: true }),
   }
   const runtime = createNotesRuntime({
     vaultId: vault.info.vaultId,

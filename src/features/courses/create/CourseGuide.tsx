@@ -10,6 +10,7 @@ import { coursesStrings } from '@/features/courses/strings'
 import type { CoursesServices } from '@/features/courses/services'
 import { courseRequestKey } from '@/features/courses/import/drafts'
 import { ImportFlowView } from '@/features/courses/import/ImportPackageDialog'
+import { beginCourseWork } from '@/features/courses/work'
 import { AiCourse } from './AiCourse'
 import {
   courseCategoryError,
@@ -592,17 +593,20 @@ function ReviewStep({
         if (planned === null) return
         setBusy(true)
         setFailure(null)
-        createPlannedFolder(vault.fs, planned.plan).then(
-          (created) => {
-            setBusy(false)
-            const first = planned.lessons[0]?.file.replace(/\.md$/iu, '') ?? null
-            onCreated(created.dir, first)
-          },
-          () => {
-            setBusy(false)
-            setFailure(text.failed)
-          },
-        )
+        const end = beginCourseWork()
+        createPlannedFolder(vault.fs, planned.plan)
+          .finally(end)
+          .then(
+            (created) => {
+              setBusy(false)
+              const first = planned.lessons[0]?.file.replace(/\.md$/iu, '') ?? null
+              onCreated(created.dir, first)
+            },
+            () => {
+              setBusy(false)
+              setFailure(text.failed)
+            },
+          )
       }}
     >
       {planned === null ? null : (

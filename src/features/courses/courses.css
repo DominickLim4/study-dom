@@ -102,7 +102,7 @@
 
 .crs-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px minmax(0, 260px);
+  grid-template-columns: minmax(0, 1fr) 200px minmax(0, 260px) auto;
   align-items: center;
   gap: 8px 20px;
   min-height: 63px;
@@ -187,6 +187,17 @@
   text-overflow: ellipsis;
 }
 
+/* "Mover para a lixeira" stays on every row (touch and keyboard find it the same way), quiet in
+   the muted ink; it takes the negative colour only when pointed at or reached. */
+.crs-row-trash.ui-icon-button {
+  color: var(--muted);
+}
+
+.crs-row-trash.ui-icon-button:hover,
+.crs-row-trash.ui-icon-button:focus-visible {
+  color: var(--negative);
+}
+
 @container pane (max-width: 666px) {
   .crs-list,
   .crs-course {
@@ -195,6 +206,11 @@
 
   .crs-row {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .crs-row-trash {
+    grid-row: 1;
+    grid-column: 2;
   }
 
   .crs-row-progress {
@@ -1295,4 +1311,20 @@ textarea.crs-input {
   padding-left: 12px;
   border-left: 2px solid var(--accent);
   scroll-margin-top: 16px;
+}
+
+/* ---- moving a course to the trash ----------------------------------------------------------- */
+
+.crs-overview-foot {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.crs-write-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

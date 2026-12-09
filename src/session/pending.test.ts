@@ -100,4 +100,20 @@ describe('pending writes registry', () => {
     expect(second).toHaveBeenCalledOnce()
     expect(pending.paths()).toEqual(['a.md'])
   })
+
+  it('flushes everything held inside a folder, and says when some of it stays unsaved', async () => {
+    const pending = createPendingWrites()
+    const lesson = vi.fn(() => Promise.resolve(false))
+    const other = vi.fn(() => Promise.resolve(true))
+    const neighbour = vi.fn(() => Promise.resolve(true))
+    pending.register('courses/grafos/01.md', lesson)
+    pending.register('courses/grafos/assets/notas.md', other)
+    pending.register('courses/grafos-2/01.md', neighbour)
+
+    expect(await pending.flush('courses/grafos')).toBe(false)
+
+    expect(lesson).toHaveBeenCalledOnce()
+    expect(other).toHaveBeenCalledOnce()
+    expect(neighbour).not.toHaveBeenCalled()
+  })
 })

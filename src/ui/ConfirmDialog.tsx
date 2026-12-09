@@ -19,6 +19,8 @@ export interface ConfirmDialogProps {
   onConfirm: () => void
   /** A third answer, between cancelling and confirming (as "Guardar e fechar"). */
   secondary?: { label: string; onSelect: () => void }
+  /** Where the keyboard goes on close; by default, back to what had it before. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /** A confirmation that must be answered: Escape or Cancel dismiss it, focus starts on Cancel. */
@@ -34,6 +36,7 @@ export function ConfirmDialog({
   busy = false,
   onConfirm,
   secondary,
+  onCloseAutoFocus,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog.Root
@@ -44,7 +47,12 @@ export function ConfirmDialog({
     >
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="ui-dialog-overlay" data-variant="center" />
-        <AlertDialog.Content className="ui-dialog" data-variant="center" aria-busy={busy}>
+        <AlertDialog.Content
+          className="ui-dialog"
+          data-variant="center"
+          aria-busy={busy}
+          {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
+        >
           <AlertDialog.Title className="ui-dialog-title">{title}</AlertDialog.Title>
           <AlertDialog.Description asChild>
             <div className="ui-dialog-description">{description}</div>

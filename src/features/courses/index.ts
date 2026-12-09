@@ -11,4 +11,10 @@ export { ActivityBlock, type ActivityBlockProps } from './activities/ActivityBlo
 export { CourseGuide, type CourseGuideProps } from './create/CourseGuide'
 export { ImportPackageDialog, type ImportPackageDialogProps } from './import/ImportPackageDialog'
 export { LessonRequestDialog, type LessonRequestDialogProps } from './import/LessonRequestDialog'
-export type { CoursesServices, LessonMarksCommands, LessonMarksRegistry } from './services'
+export type {
+  CoursesServices,
+  LessonMarksCommands,
+  LessonMarksRegistry,
+  TrashCourseOutcome,
+} from './services'
+export { TrashCourseDialog, type TrashCourseDialogProps } from './course/TrashCourseDialog'

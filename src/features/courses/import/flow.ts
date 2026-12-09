@@ -9,6 +9,7 @@ import {
   type PackageNotice,
   type PackageProblem,
 } from '@/vault/lazy'
+import { beginCourseWork } from '@/features/courses/work'
 
 // Importing a content package: what was pasted (or picked) is checked as it comes, then imported
 // on request, then reported. Nothing is written before "Importar", and only by importPackage,
@@ -145,9 +146,10 @@ export function createImportFlow(
       if (state.phase !== 'ready' || state.nothingNew || input === null) return
       const mine = ++generation
       const imported = input
+      const end = beginCourseWork()
       set({ phase: 'importing', groups: state.groups })
       try {
-        const result = await importPackage(fs, imported, limits)
+        const result = await importPackage(fs, imported, limits).finally(end)
         if (mine !== generation) return
         if (result.status === 'invalid') {
           // The vault changed between the check and the import in a way the package no longer fits.

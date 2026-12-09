@@ -1,4 +1,12 @@
-import { CircleAlert, CircleCheck, Circle, CircleDashed, Folder, Sparkles } from 'lucide-react'
+import {
+  CircleAlert,
+  CircleCheck,
+  Circle,
+  CircleDashed,
+  Folder,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
@@ -20,6 +28,9 @@ export interface CourseOverviewProps {
   onOpenLesson: (target: string, beside: boolean) => void
   onOpenCategory: (category: string) => void
   onGenerate: (target: string) => void
+  /** "Mover curso para a lixeira", at the end of the presentation. */
+  /** Asks to move the course to the trash; `opener` is the button used. */
+  onTrash: (opener: Element) => void
 }
 
 function withModifier(event: MouseEvent): boolean {
@@ -90,6 +101,7 @@ export function CourseOverview({
   onOpenLesson,
   onOpenCategory,
   onGenerate,
+  onTrash,
 }: CourseOverviewProps) {
   const intro = usePresentation(course.path)
   const category = course.category === undefined ? null : formatCourseCategory(course.category)
@@ -255,6 +267,19 @@ export function CourseOverview({
           </section>
         ))}
       </section>
+
+      <footer className="crs-overview-foot">
+        <Button
+          size="sm"
+          variant="danger"
+          icon={<Trash2 />}
+          onClick={(event) => {
+            onTrash(event.currentTarget)
+          }}
+        >
+          {text.trash.button}
+        </Button>
+      </footer>
     </div>
   )
 }

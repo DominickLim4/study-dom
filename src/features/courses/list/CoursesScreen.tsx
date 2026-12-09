@@ -1,7 +1,7 @@
-import { ChevronRight, CircleAlert, FileUp, Folder, Plus } from 'lucide-react'
+import { ChevronRight, CircleAlert, FileUp, Folder, Plus, Trash2 } from 'lucide-react'
 import { useId, useMemo, type MouseEvent, type ReactNode, type Ref } from 'react'
 import type { VaultPath } from '@/platform/types'
-import { Button, EmptyState, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
+import { Button, EmptyState, IconButton, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import {
   categoryTree,
@@ -29,6 +29,8 @@ export interface CoursesScreenProps {
   onGenerate: (dir: VaultPath, target: string) => void
   onNew: () => void
   onImport: () => void
+  /** "Mover para a lixeira" on a course's row: asks to move its folder to the trash. */
+  onTrash: (dir: VaultPath, opener: Element) => void
   /**
    * The category shown ('Backend/Python'), with the courses filed in it and below; '' for the
    * courses without one; absent for every course, grouped by category.
@@ -342,6 +344,7 @@ function CourseRow({
   onOpenCourse,
   onOpenLesson,
   onGenerate,
+  onTrash,
   place,
 }: CoursesScreenProps & { course: IndexedCourse; place: string | null }) {
   const next = nextLesson(course)
@@ -411,6 +414,14 @@ function CourseRow({
           </>
         )}
       </div>
+      <IconButton
+        className="crs-row-trash"
+        label={text.trash.row(course.title)}
+        icon={<Trash2 />}
+        onClick={(event) => {
+          onTrash(course.dir, event.currentTarget)
+        }}
+      />
     </li>
   )
 }

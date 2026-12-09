@@ -892,7 +892,7 @@ function CoursesRoute({
   category?: string
   headingRef: Ref<HTMLHeadingElement>
 }) {
-  const { openNew, openImport, generate, routeFor } = useCoursesHost()
+  const { openNew, openImport, generate, routeFor, services } = useCoursesHost()
   const { state, retry } = useCoursesLoaded()
   const { open } = useCourseNavigation()
   const pane = usePaneScope()
@@ -921,6 +921,7 @@ function CoursesRoute({
       onGenerate={generate}
       onNew={openNew}
       onImport={openImport}
+      onTrash={services.askTrashCourse}
       {...(category === undefined ? {} : { category })}
       coursesHref={routeHref({ name: 'courses' })}
       categoryHref={(next) => routeHref({ name: 'courses', category: next })}
