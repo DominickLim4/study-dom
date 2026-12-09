@@ -160,6 +160,20 @@ describe('markedNotes and recentNotes', () => {
   it('lists the notes changed last, up to the limit', () => {
     expect(recentNotes(notes, 2).map((n) => n.path)).toEqual(['notes/d.md', 'notes/c.md'])
   })
+
+  it('leaves out what lives in an area of its own, as the tree of Minhas notas does', () => {
+    const pinned = { importance: null, pinned: true }
+    const elsewhere = [
+      meta('questions/Redes/TCP.md', 9, pinned),
+      meta('courses/py/01-intro.md', 8, pinned),
+      meta('problems/two-sum/problem.md', 7, pinned),
+      meta('daily/2026-12-09.md', 6, pinned),
+      meta('Solta.md', 5, pinned),
+    ]
+    const mine = ['daily/2026-12-09.md', 'Solta.md']
+    expect(recentNotes(elsewhere, 10).map((n) => n.path)).toEqual(mine)
+    expect(markedNotes(elsewhere, 10).map((n) => n.path)).toEqual(mine)
+  })
 })
 
 describe('canDropInto', () => {

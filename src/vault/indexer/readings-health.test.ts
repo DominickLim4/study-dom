@@ -177,4 +177,33 @@ describe('index: vault health', () => {
     })
     expect(await (await start(fs)).health()).toEqual({ groups: [], total: 0 })
   })
+
+  const QUIZ = (id: string) =>
+    `\`\`\`quiz\nid: ${id}\nquestion: Pergunta ${id}\noptions: [a, b]\nanswer: 0\n\`\`\`\n`
+
+  it('is calm with a bank of questions: a topic is no loose note, its broken quiz is in Questões', async () => {
+    const fs = await vault({
+      'notes/A.md': '[[B]]\n',
+      'notes/B.md': 'Texto.\n',
+      'questions/Redes/TCP.md': `# TCP\n\n${QUIZ('q-1')}\n\`\`\`quiz\nid: q-2\nquestion: quebrada\n\`\`\`\n`,
+      'questions/Crase.md': `# Crase\n\n${QUIZ('q-3')}`,
+    })
+    const index = await start(fs)
+    // The broken quiz is there, and Questões is where it is told.
+    expect((await index.questions()).topics[1]?.broken).toHaveLength(1)
+    expect(await index.health()).toEqual({ groups: [], total: 0 })
+  })
+
+  it("still reports a topic's broken link, broken card and emptiness", async () => {
+    const fs = await vault({
+      'questions/Redes.md': `# Redes\n\nVer [[Sumida]].\n\n${QUIZ('q-1')}\n\`\`\`card\nid: c-1\nfront: F\n\`\`\`\n`,
+      'questions/Vazio.md': '',
+    })
+    const report = await (await start(fs)).health()
+    expect(report.groups.map((group) => [group.kind, group.count])).toEqual([
+      ['broken-link', 1],
+      ['broken-card', 1],
+      ['empty-file', 1],
+    ])
+  })
 })

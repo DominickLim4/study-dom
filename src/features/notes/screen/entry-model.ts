@@ -2,6 +2,7 @@ import type { VaultPath } from '@/platform/types'
 import { compareMarked, isImportant, type NoteListItem } from '@/vault'
 import {
   countWithin,
+  isHiddenIn,
   isWithin,
   parentPath,
   type TreeKind,
@@ -73,10 +74,16 @@ export function folderContents(arranged: TreeNode, path: VaultPath): FolderConte
   return walk(arranged, [])
 }
 
-/** The notes with a marker: the pinned first, then by importance, then by title. */
+/**
+ * Whether a note is one of the person's, as Minhas notas shows them: not a lesson, a statement, a
+ * topic of questions or anything else that lives in an area of its own (see isHiddenIn).
+ */
+const isMine = (note: NoteListItem) => !isHiddenIn('notes', note.path)
+
+/** The person's notes with a marker: the pinned first, then by importance, then by title. */
 export function markedNotes(notes: readonly NoteListItem[], limit: number): NoteListItem[] {
   return notes
-    .filter((note) => note.marker !== undefined && isImportant(note.marker))
+    .filter((note) => isMine(note) && note.marker !== undefined && isImportant(note.marker))
     .map((note) => ({ note, marker: note.marker ?? { importance: null, pinned: false } }))
     .sort((a, b) =>
       compareMarked(
@@ -88,9 +95,12 @@ export function markedNotes(notes: readonly NoteListItem[], limit: number): Note
     .map(({ note }) => note)
 }
 
-/** The notes changed last. */
+/** The person's notes changed last. */
 export function recentNotes(notes: readonly NoteListItem[], limit: number): NoteListItem[] {
-  return [...notes].sort((a, b) => b.mtime - a.mtime).slice(0, limit)
+  return notes
+    .filter(isMine)
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, limit)
 }
 
 /** Whether an entry dragged onto a folder's card can move there (not where it is, not into itself). */
