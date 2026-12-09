@@ -1,8 +1,9 @@
 /**
- * The app's 13 ready-made themes, with the values of its own tokens (src/ui/tokens.css and the
- * names and descriptions in src/ui/strings.ts of the app, copied on 2026-12-08). The site uses them
- * in one place: the themes section of the home page, which repaints itself in the chosen theme.
- * If the app changes a theme, copy the new values here.
+ * The app's 14 ready-made themes, with the values of its own tokens (src/ui/tokens.css and the
+ * names and descriptions in src/ui/strings.ts of the app, copied on 2026-12-08; Ardósia, new in
+ * v0.29.0, copied on 2026-12-09). The site uses them in the themes section of the home page, which
+ * repaints itself in the chosen theme, and in the site's colour fields (tints.ts). If the app
+ * changes a theme, copy the new values here.
  */
 export interface Theme {
   /** The id the app writes in data-theme. */
@@ -132,6 +133,20 @@ export const themes: Theme[] = [
     muted: '#a3a39d',
     accent: '#4fb3a8',
     onAccent: '#121311',
+  },
+  {
+    id: 'ardosia',
+    name: 'Ardósia',
+    description: 'Escuro suave, pedra cinza-azulada e azul.',
+    scheme: 'dark',
+    frame: '#1c2128',
+    sheet: '#22272e',
+    surface: '#282e36',
+    active: '#2f363f',
+    text: '#b8c4d0',
+    muted: '#97a4b1',
+    accent: '#61a6f7',
+    onAccent: '#1c2128',
   },
   {
     id: 'madrugada',

@@ -12,11 +12,13 @@
  * Usage: npm run build && npm run review   (exit 1 when anything fails)
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { serve } from './serve.mjs'
 import { features } from '../src/data/features.mjs'
 
-const out = new URL('../.review/', import.meta.url).pathname
+// A file path on every system (a URL's pathname is "/C:/..." on Windows).
+const out = fileURLToPath(new URL('../.review/', import.meta.url))
 mkdirSync(out, { recursive: true })
 
 // Every page of the site: the fixed ones and each feature page in the registry. ONLY=<name,...>

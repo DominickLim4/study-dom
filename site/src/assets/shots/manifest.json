@@ -76,7 +76,17 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "Lista de cursos por categoria, com o progresso de cada um, “Continuar” e o botão de mover o curso para a lixeira.",
+    "description": "Lista de cursos: “Continuar de onde parei” com o curso mexido por último e o passo seguinte, a busca, os filtros “Todos”, “Em andamento”, “Não começados” e “Concluídos”, a ordem “Mexidos por último” e os cartões por categoria com o progresso de cada curso.",
+    "crop": false
+  },
+  {
+    "file": "roadmaps-lista--light.png",
+    "screen": "Roadmaps › lista",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Lista de roadmaps: “Continuar de onde parei” com o roadmap aberto por último e os cartões por categoria, cada um com um mapa em miniatura dos blocos e o progresso.",
     "crop": false
   },
   {
@@ -360,6 +370,16 @@
     "crop": false
   },
   {
+    "file": "notas-editor--ardosia.png",
+    "screen": "Notas › nota aberta",
+    "theme": "ardosia",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Nota aberta no editor, com a árvore de pastas, no tema Ardósia.",
+    "crop": false
+  },
+  {
     "file": "problema--dark.png",
     "screen": "Problemas › espaço de trabalho",
     "theme": "dark",
@@ -474,7 +494,7 @@
     "screen": "Configurações › temas",
     "theme": "light",
     "width": 1416,
-    "height": 2388,
+    "height": 2782,
     "scale": 2,
     "description": "Seletor de temas com amostras dos temas claros, escuros e aconchegantes.",
     "crop": true
@@ -624,7 +644,7 @@
     "screen": "Revisão › cartão com as respostas",
     "theme": "light",
     "width": 1640,
-    "height": 782,
+    "height": 726,
     "scale": 2,
     "description": "Cartão de revisão com a resposta e os quatro botões, cada um com quando o cartão volta.",
     "crop": true
@@ -760,6 +780,96 @@
     "crop": true
   },
   {
+    "file": "cursos-lista-menu--light.png",
+    "screen": "Cursos › lista, menu de um curso",
+    "theme": "light",
+    "width": 1520,
+    "height": 624,
+    "scale": 2,
+    "description": "A seção Fundamentos da lista de cursos, com dois cartões, e o menu “⋯” de um deles aberto: “Abrir”, “Escrever”, “Mover para categoria…” e “Mover para a lixeira”.",
+    "crop": true
+  },
+  {
+    "file": "cursos-lista-menu--dark.png",
+    "screen": "Cursos › lista, menu de um curso",
+    "theme": "dark",
+    "width": 1520,
+    "height": 624,
+    "scale": 2,
+    "description": "A seção Fundamentos da lista de cursos, com dois cartões, e o menu “⋯” de um deles aberto: “Abrir”, “Escrever”, “Mover para categoria…” e “Mover para a lixeira”, no tema escuro Grafite.",
+    "crop": true
+  },
+  {
+    "file": "configuracoes-areas--light.png",
+    "screen": "Configurações › Aparência › Áreas do app",
+    "theme": "light",
+    "width": 2296,
+    "height": 2014,
+    "scale": 2,
+    "description": "Configurações › Aparência › “Áreas do app”: as áreas e os grupos em ordem, cada um com a alça de arrastar, a chave que mostra ou oculta e as setas, com Flashcards e Leituras ocultas.",
+    "crop": true
+  },
+  {
+    "file": "questoes--light.png",
+    "screen": "Questões › temas e Montar a prática",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Questões: os temas de “Meus temas” por matéria e os “Dos cursos”, cada um com questões, respondidas, % de acerto e erradas, e o painel “Montar a prática” aberto com três temas escolhidos e “Misturar temas” ligado.",
+    "crop": false
+  },
+  {
+    "file": "questoes--dark.png",
+    "screen": "Questões › temas e Montar a prática",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Questões: os temas de “Meus temas” por matéria e os “Dos cursos”, cada um com questões, respondidas, % de acerto e erradas, e o painel “Montar a prática” aberto com três temas escolhidos e “Misturar temas” ligado, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "questoes-pratica--light.png",
+    "screen": "Questões › prática",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Uma questão de múltipla escolha na prática, “Questão 2 de 9”, com mais de uma alternativa certa, já respondida: as marcas nas alternativas, “Você acertou.” e a explicação.",
+    "crop": false
+  },
+  {
+    "file": "questoes-pratica--dark.png",
+    "screen": "Questões › prática",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Uma questão de múltipla escolha na prática, “Questão 2 de 9”, com mais de uma alternativa certa, já respondida: as marcas nas alternativas, “Você acertou.” e a explicação, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "questoes-resultado--light.png",
+    "screen": "Questões › resultado",
+    "theme": "light",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "O resultado de uma prática de Redes: 7 de 9 certas, os acertos por tema e “As que você errou”, cada uma com a resposta certa e a explicação, e “Refazer as que errei”.",
+    "crop": false
+  },
+  {
+    "file": "questoes-resultado--dark.png",
+    "screen": "Questões › resultado",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "O resultado de uma prática de Redes: 7 de 9 certas, os acertos por tema e “As que você errou”, cada uma com a resposta certa e a explicação, e “Refazer as que errei”, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
     "file": "curso-ler--dark.png",
     "screen": "Cursos › aula no modo Ler",
     "theme": "dark",
@@ -796,7 +906,17 @@
     "width": 2880,
     "height": 1800,
     "scale": 2,
-    "description": "Lista de cursos por categoria, com o progresso de cada um, “Continuar” e o botão de mover o curso para a lixeira, no tema escuro Grafite.",
+    "description": "Lista de cursos: “Continuar de onde parei” com o curso mexido por último e o passo seguinte, a busca, os filtros “Todos”, “Em andamento”, “Não começados” e “Concluídos”, a ordem “Mexidos por último” e os cartões por categoria com o progresso de cada curso, no tema escuro Grafite.",
+    "crop": false
+  },
+  {
+    "file": "roadmaps-lista--dark.png",
+    "screen": "Roadmaps › lista",
+    "theme": "dark",
+    "width": 2880,
+    "height": 1800,
+    "scale": 2,
+    "description": "Lista de roadmaps: “Continuar de onde parei” com o roadmap aberto por último e os cartões por categoria, cada um com um mapa em miniatura dos blocos e o progresso, no tema escuro Grafite.",
     "crop": false
   },
   {
@@ -934,7 +1054,7 @@
     "screen": "Configurações › temas",
     "theme": "dark",
     "width": 1416,
-    "height": 2388,
+    "height": 2782,
     "scale": 2,
     "description": "Seletor de temas com amostras dos temas claros, escuros e aconchegantes, no tema escuro Grafite.",
     "crop": true
@@ -984,7 +1104,7 @@
     "screen": "Revisão › cartão com as respostas",
     "theme": "dark",
     "width": 1640,
-    "height": 782,
+    "height": 726,
     "scale": 2,
     "description": "Cartão de revisão com a resposta e os quatro botões, cada um com quando o cartão volta, no tema escuro Grafite.",
     "crop": true

@@ -2,7 +2,7 @@
 /**
  * Temas, fontes e leitura. Complete page. Facts: docs/site/fatos.md › Personalização,
  * Notas (fonte por nota, pastas), Modo Atenção e acessibilidade (Leitura e visão), Início
- * ("Organizar Início"). Labels from the app: src/features/settings/strings.ts,
+ * ("Organizar Início"), Personalização › Áreas do app (v0.29.0). Labels from the app: src/features/settings/strings.ts,
  * theme-creator-strings.ts, reading-strings.ts.
  */
 import FeatureLayout from '@/layouts/FeatureLayout.astro'
@@ -40,7 +40,7 @@ const reading = [
 ]
 
 const limits = [
-  'Os 13 temas prontos e os que você cria passam o contraste AA, conferido por teste automático.',
+  'Os 14 temas prontos e os que você cria passam o contraste AA, conferido por teste automático.',
   'O app nunca foi testado à mão com um leitor de tela. Há trabalho de acessibilidade e testes automáticos, não uma garantia.',
   'O tema em uso, as fontes das notas e a leitura valem por aparelho. Os temas que você cria vão junto com os seus dados.',
   'No telefone, o menu é sempre o mesmo: a escolha entre barra de menus e barra lateral vale no computador.',
@@ -49,29 +49,31 @@ const limits = [
 
 <FeatureLayout
   slug="personalizacao"
-  description="13 temas prontos, um criador de temas que confere o contraste, fontes por nota, pastas com cor e ícone e ajustes de leitura e visão."
+  description="14 temas prontos, um criador de temas que confere o contraste, fontes por nota, pastas com cor e ícone, as áreas do app na sua ordem e ajustes de leitura e visão."
 >
   <FeatureHero
     title="Temas e fontes do seu jeito"
-    lead="Treze temas prontos, um criador que confere o contraste, fontes por nota e ajustes de leitura para letra maior ou mais espaço."
+    lead="Catorze temas prontos, um criador que confere o contraste, fontes por nota e ajustes de leitura para letra maior ou mais espaço."
     shot="configuracoes-temas--light.png"
   />
 
   <ClaimRow
     id="temas"
-    title="Treze temas com nome"
+    title="Catorze temas com nome"
     shot="recorte-temas--light.png"
     side="right"
     natural
-    region={[0, 0.475, 1, 0.525]}
-    alt="Os temas aconchegantes no seletor: Matcha, Sakura, Lavanda e Café com leite, claros, e Matcha noturno, Sakura noturna e Lavanda noturna, escuros."
+    region={[0, 0.258, 1, 0.29]}
+    alt="Os temas escuros no seletor: Grafite, Ardósia, Madrugada e Cerrado, cada um com uma amostra do Início."
   >
     <p>
-      Sete temas claros, de Papel a Café com leite, e seis escuros, de Grafite a Lavanda noturna.
+      Sete temas claros, de Papel a Café com leite, e sete escuros, de Grafite a Lavanda noturna.
       Cada um pinta o app inteiro, do texto ao código e aos desenhos.
     </p>
     <p>
-      “Sistema” segue o claro ou o escuro do computador, com o par de temas que você escolher.
+      A Ardósia é o escuro mais suave: pedra cinza-azulada com destaque azul, sem o contraste duro
+      de um preto. “Sistema” segue o claro ou o escuro do computador, com o par de temas que você
+      escolher; se você nunca escolheu, o escuro do par é a Ardósia.
     </p>
   </ClaimRow>
 
@@ -118,7 +120,31 @@ const limits = [
       que tem dentro. Na “Barra lateral”, as mesmas áreas ficam em grupos à esquerda.
     </p>
     <p>
-      “Organizar Início” esconde e reordena os blocos do Início, e a escolha vai junto com os dados.
+      Em janela estreita ou com texto grande, a barra tira os ícones e passa as últimas áreas para
+      um item “Mais”. Nada fica cortado nem por cima de outro item.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="areas"
+    title="As áreas na ordem que você usa"
+    shot="configuracoes-areas--light.png"
+    side="right"
+    natural
+    region={[0.315, 0.035, 0.675, 0.93]}
+    alt="“Áreas do app”: Início sempre primeiro e as outras áreas em grupos, cada uma com a alça, a chave e as setas; Flashcards e Leituras estão ocultas. No fim, “Restaurar a ordem padrão”."
+  >
+    <p>
+      Em “Áreas do app”, as áreas e os grupos mudam de ordem pela alça ou com ↑ e ↓. A chave de
+      cada uma tira a área da navegação, como Flashcards e Leituras aqui. Início fica sempre primeiro.
+    </p>
+    <p>
+      Ocultar não apaga nada: os arquivos ficam, e “Restaurar a ordem padrão” traz tudo de volta. O
+      clique direito num item da barra também oferece “Ocultar” e “Organizar áreas…”.
+    </p>
+    <p>
+      “Organizar Início” faz o mesmo com os blocos do Início. As duas escolhas vão junto com os
+      dados para os outros aparelhos.
     </p>
   </ClaimRow>
 

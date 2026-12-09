@@ -49,7 +49,7 @@ navegador é baixado).
   `MACOS_AVAILABLE`).
 - `src/data/features.mjs`: as páginas de funcionalidade, na ordem, com o estado de cada uma
   (`complete` ou `pending`) e o roteiro das pendentes.
-- `src/data/themes.ts`: os 13 temas do app, com os valores dos tokens dele.
+- `src/data/themes.ts`: os 14 temas do app, com os valores dos tokens dele.
 - `src/data/shots.ts` e `src/assets/shots/`: as capturas reais do app e o `manifest.json` delas
   (feitas por `tools/shots/`, que pertence ao processo de captura).
 - `src/components/feature/`: as peças das páginas de funcionalidade. `notas.astro` e

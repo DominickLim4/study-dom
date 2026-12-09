@@ -325,6 +325,31 @@ export async function buildVault(
   lesson(COURSE_EDS, '02-pilhas-e-filas', -9, '21:00')
   lesson(COURSE_EDS, '03-tabelas-hash', -2, '19:45')
   lesson(COURSE_CPLX, '01-contando-operacoes', -30, '19:20')
+  // "Python para backend" was done months ago; "SQL na prática" is not started.
+  lesson('python-para-backend', '01-ambientes-virtuais', -128, '20:10')
+  lesson('python-para-backend', '02-tipos-e-dataclasses', -121, '19:50')
+  lesson('python-para-backend', '03-async-e-await', -113, '20:30')
+
+  // Practice sessions of the question bank (questions/): one answer per question, by its topic's
+  // path; for each question the last answer decides. "TCP e UDP" is never answered.
+  const practice = (topic: string, day: number, time: string, results: (boolean | null)[]) => {
+    const path = `questions/${topic}.md`.normalize('NFC')
+    const text = files.get(path)
+    if (typeof text !== 'string') throw new Error(`no topic ${path}`)
+    const ids = activityIds(text, 'quiz')
+    const [h, m] = time.split(':').map(Number)
+    const start = dayAt(today, day, h ?? 20, m ?? 0).getTime()
+    results.forEach((correct, i) => {
+      const id = ids[i]
+      if (correct === null || id === undefined) return
+      add(new Date(start + i * 50_000), 'activity', { activity: id, topic: path, kind: 'quiz', correct })
+    })
+  }
+  practice('Redes/HTTP', -16, '20:10', [true, false, false, true, true])
+  practice('Redes/HTTP', -4, '07:30', [null, true, false, null, null])
+  practice('Bancos de dados/SQL e consultas', -10, '19:40', [true, true, false, false, true])
+  practice('Bancos de dados/SQL e consultas', -3, '20:20', [null, null, true, true, null])
+  practice('Bancos de dados/Índices e transações', -2, '21:15', [true, false, true, false, null])
 
   // Notes marked as studied.
   for (const [note, day] of [

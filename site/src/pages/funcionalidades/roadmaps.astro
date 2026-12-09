@@ -3,8 +3,9 @@
  * Roadmaps. Complete page. Facts: docs/site/fatos.md › Roadmaps, Layout estreito,
  * Integração com o Claude; the file format and where marks live: the app's
  * src/vault/roadmap-format.ts and src/vault/roadmap-progress.ts (marks are log events, never in the
- * file). The excerpt is the real roadmap in the screenshots
- * (tools/shots/demo-vault/tracks/Backend com Python.md); the id line and the rest are left out.
+ * file). The list (v0.29.0): capture roadmaps-lista, src/features/tracks/list-organize.ts. The
+ * excerpt is the real roadmap in the screenshots (tools/shots/demo-vault/tracks/Backend com
+ * Python.md); the id line and the rest are left out.
  */
 import FeatureLayout from '@/layouts/FeatureLayout.astro'
 import FeatureHero from '@/components/feature/FeatureHero.astro'
@@ -60,7 +61,7 @@ const start = [
   },
   {
     name: 'Categorias',
-    text: 'A lista de roadmaps se organiza em categorias, como Backend.',
+    text: 'Os roadmaps se organizam em categorias, como Backend e Algoritmos. Cada categoria é uma seção da lista, que se recolhe.',
   },
   {
     name: 'Recursos',
@@ -136,6 +137,24 @@ const limits = [
       Em “Onde estudar”, um clique abre o item; com Shift, ele abre num painel ao lado. A volta
       também existe: no painel de menções da nota, o roadmap aparece entre os arquivos que apontam
       para ela.
+    </p>
+  </ClaimRow>
+
+  <ClaimRow
+    id="lista"
+    title="Todos os roadmaps, por categoria"
+    shot="roadmaps-lista--light.png"
+    side="left"
+    region={[0.125, 0.135, 0.75, 0.72]}
+  >
+    <p>
+      A lista abre com “Continuar de onde parei”: o roadmap que você marcou ou abriu por último, o
+      próximo bloco e quanto já foi. Ao lado, os outros em andamento.
+    </p>
+    <p>
+      Abaixo, um cartão por roadmap, agrupados por categoria, cada um com um mapa em miniatura dos
+      blocos e o progresso. A busca, “Mostrar” e “Ordem” funcionam como na lista de cursos e ficam
+      guardados no aparelho.
     </p>
   </ClaimRow>
 
