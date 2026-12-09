@@ -107,6 +107,8 @@ async function mount() {
     editLesson: () => undefined,
     openLink: () => undefined,
     runShortcut: { label: 'Ctrl+↵', aria: 'Control+Enter' },
+    askTrashCourse: () => undefined,
+    trashCourse: () => Promise.resolve({ ok: true }),
   }
   function Activity(props: FencedBlockProps) {
     return <ActivityBlock {...props} services={services} />

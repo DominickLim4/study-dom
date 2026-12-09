@@ -14,7 +14,10 @@ export type PendingFlush = () => Promise<boolean>
 export interface PendingWrites {
   /** Adds a buffer for `path` until the returned function is called. */
   register(path: VaultPath, flush: PendingFlush): () => void
-  /** Flushes every buffer of `path`, or of every path when none is given. */
+  /**
+   * Flushes every buffer of `path` (a folder: of every file inside it), or of every path when none
+   * is given.
+   */
   flush(path?: VaultPath): Promise<boolean>
   /** Paths with at least one buffer registered. */
   paths(): VaultPath[]
@@ -39,9 +42,11 @@ export function createPendingWrites(): PendingWrites {
 
     async flush(path) {
       const key = path === undefined ? null : pathKey(path)
-      const chosen = [...registrations].filter(
-        (registration) => key === null || pathKey(registration.path) === key,
-      )
+      const chosen = [...registrations].filter((registration) => {
+        if (key === null) return true
+        const own = pathKey(registration.path)
+        return own === key || own.startsWith(`${key}/`)
+      })
       const results = await Promise.allSettled(chosen.map((registration) => registration.flush()))
       return results.every((result) => result.status === 'fulfilled' && result.value)
     },

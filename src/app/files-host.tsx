@@ -30,8 +30,10 @@ import {
   withRecent,
 } from './commands/findables'
 import { registerCommands } from './commands/registry'
+import { useCoursesHost } from './courses-host'
 import { useNotesHost } from './notes-host'
 import { setRoute } from './panes/layout'
+import { afterRemoval } from './panes/removal'
 import { usePaneActions } from './panes/pane-actions'
 import { usePanes } from './panes/panes-host'
 import { navigate, parseHash, routeForFile, useRoute, type Route } from './router'
@@ -143,19 +145,30 @@ export function FilesHostProvider({ local, children }: { local: LocalStore; chil
           })
         },
         removed: (path) => {
-          store.update((layout) => {
-            let next = layout
-            for (const pane of layout.panes) {
-              if (isFileView(pane.route) && isWithin(pane.route.path, path)) {
-                next = setRoute(next, pane.id, { name: 'notes', resume: false })
-              }
-            }
-            return next
-          })
+          // Files shown without a tab, and courses (a course folder deleted from the tree or
+          // from Cursos), leave for their area's list in every pane.
+          store.update((layout) => afterRemoval(layout, path))
         },
       }),
     [announce, ensure, openPath, session, store, vault],
   )
+
+  // A course goes to the trash as a folder deleted from the notes' tree does.
+  const { trashRef } = useCoursesHost()
+  useEffect(() => {
+    trashRef.current = async (dir, title) => {
+      const outcome = await actions.trash(dir, 'dir', { label: title })
+      if (outcome.ok) return { ok: true }
+      const { reason } = outcome
+      return {
+        ok: false,
+        reason: reason === 'unsaved' || reason === 'not-found' ? reason : 'failed',
+      }
+    }
+    return () => {
+      trashRef.current = null
+    }
+  }, [actions, trashRef])
 
   // What was opened last, remembered on the device per vault: every screen that shows one thing.
   useEffect(() => {

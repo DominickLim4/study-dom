@@ -360,7 +360,27 @@ describe('keepPreviousVersion', () => {
       ...item,
       replaced: true,
     })
-    expect(await listTrash(fs)).toEqual([item])
+    expect(await listTrash(fs)).toEqual([{ ...item, replaced: true }])
+  })
+
+  it('is listed as a previous version; a deletion, an old manifest and a false flag are not', async () => {
+    const fs = await vault({ 'a.md': 'a', 'b.md': 'b', 'c.md': 'c', 'd.md': 'd' })
+    const version = await keepPreviousVersion(fs, 'a.md', 'antes', first)
+    const deleted = await moveToTrash(fs, 'b.md', first)
+    // Manifests as an older app wrote them (no field), and one that says false.
+    const old = await moveToTrash(fs, 'c.md', second)
+    const notReplaced = await moveToTrash(fs, 'd.md', second)
+    await fs.write(
+      `.studydom/trash/${notReplaced.id}/manifest.json`,
+      JSON.stringify({ v: 1, ...notReplaced, replaced: false }),
+    )
+
+    const listed = new Map((await listTrash(fs)).map((item) => [item.id, item]))
+    expect(listed.get(version.id)?.replaced).toBe(true)
+    for (const item of [deleted, old, notReplaced]) {
+      expect(listed.get(item.id)).toEqual(item)
+      expect(listed.get(item.id)).not.toHaveProperty('replaced')
+    }
   })
 
   it('is restored by the app beside the current version, never over it', async () => {
@@ -446,5 +466,116 @@ describe('interruptions', () => {
     expect(outsideTrash(await files(base))).toEqual({ 'a.md': 'a' })
     await emptyTrash(base)
     expect(await files(base)).toEqual({ 'a.md': 'a' })
+  })
+})
+
+/**
+ * A handle whose folder moves are not atomic, as Chromium's OPFS moves a folder: each file is
+ * copied to the new place, then the old folder is removed file by file. `fail` cuts it after
+ * `after` files of that phase.
+ */
+function copyingMoves(fs: VaultFS, fail: { phase: 'copy' | 'remove'; after: number }): VaultFS {
+  return {
+    list: (dir, opts) => fs.list(dir, opts),
+    stat: (path) => fs.stat(path),
+    readText: (path) => fs.readText(path),
+    readBytes: (path) => fs.readBytes(path),
+    write: (path, data, opts) => fs.write(path, data, opts),
+    remove: (path) => fs.remove(path),
+    watch: (onChange) => fs.watch(onChange),
+    rename: async (from, to) => {
+      const parent = from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : ''
+      const own = (await fs.list(parent)).find((entry) => entry.path === from)
+      if (own?.kind !== 'dir') return fs.rename(from, to)
+      const entries = await fs.list(from, { recursive: true })
+      const filesOf = entries.filter((entry) => entry.kind === 'file')
+      let copied = 0
+      for (const entry of filesOf) {
+        if (fail.phase === 'copy' && copied === fail.after) throw new VaultFsError('io', to)
+        const { bytes } = await fs.readBytes(entry.path)
+        await fs.write(`${to}${entry.path.slice(from.length)}`, bytes)
+        copied++
+      }
+      let removed = 0
+      for (const entry of filesOf) {
+        if (fail.phase === 'remove' && removed === fail.after) throw new VaultFsError('io', from)
+        await fs.remove(entry.path)
+        removed++
+      }
+      await fs.remove(from)
+    },
+  }
+}
+
+describe('a folder moves whole or stays whole', () => {
+  const course = {
+    'courses/grafos/course.md': 'curso',
+    'courses/grafos/01.md': 'aula 1',
+    'courses/grafos/02.md': 'aula 2',
+    'courses/grafos/assets/a.png': 'png a',
+    'courses/grafos/assets/b.png': 'png b',
+    'outra.md': 'fica',
+  }
+
+  it('a move cut while copying leaves the folder where it was, whole, and nothing in the trash', async () => {
+    const base = await vault(course)
+    const fs = copyingMoves(base, { phase: 'copy', after: 2 })
+
+    await expect(moveToTrash(fs, 'courses/grafos', first)).rejects.toThrow()
+
+    expect(await files(base)).toEqual(course)
+    expect(await listTrash(base)).toEqual([])
+  })
+
+  it('a move cut while removing the old folder finishes it: the whole folder is in the trash', async () => {
+    const base = await vault(course)
+    const fs = copyingMoves(base, { phase: 'remove', after: 2 })
+
+    const item = await moveToTrash(fs, 'courses/grafos', first)
+
+    expect(item).toMatchObject({ originalPath: 'courses/grafos', kind: 'dir' })
+    expect(outsideTrash(await files(base))).toEqual({ 'outra.md': 'fica' })
+    expect(await listTrash(base)).toEqual([item])
+    expect(await restoreFromTrash(base, item.id)).toBe('courses/grafos')
+    expect(await files(base)).toEqual(course)
+  })
+
+  it('moves a folder of many files and images in one item', async () => {
+    const many: Record<VaultPath, string> = { 'courses/big/course.md': 'curso' }
+    for (let n = 0; n < 300; n++)
+      many[`courses/big/${String(n).padStart(3, '0')}.md`] = `aula ${String(n)}`
+    for (let n = 0; n < 120; n++)
+      many[`courses/big/assets/img-${String(n)}.png`] = `png ${String(n)}`
+    const base = await vault(many)
+
+    const item = await moveToTrash(
+      copyingMoves(base, { phase: 'copy', after: 10_000 }),
+      'courses/big',
+      first,
+    )
+
+    expect(outsideTrash(await files(base))).toEqual({})
+    expect(await restoreFromTrash(base, item.id)).toBe('courses/big')
+    expect(await files(base)).toEqual(many)
+  })
+})
+
+describe('a course in the trash beside versions kept by the MCP server', () => {
+  it('lists both, and each restores on its own without replacing anything', async () => {
+    const fs = await vault({
+      'courses/grafos/course.md': 'curso',
+      'courses/grafos/01.md': 'aula nova',
+    })
+    const version = await keepPreviousVersion(fs, 'courses/grafos/01.md', 'aula antiga', first)
+    const course = await moveToTrash(fs, 'courses/grafos', second)
+
+    expect(await listTrash(fs)).toEqual([course, { ...version, replaced: true }])
+    expect(await restoreFromTrash(fs, course.id)).toBe('courses/grafos')
+    expect(await restoreFromTrash(fs, version.id)).toBe('courses/grafos/01 2.md')
+    expect(outsideTrash(await files(fs))).toEqual({
+      'courses/grafos/course.md': 'curso',
+      'courses/grafos/01.md': 'aula nova',
+      'courses/grafos/01 2.md': 'aula antiga',
+    })
   })
 })

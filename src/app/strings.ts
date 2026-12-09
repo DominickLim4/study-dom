@@ -196,6 +196,7 @@ export const strings = {
     markSelection: 'Marcar trecho selecionado',
     commentSelection: 'Comentar trecho selecionado',
     showMarks: 'Ver marcas da aula',
+    trashCourse: 'Mover curso para a lixeira…',
     showTopics: 'Mostrar tópicos do curso',
     hideTopics: 'Recolher tópicos do curso',
     writeCourse: 'Escrever no curso',

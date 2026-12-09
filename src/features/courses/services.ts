@@ -69,4 +69,19 @@ export interface CoursesServices {
   openLink: (target: string, from: VaultPath, beside: boolean) => void
   /** Mod+Enter as the app shows it ('⌘↵'), for the exercise's run hint. */
   runShortcut: { label: string; aria: string }
+  /**
+   * Asks to move the course in `dir` to the trash (its confirmation opens). `opener` is the control
+   * that asked, for focus to return to it (a click does not focus a button in WebKit).
+   */
+  askTrashCourse: (dir: VaultPath, opener?: Element | null) => void
+  /**
+   * Moves the whole course folder to the vault's trash, as deleting a folder from the notes does:
+   * unsaved text of its lessons is saved first (or nothing moves), its panes and tabs close, and
+   * the report offers "Desfazer". `title` names it in the report.
+   */
+  trashCourse: (dir: VaultPath, title: string) => Promise<TrashCourseOutcome>
 }
+
+/** How moving a course to the trash ended; nothing moved unless `ok`. */
+export type TrashCourseOutcome =
+  { ok: true } | { ok: false; reason: 'unsaved' | 'not-found' | 'failed' }

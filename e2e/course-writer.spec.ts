@@ -375,6 +375,54 @@ test.describe('writing a course', () => {
     await page.waitForTimeout(300)
     await expect(page).toHaveURL(/\/01-primeira$/)
   })
+
+  test('"Voltar a ler" waiting on a save does not undo a link followed meanwhile', async ({
+    app,
+  }) => {
+    test.setTimeout(90_000)
+    const page = await createVault(app)
+    await createCourse(page)
+    await expect(editor(page)).toBeVisible()
+    await waitSaved(page)
+
+    // Every file write of the page is held at its last step until released.
+    await page.evaluate(() => {
+      const held = window as unknown as { release?: () => void }
+      const gate = new Promise<void>((resolve) => {
+        held.release = resolve
+      })
+      const proto = FileSystemWritableFileStream.prototype
+      // Kept unbound on purpose: called below with each stream as `this`.
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const close = proto.close
+      proto.close = async function (this: FileSystemWritableFileStream) {
+        await gate
+        return close.call(this)
+      }
+    })
+    await toEnd(page)
+    await page.keyboard.type(' Digitado antes de sair.')
+    await page.getByRole('button', { name: 'Voltar a ler' }).click()
+    // The save is held: still writing. The person goes to the course meanwhile.
+    await expect(page.getByRole('button', { name: 'Voltar a ler' })).toBeVisible()
+    await page
+      .getByRole('navigation', { name: 'Onde você está' })
+      .getByRole('link', { name: 'Algoritmos', exact: true })
+      .click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Algoritmos' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/courses\/Algoritmos(\?escrever)?$/)
+
+    await page.evaluate(() => {
+      ;(window as unknown as { release: () => void }).release()
+    })
+    // The save lands; the switch that waited for it does not take the person back to the lesson.
+    await expect
+      .poll(async () => (await fileText(page, `${DIR}/01-introducao.md`)) ?? '')
+      .toContain('Digitado antes de sair.')
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL(/#\/courses\/Algoritmos(\?escrever)?$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Algoritmos' })).toBeVisible()
+  })
 })
 
 export type { Locator }

@@ -10,6 +10,7 @@ import {
   readNotesTreeLayout,
   type RenameResult,
 } from '@/vault'
+import { keepPreviousVersion } from '@/vault/trash'
 import type { NoteBuffer } from '@/features/notes/buffer/note-buffer'
 import { parseMarkdown } from '@/features/notes/markdown/codec'
 import { noteSchemaExtensions } from '@/features/notes/markdown/extensions'
@@ -354,6 +355,24 @@ describe('deleting', () => {
     expect(workspace.getSnapshot().tabs).toEqual(['notes/x 2/a.md'])
   })
 
+  it('names a folder by the label it is given, and refuses while text inside is unsaved', async () => {
+    const refusing = await setup({ refuseFlush: true })
+    await refusing.fs.write('courses/grafos/course.md', 'curso\n')
+
+    const refused = await refusing.actions.trash('courses/grafos', 'dir', { label: 'Grafos' })
+
+    expect(refused).toEqual({ ok: false, reason: 'unsaved' })
+    expect(await refusing.fs.stat('courses/grafos/course.md')).not.toBeNull()
+    expect(refusing.reports.at(-1)?.message).toMatch(/^“Grafos” tem texto que não pôde ser salvo/u)
+
+    const { fs, actions, reports, removed } = await setup()
+    await fs.write('courses/grafos/course.md', 'curso\n')
+    const outcome = await actions.trash('courses/grafos', 'dir', { label: 'Grafos' })
+    expect(outcome.ok).toBe(true)
+    expect(reports.at(-1)?.message).toBe('“Grafos” foi para a lixeira.')
+    expect(removed).toEqual(['courses/grafos'])
+  })
+
   it('restores and empties from the trash screen', async () => {
     const { fs, actions, reports } = await setup()
     await fs.write('notes/a.md', 'A\n')
@@ -371,6 +390,38 @@ describe('deleting', () => {
     expect(await fs.stat('notes/a.md')).not.toBeNull()
     expect(await fs.stat('notes/b.md')).toBeNull()
     expect(reports.at(-1)?.message).toBe('Lixeira esvaziada.')
+  })
+
+  it('says a previous version comes back beside the current file, and a deletion as before', async () => {
+    const { fs, actions, reports } = await setup()
+    await fs.write('notes/Aula.md', 'atual\n')
+    await fs.write('notes/Solta.md', 'solta\n')
+    await keepPreviousVersion(fs, 'notes/Aula.md', 'antes\n', now)
+    await actions.trash('notes/Solta.md', 'note')
+    const items = await listTrash(fs)
+    const version = items.find((item) => item.replaced === true)
+    const deleted = items.find((item) => item.replaced === undefined)
+    if (version === undefined || deleted === undefined) throw new Error('missing item')
+
+    expect(await actions.restore(version)).toEqual({ ok: true, restored: 'notes/Aula 2.md' })
+    expect(reports.at(-1)?.message).toBe(
+      'A versão anterior de “Aula” voltou como notes/Aula 2.md, ao lado da atual.',
+    )
+    expect((await fs.readText('notes/Aula.md')).text).toBe('atual\n')
+    expect(await actions.restore(deleted)).toEqual({ ok: true, restored: 'notes/Solta.md' })
+    expect(reports.at(-1)?.message).toBe('“Solta” voltou da lixeira.')
+  })
+
+  it('puts a previous version back in its place when the current file is gone', async () => {
+    const { fs, actions, reports } = await setup()
+    await fs.write('notes/Aula.md', 'atual\n')
+    await keepPreviousVersion(fs, 'notes/Aula.md', 'antes\n', now)
+    await fs.remove('notes/Aula.md')
+    const [version] = await listTrash(fs)
+    if (version === undefined) throw new Error('missing item')
+
+    expect(await actions.restore(version)).toEqual({ ok: true, restored: 'notes/Aula.md' })
+    expect(reports.at(-1)?.message).toBe('A versão anterior de “Aula” voltou para notes/Aula.md.')
   })
 })
 

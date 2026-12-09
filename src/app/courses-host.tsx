@@ -11,7 +11,12 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import type { CoursesServices, LessonMarksCommands, LessonMarksRegistry } from '@/features/courses'
+import type {
+  CoursesServices,
+  LessonMarksCommands,
+  LessonMarksRegistry,
+  TrashCourseOutcome,
+} from '@/features/courses'
 import type {
   FencedBlockProps,
   FencedBlockRenderers,
@@ -81,6 +86,11 @@ interface CoursesHost {
   generate: (dir: VaultPath, target: string) => void
   /** Set by the shell (under the notes host): opens a route in a pane beside the focused one. */
   bridgeRef: { current: { openBeside: (route: Route) => Promise<void> } | null }
+  /**
+   * Set by the files host: moves a course folder to the trash as the notes delete a folder (saves
+   * first, closes the tabs inside, sends the panes on the course back to Cursos, "Desfazer").
+   */
+  trashRef: { current: ((dir: VaultPath, title: string) => Promise<TrashCourseOutcome>) | null }
   /** What the course screen remembers on this device. */
   readerPrefs: ReaderPrefsStore
   /** "Antes de ler" on this device: on or off, and the lessons whose step is behind. */
@@ -103,6 +113,14 @@ interface CoursesHost {
 
 const CoursesHostContext = createContext<CoursesHost | null>(null)
 
+/**
+ * The pane a course was asked to go to the trash from, for the keyboard to land on its heading
+ * after (what asked for it went with the course).
+ */
+function paneOf(element: Element | null): Element | null {
+  return element?.closest('.app-pane') ?? document.querySelector('.app-pane[data-focused]')
+}
+
 export function CoursesHostProvider({
   local,
   apple,
@@ -119,6 +137,14 @@ export function CoursesHostProvider({
   const events = useEventsHost()
   const vaultId = vault.info.vaultId
   const bridgeRef = useRef<{ openBeside: (route: Route) => Promise<void> } | null>(null)
+  const trashRef = useRef<CoursesHost['trashRef']['current']>(null)
+  // "Mover curso para a lixeira": the course asked for, and the pane it was asked from.
+  const [trashAsked, setTrashAsked] = useState<VaultPath | null>(null)
+  const trashFrom = useRef<{ opener: Element | null; pane: Element | null }>({
+    opener: null,
+    pane: null,
+  })
+  const askTrash = useRef<(dir: VaultPath, opener: Element | null) => void>(() => undefined)
   const [loaded, setLoaded] = useState<CoursesModule | null>(null)
 
   const ensure = useCallback(() => {
@@ -239,6 +265,13 @@ export function CoursesHostProvider({
         label: formatShortcut('Mod+Enter', apple),
         aria: apple ? 'Meta+Enter' : 'Control+Enter',
       },
+      askTrashCourse: (dir, opener) => {
+        askTrash.current(dir, opener ?? null)
+      },
+      trashCourse: (dir, title) =>
+        trashRef.current === null
+          ? Promise.resolve({ ok: false, reason: 'failed' })
+          : trashRef.current(dir, title),
     }),
     [apple, lessonMarks, local, vaultId],
   )
@@ -285,6 +318,15 @@ export function CoursesHostProvider({
     },
     [whenLoaded],
   )
+  useLayoutEffect(() => {
+    askTrash.current = (dir, asked) => {
+      const opener = asked ?? document.activeElement
+      trashFrom.current = { opener, pane: paneOf(opener) }
+      whenLoaded(() => {
+        setTrashAsked(dir)
+      })
+    }
+  })
 
   const host = useMemo<CoursesHost>(
     () => ({
@@ -297,6 +339,7 @@ export function CoursesHostProvider({
       openImport,
       generate,
       bridgeRef,
+      trashRef,
       readerPrefs,
       pretest,
       routeFor,
@@ -348,6 +391,28 @@ export function CoursesHostProvider({
             onOpenChange={setImportOpen}
             services={services}
             onOpenCourse={openCourse}
+          />
+          <loaded.TrashCourseDialog
+            dir={trashAsked}
+            onOpenChange={(open) => {
+              if (!open) setTrashAsked(null)
+            }}
+            trash={services.trashCourse}
+            onClosed={(moved) => {
+              const { opener, pane } = trashFrom.current
+              trashFrom.current = { opener: null, pane: null }
+              // Back to what asked, while it is there; else the heading of its pane, which now
+              // shows the courses (or kept showing them).
+              requestAnimationFrame(() => {
+                const back =
+                  !moved && opener instanceof HTMLElement && opener.isConnected ? opener : null
+                const heading =
+                  back ??
+                  (pane?.isConnected === true ? pane.querySelector('h1') : null) ??
+                  document.querySelector('.app-sheet h1')
+                if (heading instanceof HTMLElement) heading.focus()
+              })
+            }}
           />
           <loaded.LessonRequestDialog
             lesson={lessonAsked}
@@ -566,6 +631,17 @@ export function useCoursesCommands(): void {
         keywords: ['trocar', 'lado', 'notas ao lado', 'inverter', 'curso'],
         run: actions.swapNotesBeside,
         when: () => companionShown(panes.store.getSnapshot(), panes.capacity),
+      },
+      {
+        id: 'courses.trash',
+        title: strings.commands.trashCourse,
+        group: strings.commands.groups.courses,
+        keywords: ['apagar', 'excluir', 'deletar', 'remover', 'lixeira', 'curso', 'delete'],
+        run: () => {
+          const route = focusedRoute()
+          if (route?.name === 'course') services.askTrashCourse(route.dir)
+        },
+        when: () => focusedRoute()?.name === 'course',
       },
       {
         id: 'courses.topics',
