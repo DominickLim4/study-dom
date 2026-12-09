@@ -58,6 +58,7 @@ import { loadMenuBar } from './menubar-loader'
 import type { AppMenuBarProps } from './menubar/AppMenuBar'
 import { MenuBarStandIn } from './MenuBarStandIn'
 import { NewMenu } from './NewMenu'
+import { BrandMark } from './BrandMark'
 import { PhoneMenu } from './PhoneMenu'
 import { SidebarFiles } from './SidebarFiles'
 import { DesktopShellHost, useDesktopTitleBar } from '@/app/desktop-shell/DesktopShellHost'
@@ -272,6 +273,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
     >
       <aside className="app-sidebar" id={sidebarId} inert={collapsed || sidebarHidden}>
         <div className="app-brand" ref={brand}>
+          <BrandMark />
           <span className="app-brand-name">{strings.appName}</span>
         </div>
         <nav aria-label={strings.nav.label} className="app-nav" data-tour="nav">
@@ -302,10 +304,12 @@ export function Shell({ sidebar, apple }: ShellProps) {
           </span>
           {menubar ? (
             <p className="app-module app-where app-desktop-only">
+              <BrandMark />
               <span className="app-brand-name">{strings.appName}</span>
             </p>
           ) : collapsed ? (
             <p className="app-module app-where app-desktop-only">
+              <BrandMark />
               <span className="app-brand-name">{strings.appName}</span>
               <span className="app-where-area">{routeLabel(route)}</span>
             </p>

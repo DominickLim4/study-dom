@@ -56,6 +56,7 @@
   display: flex;
   flex: none;
   align-items: center;
+  gap: 8px;
   height: var(--topbar-height);
   padding: 0 18px;
 }
@@ -689,6 +690,13 @@
 .app-where .app-brand-name {
   font: var(--type-small);
   font-weight: 600;
+}
+
+/* In the 32 px module the symbol sits one size down, close to the name. */
+.app-where .app-brand-mark {
+  width: 16px;
+  height: 16px;
+  margin-right: -2px;
 }
 
 .app-where-area {

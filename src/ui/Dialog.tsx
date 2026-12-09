@@ -10,7 +10,8 @@ export const DialogTrigger = RadixDialog.Trigger
 export const DialogClose = RadixDialog.Close
 
 export interface DialogContentProps {
-  title: string
+  /** Text, or text with a decorative mark beside it: either way it names the dialog. */
+  title: ReactNode
   /** Hide the title visually; it still names the dialog. */
   hideTitle?: boolean
   description?: ReactNode

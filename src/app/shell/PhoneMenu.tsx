@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTrigger, IconButton } from '@/ui'
 import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
 import { ProfileEntry } from '@/app/profile-host'
+import { BrandMark } from './BrandMark'
 import { areaOf } from './nav-model'
 import { NavList, type NavCounts } from './NavList'
 import { SidebarFiles } from './SidebarFiles'
@@ -31,7 +32,12 @@ export function PhoneMenu({
         />
       </DialogTrigger>
       <DialogContent
-        title={strings.appName}
+        title={
+          <span className="app-brand-title">
+            <BrandMark />
+            {strings.appName}
+          </span>
+        }
         variant="sheet"
         className="app-phone-menu"
         onOpenAutoFocus={(event) => {
