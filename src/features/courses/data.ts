@@ -58,10 +58,3 @@ export function lessonAt(
 export function pendingCount(course: IndexedCourse): number {
   return course.lessons.filter((lesson) => lesson.path === null).length
 }
-
-/** The lesson `next` points at. */
-export function nextLesson(course: IndexedCourse): IndexedLesson | null {
-  if (course.next === null) return null
-  const { target } = course.next
-  return course.lessons.find((lesson) => lesson.target === target) ?? null
-}

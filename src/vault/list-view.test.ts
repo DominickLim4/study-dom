@@ -10,12 +10,15 @@ import {
   type ListEntry,
 } from './list-view'
 
-const entry = (title: string, fields: Partial<ListEntry> = {}): ListEntry => ({
+type Entry = ListEntry & { step: string | null }
+
+const entry = (title: string, fields: Partial<Entry> = {}): Entry => ({
   title,
   words: [title],
   touchedAt: '',
   state: 'new',
   share: 0,
+  step: 'próximo',
   ...fields,
 })
 
@@ -28,6 +31,8 @@ describe('progressState', () => {
     expect(progressState(1, 3, '')).toBe('doing')
     expect(progressState(0, 3, '2026-12-01')).toBe('doing')
     expect(progressState(0, 3, '')).toBe('new')
+    // Nothing to study (an empty outline, a roadmap without blocks) is never begun, even opened.
+    expect(progressState(0, 0, '2026-12-01T10:00:00.000Z')).toBe('new')
   })
 })
 
@@ -88,6 +93,15 @@ describe('pickInProgress', () => {
     expect(titles(picked.others)).toEqual(['d', 'c', 'b'])
     expect(pickInProgress([entry('novo')])).toEqual({ main: null, others: [] })
   })
+
+  it('leaves out one in progress with no step to go on with', () => {
+    const picked = pickInProgress([
+      entry('sem passo', { state: 'doing', touchedAt: '2026-12-09', step: null }),
+      entry('com passo', { state: 'doing', touchedAt: '2026-12-01' }),
+    ])
+    expect(picked.main?.title).toBe('com passo')
+    expect(picked.others).toEqual([])
+  })
 })
 
 describe('parseListPrefs', () => {
@@ -105,7 +119,11 @@ describe('what was opened on this device', () => {
   it('remembers the latest last, forgetting the oldest beyond the limit', () => {
     let opened = parseOpened(undefined)
     for (let n = 0; n < MAX_OPENED + 2; n++) {
-      opened = withOpened(opened, `c${String(n)}`, `2026-12-01T00:00:${String(n)}`)
+      opened = withOpened(
+        opened,
+        `c${String(n)}`,
+        `2026-12-01T00:00:${String(n).padStart(2, '0')}Z`,
+      )
     }
     expect(Object.keys(opened)).toHaveLength(MAX_OPENED)
     expect(opened['c0']).toBeUndefined()
@@ -121,9 +139,45 @@ describe('what was opened on this device', () => {
   })
 
   it('drops what it does not understand when read back', () => {
-    expect(parseOpened({ a: { at: 'x', place: 3 }, b: 'nope', c: { at: 'y' } })).toEqual({
-      a: { at: 'x' },
-      c: { at: 'y' },
+    const now = Date.parse('2026-12-09T12:00:00.000Z')
+    const read = parseOpened(
+      {
+        a: { at: '2026-12-01T10:00:00.000Z', place: 3 },
+        b: 'nope',
+        c: { at: '2026-12-02T10:00:00.000Z' },
+        d: { at: 'x' },
+        e: { at: '2026-13-45T99:00:00.000Z' },
+      },
+      now,
+    )
+    expect({ ...read }).toEqual({
+      a: { at: '2026-12-01T10:00:00.000Z' },
+      c: { at: '2026-12-02T10:00:00.000Z' },
     })
+  })
+
+  it('drops an opening dated in the future (beyond a clock a little ahead), so none sticks on top', () => {
+    const now = Date.parse('2026-12-09T12:00:00.000Z')
+    const read = parseOpened(
+      {
+        soon: { at: '2026-12-09T12:04:00.000Z' },
+        stuck: { at: '9999-12-31T00:00:00.000Z' },
+        tomorrow: { at: '2026-12-10T12:00:00.000Z' },
+      },
+      now,
+    )
+    expect(Object.keys(read)).toEqual(['soon'])
+  })
+
+  it('keeps keys that are names of an object’s own, safely', () => {
+    const read = parseOpened(
+      JSON.parse(
+        '{"__proto__": {"at": "2026-12-01T10:00:00.000Z"}, "constructor": {"at": "2026-12-02T10:00:00.000Z"}}',
+      ),
+      Date.parse('2026-12-09T12:00:00.000Z'),
+    )
+    expect(Object.keys(read).sort()).toEqual(['__proto__', 'constructor'])
+    const inherited = 'constructor'
+    expect(read[inherited]).toEqual({ at: '2026-12-02T10:00:00.000Z' })
   })
 })

@@ -67,6 +67,8 @@ describe('roadmapEntry', () => {
     expect(roadmapEntry(track([node('a', 'main', { status: 'doing' })])).state).toBe('doing')
     expect(roadmapEntry(track([node('a', 'main', { status: 'done' })])).state).toBe('done')
     expect(roadmapEntry(track([node('a', 'main', { status: 'done' })])).share).toBe(1)
+    // Without blocks there is nothing to go on with: opened, it is still not begun.
+    expect(roadmapEntry(track([]), { at: '2026-12-05T10:00:00.000Z' }).state).toBe('new')
   })
 
   it('names the next block and, for a topic, the main block it hangs from', () => {

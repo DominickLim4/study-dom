@@ -105,23 +105,33 @@ describe('courseStep', () => {
       title: 'Vértices',
       module: 'Base',
       path: 'courses/x/b.md',
-      first: false,
+      kind: 'next',
     })
   })
 
-  it('is the lesson last opened on this device when it is written and not done yet', () => {
+  it('is where you stopped: a lesson opened ahead of the next one, not done yet, said as such', () => {
+    // Peeking at a later lesson does not make it the "next" one: it is "Onde parou".
     expect(courseStep(outline, { at: 'x', place: 'c' })).toMatchObject({
       target: 'c',
       module: 'Busca',
+      kind: 'resume',
+    })
+    // The next lesson itself, opened, is still the next one.
+    expect(courseStep(outline, { at: 'x', place: 'b' })).toMatchObject({
+      target: 'b',
+      kind: 'next',
     })
     // A lesson opened and then done, or one that left the outline, leaves the next one.
-    expect(courseStep(outline, { at: 'x', place: 'a' })?.target).toBe('b')
+    expect(courseStep(outline, { at: 'x', place: 'a' })).toMatchObject({
+      target: 'b',
+      kind: 'next',
+    })
     expect(courseStep(outline, { at: 'x', place: 'sumiu' })?.target).toBe('b')
   })
 
   it('names the first lesson of a course not begun, and a pending one as pending', () => {
     const fresh = course('novo', [lesson('x', { title: 'Boas-vindas' })])
-    expect(courseStep(fresh)).toMatchObject({ target: 'x', first: true })
+    expect(courseStep(fresh)).toMatchObject({ target: 'x', kind: 'first' })
     const pending = course('gerar', [lesson('a', { done: true }), lesson('b', { path: null })])
     expect(courseStep(pending)).toMatchObject({ target: 'b', path: null })
     expect(courseStep(course('feito', [lesson('a', { done: true })]))).toBeNull()
@@ -203,6 +213,12 @@ describe('the course to go on with', () => {
     const picked = pickInProgress(list)
     expect(picked.main?.course.title).toBe('SQL')
     expect(picked.others.map((entry) => entry.course.title)).toEqual(['Árvores', 'C2', 'C1'])
+  })
+
+  it('is never a course opened with nothing to study (an empty outline)', () => {
+    const empty = courseEntry(course('vazio', []), at('2026-12-09T10:00:00.000Z'))
+    expect(empty.state).toBe('new')
+    expect(pickInProgress([empty]).main).toBeNull()
   })
 
   it('is nothing when no course is in progress', () => {

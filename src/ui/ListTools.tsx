@@ -27,6 +27,11 @@ export interface ListToolsProps<Filter extends string, Sort extends string> {
     options: readonly { value: Sort; label: string }[]
     onChange: (value: Sort) => void
   }
+  /**
+   * What the list shows now, said politely to assistive technology as the search or the filter
+   * change it ("5 cursos", "Nenhum curso encontrado"); '' says nothing.
+   */
+  status?: string
 }
 
 /**
@@ -38,6 +43,7 @@ export function ListTools<Filter extends string, Sort extends string>({
   search,
   filter,
   sort,
+  status = '',
 }: ListToolsProps<Filter, Sort>) {
   const id = useId()
   const current = sort.options.find((option) => option.value === sort.value)?.label ?? ''
@@ -101,6 +107,9 @@ export function ListTools<Filter extends string, Sort extends string>({
           </MenuRadioGroup>
         </MenuContent>
       </Menu>
+      <p className="ui-visually-hidden" role="status">
+        {status}
+      </p>
     </div>
   )
 }

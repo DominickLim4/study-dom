@@ -12,16 +12,18 @@ import {
   Trash2,
 } from 'lucide-react'
 import {
+  memo,
+  useEffect,
   useId,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
   type ReactNode,
   type Ref,
 } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
+import { useListPrefs, useListSearch } from '@/session'
 import {
   Button,
   EmptyState,
@@ -31,6 +33,7 @@ import {
   Meter,
   MoreMenu,
   Spinner,
+  withModifier,
 } from '@/ui'
 import { useEntrance } from '@/ui/motion'
 import {
@@ -49,14 +52,9 @@ import {
 import { CategoryDialog } from '@/features/courses/course/CategoryDialog'
 import { pendingCount, useCoursesData, type CoursesData } from '@/features/courses/data'
 import { coursesStrings } from '@/features/courses/strings'
-import {
-  rememberSearch,
-  rememberedSearch,
-  useCollapsedSections,
-  useListPrefs,
-  useOpenedCourses,
-} from './device'
-import { courseEntry, courseKey, type CourseEntry, type CourseStep } from './organize'
+import { LIST_PREFS_KEY, searchKey, useCollapsedSections, useOpenedCourses } from './device'
+import { courseEntry, courseKey, type CourseEntry } from './organize'
+import { StepLine } from './step-line'
 import './course-list.css'
 
 const text = coursesStrings
@@ -106,10 +104,6 @@ type Shown =
 /** The tools show from this many courses on (fewer are seen at a glance). */
 const TOOLS_FROM = 4
 
-function withModifier(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey
-}
-
 function hueStyle(entry: CourseEntry): CSSProperties {
   return { '--crs-hue': `var(--${entry.hue})` } as CSSProperties
 }
@@ -119,14 +113,11 @@ export function CoursesScreen(props: CoursesScreenProps) {
   const { headingRef, onNew, onImport, category, local, vaultId } = props
   const { data, refresh } = useCoursesData()
   const opened = useOpenedCourses(local, vaultId)
-  const [prefs, setPrefs] = useListPrefs(local)
+  const [prefs, setPrefs] = useListPrefs(local, LIST_PREFS_KEY)
   const view: ListPrefs = prefs ?? DEFAULT_LIST_PREFS
-  const [query, setQueryState] = useState(() => rememberedSearch(vaultId))
-  const setQuery = (next: string) => {
-    rememberSearch(vaultId, next)
-    setQueryState(next)
-  }
+  const [query, setQuery] = useListSearch(searchKey(vaultId))
   const [categoryFor, setCategoryFor] = useState<CourseEntry | null>(null)
+  const root = useRef<HTMLDivElement>(null)
 
   const entries = useMemo(
     () =>
@@ -174,16 +165,49 @@ export function CoursesScreen(props: CoursesScreenProps) {
           names?.at(-1) ??
           text.title)
   const count = entries === null ? null : entries.length
-  const toolsActive = query !== '' || view.filter !== 'all' || view.sort !== 'touched'
-  const showTools = entries !== null && (entries.length >= TOOLS_FROM || toolsActive)
+  // The search or a filter leave courses out; the order only moves them, so it narrows nothing.
+  const narrowing = query !== '' || view.filter !== 'all'
+  const showTools = entries !== null && (entries.length >= TOOLS_FROM || narrowing)
+  // How many courses the place shown has after the tools (the status line, "Mostrar todos").
+  const shownCount =
+    shown === null
+      ? 0
+      : shown.kind === 'all'
+        ? (visible?.length ?? 0)
+        : shown.kind === 'none'
+          ? shown.entries.length
+          : (shown.node?.total ?? 0)
 
-  const actions: CardActions = {
-    ...props,
-    onSetCategory: setCategoryFor,
+  // The props change only when the app re-renders the screen, not as the search is typed: the
+  // cards (memo) keep their menus as they are.
+  const actions: CardActions = useMemo(() => ({ ...props, onSetCategory: setCategoryFor }), [props])
+
+  // "Mover para categoria…" from a card's "⋯": the keyboard goes back to that "⋯", and again once
+  // the course shows in its new section (the card is made anew there); to the heading if the
+  // course left this page.
+  const refocus = useRef<{ key: string; before: string } | null>(null)
+  const focusCard = (key: string): boolean => {
+    const more = root.current?.querySelector<HTMLElement>(
+      `[data-course="${CSS.escape(key)}"] .crs-card-more`,
+    )
+    if (more === null || more === undefined) return false
+    more.focus()
+    return true
   }
+  useEffect(() => {
+    const wanted = refocus.current
+    if (wanted === null || entries === null) return
+    const now = entries.find((entry) => courseKey(entry.course.dir) === wanted.key)
+    const category =
+      now?.course.category === undefined ? '' : formatCourseCategory(now.course.category)
+    if (now !== undefined && category === wanted.before) return
+    refocus.current = null
+    const lost = document.activeElement === null || document.activeElement === document.body
+    if (lost && !focusCard(wanted.key)) root.current?.querySelector<HTMLElement>('h1')?.focus()
+  }, [entries])
 
   return (
-    <div className="crs-list">
+    <div className="crs-list" ref={root}>
       {category === undefined ? null : (
         <CategoryPath
           names={shown?.kind === 'category' ? (shown.node?.names ?? shown.names) : names}
@@ -229,6 +253,7 @@ export function CoursesScreen(props: CoursesScreenProps) {
             value: query,
             onChange: setQuery,
           }}
+          status={narrowing ? list.results(shownCount) : ''}
           filter={{
             label: list.filter,
             value: view.filter,
@@ -260,7 +285,7 @@ export function CoursesScreen(props: CoursesScreenProps) {
           >
             {text.empty}
           </EmptyState>
-        ) : (visible?.length ?? 0) === 0 && toolsActive && category === undefined ? (
+        ) : shownCount === 0 && narrowing ? (
           <EmptyState
             action={
               <Button
@@ -273,7 +298,7 @@ export function CoursesScreen(props: CoursesScreenProps) {
               </Button>
             }
           >
-            {list.noMatch(query)}
+            {list.noMatch(query, view.filter === 'all' ? null : list.filters[view.filter])}
           </EmptyState>
         ) : (
           <ShownCourses shown={shown} totals={totals} actions={actions} />
@@ -288,6 +313,20 @@ export function CoursesScreen(props: CoursesScreenProps) {
           dir={categoryFor.course.dir}
           current={categoryFor.course.category}
           announce={props.announce}
+          onSaved={() => {
+            const { course } = categoryFor
+            refocus.current = {
+              key: courseKey(course.dir),
+              before: course.category === undefined ? '' : formatCourseCategory(course.category),
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            // The menu item that opened the dialog is gone: back to the card's "⋯".
+            event.preventDefault()
+            if (!focusCard(courseKey(categoryFor.course.dir))) {
+              root.current?.querySelector<HTMLElement>('h1')?.focus()
+            }
+          }}
         />
       )}
     </div>
@@ -295,18 +334,6 @@ export function CoursesScreen(props: CoursesScreenProps) {
 }
 
 // ---- where you stopped ---------------------------------------------------------------------------
-
-/** "Próxima aula: Árvores binárias, no módulo Busca": the step as one sentence. */
-function StepLine({ step, className }: { step: CourseStep; className: string }) {
-  const lead =
-    step.path === null ? text.step.pending : step.first ? text.step.first : text.step.next
-  return (
-    <p className={className}>
-      {lead}: <strong>{step.title}</strong>
-      {step.module === undefined ? null : <>, {text.step.module(step.module)}</>}
-    </p>
-  )
-}
 
 function Resume({
   main,
@@ -656,7 +683,7 @@ function DataState({ data, refresh }: { data: CoursesData; refresh: () => void }
  * The whole card opens the course (its title is the link, stretched over the card); the "⋯" sits
  * above it, a button of its own, never inside the link.
  */
-function CourseCard({
+const CourseCard = memo(function CourseCard({
   entry,
   place,
   actions,
@@ -678,7 +705,13 @@ function CourseCard({
     card.current?.querySelector('.crs-card-more') ?? card.current ?? document.body
 
   return (
-    <li ref={card} className="crs-card ui-lift" data-state={entry.state} style={hueStyle(entry)}>
+    <li
+      ref={card}
+      className="crs-card ui-lift"
+      data-state={entry.state}
+      data-course={courseKey(course.dir)}
+      style={hueStyle(entry)}
+    >
       <span className="crs-card-band" aria-hidden="true" />
       <div className="crs-card-head">
         <a
@@ -768,7 +801,7 @@ function CourseCard({
             </p>
           ) : (
             <p className="crs-card-next">
-              {text.next(step.title)}
+              {step.kind === 'resume' ? text.resumeAt(step.title) : text.next(step.title)}
               {pending === 0 ? null : (
                 <span className="crs-card-pending">{text.pending(pending)}</span>
               )}
@@ -778,4 +811,4 @@ function CourseCard({
       </div>
     </li>
   )
-}
+})

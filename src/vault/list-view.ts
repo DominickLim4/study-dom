@@ -28,9 +28,12 @@ export interface ListEntry {
 /**
  * Where something stands from how much of it is done and when it was last touched: done when
  * everything counted is (and there is something), begun when anything is done or it was touched.
+ * With nothing to count (an empty outline, a roadmap without blocks) it is never begun: there is
+ * nothing to go on with, opened or not.
  */
 export function progressState(done: number, total: number, touchedAt: string): ProgressState {
-  if (total > 0 && done >= total) return 'done'
+  if (total <= 0) return 'new'
+  if (done >= total) return 'done'
   return done > 0 || touchedAt !== '' ? 'doing' : 'new'
 }
 
@@ -68,11 +71,16 @@ export function organizeList<T extends ListEntry>(entries: readonly T[], view: L
 /** At most this many others in progress beside "Continuar de onde parei". */
 export const MAX_IN_PROGRESS_OTHERS = 3
 
-/** The entry in progress touched last ("Continuar de onde parei") and the next ones after it. */
-export function pickInProgress<T extends ListEntry>(
+/**
+ * The entry in progress touched last ("Continuar de onde parei") and the next ones after it; one
+ * without a step to go on with (`step` null) is left out, as "Continuar" would lead nowhere.
+ */
+export function pickInProgress<T extends ListEntry & { readonly step: unknown }>(
   entries: readonly T[],
 ): { main: T | null; others: T[] } {
-  const doing = entries.filter((entry) => entry.state === 'doing').sort(SORTS.touched)
+  const doing = entries
+    .filter((entry) => entry.state === 'doing' && entry.step !== null)
+    .sort(SORTS.touched)
   return { main: doing[0] ?? null, others: doing.slice(1, 1 + MAX_IN_PROGRESS_OTHERS) }
 }
 
@@ -111,11 +119,32 @@ export type OpenedMap = Readonly<Record<string, Opened>>
 /** Things remembered as opened; the ones opened longest ago are forgotten first. */
 export const MAX_OPENED = 60
 
-export function parseOpened(value: unknown): OpenedMap {
-  if (!isRecord(value)) return {}
-  const kept: Record<string, Opened> = {}
+/** How far ahead of this device's clock an opening may be dated (another device's clock). */
+const FUTURE_SLACK_MS = 10 * 60 * 1000
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u
+
+/** A time as the app writes it (toISOString), real, and not later than now and a little. */
+function isOpenedAt(value: unknown, now: number): value is string {
+  if (typeof value !== 'string' || !ISO_TIME.test(value)) return false
+  const time = Date.parse(value)
+  return !Number.isNaN(time) && time <= now + FUTURE_SLACK_MS
+}
+
+/** A map with no inherited names: a key like 'constructor' finds nothing but its own entry. */
+function emptyMap(): Record<string, Opened> {
+  return Object.create(null) as Record<string, Opened>
+}
+
+/**
+ * The openings read back from the device. One not understood is dropped, and so is one dated
+ * in the future: a corrupted "9999-…" would otherwise stay first under "Mexidos por último".
+ */
+export function parseOpened(value: unknown, now: number = Date.now()): OpenedMap {
+  const kept = emptyMap()
+  if (!isRecord(value)) return kept
   for (const [key, entry] of Object.entries(value).slice(-MAX_OPENED)) {
-    if (!isRecord(entry) || typeof entry['at'] !== 'string') continue
+    if (!isRecord(entry) || !isOpenedAt(entry['at'], now)) continue
     const place = entry['place']
     kept[key] = typeof place === 'string' ? { at: entry['at'], place } : { at: entry['at'] }
   }
@@ -131,5 +160,9 @@ export function withOpened(opened: OpenedMap, key: string, at: string, place?: s
   // Opened without a place (a course's presentation): the place last open stays.
   const kept = place ?? opened[key]?.place
   const entry: Opened = kept === undefined ? { at } : { at, place: kept }
-  return Object.fromEntries([...others, [key, entry] as const].slice(-MAX_OPENED))
+  const next = emptyMap()
+  for (const [one, value] of [...others, [key, entry] as const].slice(-MAX_OPENED)) {
+    next[one] = value
+  }
+  return next
 }

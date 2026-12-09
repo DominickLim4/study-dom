@@ -2,16 +2,25 @@ import { ClipboardPaste, FolderPlus, Plus } from 'lucide-react'
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useState,
-  type MouseEvent,
   type ReactNode,
   type Ref,
 } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
-import { useOpenVault } from '@/session'
-import { Button, EmptyState, ListTools, MenuItem, Meter, MoreMenu, Spinner } from '@/ui'
+import { useListPrefs, useListSearch, useOpenVault } from '@/session'
+import {
+  Button,
+  EmptyState,
+  ListTools,
+  MenuItem,
+  Meter,
+  MoreMenu,
+  Spinner,
+  withModifier,
+} from '@/ui'
 import {
   DEFAULT_LIST_PREFS,
   LIST_FILTERS,
@@ -33,11 +42,10 @@ import { CategoryNameDialog, MoveToCategoryDialog, RemoveCategoryDialog } from '
 import { categoryStrings as categoryText } from './category-strings'
 import { trackAt, useTracksData, type ItemTarget, type TracksData } from './data'
 import {
+  LIST_PREFS_KEY,
   recordRoadmapOpened,
-  rememberSearch,
-  rememberedSearch,
   roadmapKey,
-  useListPrefs,
+  searchKey,
   useOpenedRoadmaps,
 } from './list-device'
 import { roadmapEntry, type RoadmapEntry } from './list-organize'
@@ -62,10 +70,6 @@ export interface TracksServices {
   ) => Promise<'written' | 'queued' | 'failed'>
   /** Says something in the app's status line. */
   announce: (message: string, tone: 'positive' | 'negative') => void
-}
-
-function withModifier(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey
 }
 
 function DataState({ data, refresh }: { data: TracksData; refresh: () => void }) {
@@ -202,13 +206,9 @@ export function TracksScreen({
   }, [newCategoryPending, onNewCategoryShown])
 
   const opened = useOpenedRoadmaps(local, vault.info.vaultId)
-  const [prefs, setPrefs] = useListPrefs(local)
+  const [prefs, setPrefs] = useListPrefs(local, LIST_PREFS_KEY)
   const view: ListPrefs = prefs ?? DEFAULT_LIST_PREFS
-  const [query, setQueryState] = useState(() => rememberedSearch(vault.info.vaultId))
-  const setQuery = (next: string) => {
-    rememberSearch(vault.info.vaultId, next)
-    setQueryState(next)
-  }
+  const [query, setQuery] = useListSearch(searchKey(vault.info.vaultId))
   const entries = useMemo(
     () =>
       tracks === null || opened === null
@@ -220,8 +220,10 @@ export function TracksScreen({
     () => (entries === null ? null : organizeList(entries, { ...view, query })),
     [entries, query, view],
   )
-  const toolsActive = query !== '' || view.filter !== 'all' || view.sort !== 'touched'
-  const showTools = entries !== null && (entries.length >= TOOLS_FROM || toolsActive)
+  // The search or a filter leave roadmaps out; the order only moves them, so it narrows nothing
+  // (empty sections stay, with their "⋯").
+  const narrowing = query !== '' || view.filter !== 'all'
+  const showTools = entries !== null && (entries.length >= TOOLS_FROM || narrowing)
   const resume = useMemo(() => (entries === null ? null : pickInProgress(entries)), [entries])
 
   // Every roadmap, grouped: the sections, their order and their totals; then what the tools show.
@@ -237,7 +239,9 @@ export function TracksScreen({
     for (const entry of visible ?? []) {
       const key =
         entry.track.category === undefined ? NONE_KEY : roadmapCategoryKey(entry.track.category)
-      byKey.set(key, [...(byKey.get(key) ?? []), entry])
+      const own = byKey.get(key)
+      if (own === undefined) byKey.set(key, [entry])
+      else own.push(entry)
     }
     return byKey
   }, [visible])
@@ -245,9 +249,10 @@ export function TracksScreen({
   const announce = (message: string, tone: 'positive' | 'negative') => {
     services.announce(message, tone)
   }
-  const onMove = (track: IndexedTrack) => {
+  // Stable, so the cards (memo) stay as they are while the search is typed.
+  const onMove = useCallback((track: IndexedTrack) => {
     setDialog({ kind: 'move', track })
-  }
+  }, [])
   const actions: SectionActions = {
     rename: (section) => {
       setDialog({ kind: 'rename', section })
@@ -278,7 +283,7 @@ export function TracksScreen({
   if (tracks === null) body = <DataState data={data} refresh={refresh} />
   else if (!ready) body = null
   else if (tracks.length === 0) body = <EmptyState>{text.empty}</EmptyState>
-  else if (visible.length === 0 && toolsActive) {
+  else if (visible.length === 0 && narrowing) {
     body = (
       <EmptyState
         action={
@@ -292,7 +297,7 @@ export function TracksScreen({
           </Button>
         }
       >
-        {text.list.noMatch(query)}
+        {text.list.noMatch(query, view.filter === 'all' ? null : text.list.filters[view.filter])}
       </EmptyState>
     )
   } else if (grouped.sections.length === 0) {
@@ -307,10 +312,10 @@ export function TracksScreen({
     )
   } else {
     const shared = { actions, descriptions, services, onMove, onToggle: toggle }
-    // With the tools narrowing the list, a section with nothing to show steps aside.
+    // With the search or a filter narrowing the list, a section with nothing to show steps aside.
     const sections = grouped.sections
       .map((section, index) => ({ section, index }))
-      .filter(({ section }) => !toolsActive || (shownBySection.get(section.key)?.length ?? 0) > 0)
+      .filter(({ section }) => !narrowing || (shownBySection.get(section.key)?.length ?? 0) > 0)
     const loose = shownBySection.get(NONE_KEY) ?? []
     body = (
       <div className="rml-sections">
@@ -389,6 +394,7 @@ export function TracksScreen({
             value: query,
             onChange: setQuery,
           }}
+          status={narrowing && visible !== null ? text.list.results(visible.length) : ''}
           filter={{
             label: text.list.filter,
             value: view.filter,
@@ -461,7 +467,7 @@ export interface TrackScreenProps {
   onBack: () => void
   services: TracksServices
   /** Where Roadmaps remembers, on this device, the roadmaps opened (for "Continuar"). */
-  local?: LocalStore
+  local: LocalStore
 }
 
 /** A roadmap: its map, loaded with the screen. */
@@ -476,7 +482,7 @@ export function TrackScreen({
   const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/iu, '')
   const vaultId = useOpenVault().info.vaultId
   useEffect(() => {
-    if (local !== undefined) recordRoadmapOpened(local, vaultId, path)
+    recordRoadmapOpened(local, vaultId, path)
   }, [local, path, vaultId])
   return (
     <Suspense

@@ -45,10 +45,21 @@ export const roadmapStrings = {
     },
     sort: 'Ordem',
     sorts: { touched: 'Mexidos por último', name: 'Nome', progress: 'Progresso' },
-    noMatch: (query: string) =>
-      query.trim() === ''
-        ? 'Nenhum roadmap neste filtro.'
-        : `Nenhum roadmap com “${query.trim()}” neste filtro.`,
+    /** Nothing shown: the search typed (if any) and the state chosen ('Todos' says nothing). */
+    noMatch: (query: string, state: string | null) => {
+      const words = query.trim()
+      if (words === '') return state === null ? 'Nenhum roadmap.' : `Nenhum roadmap em “${state}”.`
+      return state === null
+        ? `Nenhum roadmap com “${words}”.`
+        : `Nenhum roadmap com “${words}” em “${state}”.`
+    },
+    /** Said politely as the search or the filter changes what is shown. */
+    results: (n: number) =>
+      n === 0 ? 'Nenhum roadmap encontrado' : count(n, 'roadmap', 'roadmaps'),
+    sectionCount: (shown: number, total: number) =>
+      shown === total
+        ? count(total, 'roadmap', 'roadmaps')
+        : `${num.format(shown)} de ${count(total, 'roadmap', 'roadmaps')}`,
     showAll: 'Mostrar todos',
     open: 'Abrir',
   },

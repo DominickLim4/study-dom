@@ -649,6 +649,85 @@ test.describe('roadmaps', () => {
     })
   })
 
+  test('the list: "Continuar", a search, a filter kept on the device, and an order that hides no category', async ({
+    app,
+  }) => {
+    test.setTimeout(120_000)
+    const { page } = app
+    await createVault(app)
+    const mark = JSON.stringify({
+      v: 1,
+      device: 'web-eeeeeeeeeeee',
+      id: '01JE0000000000000000000001',
+      at: '2026-12-05T10:00:00.000Z',
+      type: 'roadmap-node',
+      track: 't-caminhos',
+      node: 'bfs',
+      status: 'done',
+    })
+    await writeVaultFile(page, 'tracks/Caminhos.md', ROADMAP)
+    await writeVaultFile(page, 'tracks/Antiga.md', OLD_TRACK)
+    await writeVaultFile(
+      page,
+      'tracks/Backend.md',
+      ROADMAP.replace('id: t-caminhos', 'id: t-backend').replace(
+        'title: Caminhos',
+        'title: Backend',
+      ),
+    )
+    await writeVaultFile(
+      page,
+      'tracks/Linux.md',
+      ROADMAP.replace('id: t-caminhos', 'id: t-linux').replace('title: Caminhos', 'title: Linux'),
+    )
+    await writeVaultFile(page, '.studydom/log/web-eeeeeeeeeeee/2026-12.jsonl', `${mark}\n`)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.evaluate(() => {
+      location.hash = '#/tracks'
+    })
+    await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+
+    // Where you stopped: the roadmap marked last and its next block, in words.
+    const resume = page.getByRole('region', { name: 'Continuar de onde parei' })
+    await expect(resume).toContainText('Caminhos')
+    await expect(resume).toContainText('Próximo bloco:')
+    await expect(page.getByRole('button', { name: 'Novo roadmap' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    )
+
+    // Another order moves the cards and hides nothing: a new, empty category shows, with its "⋯".
+    const tools = page.getByRole('group', { name: 'Organizar os roadmaps' })
+    await tools.getByRole('button', { name: 'Ordem: Mexidos por último' }).click()
+    await page.getByRole('menuitemradio', { name: 'Nome' }).click()
+    await expect(page.locator('.rml-card-link').first()).toContainText('Antiga')
+    await page.getByRole('button', { name: 'Mais ações de Roadmaps' }).click()
+    await page.getByRole('menuitem', { name: 'Nova categoria…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Nova categoria' })
+    await dialog.getByRole('textbox', { name: 'Nome da categoria' }).fill('Vazia')
+    await dialog.getByRole('button', { name: 'Criar categoria' }).click()
+    await expect(dialog).toBeHidden()
+    const headings = page.locator('.rml').getByRole('heading', { level: 2 })
+    await expect(headings).toHaveText([/^Vazia/u, /^Sem categoria/u])
+    await expect(page.getByRole('button', { name: 'Mais ações da categoria Vazia' })).toBeVisible()
+
+    // A filter narrows (and then an empty category steps aside), said politely; kept on reload.
+    await tools.getByRole('radio', { name: 'Em andamento' }).click()
+    await expect(tools.getByRole('status')).toHaveText('1 roadmap')
+    await expect(headings).toHaveText([/^Sem categoria.*1 de 4 roadmaps/u])
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
+    await expect(tools.getByRole('radio', { name: 'Em andamento' })).toBeChecked()
+    await expect(tools.getByRole('button', { name: 'Ordem: Nome' })).toBeVisible()
+
+    // Nothing found: what was asked, and "Mostrar todos".
+    await tools.getByRole('searchbox').fill('zzz')
+    await expect(page.getByText('Nenhum roadmap com “zzz” em “Em andamento”.')).toBeVisible()
+    await page.getByRole('button', { name: 'Mostrar todos' }).click()
+    await expect(page.locator('.rml-card')).toHaveCount(4)
+  })
+
   test('code blocks of a note run, and the note is not written', async ({ app }) => {
     test.setTimeout(150_000)
     const outside = outsideRequests(app)
