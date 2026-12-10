@@ -88,8 +88,10 @@ describe('Organizar Início', () => {
     const panel = page.getByRole('region', { name: 'Organizar Início' })
     await expect.element(panel.getByRole('heading', { name: 'Organizar Início' })).toHaveFocus()
 
+    // The keyboard on the handle (a click does not focus a button in WebKit on macOS).
     const handle = panel.getByRole('button', { name: /^Continuar, 5 de 6: mover/u })
-    await handle.click()
+    await expect.element(handle).toBeVisible()
+    handle.element().focus()
     await userEvent.keyboard('{ArrowUp}')
     await expect.element(panel.getByText('Continuar agora é 4 de 6.')).toBeInTheDocument()
     await expect

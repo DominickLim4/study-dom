@@ -333,7 +333,8 @@ describe('a hidden area elsewhere', () => {
     const palette = page.getByRole('dialog')
     await userEvent.keyboard('Flashcards')
     await expect.element(palette.getByText('Ir para Flashcards')).toBeVisible()
-    await userEvent.keyboard('{Control>}a{/Control}Blog')
+    // Select all is the browser's, by the machine's key (⌘A on macOS).
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}Blog')
     await expect.element(palette.getByText('Criar nota “Blog”')).toBeVisible()
     await expect.element(palette.getByText('Ir para Blog')).not.toBeInTheDocument()
     await expect.element(palette.getByText('Novo post do blog')).not.toBeInTheDocument()
@@ -353,7 +354,7 @@ describe('Notas hidden', () => {
     await userEvent.keyboard('pasta')
     await expect.element(palette.getByText('Criar nota “pasta”')).toBeVisible()
     await expect.element(palette.getByText('Nova pasta')).not.toBeInTheDocument()
-    await userEvent.keyboard('{Control>}a{/Control}barra lateral')
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}barra lateral')
     await expect
       .element(palette.getByText('Mostrar todos os arquivos na barra lateral'))
       .not.toBeInTheDocument()

@@ -139,8 +139,10 @@ describe('motion of a move', () => {
   it('slides the rows that changed places from where they were', async () => {
     document.documentElement.dataset['motion'] = 'full'
     const container = mount(['Pilhas', 'Filas', 'Grafos'])
+    // The keyboard on the handle (a click does not focus a button in WebKit on macOS).
     const handle = page.getByRole('button', { name: /^Grafos, 3 de 3: mover/u })
-    await handle.click()
+    await expect.element(handle).toBeVisible()
+    handle.element().focus()
     await userEvent.keyboard('{ArrowUp}')
     await expect.poll(() => titles(container)).toEqual(['Pilhas', 'Grafos', 'Filas'])
     expect(moving(container).sort()).toEqual(['Filas', 'Grafos'])
@@ -149,7 +151,9 @@ describe('motion of a move', () => {
   it('moves nothing under reduced motion', async () => {
     document.documentElement.dataset['motion'] = 'reduce'
     const container = mount(['Pilhas', 'Filas', 'Grafos'])
-    await page.getByRole('button', { name: /^Grafos, 3 de 3: mover/u }).click()
+    const handle = page.getByRole('button', { name: /^Grafos, 3 de 3: mover/u })
+    await expect.element(handle).toBeVisible()
+    handle.element().focus()
     await userEvent.keyboard('{ArrowUp}')
     await expect.poll(() => titles(container)).toEqual(['Pilhas', 'Grafos', 'Filas'])
     expect(moving(container)).toEqual([])

@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { TooltipProvider } from '@/ui'
+import { TAB } from '@/ui/testing/keys'
 import type { StudyStep } from './plan'
 import { advance, startStudy, type StudyState } from './session'
 import { StudyScreen } from './StudyScreen'
@@ -65,10 +66,10 @@ describe('StudyStrip', () => {
     await expect.element(items.nth(0)).toHaveAttribute('aria-current', 'step')
     await expect.element(strip.getByRole('status')).toHaveTextContent('Etapa 1 de 2: Revisões.')
     // Not over yet: the step can be skipped, by keyboard as by pointer.
-    await userEvent.keyboard('{Tab}')
+    await userEvent.keyboard(TAB)
     await expect.element(strip.getByRole('button', { name: 'Pular etapa' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
-    await userEvent.keyboard('{Tab}')
+    await userEvent.keyboard(TAB)
     await expect.element(strip.getByRole('button', { name: 'Encerrar estudo' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     expect(calls).toEqual(['next', 'end'])

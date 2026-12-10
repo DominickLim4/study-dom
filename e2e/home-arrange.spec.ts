@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test, vaultFiles } from './app/fixtures'
+import { pressShortcut } from './app/keys'
 
 // "Organizar Início" in the built app, by keyboard alone: a block moved up and another hidden,
 // the choice kept in the vault's settings (`home.blocks`) and shown again after a reload, then
@@ -85,7 +86,7 @@ test.describe('Organizar Início', () => {
 
     // ---- the palette opens it from another screen; "Restaurar o padrão" brings all back -----
     await page.getByRole('link', { name: 'Tarefas' }).first().click()
-    await page.keyboard.press('ControlOrMeta+k')
+    await pressShortcut(page, 'Mod+K')
     await page.keyboard.type('organizar início')
     await expect(
       page.getByRole('dialog', { name: 'Paleta de comandos' }).getByRole('option', {

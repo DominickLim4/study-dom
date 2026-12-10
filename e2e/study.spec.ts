@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test, writeVaultFile, type AppFixture } from './app/fixtures'
+import { pressShortcut } from './app/keys'
 
 // Estudar agora in the built app: from Início, a session made of what the vault has (two new cards,
 // the problem of the weakest pattern, the next lesson of the course in progress); the focus timer
@@ -186,6 +187,9 @@ test.describe('estudar agora', () => {
     await expect(strip(page)).toBeVisible()
     const trigger = page.locator('.focus-trigger')
     await expect(trigger).not.toHaveAttribute('aria-label', 'Foco: iniciar uma sessão')
+    // The first step's screen has loaded and taken the keyboard: a panel opened before that
+    // would lose the focus to it, and close.
+    await expect(page.getByRole('region', { name: 'Sessão de revisão' })).toBeFocused()
 
     // The session's own focus is stopped by hand, and another one, of 25 minutes, started.
     await trigger.click()
@@ -205,7 +209,7 @@ test.describe('estudar agora', () => {
   }) => {
     const { page } = app
     await createVault(app)
-    await page.keyboard.press('ControlOrMeta+k')
+    await pressShortcut(page, 'Mod+K')
     await page.keyboard.type('Estudar agora')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1, name: 'Estudar agora' })).toBeVisible()

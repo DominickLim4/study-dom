@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser'
 import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { SegmentedControl } from './SegmentedControl'
+import { SHIFT_TAB, TAB } from './testing/keys'
 
 // A segmented control is a radio group: one tab stop (the option chosen), arrows move between
 // options. Shift+Tab leaves it at once, also when another group comes just before it (the course
@@ -57,18 +58,18 @@ describe('SegmentedControl', () => {
     host.querySelectorAll('button')[host.querySelectorAll('button').length - 1]?.focus()
     expect(focusedText()).toBe('Depois')
 
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await userEvent.keyboard(SHIFT_TAB)
     expect(focusedText()).toBe('Confortável')
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await userEvent.keyboard(SHIFT_TAB)
     expect(focusedText()).toBe('Ler')
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await userEvent.keyboard(SHIFT_TAB)
     expect(focusedText()).toBe('Antes')
 
-    await userEvent.keyboard('{Tab}')
+    await userEvent.keyboard(TAB)
     expect(focusedText()).toBe('Ler')
-    await userEvent.keyboard('{Tab}')
+    await userEvent.keyboard(TAB)
     expect(focusedText()).toBe('Confortável')
-    await userEvent.keyboard('{Tab}')
+    await userEvent.keyboard(TAB)
     expect(focusedText()).toBe('Depois')
   })
 

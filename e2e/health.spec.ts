@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile } from './app/fixtures'
+import { pressShortcut } from './app/keys'
 
 // Saúde dos dados in the built app: reached from Configurações › Dados and from the palette; a
 // vault with a broken link, a note with no links, a repeated card, an empty file and a reading
@@ -87,14 +88,19 @@ test.describe('saúde dos dados', () => {
     await expect.poll(() => page.evaluate(() => String(window.getSelection()))).toBe('Árvores')
 
     // ---- back by the palette; "Criar a nota" --------------------------------------------------
-    await page.keyboard.press('ControlOrMeta+k')
+    await pressShortcut(page, 'Mod+K')
     await page.keyboard.type('Saúde dos dados')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1, name: 'Saúde dos dados' })).toBeVisible()
     await page.getByRole('button', { name: 'Criar a nota “Árvores”, citada em Grafos' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Árvores' })).toBeVisible()
     await expect
-      .poll(async () => Object.keys(await vaultFiles(page)).includes('notes/Árvores.md'))
+      // WebKit on macOS reports stored names in NFD; vault paths are NFC.
+      .poll(async () =>
+        Object.keys(await vaultFiles(page)).some(
+          (path) => path.normalize('NFC') === 'notes/Árvores.md',
+        ),
+      )
       .toBe(true)
     await page.goBack()
     await expect(page.getByRole('heading', { level: 1, name: 'Saúde dos dados' })).toBeVisible()
@@ -105,7 +111,7 @@ test.describe('saúde dos dados', () => {
     const { page } = app
     await app.open()
     await createVault(page)
-    await page.keyboard.press('ControlOrMeta+k')
+    await pressShortcut(page, 'Mod+K')
     await page.keyboard.type('Saúde dos dados')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1, name: 'Saúde dos dados' })).toBeVisible()

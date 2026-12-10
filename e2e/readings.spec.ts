@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
+import { pressShortcut } from './app/keys'
 
 // Leituras in the built app: a reading written by hand with a link that is not http(s) is listed
 // without a way to open it; "Nova leitura" writes a note with `type: reading`; moving it on
@@ -129,7 +130,7 @@ test.describe('leituras', () => {
     await app.open()
     await page.getByRole('button', { name: 'Começar' }).click()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
-    await page.keyboard.press('ControlOrMeta+k')
+    await pressShortcut(page, 'Mod+K')
     await page.keyboard.type('Nova leitura')
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Nova leitura' })
@@ -168,7 +169,7 @@ test.describe('leituras', () => {
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 
-    await page.keyboard.press('ControlOrMeta+k')
+    await pressShortcut(page, 'Mod+K')
     await page.keyboard.type('redes de comp')
     const palette = page.getByRole('dialog', { name: 'Paleta de comandos' })
     // Listed once, as a reading (not again as a note).

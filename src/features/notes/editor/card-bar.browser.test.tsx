@@ -69,7 +69,9 @@ describe('"Virar cartão" in the selection bar', () => {
     expect(document.activeElement).toBe(editor.view.dom)
     expect(editor.state.selection.empty).toBe(true)
 
-    await userEvent.keyboard('{Control>}z{/Control}')
+    // The editor's Mod+Z: ⌘Z on macOS. The browser here is not emulated, so its platform is the
+    // machine's, which is what ControlOrMeta follows.
+    await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
     await settle(buffer)
     expect(await savedText(fs)).toBe('O TCP usa três passos.\n\nDepois.\n')
   })

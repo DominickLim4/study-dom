@@ -148,7 +148,7 @@ test.describe('a folder’s icon and colour', () => {
     // Renamed in place: the look goes with it.
     await row(page, 'Cálculo').focus()
     await page.keyboard.press('F2')
-    await page.keyboard.press('Control+A')
+    await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.type('Cálculo I')
     await page.keyboard.press('Enter')
     await expect(row(page, 'Cálculo I')).toBeFocused()

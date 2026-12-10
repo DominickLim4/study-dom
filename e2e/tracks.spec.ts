@@ -716,6 +716,11 @@ test.describe('roadmaps', () => {
     await tools.getByRole('radio', { name: 'Em andamento' }).click()
     await expect(tools.getByRole('status')).toHaveText('1 roadmap')
     await expect(headings).toHaveText([/^Sem categoria.*1 de 4 roadmaps/u])
+    // The device has it: it is written right after the click, and a reload a few milliseconds
+    // later, faster than any hand, would come before it.
+    await expect
+      .poll(() => readDeviceValue(page, 'roadmaps-list'))
+      .toEqual({ filter: 'doing', sort: 'name' })
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Roadmaps' })).toBeVisible()
     await expect(tools.getByRole('radio', { name: 'Em andamento' })).toBeChecked()

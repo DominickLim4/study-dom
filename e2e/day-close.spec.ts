@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile } from './app/fixtures'
+import { pressShortcut } from './app/keys'
 
 // "Fechar o dia" in the built app, on an evening the test sets: Início's entry stands out from
 // 18 h, the dialog sums the day (a task done today, one for tomorrow), "Como foi?" stays on the
@@ -71,7 +72,7 @@ test.describe('Fechar o dia', () => {
     expect(await fileText(page, daily)).toBeUndefined()
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
-    await page.keyboard.press('ControlOrMeta+k')
+    await pressShortcut(page, 'Mod+K')
     await page.keyboard.type('fechar o dia')
     await expect(
       page.getByRole('dialog', { name: 'Paleta de comandos' }).getByRole('option', {
