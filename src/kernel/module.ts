@@ -1,0 +1,103 @@
+import type { ComponentType, ReactNode, Ref } from 'react'
+import type { Command } from './commands'
+
+// The module contract: what a module declares, in a light `module.ts` of its own, so the shell can
+// read the declarations instead of knowing each module. The declaration never imports the module's
+// screen: `route.load` brings it on demand, from inside the module's folder.
+
+/** The groups of the navigation, in the order the app shows them. */
+export const NAV_GROUP_IDS = ['today', 'library', 'practice', 'writing'] as const
+export type NavGroupId = (typeof NAV_GROUP_IDS)[number]
+
+export type ModuleIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>
+
+/** How a module reads and writes its own URLs, below its segment. `L` is its location. */
+export interface ModuleLocation<L> {
+  /** The first segment of the module's URLs ('leituras'); the id when absent. */
+  slug?: string
+  /** Never throws: anything invalid gives the module's default location. */
+  parse(path: readonly string[], query: string): L
+  format(location: L): { path: readonly string[]; query: string }
+  /** The key of the palette's recent entry for this location; null keeps it out of the recents. */
+  recentKey?(location: L): string | null
+  /** Whether the module's guide may start by itself here; the default is the empty path. */
+  startsTour?(location: L): boolean
+}
+
+export interface ScreenProps<L> {
+  location: L
+  headingRef: Ref<HTMLHeadingElement>
+  apple: boolean
+  paneChrome?: ReactNode
+}
+
+export interface ModuleRoute<L> {
+  location: ModuleLocation<L>
+  load(): Promise<{ Screen: ComponentType<ScreenProps<L>> }>
+  texts: { loading: string; loadFailed: string }
+}
+
+export interface CommandContext<L> {
+  /** This module's location in the focused pane, when the pane shows this module. */
+  here(): L | null
+}
+
+export interface CommandSpec<L> extends Omit<Command, 'group' | 'run'> {
+  /** 'navigation' puts it under "Navegação"; otherwise under the module's label. */
+  group?: 'navigation'
+  /** Hidden from the palette and from "Novo" while the module's area is hidden. */
+  area?: boolean
+  run(context: CommandContext<L>): void | Promise<void>
+}
+
+export interface CreateEntry {
+  /** One of the module's own commands. */
+  command: string
+  label: string
+  section: 0 | 1 | 2
+  order: number
+}
+
+export interface TourStep {
+  title: string
+  text: string
+  target: string | null
+  optional?: boolean
+}
+
+export interface ModuleDefinition<L = unknown> {
+  /** Also the area id in the vault's navigation layout: `^[a-z][a-z0-9-]{0,39}$`. */
+  id: string
+  label: string
+  route?: ModuleRoute<L>
+  nav?: { group: NavGroupId; order: number; icon: ModuleIcon }
+  commands?: readonly CommandSpec<L>[]
+  create?: readonly CreateEntry[]
+  tour?: { steps: readonly TourStep[] }
+}
+
+/**
+ * A module whose location type is no longer known: what lists, the registry and the shell hold.
+ * Only `defineModule` makes one.
+ */
+export type AnyModule = ModuleDefinition
+
+/**
+ * Declares a module, checking its parts against one location type `L`, and gives it to the lists.
+ *
+ * This is the single place where `L` is erased. `ModuleDefinition<L>` is invariant in `L` (`parse`
+ * gives one, `format`, the screen and the commands take one), so a definition for a particular `L`
+ * is not a `ModuleDefinition<unknown>` to the compiler. Erasing is sound because of the invariant
+ * every consumer keeps: a location only travels from a module's own `parse` (or `here`) back into
+ * the same module's `format`, `recentKey`, `startsTour`, `Screen` or command, never into another
+ * module's.
+ */
+export function defineModule<L>(definition: ModuleDefinition<L>): AnyModule {
+  return definition as unknown as AnyModule
+}
+
+/** The first segment of the module's URLs, or null when it has no route. */
+export function moduleSlug(definition: AnyModule): string | null {
+  if (definition.route === undefined) return null
+  return definition.route.location.slug ?? definition.id
+}
