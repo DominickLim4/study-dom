@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { Dialog, DialogContent, Kbd } from '@/ui'
-import { useCommands } from './registry'
+import { useCommands } from '@/kernel'
 import { formatShortcut } from './shortcuts'
 import './shortcuts-dialog.css'
 

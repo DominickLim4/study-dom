@@ -40,8 +40,8 @@ export default mergeConfig(
   defineConfig({
     test: {
       // `npm test -- --coverage`: the storage domain, the memory adapter, the vault session, the
-      // app's own rules (commands, shortcuts, theme, routes, panes) and the notes and drawings save pipelines must stay
-      // covered.
+      // kernel (the command registry), the app's own rules (shortcuts, theme, routes, panes) and
+      // the notes and drawings save pipelines must stay covered.
       coverage: {
         provider: 'v8',
         include: [
@@ -50,7 +50,8 @@ export default mergeConfig(
           'src/platform/node/**/*.ts',
           'src/mcp/**/*.ts',
           'src/session/**/*.ts',
-          'src/app/commands/{registry,shortcuts,palette-results}.ts',
+          'src/kernel/**/*.ts',
+          'src/app/commands/{shortcuts,palette-results}.ts',
           'src/app/theme/theme.ts',
           'src/app/{router,preferences,note-faces}.ts',
           'src/app/panes/{layout,store}.ts',

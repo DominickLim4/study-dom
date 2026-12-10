@@ -10,7 +10,7 @@ import {
   pathKey,
   readNote,
 } from '@/vault'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { createDeviceDraft, type DeviceDraft } from './device-store'
 import { closeDay, dayCloseDraftKey, parseDayCloseDraft } from './day-close-state'
 import { useFilesHost } from './files-host'

@@ -20,7 +20,7 @@ import {
   type MusicAccounts,
 } from '@/features/music'
 import { MUSIC_PROVIDERS, musicKey } from '@/vault'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { appRedirectUri } from './music-accounts'
 import type { MusicEnabledState } from './music-enabled'
 import { useOnline } from './offline/OfflineContext'

@@ -29,7 +29,7 @@ import {
   routeOf,
   withRecent,
 } from './commands/findables'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { useCoursesHost } from './courses-host'
 import { useNotesHost } from './notes-host'
 import { setRoute } from './panes/layout'

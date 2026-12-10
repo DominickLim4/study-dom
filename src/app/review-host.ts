@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { LocalStore } from '@/platform/types'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { REVIEW_MIX_KEY, createDeviceValue, type DeviceValue } from './device-store'
 import { navigate } from './router'
 import { strings } from './strings'

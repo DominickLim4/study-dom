@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react'
-import { getCommands, isAvailable, noteRanFromKeyboard } from './registry'
+import { getCommands, isAvailable, noteRanFromKeyboard } from '@/kernel'
 import { findByShortcut } from './shortcuts'
 
 /**

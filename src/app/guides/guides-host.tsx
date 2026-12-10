@@ -15,7 +15,7 @@ import {
 import type { LocalStore } from '@/platform/types'
 import { Button, IconButton } from '@/ui'
 import { Switch } from '@/ui/Switch'
-import { registerCommands } from '@/app/commands/registry'
+import { registerCommands } from '@/kernel'
 import { useRoute } from '@/app/router'
 import { loadOpening } from '@/app/opening/opening-state'
 import { strings } from '@/app/strings'

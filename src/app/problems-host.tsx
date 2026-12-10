@@ -13,7 +13,7 @@ import type { AreaLayout, AreaSizes, ProblemsRuntime, WorkspaceActions } from '@
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import type { AttemptInput, RecordResult } from '@/vault'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { useEventsHost } from './events-host'
 import { usePanes } from './panes/panes-host'
 import { navigate } from './router'

@@ -103,6 +103,26 @@ describe('the navigation layout', () => {
     expect(layout.entries[1]).toEqual({ area: 'home' })
   })
 
+  it('ships these groups, in this order, each with its areas in this order', () => {
+    expect(
+      DEFAULT_NAV_LAYOUT.groups.map((group) => ({
+        id: group.id,
+        label: group.label,
+        items: group.items,
+      })),
+    ).toEqual([
+      { id: 'today', label: 'Hoje', items: ['home', 'tasks', 'review'] },
+      {
+        id: 'library',
+        label: 'Biblioteca',
+        items: ['notes', 'courses', 'tracks', 'decks', 'readings'],
+      },
+      { id: 'practice', label: 'Prática', items: ['problems', 'questions'] },
+      { id: 'writing', label: 'Escrita', items: ['blog'] },
+    ])
+    expect(DEFAULT_NAV_LAYOUT.hidden.size).toBe(0)
+  })
+
   it('follows the order and groups chosen, and leaves hidden areas out of the groups shown', () => {
     const layout = navLayoutOf([
       { group: 'today' },

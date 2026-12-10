@@ -11,7 +11,7 @@ import {
   type ReadingStatus,
   type VaultIndex,
 } from '@/vault'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { useEventsHost } from './events-host'
 import { OfflineHint } from './offline/OfflineContext'
 import { usePaneScope } from './panes/panes-host'

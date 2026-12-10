@@ -10,7 +10,7 @@ import {
   type TextRange,
 } from '@/vault'
 import { recentKeyOf } from './findables'
-import type { Command } from './registry'
+import type { Command } from '@/kernel'
 
 // What the palette lists for a query, in the order it lists it:
 // - nothing typed: what was opened last on this device (notes, problems, courses, lessons, packs,

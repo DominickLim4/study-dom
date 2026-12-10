@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
-import { isAvailable, runCommand, useCommands } from '@/app/commands/registry'
+import { isAvailable, runCommand, useCommands } from '@/kernel'
 import { formatShortcut } from '@/app/commands/shortcuts'
 import { useFilesHost } from '@/app/files-host'
 import { strings } from '@/app/strings'

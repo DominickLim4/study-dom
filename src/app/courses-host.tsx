@@ -26,7 +26,7 @@ import type {
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { pathKey, type ActivityKind } from '@/vault'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { formatShortcut } from './commands/shortcuts'
 import { useEventsHost } from './events-host'
 import { usePaneActions } from './panes/pane-actions'

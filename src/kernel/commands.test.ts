@@ -8,7 +8,7 @@ import {
   runCommand,
   subscribeCommands,
   type Command,
-} from './registry'
+} from './commands'
 
 const cleanups: (() => void)[] = []
 afterEach(() => {

@@ -277,6 +277,24 @@ describe('stored layout (P3)', () => {
     expect(parseLayout({ ...good, sizes: null })?.sizes).toEqual({})
   })
 
+  it('keeps the address of a reading pane through a store and a read', () => {
+    const address = '#/leituras/reading/A%20b.md'
+    const layout = parseLayout({
+      version: 1,
+      panes: [{ id: 'p1', route: address }],
+      focused: 'p1',
+      maximized: null,
+    })
+    expect(layout).not.toBeNull()
+    if (layout === null) return
+    const stored = serializeLayout(layout)
+    expect(stored.panes).toEqual([{ id: 'p1', route: address }])
+    const again = parseLayout(JSON.parse(JSON.stringify(stored)))
+    expect(again === null ? null : serializeLayout(again).panes).toEqual([
+      { id: 'p1', route: address },
+    ])
+  })
+
   it('reads an unknown address as Início, as the address bar does', () => {
     const layout = parseLayout({
       version: 1,

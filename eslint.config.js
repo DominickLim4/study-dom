@@ -8,8 +8,9 @@ import tseslint from 'typescript-eslint'
 
 // Module boundaries. Imports that cross a folder inside src/ must use the '@/' alias,
 // so every rule below can match on the import specifier alone.
+// A '..' segment anywhere ('../x', './../x', './a/../../x') leaves the folder.
 const parentRelative = {
-  regex: '^\\.\\.(/|$)',
+  regex: '(^|/)\\.\\.(/|$)',
   message: "Import from another folder through the '@/' alias so module boundaries can be checked.",
 }
 const platformAdapter = {
@@ -69,7 +70,7 @@ const noDynamicProjectImports = {
   'no-restricted-syntax': [
     'error',
     {
-      selector: 'ImportExpression > Literal.source[value=/^(@\\u002F|\\.\\.\\u002F)/]',
+      selector: 'ImportExpression > Literal.source[value=/^@\\u002F|(^|\\u002F)\\.\\.(\\u002F|$)/]',
       message: 'Import project modules statically so the boundary rules can check them.',
     },
     {
@@ -258,6 +259,39 @@ export default defineConfig(
       ],
     },
   },
+  // The kernel is what the shell and the modules share: the command registry and, later, the module
+  // contract and the ports the shell implements. It knows neither the app, nor a feature, nor the
+  // open vault; from the vault it borrows types only.
+  restrictImports(
+    ['src/kernel/**/*.{ts,tsx}'],
+    [
+      {
+        regex: '^@/(?!kernel(/|$)|ui(/|$)|platform/types$|vault$)',
+        message:
+          'src/kernel may only import from itself, @/ui, @/platform/types and types from @/vault.',
+      },
+      {
+        regex: '^@/vault$',
+        allowTypeImports: true,
+        message: 'src/kernel may import types from @/vault, never code.',
+      },
+    ],
+  ),
+  restrictImports(
+    ['src/kernel/**/*.test.{ts,tsx}'],
+    [
+      {
+        regex: '^@/(?!kernel(/|$)|ui(/|$)|platform/(types|memory/memory|testing/[^/]+)$|vault$)',
+        message:
+          'Tests in src/kernel may also use the memory adapter and @/platform/testing, nothing else.',
+      },
+      {
+        regex: '^@/vault$',
+        allowTypeImports: true,
+        message: 'Tests in src/kernel may import types from @/vault, never code.',
+      },
+    ],
+  ),
   {
     files: ['src/**/*.{ts,tsx}', 'e2e/**/*.ts', 'dev/**/*.{ts,tsx}'],
     ignores: ['src/runner/**'],
@@ -326,7 +360,8 @@ export default defineConfig(
       [
         {
           regex: `^@/features/(?!${escapeRegExp(name)}(/|$))`,
-          message: 'Features must not import other features. Integrate through src/app.',
+          message:
+            'Features must not import other features. Integrate through src/kernel or src/app.',
         },
         platformAdapter,
         appShell,
@@ -339,7 +374,8 @@ export default defineConfig(
       [
         {
           regex: `^@/features/(?!${escapeRegExp(name)}(/|$))`,
-          message: 'Features must not import other features. Integrate through src/app.',
+          message:
+            'Features must not import other features. Integrate through src/kernel or src/app.',
         },
         platformAdapterInTests,
         appShell,
@@ -352,6 +388,7 @@ export default defineConfig(
       'src/vault/**/*.{ts,tsx}',
       'src/mcp/**/*.{ts,tsx}',
       'src/session/**/*.{ts,tsx}',
+      'src/kernel/**/*.{ts,tsx}',
       'src/features/**/*.{ts,tsx}',
     ],
     rules: noDynamicProjectImports,

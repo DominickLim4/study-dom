@@ -9,7 +9,7 @@ import {
 import type { AppLocation, DesktopShell } from '@/platform/types'
 import { useSession } from '@/session'
 import { navigate } from '@/app/router'
-import { ranFromKeyboardWithin, runCommand } from '@/app/commands/registry'
+import { ranFromKeyboardWithin, runCommand } from '@/kernel'
 import { UpdateNoticeView } from '@/app/offline/OfflineContext'
 import { useAppUpdateControls } from '@/app/updates/AppUpdateContext'
 import { useAnnounce } from '@/app/shell/Announcer'

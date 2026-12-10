@@ -27,7 +27,7 @@ import {
   type PaletteItem,
   type SearchRunner,
 } from './palette-results'
-import { isAvailable, useCommands } from './registry'
+import { isAvailable, useCommands } from '@/kernel'
 import { formatShortcut } from './shortcuts'
 import './palette.css'
 

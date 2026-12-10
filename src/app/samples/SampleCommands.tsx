@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { registerCommands } from '@/app/commands/registry'
+import { registerCommands } from '@/kernel'
 import { useEventsHost } from '@/app/events-host'
 import { useAnnounce } from '@/app/shell/Announcer'
 import { strings } from '@/app/strings'

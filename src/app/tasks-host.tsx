@@ -16,7 +16,7 @@ import {
 } from '@/features/tasks'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { useFilesHost } from './files-host'
 import { useNotesHost } from './notes-host'
 import { navigate, routeHref } from './router'

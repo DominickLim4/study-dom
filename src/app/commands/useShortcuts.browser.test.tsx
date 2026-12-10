@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
-import { registerCommands } from './registry'
+import { registerCommands } from '@/kernel'
 import { useGlobalShortcuts } from './useShortcuts'
 
 let root: Root | undefined

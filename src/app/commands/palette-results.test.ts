@@ -10,7 +10,7 @@ import {
   staleRecent,
   type PaletteInput,
 } from './palette-results'
-import type { Command } from './registry'
+import type { Command } from '@/kernel'
 
 const command = (id: string, title: string, group: string, keywords?: string[]): Command => ({
   id,

@@ -5,10 +5,145 @@ import { createMemoryPlatform } from '@/platform/memory/memory'
 import { createSession } from '@/session'
 import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
+import { getCommands } from '@/kernel'
 import { GUIDES_KEY } from './guides/guides'
 import { createSidebarState } from './shell/sidebar-state'
 import { applyThemeToDocument } from './theme/ThemeContext'
 import { DEFAULT_THEME_SETTING, createThemeController } from './theme/theme'
+
+// The commands the app registers once a vault is open, in the order they are registered: the
+// palette lists them by group, in this order. Moving a command elsewhere in the code must not
+// change this list.
+const COMMAND_IDS_AFTER_OPENING = [
+  'palette.toggle',
+  'nav.home',
+  'nav.settings',
+  'theme.toggle',
+  'sidebar.toggle',
+  'nav.mode',
+  'vault.export',
+  'help.shortcuts',
+  'nav.notes',
+  'notes.new',
+  'notes.close',
+  'notes.next',
+  'notes.previous',
+  'notes.save',
+  'notes.explain',
+  'notes.face.title.default',
+  'notes.face.title.bodoni',
+  'notes.face.title.fraunces',
+  'notes.face.title.newsreader',
+  'notes.face.title.jost',
+  'notes.face.title.bricolage',
+  'notes.face.title.nunito',
+  'notes.face.title.quicksand',
+  'notes.face.title.fredoka',
+  'notes.face.title.comfortaa',
+  'notes.face.title.cormorant',
+  'notes.face.title.playfair',
+  'notes.face.title.eb-garamond',
+  'notes.face.title.dm-serif',
+  'notes.face.title.caveat',
+  'notes.face.text.default',
+  'notes.face.text.bodoni',
+  'notes.face.text.fraunces',
+  'notes.face.text.newsreader',
+  'notes.face.text.jost',
+  'notes.face.text.bricolage',
+  'notes.face.text.nunito',
+  'notes.face.text.quicksand',
+  'notes.face.text.cormorant',
+  'notes.face.text.eb-garamond',
+  'nav.profile',
+  'panes.new',
+  'panes.close',
+  'panes.maximize',
+  'panes.focus.next',
+  'panes.focus.left',
+  'panes.focus.right',
+  'panes.focus.up',
+  'panes.focus.down',
+  'panes.move.left',
+  'panes.move.right',
+  'panes.move.up',
+  'panes.move.down',
+  'drawings.new',
+  'nav.review',
+  'review.start',
+  'nav.study',
+  'nav.tracks',
+  'tracks.new',
+  'tracks.import',
+  'tracks.newCategory',
+  'tracks.studied',
+  'nav.decks',
+  'decks.new',
+  'decks.newCategory',
+  'nav.questions',
+  'questions.new',
+  'questions.newTopic',
+  'questions.import',
+  'questions.generate',
+  'nav.readings',
+  'readings.new',
+  'vault.health',
+  'home.arrange',
+  'day.close',
+  'nav.blog',
+  'blog.newPost',
+  'blog.configure',
+  'blog.export',
+  'nav.problems',
+  'problems.new',
+  'problems.run',
+  'problems.conclude',
+  'nav.tasks',
+  'tasks.capture',
+  'nav.courses',
+  'courses.new',
+  'courses.import',
+  'courses.conclude',
+  'courses.write',
+  'courses.read',
+  'courses.mark',
+  'courses.comment',
+  'courses.marks',
+  'courses.notesBeside',
+  'courses.swapBeside',
+  'courses.trash',
+  'courses.topics',
+  'notes.daily',
+  'files.new-folder',
+  'files.view',
+  'notes.rename',
+  'notes.move',
+  'notes.delete',
+  'notes.backlinks',
+  'notes.trash',
+  'index.rebuild',
+  'help.guide',
+  'music.setup',
+  'theme.use.light',
+  'theme.use.aurora',
+  'theme.use.geada',
+  'theme.use.dark',
+  'theme.use.ardosia',
+  'theme.use.madrugada',
+  'theme.use.cerrado',
+  'theme.use.matcha',
+  'theme.use.matcha-noturno',
+  'theme.use.sakura',
+  'theme.use.sakura-noturna',
+  'theme.use.lavanda',
+  'theme.use.lavanda-noturna',
+  'theme.use.cafe',
+  'theme.system',
+]
+// These register once code loaded on demand arrives (the focus timer; the development samples),
+// so where they land, among the others and between themselves, depends on timing, today as
+// before: only the order of each one's own commands is fixed.
+const LATE_COMMAND_IDS = [['focus.start', 'focus.toggle', 'focus.stop'], ['dev.samples.load']]
 
 let root: Root | undefined
 
@@ -91,6 +226,27 @@ describe('the app in a real browser', () => {
     await expect.element(heading).toBeVisible()
     await expect.element(heading).toHaveFocus()
     expect(location.hash).toBe('#/configuracoes/aparencia')
+  })
+
+  it('registers the same commands, in the same order, once the vault is open', async () => {
+    await mount()
+    await createVaultFromFirstRun()
+
+    const ids = () => getCommands().map((command) => command.id)
+    const late = LATE_COMMAND_IDS.flat()
+    await expect
+      .poll(
+        () =>
+          ids()
+            .filter((id) => late.includes(id))
+            .sort(),
+        { timeout: 5000 },
+      )
+      .toEqual([...late].sort())
+    for (const together of LATE_COMMAND_IDS) {
+      expect(ids().filter((id) => together.includes(id))).toEqual(together)
+    }
+    expect(ids().filter((id) => !late.includes(id))).toEqual(COMMAND_IDS_AFTER_OPENING)
   })
 
   it('closes the palette with Escape and gives focus back', async () => {

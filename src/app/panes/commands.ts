@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { registerCommands } from '@/app/commands/registry'
+import { registerCommands } from '@/kernel'
 import { useNotesHost } from '@/app/notes-host'
 import { strings } from '@/app/strings'
 import { focusPane, movePane, neighbor, type Direction } from './layout'

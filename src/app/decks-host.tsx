@@ -10,7 +10,7 @@ import {
 import type { VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
 import { dirname } from '@/vault'
-import { registerCommands } from './commands/registry'
+import { registerCommands } from '@/kernel'
 import { usePanes } from './panes/panes-host'
 import { navigate, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
