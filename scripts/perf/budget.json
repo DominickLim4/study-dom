@@ -1,0 +1,6 @@
+{
+  "initial-js": { "max": 437248 },
+  "initial-css": { "max": 35840 },
+  "index-worker": { "max": 141312 },
+  "shell-total": { "max": 513024 }
+}

@@ -21,6 +21,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test -- --coverage
       - run: npm run build
+      # Builds again with a plugin that watches the chunks (a few seconds), then fails when the first
+      # load, the index worker or the shell cache grew past scripts/perf/budget.json.
+      - run: npm run perf:budget
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
         timeout-minutes: 30
