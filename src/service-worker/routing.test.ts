@@ -30,6 +30,17 @@ describe('which requests the worker answers', () => {
     ).toEqual({ kind: 'ignore' })
   })
 
+  it("opens another page of this build (the code runner's host document) from its cache", () => {
+    const files = new Set([...FILES, 'runner-host.html'])
+    expect(
+      routeRequest(get(`${SCOPE}runner-host.html`, { mode: 'navigate' }), SCOPE, files),
+    ).toEqual({ kind: 'file', path: 'runner-host.html', known: true })
+    // A page this build does not have is the network's.
+    expect(routeRequest(get(`${SCOPE}other.html`, { mode: 'navigate' }), SCOPE, files)).toEqual({
+      kind: 'ignore',
+    })
+  })
+
   it("serves this build's files, wherever they live under the folder", () => {
     expect(routeRequest(get(`${SCOPE}assets/index-AbC123.js`), SCOPE, FILES)).toEqual({
       kind: 'file',

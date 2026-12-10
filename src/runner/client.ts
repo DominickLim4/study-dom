@@ -1,9 +1,11 @@
 import frameSource from './frame.ts?sandbox-script'
 import frameFile from 'virtual:runner-frame-file'
+import hostFile from 'virtual:runner-host-file'
 import { frameContentPolicy } from './frame-policy'
 import { watchSilence } from './liveness'
 import {
   clip,
+  HOSTED_ATTRIBUTE,
   parseFrameMessage,
   RUN_LIMITS,
   workerKind,
@@ -67,7 +69,8 @@ export interface Runner {
 }
 
 interface Connection {
-  iframe: HTMLIFrameElement
+  /** What was attached to the container: the frame, or the host document it sits in. */
+  outer: HTMLIFrameElement
   port: MessagePort
   sent: Set<WorkerKind>
   listeners: Map<number, (message: FrameMessage) => void>
@@ -83,9 +86,10 @@ function randomNonce(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-function frameDocument(nonce: string): string {
+/** The frame's document; `hosted` when it is created in the runner's host document. */
+function frameDocument(nonce: string, hosted: boolean): string {
   return (
-    '<!doctype html><html><head><meta charset="utf-8">' +
+    `<!doctype html><html${hosted ? ` ${HOSTED_ATTRIBUTE}` : ''}><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${framePolicy(nonce)}">` +
     `<script nonce="${nonce}">${frameSource}</script></head><body></body></html>`
   )
@@ -232,7 +236,7 @@ export function createRunner(options: RunnerOptions = {}): Runner {
     if (target.closed) return
     target.closed = true
     target.port.close()
-    target.iframe.remove()
+    target.outer.remove()
     const listeners = [...target.listeners.entries()]
     target.listeners.clear()
     for (const [id, listener] of listeners) {
@@ -252,19 +256,21 @@ export function createRunner(options: RunnerOptions = {}): Runner {
   function connect(): Promise<Connection> {
     if (connection !== null) return connection
     const opening = new Promise<Connection>((resolve, reject) => {
-      const iframe = document.createElement('iframe')
-      iframe.setAttribute('sandbox', FRAME_SANDBOX)
-      iframe.setAttribute('aria-hidden', 'true')
-      iframe.tabIndex = -1
-      iframe.title = 'Code runner'
-      iframe.hidden = true
-      iframe.referrerPolicy = 'no-referrer'
-      // A build may serve the frame as a file of its own, under its own policy (see frameFile).
-      if (frameFile === null) iframe.srcdoc = frameDocument(randomNonce())
-      else iframe.src = frameFile
+      const container = options.container ?? document.body
+      const hidden = (frame: HTMLIFrameElement) => {
+        frame.setAttribute('aria-hidden', 'true')
+        frame.tabIndex = -1
+        frame.title = 'Code runner'
+        frame.hidden = true
+      }
+      // The web build's page has a policy without eval, which a frame built in place would
+      // inherit: there the frame is created inside a document of the app whose policy is the
+      // frame's own (see hostFile). That document runs nothing; the frame stays sandboxed.
+      const hostUrl = hostFile === null ? null : new URL(hostFile, document.baseURI).href
+      const host = hostUrl === null ? null : document.createElement('iframe')
       const channel = new MessageChannel()
       const target: Connection = {
-        iframe,
+        outer: host ?? document.createElement('iframe'),
         port: channel.port1,
         sent: new Set(),
         listeners: new Map(),
@@ -288,14 +294,46 @@ export function createRunner(options: RunnerOptions = {}): Runner {
         }
         target.listeners.get(message.id)?.(message)
       }
-      iframe.addEventListener(
+      const openFrame = (iframe: HTMLIFrameElement, parent: HTMLElement, hosted: boolean) => {
+        iframe.setAttribute('sandbox', FRAME_SANDBOX)
+        hidden(iframe)
+        iframe.referrerPolicy = 'no-referrer'
+        // A build may serve the frame as a file of its own, under its own policy (see frameFile).
+        if (frameFile === null) iframe.srcdoc = frameDocument(randomNonce(), hosted)
+        else iframe.src = frameFile
+        iframe.addEventListener(
+          'load',
+          () => {
+            iframe.contentWindow?.postMessage({ kind: 'connect' }, '*', [channel.port2])
+          },
+          { once: true },
+        )
+        parent.append(iframe)
+      }
+      if (host === null || hostUrl === null) {
+        openFrame(target.outer, container, false)
+        return
+      }
+      hidden(host)
+      host.src = hostUrl
+      host.addEventListener(
         'load',
         () => {
-          iframe.contentWindow?.postMessage({ kind: 'connect' }, '*', [channel.port2])
+          if (target.closed) return
+          // Created by the host document, so that it is the document the frame inherits from.
+          const place = host.contentDocument
+          const body: HTMLElement | null = place?.body ?? null
+          if (place === null || body === null) {
+            deadline.stop()
+            close(target, 'the sandbox did not start')
+            reject(new RunnerError('the sandbox did not start'))
+            return
+          }
+          openFrame(place.createElement('iframe'), body, true)
         },
         { once: true },
       )
-      ;(options.container ?? document.body).append(iframe)
+      container.append(host)
     })
     connection = opening
     opening.catch(() => {

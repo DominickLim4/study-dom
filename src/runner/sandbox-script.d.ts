@@ -16,6 +16,17 @@ declare module 'virtual:runner-frame-file' {
   export default url
 }
 
+/**
+ * The web build's document the code runner's frame is created in, relative to the page
+ * (runner-host.html): the frame, built in place, inherits that document's policy instead of the
+ * page's, which allows no eval. Null where the page has no policy of its own to escape (the
+ * development server, the browser tests) and in the desktop build, which uses a frame file.
+ */
+declare module 'virtual:runner-host-file' {
+  const url: string | null
+  export default url
+}
+
 /** Pyodide's lock file; the runner only reads its `info` (Vite imports JSON by named export). */
 declare module 'pyodide/pyodide-lock.json' {
   export const info: Record<string, unknown>

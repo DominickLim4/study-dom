@@ -4,6 +4,7 @@ import { basename, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, type Plugin } from 'vite'
 import type { BuildFile, BuildManifest, FileGroup } from '../src/service-worker/protocol.ts'
+import { RUNNER_HOST_FILE } from './sandbox-scripts.ts'
 
 // Writes the service worker (sw.js) after the build: every file of dist/ with its SHA-256, its
 // size and the part of the app it belongs to, bundled into the worker's script. The script
@@ -124,6 +125,9 @@ function groupFiles(chunks: Map<string, ChunkFacts>, assets: Map<string, AssetFa
 }
 
 function groupOf(path: string, owner: Map<string, FileGroup>): FileGroup {
+  // The code runner's host document is named in the runner's code, which more than one part
+  // loads; each of them needs it, so it is stored with the shell.
+  if (path === RUNNER_HOST_FILE) return 'shell'
   const known = owner.get(path)
   if (known !== undefined) return known
   if (path === 'index.html' || path === 'manifest.webmanifest' || path.startsWith('icons/')) {

@@ -1,5 +1,5 @@
-// The desktop window's content policy, written into its page at build time. The web build has no
-// policy of its own; on the computer the page can reach the person's files, so it gets one.
+// The desktop window's content policy, written into its page at build time. The web build has one
+// of its own, alike (src/platform/web/content-policy.ts).
 //
 // The code runner's frame is a file of its own here (runner-frame.html), sandboxed without the same
 // origin, under its own policy: eval and scripts from blob: URLs, which the language runtimes

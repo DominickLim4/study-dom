@@ -20,6 +20,12 @@ export const RUN_LIMITS = {
 
 export type WorkerKind = 'js' | 'py'
 
+/**
+ * Set on the root of the frame's document when the frame sits in the runner's host document (the
+ * web build): the page that hands it its port is then the host's parent, not the frame's own.
+ */
+export const HOSTED_ATTRIBUTE = 'data-runner-hosted'
+
 /** How often the frame tells the page it is alive while a run is open. */
 export const FRAME_HEARTBEAT_MS = 2000
 

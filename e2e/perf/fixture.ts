@@ -26,6 +26,8 @@ export const test = base.extend<{ app: AppFixture }>({
       await target.getByRole('heading', { level: 1 }).waitFor()
     }
     await use({
+      // Not watched here: the measurements leave the content policy to the test suite.
+      violations: [],
       server,
       context,
       page,

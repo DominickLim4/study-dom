@@ -6,6 +6,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { DESKTOP_MODE, desktopShell } from './build/desktop-shell.ts'
 import { sandboxScripts } from './build/sandbox-scripts.ts'
 import { serviceWorker } from './build/service-worker.ts'
+import { webShell } from './build/web-shell.ts'
 
 const packageVersion = (
   JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -75,6 +76,7 @@ export default defineConfig({
     excalidrawFonts(),
     sandboxScripts(),
     desktopShell(),
+    webShell(),
     {
       ...serviceWorker({ version }),
       apply: (_config, env) => env.command === 'build' && env.mode !== DESKTOP_MODE,

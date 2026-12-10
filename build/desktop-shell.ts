@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
 import type { Plugin } from 'vite'
 import { desktopContentPolicy } from '../src/platform/tauri/content-policy.ts'
 import { frameContentPolicy } from '../src/runner/frame-policy.ts'
+import { inlineScripts, sha256, withZodWithoutEval, writePolicy } from './page-policy.ts'
 import {
   DESKTOP_MODE,
   RUNNER_FRAME_FILE,
@@ -17,19 +17,6 @@ import {
 
 export { DESKTOP_MODE }
 
-const sha256 = (text: string): string =>
-  `sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}`
-
-/** The text of each inline script of the page (scripts with a src have no text to hash). */
-function inlineScripts(html: string): string[] {
-  const scripts: string[] = []
-  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/giu)) {
-    const [, attributes = '', text = ''] = match
-    if (!/\bsrc\s*=/iu.test(attributes) && text.trim() !== '') scripts.push(text)
-  }
-  return scripts
-}
-
 /** The runner frame as a document: its policy allows its one script by hash, and no network. */
 export function runnerFrameDocument(script: string): string {
   const policy = frameContentPolicy(`'${sha256(script)}'`)
@@ -39,8 +26,6 @@ export function runnerFrameDocument(script: string): string {
     `<script>${script}</script></head><body></body></html>`
   )
 }
-
-const ZOD_WITHOUT_EVAL = 'globalThis.__zod_globalConfig = { jitless: true }'
 
 export function desktopShell(): Plugin {
   let production = false
@@ -84,25 +69,13 @@ export function desktopShell(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(source, context) {
-        // Before any module: Zod is told the policy allows no eval, so it never tries (a try the
-        // policy reports as a violation, though Zod falls back without it). Zod reads this object
-        // when it loads; the web build has no policy and keeps Zod's compiled parsers.
-        const html = source.replace(
-          /<\/head>/u,
-          `  <script>${ZOD_WITHOUT_EVAL}</script>\n  </head>`,
-        )
+        const html = withZodWithoutEval(source)
         const port = context.server?.config.server.port
         const policy = desktopContentPolicy({
           scripts: inlineScripts(html).map(sha256),
           ...(context.server === undefined ? {} : { devServer: `localhost:${String(port)}` }),
         })
-        // Right after the charset, which must come first, and before every script of the page.
-        const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}" />`
-        const charset = /<meta charset="[^"]*"\s*\/?>/iu
-        if (!charset.test(html)) throw new Error('index.html must declare its charset')
-        return html
-          .replace(/\s*<link rel="manifest"[^>]*>/u, '')
-          .replace(charset, (tag) => `${tag}\n    ${meta}`)
+        return writePolicy(html.replace(/\s*<link rel="manifest"[^>]*>/u, ''), policy)
       },
     },
     async generateBundle() {

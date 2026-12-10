@@ -10,6 +10,16 @@ export const DESKTOP_MODE = 'desktop'
 /** Where the desktop build serves the code runner's frame, a file with a policy of its own. */
 export const RUNNER_FRAME_FILE = '/runner-frame.html'
 
+/**
+ * The web build's document the code runner's frame is created in, beside index.html: it carries
+ * the frame's policy, which the frame (built in place) inherits from it. See web-shell.ts.
+ */
+export const RUNNER_HOST_FILE = 'runner-host.html'
+
+/** The web app's production build, whose page has a content policy (see web-shell.ts). */
+export const isWebBuild = (env: { command: string; mode: string }): boolean =>
+  env.command === 'build' && env.mode !== DESKTOP_MODE
+
 /** The code runner's frame script. */
 export const runnerFrameEntry = join(src, 'runner', 'frame.ts').split(sep).join('/')
 
@@ -69,17 +79,21 @@ export function sandboxScripts(): Plugin {
   const suffix = '?sandbox-script'
   const prefix = '\0sandbox-script:'
   const frameFileId = 'virtual:runner-frame-file'
+  const hostFileId = 'virtual:runner-host-file'
   let production = false
   let frameFile: string | null = null
+  let hostFile: string | null = null
   return {
     name: 'study-dom-sandbox-scripts',
     enforce: 'pre',
     configResolved(config) {
       production = config.command === 'build'
       frameFile = config.mode === DESKTOP_MODE ? RUNNER_FRAME_FILE : null
+      hostFile = isWebBuild(config) ? RUNNER_HOST_FILE : null
     },
     async resolveId(source, importer) {
       if (source === frameFileId) return `\0${frameFileId}`
+      if (source === hostFileId) return `\0${hostFileId}`
       if (!source.endsWith(suffix)) return null
       const resolved = await this.resolve(source.slice(0, -suffix.length), importer, {
         skipSelf: true,
@@ -88,6 +102,7 @@ export function sandboxScripts(): Plugin {
     },
     async load(id) {
       if (id === `\0${frameFileId}`) return `export default ${JSON.stringify(frameFile)}`
+      if (id === `\0${hostFileId}`) return `export default ${JSON.stringify(hostFile)}`
       if (!id.startsWith(prefix)) return null
       const entry = id.slice(prefix.length)
       let script: SandboxScript

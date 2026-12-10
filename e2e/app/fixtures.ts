@@ -111,7 +111,62 @@ export const DEVICE_DEFAULTS: Record<string, unknown> = {
   'lesson-pretest': { v: 1, enabled: false },
 }
 
+/** A violation of the app's content policy, as the page reported it. */
+export interface PolicyViolation {
+  directive: string
+  blocked: string
+  /** The document that reported it. */
+  page: string
+  sample: string
+  /** The script that made the refused request, when the browser knows it. */
+  source: string
+}
+
+/**
+ * Refusals that are not the app's doing: Playwright's trace recorder reads the page's blob: images
+ * with fetch, from no script of the app (the browser names no source file for it).
+ */
+function notTheApps({ directive, blocked, source }: PolicyViolation): boolean {
+  return directive === 'connect-src' && blocked === 'blob' && source === ''
+}
+
+/** How the console tells the test about a violation (see watchPolicyViolations). */
+const VIOLATION_TAG = '[study-dom:csp-violation]'
+
+/**
+ * Every violation of the content policy in a document of the app at the top of a tab is reported
+ * to the test through the console. Frames are left out: the code runner's sandbox is built to
+ * refuse what the code in it tries, and its own tests check that it does.
+ */
+async function watchPolicyViolations(
+  context: BrowserContext,
+  violations: PolicyViolation[],
+): Promise<void> {
+  await context.addInitScript((tag) => {
+    if (window.top !== window) return
+    document.addEventListener('securitypolicyviolation', (event) => {
+      console.warn(
+        `${tag} ${JSON.stringify({
+          directive: event.effectiveDirective || event.violatedDirective,
+          blocked: event.blockedURI,
+          page: event.documentURI,
+          sample: event.sample,
+          source: event.sourceFile,
+        })}`,
+      )
+    })
+  }, VIOLATION_TAG)
+  context.on('console', (message) => {
+    const text = message.text()
+    if (text.startsWith(VIOLATION_TAG)) {
+      violations.push(JSON.parse(text.slice(VIOLATION_TAG.length)) as PolicyViolation)
+    }
+  })
+}
+
 export interface AppFixture {
+  /** Violations of the content policy so far (see the policyViolations option). */
+  violations: PolicyViolation[]
   server: AppServer
   context: BrowserContext
   page: Page
@@ -126,9 +181,18 @@ export interface AppFixture {
  * profile: WebKit refuses the origin private file system to Playwright's default ephemeral
  * contexts. Leftovers from an earlier run on the same port are cleared before the app loads.
  */
-export const test = base.extend<{ app: AppFixture; device: Record<string, unknown> }>({
+export const test = base.extend<{
+  app: AppFixture
+  device: Record<string, unknown>
+  /**
+   * 'fail': a test fails at its end if the app violated its content policy (every spec). A spec
+   * that provokes violations on purpose sets 'record' and checks app.violations itself.
+   */
+  policyViolations: 'fail' | 'record'
+}>({
   device: [DEVICE_DEFAULTS, { option: true }],
-  app: async ({ playwright, browserName, viewport, device }, use, testInfo) => {
+  policyViolations: ['fail', { option: true }],
+  app: async ({ playwright, browserName, viewport, device, policyViolations }, use, testInfo) => {
     const server = await startAppServer()
     // The profile lives under an ASCII-only name: the test's own output folder is named after its
     // title, and WebKit on Linux refuses to start with a non-ASCII --user-data-dir ("Próximas").
@@ -139,6 +203,8 @@ export const test = base.extend<{ app: AppFixture; device: Record<string, unknow
     const context = await playwright[browserName].launchPersistentContext(profile, {
       viewport: viewport ?? { width: 1280, height: 800 },
     })
+    const violations: PolicyViolation[] = []
+    await watchPolicyViolations(context, violations)
     const page = context.pages()[0] ?? (await context.newPage())
     await page.goto(`${server.origin}${blankPath}`)
     await clearAppStorage(page)
@@ -149,6 +215,7 @@ export const test = base.extend<{ app: AppFixture; device: Record<string, unknow
       await target.getByRole('heading', { level: 1 }).waitFor()
     }
     await use({
+      violations,
       server,
       context,
       page,
@@ -169,6 +236,15 @@ export const test = base.extend<{ app: AppFixture; device: Record<string, unknow
     }
     await context.close().catch(() => undefined)
     await server.close()
+    const unexpected = violations.filter((violation) => !notTheApps(violation))
+    if (policyViolations === 'fail' && unexpected.length > 0) {
+      const lines = unexpected.map(
+        ({ directive, blocked, page: at, sample, source }) =>
+          `  ${directive} blocked ${blocked || '(inline)'} on ${at}` +
+          `${source ? ` by ${source}` : ''}${sample ? ` (${sample})` : ''}`,
+      )
+      throw new Error(`The app violated its content policy:\n${lines.join('\n')}`)
+    }
   },
 })
 

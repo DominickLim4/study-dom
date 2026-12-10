@@ -56,7 +56,10 @@ export function routeRequest(
   }
 
   if (request.mode === 'navigate') {
-    return path === '' || path === 'index.html' ? { kind: 'shell' } : { kind: 'ignore' }
+    if (path === '' || path === 'index.html') return { kind: 'shell' }
+    // Another page of this build, opened in a frame of the app: the code runner's host document.
+    if (path.endsWith('.html') && files.has(path)) return { kind: 'file', path, known: true }
+    return { kind: 'ignore' }
   }
   if (path === WORKER_SCRIPT) return { kind: 'ignore' }
   if (files.has(path)) return { kind: 'file', path, known: true }

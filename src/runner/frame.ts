@@ -1,6 +1,7 @@
 import { watchSilence, type SilenceWatch } from './liveness'
 import {
   FRAME_HEARTBEAT_MS,
+  HOSTED_ATTRIBUTE,
   parsePageMessage,
   parseWorkerMessage,
   type FrameMessage,
@@ -358,9 +359,18 @@ function handle(message: PageMessage): void {
   }
 }
 
+/**
+ * The app's page: the frame's parent, or the parent of the runner's host document when the frame
+ * sits in one (the web build; its document says so). The frame cannot read where its parents are
+ * from (its origin is opaque); it is told by the page that wrote its document.
+ */
+const page = document.documentElement.hasAttribute(HOSTED_ATTRIBUTE)
+  ? window.parent.parent
+  : window.parent
+
 function onWindowMessage(event: MessageEvent): void {
   // The page that created this frame hands over one port, once.
-  if (event.source !== window.parent || port !== null) return
+  if (event.source !== page || port !== null) return
   const received = event.ports[0]
   if (received === undefined) return
   window.removeEventListener('message', onWindowMessage)
