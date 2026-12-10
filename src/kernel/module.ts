@@ -17,6 +17,10 @@ export interface ModuleLocation<L> {
   slug?: string
   /** Never throws: anything invalid gives the module's default location. */
   parse(path: readonly string[], query: string): L
+  /**
+   * The address of a location: path segments (not encoded) and the part after '?' (as written).
+   * Reading it back gives the same location, so the address the shell writes is stable.
+   */
   format(location: L): { path: readonly string[]; query: string }
   /** The key of the palette's recent entry for this location; null keeps it out of the recents. */
   recentKey?(location: L): string | null

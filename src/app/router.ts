@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { SETTINGS_SECTIONS, type SettingsSection } from '@/features/settings/sections'
 import { isTaskView, type TaskViewName } from '@/features/tasks/views'
+import { getModules, moduleSlug, type Navigation, type Place } from '@/kernel'
 import type { VaultPath } from '@/platform/types'
 import {
   DIFFICULTIES,
@@ -11,7 +12,8 @@ import {
 } from '@/vault'
 
 // Hash routes: the same static build works under any subpath (GitHub Pages) and in a desktop shell.
-// A few destinations do not need a routing library; this file is the only place that knows the URLs.
+// A few destinations do not need a routing library; this file is the only place that knows the URLs,
+// except a module's own below its segment, which its `route.location` reads and writes.
 
 export type Route =
   | { name: 'home' }
@@ -74,6 +76,11 @@ export type Route =
   | { name: 'post'; path: VaultPath }
   /** Perfil: who, the numbers, the year of study, badges, points and history. */
   | { name: 'profile' }
+  /**
+   * A module's screen ('#/<slug>/<path>?<query>'): its path, decoded, and the part after '?', both
+   * as the module's own `format` writes them (see moduleRoute).
+   */
+  | { name: 'module'; module: string; path: readonly string[]; query: string }
 
 const SETTINGS_PATH = '/configuracoes'
 const NOTES_PATH = '/notes'
@@ -117,6 +124,26 @@ const DIFFICULTY_PARAM = 'dificuldade'
 const MAX_TOPIC_LENGTH = 100
 const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u
 const MAX_LABEL_LENGTH = 60
+
+/** The first segments of the app's own routes: no module may take one (see src/app/modules.ts). */
+export const CORE_SLUGS: readonly string[] = [
+  SETTINGS_PATH,
+  NOTES_PATH,
+  FILES_PATH,
+  DRAWINGS_PATH,
+  TASKS_PATH,
+  PROBLEMS_PATH,
+  QUESTIONS_PATH,
+  COURSES_PATH,
+  TRACKS_PATH,
+  REVIEW_PATH,
+  STUDY_PATH,
+  READINGS_PATH,
+  HEALTH_PATH,
+  PROFILE_PATH,
+  DECKS_PATH,
+  BLOG_PATH,
+].map((path) => path.slice(1))
 
 /** The blog's home from the query after '/blog' ('?marcador=…&mes=…&pagina=…'). */
 function blogRoute(query: string): Route {
@@ -215,9 +242,42 @@ function encodePath(path: VaultPath): string {
   return path.split('/').map(encodeURIComponent).join('/')
 }
 
+/** The route of a module's place, in the form the module writes it; null for an unknown module. */
+function moduleRouteOf(id: string, path: readonly string[], query: string): Route | null {
+  const location = getModules().byId(id)?.route?.location
+  if (location === undefined) return null
+  const formatted = location.format(location.parse(path, query))
+  return { name: 'module', module: id, path: [...formatted.path], query: formatted.query }
+}
+
+const MODULE_SEGMENT = /^\/([a-z][a-z0-9-]*)(?=$|[/?])/
+
+/**
+ * The route of an address under a module's URL segment; null when no module has the segment. The
+ * module reads its path (decoded, one string per segment) and the part after '?', then writes them
+ * back: what it does not understand is left out, and the address is shown in its right form (the
+ * panes put it back in the address bar). A path that cannot be decoded is read as no path.
+ */
+function moduleRoute(raw: string): Route | null {
+  const match = MODULE_SEGMENT.exec(raw)
+  const slug = match?.[1]
+  if (match === null || slug === undefined) return null
+  const definition = getModules().bySlug(slug)
+  if (definition === undefined) return null
+  const rest = raw.slice(match[0].length)
+  const mark = rest.indexOf('?')
+  const query = mark === -1 ? '' : rest.slice(mark + 1)
+  const text = (mark === -1 ? rest : rest.slice(0, mark)).replace(/^\//, '').replace(/\/+$/, '')
+  const segments = text === '' ? [] : text.split('/').map(decode)
+  const path = segments.every((segment) => segment !== null) ? segments : []
+  return moduleRouteOf(definition.id, path, query)
+}
+
 /** Unknown paths fall back to Início; '/configuracoes' alone opens its first section. */
 export function parseHash(hash: string): Route {
   const raw = hash.replace(/^#/, '')
+  const routed = moduleRoute(raw)
+  if (routed !== null) return routed
   if (raw === NOTES_PATH + RECENT_QUERY) return { name: 'notes', resume: false }
   if (raw === NOTES_PATH + TRASH_QUERY) return { name: 'trash' }
   if (raw.startsWith(`${FILES_PATH}/`)) {
@@ -396,7 +456,58 @@ export function routeHref(route: Route): string {
         .join('&')
       return query === '' ? base : `${base}?${query}`
     }
+    case 'module': {
+      // A module no longer installed has no address: its route is Início's.
+      const definition = getModules().byId(route.module)
+      const slug = definition === undefined ? null : moduleSlug(definition)
+      if (slug === null) return '#/'
+      const path = route.path.map(encodeURIComponent).join('/')
+      return `#/${slug}${path === '' ? '' : `/${path}`}${route.query === '' ? '' : `?${route.query}`}`
+    }
   }
+}
+
+/**
+ * The route that shows a place: a file as its kind is shown, a module's place in the form the
+ * module writes it; a module that is not installed, Início.
+ */
+export function routeOfPlace(place: Place): Route {
+  switch (place.name) {
+    case 'home':
+      return { name: 'home' }
+    case 'note':
+      return { name: 'note', path: place.path }
+    case 'file':
+      return routeForFile(place.path)
+    case 'module':
+      return moduleRouteOf(place.module, place.path ?? [], place.query ?? '') ?? { name: 'home' }
+  }
+}
+
+/** The place a route shows; null for the app's screens that are not places. */
+export function placeOfRoute(route: Route): Place | null {
+  switch (route.name) {
+    case 'home':
+      return { name: 'home' }
+    case 'note':
+      return { name: 'note', path: route.path }
+    case 'file':
+    case 'drawing':
+      return { name: 'file', path: route.path }
+    case 'module':
+      return { name: 'module', module: route.module, path: route.path, query: route.query }
+    default:
+      return null
+  }
+}
+
+/** The navigation the shell installs for the modules (see src/app/modules.ts). */
+export const appNavigation: Navigation = {
+  href: (place) => routeHref(routeOfPlace(place)),
+  go: (place, options) => {
+    navigate(routeOfPlace(place), options)
+  },
+  focused: () => placeOfRoute(parseHash(location.hash)),
 }
 
 /** Goes to `route`; with `replace`, the current history entry is replaced instead of added to. */

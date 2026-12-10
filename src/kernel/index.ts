@@ -1,5 +1,6 @@
 // The kernel: what the shell and the modules share without knowing each other. The command
-// registry, the module contract and the module registry; later the ports the shell implements.
+// registry, the module contract and the module registry, and the ports the shell implements
+// (places and navigation; the status line, the event log, the offline notice and the pane).
 export {
   getCommands,
   isAvailable,
@@ -38,3 +39,23 @@ export {
   type ModuleRegistry,
   type ReservedNames,
 } from './registry'
+export {
+  focusedPlace,
+  go,
+  installNavigation,
+  placeHref,
+  type Navigation,
+  type Place,
+} from './places'
+export {
+  ModuleHostProvider,
+  ModulePaneProvider,
+  useModuleHost,
+  usePane,
+  type Announce,
+  type AnnouncementExtras,
+  type AnnouncementTone,
+  type EventLogApi,
+  type ModuleHost,
+  type ModulePane,
+} from './host'

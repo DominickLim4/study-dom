@@ -29,7 +29,7 @@ import type { ReaderAnnotations } from '@/features/notes'
 import type { ReviewInput, VaultIndex } from '@/vault'
 import type { LooseItem } from '@/features/review'
 import { Button, Spinner } from '@/ui'
-import { getCommands, isAvailable } from '@/kernel'
+import { getCommands, isAvailable, useModules } from '@/kernel'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
 import { PretestSettingSlot, useCoursesHost } from './courses-host'
 import { DeckRoute, DecksRoute } from './decks-routes'
@@ -43,6 +43,7 @@ import { loadLooseQuizzes, type LooseQuiz } from './loose-practice'
 import { useTracksHost } from './tracks-host'
 import { StudyRoute } from './study-host'
 import { ReadingsRoute } from './readings-host'
+import { ModuleRoute } from './module-route'
 import { HealthRoute } from './health-host'
 import { setHomeEditing, useHomeEditing, useHomeLayout } from './home-host'
 import { openDayClose, useDayClosed } from './day-close-host'
@@ -106,6 +107,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
   const facesState = useNoteFacesState()
   const navModeState = useNavModeState()
   const navMode = useNavMode()
+  const modules = useModules()
 
   switch (route.name) {
     case 'home':
@@ -187,6 +189,23 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <BlogRoute view={{ kind: 'post', path: route.path }} headingRef={headingRef} />
     case 'profile':
       return <ProfileRoute headingRef={headingRef} />
+    case 'module': {
+      const definition = modules.byId(route.module)
+      // A module no longer installed (its route's address is already Início's).
+      if (definition?.route === undefined) return <HomeRoute headingRef={headingRef} />
+      return (
+        <ModuleRoute
+          key={definition.id}
+          definition={definition}
+          route={definition.route}
+          path={route.path}
+          query={route.query}
+          headingRef={headingRef}
+          apple={apple}
+          paneChrome={paneChrome}
+        />
+      )
+    }
     case 'settings':
       return (
         <SettingsScreen

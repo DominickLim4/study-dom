@@ -39,6 +39,7 @@ import { AppUpdateProvider } from './updates/AppUpdateContext'
 import type { AppUpdateController } from './updates/controller'
 import { AttentionHostProvider } from './attention-host'
 import { GuidesHostProvider } from './guides/guides-host'
+import { AppModuleHost } from './module-host'
 import type { AttentionState } from './attention-state'
 import { ReadingProvider } from './ReadingContext'
 import { VaultOpening } from './opening/Opening'
@@ -165,10 +166,12 @@ export function App({
                                                             <GuidesHostProvider
                                                               local={platform.local}
                                                             >
-                                                              <Shell
-                                                                sidebar={sidebar}
-                                                                apple={apple}
-                                                              />
+                                                              <AppModuleHost>
+                                                                <Shell
+                                                                  sidebar={sidebar}
+                                                                  apple={apple}
+                                                                />
+                                                              </AppModuleHost>
                                                             </GuidesHostProvider>
                                                           </AttentionHostProvider>
                                                           {/* After the shell, so its commands come first in the palette. */}

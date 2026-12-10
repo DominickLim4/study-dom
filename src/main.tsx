@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
+import { startModules } from '@/app/modules'
 import { createAppEnvironment } from '@/app/platform'
 import { startOffline } from '@/app/offline/controller'
 import { startAppUpdates } from '@/app/updates/controller'
@@ -12,6 +13,9 @@ const container = document.getElementById('root')
 if (!container) {
   throw new Error('Missing #root element in index.html')
 }
+
+// The modules and the navigation they move by, before anything reads an address.
+startModules()
 
 const environment = await createAppEnvironment()
 const props = await bootstrap(environment.platform, {

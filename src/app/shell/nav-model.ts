@@ -1,3 +1,4 @@
+import { getModules } from '@/kernel'
 import { arrangeNavigation, flattenNavigation, type NavigationEntry } from '@/vault'
 import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
@@ -77,13 +78,39 @@ export function destinationRoute(name: Destination | 'settings'): Route {
   }
 }
 
+/** The areas of the app itself: its destinations, Configurações and Perfil. */
+export const CORE_AREAS: readonly (Destination | 'settings' | 'profile')[] = [
+  ...NAV_GROUPS.flatMap((group) => group.items),
+  'settings',
+  'profile',
+]
+
+const CORE_AREA_SET: ReadonlySet<string> = new Set(CORE_AREAS)
+
+declare const moduleAreaBrand: unique symbol
+/**
+ * A module's area: its id. The registry keeps it apart from the app's own areas, so a string that
+ * is not one of those is a module's. Until the navigation reads the registry (B1, T6), a module's
+ * area is named by the module and is never among the hidden ones.
+ */
+export type ModuleAreaId = string & { readonly [moduleAreaBrand]: true }
+
+/** The area a route belongs to: one of the app's, or a module's. */
+export type RouteArea = Destination | 'settings' | 'profile' | ModuleAreaId
+
+export function isModuleArea(area: RouteArea): area is ModuleAreaId {
+  return !CORE_AREA_SET.has(area)
+}
+
 /**
  * The sidebar destination a route belongs to: a problem to Problemas, a course to Cursos, a track
  * to Trilhas; a note, a file or a drawing to Notas, unless it lives in a course, a problem or a
  * track, which it then belongs to (a lesson knows its course).
  */
-export function areaOf(route: Route): Destination | 'settings' | 'profile' {
+export function areaOf(route: Route): RouteArea {
   switch (route.name) {
+    case 'module':
+      return route.module as ModuleAreaId
     case 'problem':
     case 'problems':
       return 'problems'
@@ -121,7 +148,8 @@ export function areaOf(route: Route): Destination | 'settings' | 'profile' {
   }
 }
 
-export function destinationLabel(name: Destination | 'settings' | 'profile'): string {
+export function destinationLabel(name: RouteArea): string {
+  if (isModuleArea(name)) return getModules().byId(name)?.label ?? name
   return strings.nav[name]
 }
 
@@ -254,5 +282,6 @@ export function hiddenCommands(layout: NavLayout): ReadonlySet<string> {
 /** The hidden area a route belongs to; null when its area is shown (or is not one that hides). */
 export function hiddenAreaOf(layout: NavLayout, route: Route): Destination | null {
   const area = areaOf(route)
-  return area !== 'settings' && area !== 'profile' && layout.hidden.has(area) ? area : null
+  if (area === 'settings' || area === 'profile' || isModuleArea(area)) return null
+  return layout.hidden.has(area) ? area : null
 }

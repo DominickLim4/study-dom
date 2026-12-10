@@ -1,5 +1,13 @@
+import { getModules } from '@/kernel'
 import type { Route } from '@/app/router'
-import { NAV_GROUPS, areaOf, destinationLabel, type Destination } from '@/app/shell/nav-model'
+import {
+  NAV_GROUPS,
+  areaOf,
+  destinationLabel,
+  isModuleArea,
+  type Destination,
+  type ModuleAreaId,
+} from '@/app/shell/nav-model'
 import { guidesStrings, type StepText } from './strings'
 
 // Each area's guide: its steps, in order, each pointing at a part of the screen marked with
@@ -8,8 +16,11 @@ import { guidesStrings, type StepText } from './strings'
 // other step whose part is missing (the tree of notes, folded into the phone's menu) is shown in
 // the middle instead.
 
-/** The areas, plus the course screen (topics beside a lesson), which has its own guide. */
-export type TourId = Destination | 'settings' | 'profile' | 'course'
+/** The app's areas, plus the course screen (topics beside a lesson), which has its own guide. */
+type CoreTourId = Destination | 'settings' | 'profile' | 'course'
+
+/** A guide: one of the app's, or a module's (its id, the steps it declares). */
+export type TourId = CoreTourId | ModuleAreaId
 
 export interface TourStep extends StepText {
   /** The `data-tour` value of the part it points at; null for a balloon in the middle. */
@@ -28,7 +39,7 @@ export interface Tour {
 type Targets = readonly (string | null | { target: string; optional: true })[]
 
 /** Where each step of each tour points, in the order of its texts in guidesStrings.tours. */
-const TARGETS: Record<TourId, Targets> = {
+const TARGETS: Record<CoreTourId, Targets> = {
   home: [
     'home-greeting',
     { target: 'home-study', optional: true },
@@ -80,9 +91,14 @@ const TARGETS: Record<TourId, Targets> = {
   profile: ['profile-head', 'profile-banner', 'profile-edit', 'profile-goals', 'profile-grid'],
 }
 
-export const TOUR_IDS = Object.keys(TARGETS) as TourId[]
+/** The app's own guides. */
+export const TOUR_IDS = Object.keys(TARGETS) as CoreTourId[]
 
-export function isTourId(value: string): value is TourId {
+function isModuleTour(id: TourId): id is ModuleAreaId {
+  return id !== 'course' && isModuleArea(id)
+}
+
+export function isTourId(value: string): value is CoreTourId {
   return (TOUR_IDS as string[]).includes(value)
 }
 
@@ -117,6 +133,11 @@ const NO_AREAS: ReadonlySet<string> = new Set()
  * navigation, which Início's guide does not name.
  */
 export function tourOf(id: TourId, hidden: ReadonlySet<string> = NO_AREAS): Tour {
+  if (isModuleTour(id)) {
+    // A module's guide as it declares it; a module without one has a guide with nothing to show.
+    const definition = getModules().byId(id)
+    return { id, area: definition?.label ?? id, steps: definition?.tour?.steps ?? [] }
+  }
   const texts = guidesStrings.tours[id]
   const targets = TARGETS[id]
   const steps = texts.map((given, index): TourStep => {
@@ -145,6 +166,16 @@ export function tourIdFor(route: Route): TourId {
  */
 export function startingArea(route: Route): TourId | null {
   switch (route.name) {
+    case 'module': {
+      // A module's guide, where its location says (by default, at its empty path). A module that
+      // was an area of the app keeps the app's guide until it declares its own (B1, T9).
+      const definition = getModules().byId(route.module)
+      const location = definition?.route?.location
+      const guided = definition?.tour !== undefined || isTourId(route.module)
+      if (!guided || location === undefined) return null
+      const here = location.startsTour?.(location.parse(route.path, route.query))
+      return (here ?? route.path.length === 0) ? (route.module as ModuleAreaId) : null
+    }
     case 'home':
     case 'tasks':
     case 'courses':

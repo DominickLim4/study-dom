@@ -29,6 +29,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { bootstrap } from '@/app/bootstrap'
+import { startModules } from '@/app/modules'
 import { layoutKey } from '@/app/panes/store'
 import { NAV_MODE_KEY } from '@/app/shell/nav-mode'
 import { THEME_KEY } from '@/app/theme/theme'
@@ -387,6 +388,7 @@ if (nav === 'menubar' || nav === 'sidebar') await platform.local.set(NAV_MODE_KE
 
 const container = document.getElementById('root')
 if (container === null) throw new Error('Missing #root')
+startModules()
 const props = await bootstrap(platform, {
   createIndex: (vault) =>
     createIndex(indexFs(vault.fs), vault.info.vaultId, createMemoryIndexCache()),

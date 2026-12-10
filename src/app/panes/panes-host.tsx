@@ -90,7 +90,11 @@ function taggedPane(state: unknown): string | null {
 /** Puts the focused pane's route in the address (replacing the entry) and tags the entry. */
 function syncAddress(layout: PaneLayout): void {
   const pane = focusedPane(layout)
-  const same = sameRoute(parseHash(location.hash), pane.route)
+  // A module's address is also put in its right form (what the module did not understand left
+  // out); the app's own routes keep the address as it was typed.
+  const same =
+    sameRoute(parseHash(location.hash), pane.route) &&
+    (pane.route.name !== 'module' || location.hash === routeHref(pane.route))
   if (same && taggedPane(history.state) === pane.id) return
   const state = isRecord(history.state) ? history.state : {}
   history.replaceState(

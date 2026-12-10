@@ -1,23 +1,9 @@
+import type { AnnouncementExtras, AnnouncementTone } from '@/kernel'
+
 // The status line's queue as plain data: what it says now, what waits its turn, and what is held
 // back while the attention mode keeps the screen quiet. Errors (and anything offering an action,
 // such as Desfazer) are never held; the rest waits for the next break (a focus session ending, or
 // the hold ending) and then comes out once, as one short summary.
-
-export type AnnouncementTone = 'positive' | 'negative'
-
-export interface AnnouncementExtras {
-  /** One action offered with the message (Desfazer); it ends the announcement. */
-  action?: { label: string; run: () => void }
-  /** A list behind a "details" button, for results that need more than one line. */
-  details?: { title: string; items: string[] }
-  /**
-   * Waits for the message on the line to end instead of replacing it: for news that is not the
-   * result of what the person just did (a level up, a badge), so it never hides that result.
-   */
-  wait?: boolean
-  /** The message of a break (a focus session ended): never held, and what was held follows it. */
-  ending?: boolean
-}
 
 export interface Announcement extends AnnouncementExtras {
   id: number

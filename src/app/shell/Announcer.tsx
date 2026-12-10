@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Button, Dialog, DialogContent } from '@/ui'
+import type { Announce } from '@/kernel'
 import { strings } from '@/app/strings'
 import {
   EMPTY_LINE,
@@ -16,19 +17,9 @@ import {
   dismissFrom,
   setHolding,
   type Announcement,
-  type AnnouncementExtras,
-  type AnnouncementTone,
   type HeldSummary,
   type LineState,
 } from './announcement-queue'
-
-export type { AnnouncementExtras, AnnouncementTone }
-
-export type Announce = (
-  message: string,
-  tone: AnnouncementTone,
-  extras?: AnnouncementExtras,
-) => void
 
 interface AnnouncerValue {
   current: Announcement | null

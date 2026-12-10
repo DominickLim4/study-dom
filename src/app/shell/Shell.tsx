@@ -400,7 +400,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
         </div>
       ) : null}
 
-      <main className="app-sheet" data-route={route.name}>
+      <main className="app-sheet" data-route={route.name === 'module' ? route.module : route.name}>
         <AttentionStripSlot />
         <StudyStripSlot />
         <Workspace apple={apple} />

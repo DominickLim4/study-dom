@@ -1,0 +1,82 @@
+import { FlaskConical } from 'lucide-react'
+import { defineModule, go, type AnyModule, type ModuleRoute } from '@/kernel'
+
+// The probe ("sonda"): a module for tests only, never in APP_MODULES. It declares every part of
+// the module contract, so a test can install it and see the shell read each one. Its places: the
+// list ('#/sonda') and an item ('#/sonda/item/<nome>'), each with a tab after '?' ('?aba=detalhe').
+
+export const PROBE_ID = 'sonda'
+
+export interface ProbeLocation {
+  item: string | null
+  tab: 'resumo' | 'detalhe'
+}
+
+const ITEM = 'item'
+const TAB_PARAM = 'aba'
+const MAX_ITEM_LENGTH = 60
+
+function itemName(path: readonly string[]): string | null {
+  if (path.length !== 2 || path[0] !== ITEM) return null
+  const name = path[1] ?? ''
+  return name !== '' && name === name.trim() && name.length <= MAX_ITEM_LENGTH ? name : null
+}
+
+type ProbeLoad = ModuleRoute<ProbeLocation>['load']
+
+const loadScreen: ProbeLoad = () =>
+  import('./probe-screen').then((module) => ({ Screen: module.ProbeScreen }))
+
+/** The probe; `load` replaces how its screen arrives (a test that makes the first try fail). */
+export function createProbeModule(options: { load?: ProbeLoad } = {}): AnyModule {
+  return defineModule<ProbeLocation>({
+    id: PROBE_ID,
+    label: 'Sonda',
+    route: {
+      location: {
+        parse: (path, query) => ({
+          item: itemName(path),
+          tab: new URLSearchParams(query).get(TAB_PARAM) === 'detalhe' ? 'detalhe' : 'resumo',
+        }),
+        format: (location) => ({
+          path: location.item === null ? [] : [ITEM, location.item],
+          query: location.tab === 'detalhe' ? `${TAB_PARAM}=detalhe` : '',
+        }),
+        recentKey: (location) => (location.item === null ? null : `sonda:${location.item}`),
+        startsTour: (location) => location.item === null,
+      },
+      load: options.load ?? loadScreen,
+      texts: { loading: 'Carregando a sonda…', loadFailed: 'A sonda não carregou.' },
+    },
+    nav: { group: 'practice', order: 90, icon: FlaskConical },
+    commands: [
+      {
+        id: 'nav.sonda',
+        title: 'Ir para a sonda',
+        group: 'navigation',
+        keywords: ['sonda', 'teste'],
+        run: () => {
+          go({ name: 'module', module: PROBE_ID })
+        },
+      },
+      {
+        id: 'sonda.new',
+        title: 'Nova sonda',
+        area: true,
+        keywords: ['sonda', 'nova'],
+        run: (context) => {
+          const here = context.here()
+          go({ name: 'module', module: PROBE_ID, path: [ITEM, here?.item ?? 'nova'] })
+        },
+      },
+    ],
+    create: [{ command: 'sonda.new', label: 'Sonda', section: 2, order: 90 }],
+    tour: {
+      steps: [
+        { title: 'A sonda', text: 'Uma tela feita para os testes.', target: 'probe-heading' },
+      ],
+    },
+  })
+}
+
+export const probeModule = createProbeModule()

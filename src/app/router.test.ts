@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { parseHash, routeForFile, routeHref, type Route } from './router'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installModules } from '@/kernel'
+import { RESERVED_NAMES } from './modules'
+import {
+  appNavigation,
+  parseHash,
+  placeOfRoute,
+  routeForFile,
+  routeHref,
+  routeOfPlace,
+  type Route,
+} from './router'
+import { probeModule } from './testing/probe-module'
 
 describe('hash routes', () => {
   it('reads Início and each settings section', () => {
@@ -330,5 +341,162 @@ describe('hash routes', () => {
       expect(parseHash(routeHref(route))).toEqual(route)
     }
     expect(routeHref(home as Route)).toBe('#/blog')
+  })
+})
+
+describe('module routes', () => {
+  let undo: () => void = () => undefined
+  beforeEach(() => {
+    undo = installModules([probeModule], RESERVED_NAMES)
+  })
+  afterEach(() => {
+    undo()
+  })
+
+  const list: Route = { name: 'module', module: 'sonda', path: [], query: '' }
+
+  it('reads a module’s place, its path and the part after "?", and writes it back', () => {
+    expect(parseHash('#/sonda')).toEqual(list)
+    expect(parseHash('#/sonda/item/A%20b%2Fc?aba=detalhe')).toEqual({
+      name: 'module',
+      module: 'sonda',
+      path: ['item', 'A b/c'],
+      query: 'aba=detalhe',
+    })
+    const routes: Route[] = [
+      list,
+      { name: 'module', module: 'sonda', path: [], query: 'aba=detalhe' },
+      { name: 'module', module: 'sonda', path: ['item', 'B'], query: '' },
+      { name: 'module', module: 'sonda', path: ['item', 'Árvore & grafo 100%?'], query: '' },
+      { name: 'module', module: 'sonda', path: ['item', 'A b/c'], query: 'aba=detalhe' },
+    ]
+    for (const route of routes) expect(parseHash(routeHref(route))).toEqual(route)
+    expect(
+      routeHref({ name: 'module', module: 'sonda', path: ['item', 'A b/c'], query: 'aba=detalhe' }),
+    ).toBe('#/sonda/item/A%20b%2Fc?aba=detalhe')
+  })
+
+  it('gives the module’s default place for what it does not understand, in the right form', () => {
+    for (const hash of [
+      '#/sonda/',
+      '#/sonda/..%2F..%2Fx.md',
+      '#/sonda/item',
+      '#/sonda/item/%20B',
+      '#/sonda/item/B/C',
+      '#/sonda/item/%E0%A4%A',
+      '#/sonda?aba=outra',
+      '#/sonda/?',
+    ]) {
+      expect(parseHash(hash)).toEqual(list)
+      expect(routeHref(parseHash(hash))).toBe('#/sonda')
+    }
+    // What the module keeps of the address is written back as it writes it.
+    expect(routeHref(parseHash('#/sonda/item/B/?outra=1&aba=detalhe'))).toBe(
+      '#/sonda/item/B?aba=detalhe',
+    )
+  })
+
+  it('sends a segment no module has to Início', () => {
+    for (const hash of ['#/sondas', '#/Sonda', '#/sonda-x/item/B', '#/desconhecido?aba=detalhe']) {
+      expect(parseHash(hash)).toEqual({ name: 'home' })
+    }
+  })
+
+  it('leaves the app’s own routes as they were', () => {
+    expect(parseHash('#/leituras')).toEqual({ name: 'readings' })
+    expect(parseHash('#/notes/notes/a.md')).toEqual({ name: 'note', path: 'notes/a.md' })
+    expect(parseHash('#/tasks/hoje')).toEqual({ name: 'tasks', view: 'hoje' })
+    expect(parseHash('#/')).toEqual({ name: 'home' })
+  })
+})
+
+describe('module routes with no module installed', () => {
+  it('reads a module’s address as Início, as any unknown one', () => {
+    expect(parseHash('#/sonda')).toEqual({ name: 'home' })
+    expect(parseHash('#/sonda/item/B?aba=detalhe')).toEqual({ name: 'home' })
+  })
+
+  it('writes a route of a module that is gone as Início’s address', () => {
+    expect(routeHref({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' })).toBe(
+      '#/',
+    )
+  })
+})
+
+describe('places', () => {
+  let undo: () => void = () => undefined
+  beforeEach(() => {
+    undo = installModules([probeModule], RESERVED_NAMES)
+  })
+  afterEach(() => {
+    undo()
+  })
+
+  it('shows Início, a note and a file where the app shows them', () => {
+    expect(routeOfPlace({ name: 'home' })).toEqual({ name: 'home' })
+    expect(routeOfPlace({ name: 'note', path: 'notes/Grafos.md' })).toEqual({
+      name: 'note',
+      path: 'notes/Grafos.md',
+    })
+    expect(routeOfPlace({ name: 'file', path: 'attachments/a b.png' })).toEqual({
+      name: 'file',
+      path: 'attachments/a b.png',
+    })
+    // A file is shown as its kind is: a drawing in Excalidraw, a note in the editor.
+    expect(routeOfPlace({ name: 'file', path: 'drawings/Fluxo.excalidraw' })).toEqual({
+      name: 'drawing',
+      path: 'drawings/Fluxo.excalidraw',
+    })
+    expect(routeOfPlace({ name: 'file', path: 'notes/a.md' })).toEqual({
+      name: 'note',
+      path: 'notes/a.md',
+    })
+  })
+
+  it('shows a module’s place in the form the module writes it', () => {
+    expect(routeOfPlace({ name: 'module', module: 'sonda' })).toEqual({
+      name: 'module',
+      module: 'sonda',
+      path: [],
+      query: '',
+    })
+    expect(
+      routeOfPlace({ name: 'module', module: 'sonda', path: ['item', 'B'], query: 'aba=detalhe' }),
+    ).toEqual({ name: 'module', module: 'sonda', path: ['item', 'B'], query: 'aba=detalhe' })
+    expect(
+      routeOfPlace({ name: 'module', module: 'sonda', path: ['nada'], query: 'aba=x' }),
+    ).toEqual({ name: 'module', module: 'sonda', path: [], query: '' })
+    expect(routeOfPlace({ name: 'module', module: 'desconhecido' })).toEqual({ name: 'home' })
+  })
+
+  it('gives the place of a route that is one, and nothing for the app’s other screens', () => {
+    expect(placeOfRoute({ name: 'home' })).toEqual({ name: 'home' })
+    expect(placeOfRoute({ name: 'note', path: 'notes/a.md' })).toEqual({
+      name: 'note',
+      path: 'notes/a.md',
+    })
+    expect(placeOfRoute({ name: 'file', path: 'a.png' })).toEqual({ name: 'file', path: 'a.png' })
+    expect(placeOfRoute({ name: 'drawing', path: 'drawings/a.excalidraw' })).toEqual({
+      name: 'file',
+      path: 'drawings/a.excalidraw',
+    })
+    expect(
+      placeOfRoute({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' }),
+    ).toEqual({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' })
+    expect(placeOfRoute({ name: 'readings' })).toBeNull()
+    expect(placeOfRoute({ name: 'settings', section: 'dados' })).toBeNull()
+  })
+
+  it('gives each place the address of the route that shows it', () => {
+    expect(appNavigation.href({ name: 'home' })).toBe('#/')
+    expect(appNavigation.href({ name: 'note', path: 'notes/Árvore AVL.md' })).toBe(
+      '#/notes/notes/%C3%81rvore%20AVL.md',
+    )
+    expect(appNavigation.href({ name: 'file', path: 'attachments/a.png' })).toBe(
+      '#/arquivos/attachments/a.png',
+    )
+    expect(
+      appNavigation.href({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' }),
+    ).toBe('#/sonda/item/B')
   })
 })

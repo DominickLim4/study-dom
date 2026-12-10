@@ -15,9 +15,10 @@ import { createPortal } from 'react-dom'
 import type { TypedNotes } from '@/features/notes'
 import { Button, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
 import { playEntrance } from '@/ui/motion'
+import { ModulePaneProvider, type ModulePane } from '@/kernel'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useNotesHost } from '@/app/notes-host'
-import { routeHref, type Route } from '@/app/router'
+import { routeHref, routeOfPlace, type Route } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { HiddenAreaNotice } from '@/app/shell/HiddenAreaNotice'
 import { routeLabel } from '@/app/shell/NavList'
@@ -339,6 +340,16 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
     }),
     [id, panes],
   )
+  // The same pane as a module's screen sees it (src/kernel/host.ts): it moves by place.
+  const modulePane = useMemo<ModulePane>(
+    () => ({
+      id,
+      go: (place, options) => {
+        panes.navigateIn(id, routeOfPlace(place), options)
+      },
+    }),
+    [id, panes],
+  )
   const take = () => {
     if (!isFocused.current && !restoring) panes.focus(id)
   }
@@ -379,12 +390,14 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
       >
         <ErrorBoundary key={href}>
           <PaneScopeContext value={scope}>
-            <RouteView
-              route={pane.route}
-              headingRef={heading}
-              apple={apple}
-              paneChrome={ownsHeader(pane.route) ? chrome : null}
-            />
+            <ModulePaneProvider pane={modulePane}>
+              <RouteView
+                route={pane.route}
+                headingRef={heading}
+                apple={apple}
+                paneChrome={ownsHeader(pane.route) ? chrome : null}
+              />
+            </ModulePaneProvider>
           </PaneScopeContext>
         </ErrorBoundary>
       </div>

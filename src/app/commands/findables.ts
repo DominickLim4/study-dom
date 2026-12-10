@@ -1,3 +1,4 @@
+import { getModules } from '@/kernel'
 import type { Route } from '@/app/router'
 import type { VaultPath } from '@/platform/types'
 import { pathKey, type CatalogEntry } from '@/vault'
@@ -70,6 +71,12 @@ export function recentKeyOfRoute(route: Route): string | null {
       return `roadmap:${pathKey(route.path)}`
     case 'readings':
       return route.reading === undefined ? null : `reading:${pathKey(route.reading)}`
+    case 'module': {
+      // The key is the module's own, whole (it keeps the keys a device stored before it moved).
+      const location = getModules().byId(route.module)?.route?.location
+      if (location?.recentKey === undefined) return null
+      return location.recentKey(location.parse(route.path, route.query))
+    }
     default:
       return null
   }
