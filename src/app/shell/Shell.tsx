@@ -30,7 +30,7 @@ import { useDecksCommands } from '@/app/decks-host'
 import { useQuestionsCommands } from '@/app/questions-host'
 import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
-import { useReadingsCommands } from '@/app/readings-host'
+import { useModuleCommands } from '@/app/module-commands'
 import { useHealthCommands } from '@/app/health-host'
 import { useHomeCommands } from '@/app/home-host'
 import { DayCloseSlot, useDayCloseCommands } from '@/app/day-close-host'
@@ -248,7 +248,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useTracksCommands()
   useDecksCommands()
   useQuestionsCommands()
-  useReadingsCommands()
+  useModuleCommands()
   useHealthCommands()
   useHomeCommands()
   useDayCloseCommands()

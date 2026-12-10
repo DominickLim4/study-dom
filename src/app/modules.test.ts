@@ -8,7 +8,7 @@ import {
 } from '@/kernel'
 import { recentKeyOfRoute } from './commands/findables'
 import { startingArea, tourIdFor, tourOf } from './guides/tours'
-import { APP_MODULES, RESERVED_NAMES, startModules } from './modules'
+import { APP_MODULES, AREAS_NOW_MODULES, RESERVED_NAMES, startModules } from './modules'
 import { parseHash, routeHref, type Route } from './router'
 import { NAV_GROUPS, areaOf, destinationLabel, hiddenAreaOf, navLayoutOf } from './shell/nav-model'
 import { probeModule } from './testing/probe-module'
@@ -63,18 +63,35 @@ describe('the app’s modules', () => {
         /reserved/,
       )
     }
-    expect(RESERVED_NAMES.slugs).toContain('leituras')
     expect(RESERVED_NAMES.slugs).toContain('configuracoes')
+    // '/leituras' is Leituras' own now, and still nobody else's.
+    expect(RESERVED_NAMES.slugs).not.toContain('leituras')
+    expect(() =>
+      createModuleRegistry([...APP_MODULES, routed('outro', 'leituras')], RESERVED_NAMES),
+    ).toThrow(/used by another module/)
   })
 
   it('cannot take an area of the app, nor the id of one of its guides', () => {
     for (const area of [...NAV_GROUPS.flatMap((group) => group.items), 'settings', 'profile']) {
+      if (AREAS_NOW_MODULES.includes(area)) continue
       expect(RESERVED_NAMES.areas).toContain(area)
     }
     expect(RESERVED_NAMES.areas).toContain('course')
-    expect(() => createModuleRegistry([routed('readings', 'outra')], RESERVED_NAMES)).toThrow(
-      /area/,
-    )
+    expect(() => createModuleRegistry([routed('courses', 'outra')], RESERVED_NAMES)).toThrow(/area/)
+    expect(() => createModuleRegistry([routed('course', 'outra')], RESERVED_NAMES)).toThrow(/area/)
+  })
+
+  it('leave to the registry only the areas of the app that are among its modules', () => {
+    const ids = APP_MODULES.map((definition) => definition.id)
+    expect(AREAS_NOW_MODULES).toEqual(['readings'])
+    for (const area of AREAS_NOW_MODULES) {
+      expect(ids).toContain(area)
+      expect(RESERVED_NAMES.areas).not.toContain(area)
+    }
+    // Another module by that id is still refused next to the module that has it.
+    expect(() =>
+      createModuleRegistry([...APP_MODULES, routed('readings', 'outra')], RESERVED_NAMES),
+    ).toThrow(/the id is used by another module/)
   })
 })
 
@@ -86,7 +103,7 @@ describe('the shell on a module’s route', () => {
     expect(areaOf(probe(['item', 'B']))).toBe('sonda')
     expect(destinationLabel(areaOf(probe()))).toBe('Sonda')
     // The app's own areas keep their names.
-    expect(destinationLabel(areaOf({ name: 'readings' }))).toBe('Leituras')
+    expect(destinationLabel(areaOf({ name: 'courses' }))).toBe('Cursos')
     // A module's area is never hidden before the navigation knows it (T6).
     expect(hiddenAreaOf(navLayoutOf(null), probe())).toBeNull()
   })
@@ -143,8 +160,8 @@ describe('the shell on a module’s route', () => {
   })
 
   it('keeps the app’s guide for a module that was one of its areas', () => {
-    // Leituras moving to the registry (B1, T5) before its guide does (T9): installed here without
-    // the reserved names, which keep the app's own areas from modules until then.
+    // A module by the id of one of the app's areas, before its guide moves to it (Leituras until
+    // T9), with the contract's default: the guide starts by itself on the empty path only.
     const readings = defineModule<readonly string[]>({
       id: 'readings',
       label: 'Leituras',

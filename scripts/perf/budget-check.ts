@@ -1,8 +1,69 @@
 // The size budget of the build, as pure functions: what to measure in test-results/perf/bundle.json
-// and how the measures compare with scripts/perf/budget.json. Run by scripts/perf/budget.ts.
+// and how the measures compare with scripts/perf/budget.json, and which source files must stay out
+// of the first load. Run by scripts/perf/budget.ts.
 
 /** Limit of each measure, in gzip bytes. */
 export type Budget = Record<string, { max: number }>
+
+/** scripts/perf/budget.json: the limits, and the source files the first load must not carry. */
+export interface BudgetFile {
+  limits: Budget
+  /** Paths from the root ('src/features/readings/route.tsx'): code that only loads on demand. */
+  forbiddenInitial: string[]
+}
+
+const FORBIDDEN_KEY = 'forbiddenInitial'
+
+/** Reads budget.json: every key is a measure's limit, except `forbiddenInitial`, a list of paths. */
+export function parseBudget(raw: Record<string, unknown>): BudgetFile {
+  const limits: Budget = {}
+  let forbiddenInitial: string[] = []
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === FORBIDDEN_KEY) {
+      if (!Array.isArray(value) || !value.every((path) => typeof path === 'string')) {
+        throw new Error(`${FORBIDDEN_KEY} must be a list of paths`)
+      }
+      forbiddenInitial = value
+      continue
+    }
+    const max = (value as { max?: unknown } | null)?.max
+    if (typeof max !== 'number') throw new Error(`the limit of ${key} must be { "max": <bytes> }`)
+    limits[key] = { max }
+  }
+  return { limits, forbiddenInitial }
+}
+
+/** A chunk of the build as bundle.json lists it: its source modules, paths from the root. */
+export interface BuiltChunk {
+  file: string
+  /** Part of the first load (the entry and its static imports). */
+  initial: boolean
+  modules: string[]
+}
+
+export interface ForbiddenHit {
+  module: string
+  chunk: string
+}
+
+/**
+ * The forbidden files the first load carries, each with a chunk that carries it. A forbidden file
+ * that no chunk holds is an error: a renamed or deleted file must not pass as "kept out".
+ */
+export function checkForbidden(
+  chunks: readonly BuiltChunk[],
+  forbidden: readonly string[],
+): ForbiddenHit[] {
+  const built = new Set(chunks.flatMap((chunk) => chunk.modules))
+  const missing = forbidden.filter((module) => !built.has(module))
+  if (missing.length > 0) {
+    throw new Error(`${FORBIDDEN_KEY} names files the build does not have: ${missing.join(', ')}`)
+  }
+  return forbidden.flatMap((module) => {
+    const carrier = chunks.find((chunk) => chunk.initial && chunk.modules.includes(module))
+    return carrier === undefined ? [] : [{ module, chunk: carrier.file }]
+  })
+}
 
 export interface Overrun {
   measure: string

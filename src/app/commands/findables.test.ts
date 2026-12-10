@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import type { CatalogEntry } from '@/vault'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { pathKey, type CatalogEntry } from '@/vault'
+import { startModules } from '@/app/modules'
+import type { Route } from '@/app/router'
 import {
   RECENT_LIMIT,
   parseRecent,
@@ -9,6 +11,15 @@ import {
   withRecent,
   type Findable,
 } from './findables'
+
+// The app as it starts: its modules installed (Leituras is one).
+let stop: () => void = () => undefined
+beforeEach(() => {
+  stop = startModules()
+})
+afterEach(() => {
+  stop()
+})
 
 const problem: CatalogEntry = {
   kind: 'problem',
@@ -49,7 +60,12 @@ describe('routeOf', () => {
     expect(routeOf(deck)).toEqual({ name: 'deck', dir: 'flashcards/Python' })
     expect(routeOf(roadmap)).toEqual({ name: 'track', path: 'tracks/backend.md' })
     // A reading opens the queue at its row: its state and its link are there, the note one step on.
-    expect(routeOf(reading)).toEqual({ name: 'readings', reading: 'reading/Redes.md' })
+    expect(routeOf(reading)).toEqual({
+      name: 'module',
+      module: 'readings',
+      path: ['reading', 'Redes.md'],
+      query: '',
+    })
   })
 })
 
@@ -58,6 +74,19 @@ describe('recent keys', () => {
     for (const item of [note, problem, course, lesson, deck, roadmap, reading]) {
       expect(recentKeyOfRoute(routeOf(item))).toBe(recentKeyOf(item))
     }
+  })
+
+  it('keeps the key a device stored for a reading before Leituras became a module', () => {
+    expect(recentKeyOf(reading)).toBe('reading:reading/redes.md')
+    expect(recentKeyOf(reading)).toBe(`reading:${pathKey(reading.path)}`)
+    // Its own address, opened from a link, counts as the same reading.
+    const opened: Route = {
+      name: 'module',
+      module: 'readings',
+      path: ['Reading', 'REDES.md'],
+      query: '',
+    }
+    expect(recentKeyOfRoute(opened)).toBe('reading:reading/redes.md')
   })
 
   it('keeps one key for a place shown in another mode, module or case', () => {
@@ -72,7 +101,7 @@ describe('recent keys', () => {
   it('has no key for screens that are not one thing', () => {
     expect(recentKeyOfRoute({ name: 'home' })).toBeNull()
     expect(recentKeyOfRoute({ name: 'problems' })).toBeNull()
-    expect(recentKeyOfRoute({ name: 'readings' })).toBeNull()
+    expect(recentKeyOfRoute({ name: 'module', module: 'readings', path: [], query: '' })).toBeNull()
     expect(recentKeyOfRoute({ name: 'decks', category: 'flashcards' })).toBeNull()
   })
 })

@@ -78,4 +78,19 @@ export const readingStrings = {
     create: 'Criar leitura',
     failed: 'Não foi possível criar a leitura. Tente de novo.',
   },
+  /** What the status line says once a reading is created or moved. */
+  outcome: {
+    created: (title: string) => `Leitura “${title}” criada.`,
+    openCreated: 'Abrir a anotação',
+    moved: (title: string, shelf: string) => `“${title}” agora está em ${shelf}.`,
+    studiedQueued:
+      'Leitura marcada como lida. O registro do estudo será gravado assim que possível.',
+    recordFailed: 'Leitura marcada como lida, mas o registro do estudo não pôde ser gravado.',
+    unsaved: 'A anotação tem alterações que ainda não foram salvas. Tente de novo em instantes.',
+    missing: 'Essa leitura não existe mais: ela foi movida ou apagada.',
+    refused:
+      'O cabeçalho dessa nota não pode ser mudado por aqui. Abra a anotação e mude o estado nela.',
+    changed: 'A nota mudou enquanto o estado era gravado. Nada foi mudado; tente de novo.',
+    failed: 'Não foi possível mudar o estado da leitura.',
+  },
 }

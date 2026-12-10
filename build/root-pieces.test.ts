@@ -1,5 +1,6 @@
 import { runInNewContext } from 'node:vm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { defineModule, installModules } from '@/kernel'
 import { routeHref, type Route } from '@/app/router'
 import { headSnippet, retiringWorker } from './assemble-pages.ts'
 import { APP_BASE, PAGES_BASE } from './pages.ts'
@@ -34,8 +35,8 @@ const ROUTES: Route[] = [
   { name: 'review', start: false },
   { name: 'review', start: true },
   { name: 'study' },
-  { name: 'readings' },
-  { name: 'readings', reading: 'notes/Livro.md' },
+  { name: 'module', module: 'leituras-teste', path: [], query: '' },
+  { name: 'module', module: 'leituras-teste', path: ['notes', 'Livro 1.md'], query: 'a=b&c' },
   { name: 'health' },
   { name: 'decks', category: 'flashcards' },
   { name: 'decks', category: 'flashcards/Idiomas/Inglês' },
@@ -71,6 +72,29 @@ function runSnippet(
   })
   return moved
 }
+
+// A module's route ('#/<segment>/<path>?<query>'), as Leituras' are: a stand-in written as the
+// shell writes any module's (the module itself is not needed to carry its address).
+const standIn = defineModule<{ path: readonly string[]; query: string }>({
+  id: 'leituras-teste',
+  label: 'Leituras',
+  route: {
+    location: {
+      slug: 'leituras',
+      parse: (path, query) => ({ path, query }),
+      format: (location) => location,
+    },
+    load: () => Promise.reject(new Error('not loaded here')),
+    texts: { loading: '', loadFailed: '' },
+  },
+})
+let stop: () => void = () => undefined
+beforeAll(() => {
+  stop = installModules([standIn])
+})
+afterAll(() => {
+  stop()
+})
 
 const SITE = `${ORIGIN}${PAGES_BASE}`
 const APP = `${ORIGIN}${APP_BASE}`

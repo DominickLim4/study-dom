@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { startModules } from '@/app/modules'
 import type { Route } from '@/app/router'
 import {
   MAX_PANES,
@@ -278,6 +279,9 @@ describe('stored layout (P3)', () => {
   })
 
   it('keeps the address of a reading pane through a store and a read', () => {
+    // Leituras is a module: the address is read by the app's modules, as the app starts.
+    const stop = startModules()
+    onTestFinished(stop)
     const address = '#/leituras/reading/A%20b.md'
     const layout = parseLayout({
       version: 1,

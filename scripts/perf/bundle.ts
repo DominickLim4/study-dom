@@ -222,10 +222,23 @@ for (const file of files.filter((item) => item.kind === 'js' || item.kind === 'c
   lines.push(`| ${file.path} | ${file.load} | ${kb(file.raw)} | ${kb(file.gzip)} |`)
 }
 
+/** A module's path from the root, with '/' (virtual modules keep their id). */
+function sourceOf(id: string): string {
+  const path = id.replace(/\?.*$/u, '')
+  return path.startsWith('\0') ? path : relative(root, path).split(sep).join('/')
+}
+
+/** Every chunk, whether the first load carries it, and its source modules (budget-check.ts). */
+const builtChunks = [...chunks.values()].map((chunk) => ({
+  file: chunk.fileName,
+  initial: initial.has(chunk.fileName),
+  modules: Object.keys(chunk.modules).map(sourceOf).sort(),
+}))
+
 mkdirSync(out, { recursive: true })
 writeFileSync(
   join(out, 'bundle.json'),
-  `${JSON.stringify({ initial: [...initial], files, packages, contents }, null, 2)}\n`,
+  `${JSON.stringify({ initial: [...initial], files, packages, contents, chunks: builtChunks }, null, 2)}\n`,
 )
 writeFileSync(join(out, 'bundle.md'), `${lines.join('\n')}\n`)
 console.log(lines.slice(0, 40).join('\n'))

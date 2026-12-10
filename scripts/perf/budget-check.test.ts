@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { checkBudget, measuresOf, type MeasuredFile } from './budget-check.ts'
+import {
+  checkBudget,
+  checkForbidden,
+  measuresOf,
+  parseBudget,
+  type MeasuredFile,
+} from './budget-check.ts'
 
 describe('checkBudget', () => {
   it('reports nothing when every measure is within its limit', () => {
@@ -53,5 +59,59 @@ describe('measuresOf', () => {
     const measured = measuresOf([file('assets/index-a.js', 'initial', 'js', 100)])
     expect(measured).not.toHaveProperty('index-worker')
     expect(() => checkBudget(measured, { 'index-worker': { max: 1 } })).toThrow(/index-worker/u)
+  })
+})
+
+describe('parseBudget', () => {
+  it('reads the limits and the files kept out of the first load', () => {
+    expect(
+      parseBudget({
+        'initial-js': { max: 10 },
+        forbiddenInitial: ['src/features/readings/route.tsx'],
+      }),
+    ).toEqual({
+      limits: { 'initial-js': { max: 10 } },
+      forbiddenInitial: ['src/features/readings/route.tsx'],
+    })
+    expect(parseBudget({ 'initial-js': { max: 10 } }).forbiddenInitial).toEqual([])
+  })
+
+  it('refuses what it does not understand', () => {
+    expect(() => parseBudget({ forbiddenInitial: 'src/a.ts' })).toThrow(/forbiddenInitial/u)
+    expect(() => parseBudget({ 'initial-js': 10 })).toThrow(/initial-js/u)
+  })
+})
+
+describe('checkForbidden', () => {
+  const chunk = (file: string, initial: boolean, modules: string[]) => ({ file, initial, modules })
+  const chunks = [
+    chunk('assets/index-a.js', true, ['src/main.tsx', 'src/features/readings/module.ts']),
+    chunk('assets/route-b.js', false, [
+      'src/features/readings/route.tsx',
+      'src/features/readings/ReadingsScreen.tsx',
+    ]),
+  ]
+
+  it('passes while each file is built and loaded on demand only', () => {
+    expect(
+      checkForbidden(chunks, [
+        'src/features/readings/route.tsx',
+        'src/features/readings/ReadingsScreen.tsx',
+      ]),
+    ).toEqual([])
+  })
+
+  it('names each file the first load carries, with the chunk that carries it', () => {
+    const grown = [
+      chunk('assets/index-a.js', true, ['src/main.tsx', 'src/features/readings/route.tsx']),
+      ...chunks.slice(1),
+    ]
+    expect(checkForbidden(grown, ['src/features/readings/route.tsx'])).toEqual([
+      { module: 'src/features/readings/route.tsx', chunk: 'assets/index-a.js' },
+    ])
+  })
+
+  it('refuses a file the build does not have, so a renamed file does not pass unseen', () => {
+    expect(() => checkForbidden(chunks, ['src/features/readings/Gone.tsx'])).toThrow(/Gone\.tsx/u)
   })
 })

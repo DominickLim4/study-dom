@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { startModules } from '@/app/modules'
 import type { MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
 import type { IndexedCourse, IndexedProblem } from '@/vault'
 import type { Route } from '@/app/router'
@@ -205,13 +206,19 @@ describe('menu bar: the top items', () => {
 
 describe('menu bar: Leituras', () => {
   it('leads to the reading queue, the current place while it is shown', () => {
-    const { ctx, went } = context({ name: 'readings' })
+    const stop = startModules()
+    const queueRoute: Route = { name: 'module', module: 'readings', path: [], query: '' }
+    const { ctx, went } = context(queueRoute)
     const menus = buildMenus(NO_MENU_DATA, ctx)
     expect(menu(menus, 'readings').current).toBe(true)
     const queue = item(menu(menus, 'readings').entries(), 'Fila de leitura')
     expect(queue.current).toBe(true)
     queue.onActivate?.()
-    expect(went).toEqual([{ name: 'readings' }])
+    expect(went).toEqual([queueRoute])
+    // At a reading, the queue is still where the person is.
+    const atReading = context({ ...queueRoute, path: ['reading', 'Redes.md'] })
+    expect(menu(buildMenus(NO_MENU_DATA, atReading.ctx), 'readings').current).toBe(true)
+    stop()
   })
 })
 

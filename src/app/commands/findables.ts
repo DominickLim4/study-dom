@@ -42,7 +42,8 @@ export function routeOf(item: Findable): Route {
     case 'roadmap':
       return { name: 'track', path: item.path }
     case 'reading':
-      return { name: 'readings', reading: item.path }
+      // Leituras' own address for a reading: the path of its note below the module's segment.
+      return { name: 'module', module: 'readings', path: item.path.split('/'), query: '' }
   }
 }
 
@@ -69,8 +70,6 @@ export function recentKeyOfRoute(route: Route): string | null {
       return `deck:${pathKey(route.dir)}`
     case 'track':
       return `roadmap:${pathKey(route.path)}`
-    case 'readings':
-      return route.reading === undefined ? null : `reading:${pathKey(route.reading)}`
     case 'module': {
       // The key is the module's own, whole (it keeps the keys a device stored before it moved).
       const location = getModules().byId(route.module)?.route?.location

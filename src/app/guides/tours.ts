@@ -181,7 +181,6 @@ export function startingArea(route: Route): TourId | null {
     case 'courses':
     case 'tracks':
     case 'decks':
-    case 'readings':
     case 'problems':
     case 'settings':
     case 'profile':

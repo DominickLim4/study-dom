@@ -42,7 +42,6 @@ import { loadReviewModule, useReviewMix, type ReviewModule } from './review-host
 import { loadLooseQuizzes, type LooseQuiz } from './loose-practice'
 import { useTracksHost } from './tracks-host'
 import { StudyRoute } from './study-host'
-import { ReadingsRoute } from './readings-host'
 import { ModuleRoute } from './module-route'
 import { HealthRoute } from './health-host'
 import { setHomeEditing, useHomeEditing, useHomeLayout } from './home-host'
@@ -174,8 +173,6 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <DecksRoute category={route.category} headingRef={headingRef} />
     case 'deck':
       return <DeckRoute dir={route.dir} headingRef={headingRef} />
-    case 'readings':
-      return <ReadingsRoute reading={route.reading} headingRef={headingRef} />
     case 'health':
       return <HealthRoute headingRef={headingRef} />
     case 'blog':

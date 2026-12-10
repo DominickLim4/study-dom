@@ -324,7 +324,14 @@ function tracksEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
 }
 
 function readingsEntries(context: MenuContext): MenuBarEntry[] {
-  return [placeItem(context, 'readings', text.readingQueue, { name: 'readings' })]
+  return [
+    placeItem(context, 'readings', text.readingQueue, {
+      name: 'module',
+      module: 'readings',
+      path: [],
+      query: '',
+    }),
+  ]
 }
 
 function deckFolderEntries(context: MenuContext, folder: DeckFolderSummary): MenuBarEntry[] {

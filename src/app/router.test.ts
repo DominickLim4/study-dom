@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installModules } from '@/kernel'
-import { RESERVED_NAMES } from './modules'
+import { RESERVED_NAMES, startModules } from './modules'
 import {
   appNavigation,
   parseHash,
@@ -12,7 +12,23 @@ import {
 } from './router'
 import { probeModule } from './testing/probe-module'
 
+const readings = (path: readonly string[] = []): Route => ({
+  name: 'module',
+  module: 'readings',
+  path,
+  query: '',
+})
+
 describe('hash routes', () => {
+  // The app as it starts: its modules installed (Leituras is one).
+  let stop: () => void = () => undefined
+  beforeEach(() => {
+    stop = startModules()
+  })
+  afterEach(() => {
+    stop()
+  })
+
   it('reads Início and each settings section', () => {
     expect(parseHash('')).toEqual({ name: 'home' })
     expect(parseHash('#/')).toEqual({ name: 'home' })
@@ -138,9 +154,9 @@ describe('hash routes', () => {
       { name: 'track', path: 'tracks/sub/Árvores.md' },
       { name: 'review', start: true },
       { name: 'study' },
-      { name: 'readings' },
-      { name: 'readings', reading: 'reading/Redes de computadores.md' },
-      { name: 'readings', reading: 'notes/sub/Artigo (2).md' },
+      readings(),
+      readings(['reading', 'Redes de computadores.md']),
+      readings(['notes', 'sub', 'Artigo (2).md']),
       { name: 'health' },
       { name: 'decks', category: 'flashcards' },
       { name: 'decks', category: 'flashcards/Programação/Python' },
@@ -151,14 +167,18 @@ describe('hash routes', () => {
     expect(routeHref({ name: 'settings', section: 'dados' })).toBe('#/configuracoes/dados')
     expect(routeHref({ name: 'study' })).toBe('#/estudar')
     expect(parseHash('#/estudar/')).toEqual({ name: 'study' })
-    expect(routeHref({ name: 'readings' })).toBe('#/leituras')
-    expect(parseHash('#/leituras/')).toEqual({ name: 'readings' })
-    expect(routeHref({ name: 'readings', reading: 'reading/A b.md' })).toBe(
-      '#/leituras/reading/A%20b.md',
-    )
-    // Only a note can be a reading: anything else is the queue itself.
-    expect(parseHash('#/leituras/reading/foto.png')).toEqual({ name: 'readings' })
-    expect(parseHash('#/leituras/..%2F..%2Fx.md')).toEqual({ name: 'readings' })
+    // Leituras, a module, keeps the addresses it had as a route of the app.
+    expect(routeHref(readings())).toBe('#/leituras')
+    expect(parseHash('#/leituras')).toEqual(readings())
+    expect(parseHash('#/leituras/')).toEqual(readings())
+    expect(routeHref(readings(['reading', 'A b.md']))).toBe('#/leituras/reading/A%20b.md')
+    expect(parseHash('#/leituras/reading/A%20b.md')).toEqual(readings(['reading', 'A b.md']))
+    expect(parseHash('#/leituras/reading%2FA%20b.md')).toEqual(readings(['reading', 'A b.md']))
+    // Only a note can be a reading: anything else is the queue itself, in its own address.
+    expect(parseHash('#/leituras/reading/foto.png')).toEqual(readings())
+    expect(parseHash('#/leituras/..%2F..%2Fx.md')).toEqual(readings())
+    expect(routeHref(parseHash('#/leituras/..%2F..%2Fx.md'))).toBe('#/leituras')
+    expect(parseHash('#/leituras/%E0%A4%A.md')).toEqual(readings())
     expect(routeHref({ name: 'health' })).toBe('#/saude')
     expect(parseHash('#/saude/')).toEqual({ name: 'health' })
     expect(routeHref({ name: 'note', path: 'notes/Árvore AVL.md' })).toBe(
@@ -403,7 +423,7 @@ describe('module routes', () => {
   })
 
   it('leaves the app’s own routes as they were', () => {
-    expect(parseHash('#/leituras')).toEqual({ name: 'readings' })
+    expect(parseHash('#/estudar')).toEqual({ name: 'study' })
     expect(parseHash('#/notes/notes/a.md')).toEqual({ name: 'note', path: 'notes/a.md' })
     expect(parseHash('#/tasks/hoje')).toEqual({ name: 'tasks', view: 'hoje' })
     expect(parseHash('#/')).toEqual({ name: 'home' })
@@ -483,7 +503,7 @@ describe('places', () => {
     expect(
       placeOfRoute({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' }),
     ).toEqual({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' })
-    expect(placeOfRoute({ name: 'readings' })).toBeNull()
+    expect(placeOfRoute({ name: 'study' })).toBeNull()
     expect(placeOfRoute({ name: 'settings', section: 'dados' })).toBeNull()
   })
 

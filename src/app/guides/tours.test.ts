@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { startModules } from '@/app/modules'
+import type { Route } from '@/app/router'
 import { NAV_GROUPS } from '@/app/shell/nav-model'
 import { guidesStrings } from './strings'
 import { TOUR_IDS, isTourId, startingArea, tourIdFor, tourOf } from './tours'
 
 describe('the guides of the areas', () => {
+  // The app as it starts: its modules installed (Leituras is one).
+  let stop: () => void = () => undefined
+  beforeEach(() => {
+    stop = startModules()
+  })
+  afterEach(() => {
+    stop()
+  })
+
   it('cover every area of the navigation, Configurações and Perfil', () => {
     const areas = NAV_GROUPS.flatMap((group) => group.items)
     expect([...TOUR_IDS].sort()).toEqual([...areas, 'settings', 'profile', 'course'].sort())
@@ -56,7 +67,16 @@ describe('the guides of the areas', () => {
     expect(tourIdFor({ name: 'note', path: 'courses/python/01.md' })).toBe('courses')
     expect(tourIdFor({ name: 'note', path: 'notes/a.md' })).toBe('notes')
     expect(startingArea({ name: 'tracks' })).toBe('tracks')
-    expect(startingArea({ name: 'readings' })).toBe('readings')
+    // Leituras, a module, keeps the app's guide (until it declares its own), also at a reading.
+    const readings = (path: string[]): Route => ({
+      name: 'module',
+      module: 'readings',
+      path,
+      query: '',
+    })
+    expect(startingArea(readings([]))).toBe('readings')
+    expect(startingArea(readings(['reading', 'Redes.md']))).toBe('readings')
+    expect(tourIdFor(readings(['reading', 'Redes.md']))).toBe('readings')
     expect(startingArea({ name: 'questions' })).toBe('questions')
     expect(startingArea({ name: 'questions', topic: 'questions/Redes.md' })).toBeNull()
     expect(startingArea({ name: 'health' })).toBeNull()

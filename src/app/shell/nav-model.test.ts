@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { routeHref } from '@/app/router'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { startModules } from '@/app/modules'
+import { routeHref, type Route } from '@/app/router'
 import {
   AREA_COMMANDS,
   DEFAULT_NAV_LAYOUT,
@@ -16,6 +17,22 @@ import {
   destinationRoute,
   shownCount,
 } from './nav-model'
+
+// The app as it starts: its modules installed (Leituras is one).
+let stop: () => void = () => undefined
+beforeEach(() => {
+  stop = startModules()
+})
+afterEach(() => {
+  stop()
+})
+
+const readings = (path: string[] = []): Route => ({
+  name: 'module',
+  module: 'readings',
+  path,
+  query: '',
+})
 
 describe('the sidebar groups', () => {
   it('go in the order of a study day, each destination once, Configurações apart', () => {
@@ -57,7 +74,14 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'file', path: 'attachments/bfs.png' })).toBe('notes')
     // Estudar agora starts from Início and belongs to it.
     expect(areaOf({ name: 'study' })).toBe('home')
-    expect(areaOf({ name: 'readings' })).toBe('readings')
+    // Leituras, a module, is still the app's area of that name (its queue and a reading in it).
+    expect(areaOf(readings())).toBe('readings')
+    expect(areaOf(readings(['reading', 'Redes.md']))).toBe('readings')
+    expect(destinationLabel(areaOf(readings()))).toBe('Leituras')
+    expect(hiddenAreaOf(navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'readings')), readings())).toBe(
+      'readings',
+    )
+    expect(hiddenAreaOf(DEFAULT_NAV_LAYOUT, readings())).toBeNull()
     // Saúde dos dados is reached from Configurações › Dados.
     expect(areaOf({ name: 'health' })).toBe('settings')
     expect(areaOf({ name: 'trash' })).toBe('notes')

@@ -59,11 +59,6 @@ export type Route =
   | { name: 'review'; start: boolean }
   /** Estudar agora: the guided session (reviews, a problem, the next lesson) and its summary. */
   | { name: 'study' }
-  /**
-   * Leituras: the reading queue (notes with `type: reading`), by state; with `reading`, shown at
-   * that reading (its note's path), the row brought into view and focused.
-   */
-  | { name: 'readings'; reading?: VaultPath }
   /** Saúde dos dados: what to tidy in the vault (broken links, orphan notes, broken cards…). */
   | { name: 'health' }
   /** Flashcards: the packs of a category; `category` is 'flashcards' or 'flashcards/<folders>'. */
@@ -99,7 +94,6 @@ const TRACKS_PATH = '/tracks'
 const TRACKS_DIR = 'tracks'
 const REVIEW_PATH = '/review'
 const STUDY_PATH = '/estudar'
-const READINGS_PATH = '/leituras'
 const HEALTH_PATH = '/saude'
 const PROFILE_PATH = '/perfil'
 const DECKS_PATH = '/flashcards'
@@ -138,7 +132,6 @@ export const CORE_SLUGS: readonly string[] = [
   TRACKS_PATH,
   REVIEW_PATH,
   STUDY_PATH,
-  READINGS_PATH,
   HEALTH_PATH,
   PROFILE_PATH,
   DECKS_PATH,
@@ -328,11 +321,6 @@ export function parseHash(hash: string): Route {
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
   if (raw === STUDY_PATH || raw === `${STUDY_PATH}/`) return { name: 'study' }
-  if (raw === READINGS_PATH || raw === `${READINGS_PATH}/`) return { name: 'readings' }
-  if (raw.startsWith(`${READINGS_PATH}/`)) {
-    const reading = notePath(raw.slice(READINGS_PATH.length + 1))
-    return reading === null ? { name: 'readings' } : { name: 'readings', reading }
-  }
   if (raw === HEALTH_PATH || raw === `${HEALTH_PATH}/`) return { name: 'health' }
   if (raw === COURSES_PATH || raw === `${COURSES_PATH}/`) return { name: 'courses' }
   if (raw.startsWith(`${COURSES_PATH}?`)) return coursesRoute(raw.slice(COURSES_PATH.length + 1))
@@ -414,10 +402,6 @@ export function routeHref(route: Route): string {
       return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
     case 'study':
       return `#${STUDY_PATH}`
-    case 'readings':
-      return route.reading === undefined
-        ? `#${READINGS_PATH}`
-        : `#${READINGS_PATH}/${encodePath(route.reading)}`
     case 'health':
       return `#${HEALTH_PATH}`
     case 'decks': {

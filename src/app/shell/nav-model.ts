@@ -66,7 +66,7 @@ export function destinationRoute(name: Destination | 'settings'): Route {
     case 'decks':
       return { name: 'decks', category: 'flashcards' }
     case 'readings':
-      return { name: 'readings' }
+      return { name: 'module', module: 'readings', path: [], query: '' }
     case 'problems':
       return { name: 'problems' }
     case 'questions':
