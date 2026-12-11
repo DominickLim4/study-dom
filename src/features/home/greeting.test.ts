@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { backupReminder, daysBetween, greetingFact, salutation, type TaskCounts } from './greeting'
+import type { TaskFacts } from '@/vault'
+import { backupReminder, daysBetween, greetingFact, salutation } from './greeting'
 
 const at = (iso: string) => new Date(iso)
 const today = '2026-12-01'
-const none: TaskCounts = { today: 0, overdue: 0, open: 0, total: 0, nextDue: null }
+const none: TaskFacts = { today: 0, overdue: 0, open: 0, total: 0, nextDue: null }
 
 describe('salutation', () => {
   it('follows the time of day', () => {
@@ -98,7 +99,7 @@ describe('backupReminder', () => {
 })
 
 describe('greetingFact with reviews', () => {
-  const counts: TaskCounts = { today: 3, overdue: 0, open: 5, total: 7, nextDue: null }
+  const counts: TaskFacts = { today: 3, overdue: 0, open: 5, total: 7, nextDue: null }
 
   it('adds the reviews of the day to the tasks', () => {
     expect(greetingFact({ files: 2, tasks: counts, reviews: 12 }, today)).toBe(

@@ -19,6 +19,7 @@ import { useCoursesHost } from './courses-host'
 import { useEventsHost } from './events-host'
 import { useDrawingsHost } from './drawings-host'
 import { usePanes } from './panes/panes-host'
+import { installNoteLineFocus } from './note-line'
 import { navigate, useRoute } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { useNoteFacesState } from './NoteFacesContext'
@@ -207,6 +208,17 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
       for (const timer of timers) clearTimeout(timer)
     }
   }, [ensure, session])
+
+  // A note asked for at a line (a task opened from a list): the caret goes there when it shows.
+  useEffect(
+    () =>
+      installNoteLineFocus((path, line) =>
+        ensure().then(({ runtime }) => {
+          runtime.requestFocus(path, line)
+        }),
+      ),
+    [ensure],
+  )
 
   const host = useMemo(() => ({ ensure, loaded, types }), [ensure, loaded, types])
   return <NotesHostContext value={host}>{children}</NotesHostContext>

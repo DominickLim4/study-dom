@@ -622,12 +622,6 @@
   }
 }
 
-/* Quick capture: the palette's place at the top of the window, holding one capture field. */
-.ui-dialog.app-capture {
-  padding: 14px;
-  overflow: visible;
-}
-
 /*
  * The top bar as a status bar of compact modules: each thing in it (Novo, where you are, the
  * status line while it speaks, the focus timer) is a segment of one height on the sheet's ground.

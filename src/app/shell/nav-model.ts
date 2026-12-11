@@ -2,7 +2,6 @@ import {
   GalleryVerticalEnd,
   GraduationCap,
   House,
-  ListChecks,
   NotebookPen,
   Puzzle,
   Repeat,
@@ -39,14 +38,7 @@ import { strings } from '@/app/strings'
 export type AreaId = string
 
 /** The areas of the app itself, which are not modules. */
-export type AppAreaId = 'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'decks'
-
-/** The areas that can carry a count: a queue that asks for action today. */
-export type Counted = 'tasks' | 'review'
-
-export function isCounted(name: string): name is Counted {
-  return name === 'tasks' || name === 'review'
-}
+export type AppAreaId = 'home' | 'review' | 'notes' | 'courses' | 'decks'
 
 export interface NavGroup {
   id: NavGroupId
@@ -87,15 +79,6 @@ const APP_AREAS: readonly AppArea[] = [
     icon: House,
     route: { name: 'home' },
     commands: [],
-  },
-  {
-    id: 'tasks',
-    group: 'today',
-    order: 20,
-    label: strings.nav.tasks,
-    icon: ListChecks,
-    route: { name: 'tasks', view: null },
-    commands: ['nav.tasks', 'tasks.capture'],
   },
   {
     id: 'review',
@@ -296,9 +279,19 @@ export function areaCommands(id: AreaId): readonly string[] {
   return current().areas.get(id)?.commands ?? []
 }
 
-/** The name a count adds to its destination's link: "Revisão, 4 para hoje". */
-export function countLabel(name: Counted, count: number): string {
-  return name === 'review' ? strings.nav.counts.review(count) : strings.nav.counts.tasks(count)
+/**
+ * What a count adds to its area's name for a screen reader ("4 revisões para hoje"): the app's own
+ * areas say it here, a module by its `nav.count`. Null for an area that has no count.
+ */
+export function countSpoken(id: AreaId, count: number): string | null {
+  if (id === 'review') return strings.nav.counts.review(count)
+  return getModules().byId(id)?.nav?.count?.spoken(count) ?? null
+}
+
+/** The name of an area's link with its count, one phrase: "Revisão, 4 revisões para hoje". */
+export function countedName(id: AreaId, count: number): string | null {
+  const spoken = countSpoken(id, count)
+  return spoken === null ? null : `${areaLabel(id)}, ${spoken}`
 }
 
 /** A count is shown only when something waits: zero and unknown show nothing. */

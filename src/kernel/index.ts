@@ -23,6 +23,7 @@ export {
   type CommandSpec,
   type CreateEntry,
   type HomeBlockSpec,
+  type ModuleCount,
   type ModuleDefinition,
   type ModuleIcon,
   type ModuleLocation,
@@ -57,10 +58,12 @@ export {
 } from './registry'
 export {
   contribute,
+  dayTasksSlot,
   defineSlot,
   fencedBlockSlot,
   noteAccessorySlot,
   typedNotesSlot,
+  type DayTasks,
   type FencedBlockProps,
   type FencedBlockSource,
   type NoteAccessoryProps,

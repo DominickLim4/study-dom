@@ -4,7 +4,6 @@ export const strings = {
   nav: {
     label: 'Principal',
     home: 'Início',
-    tasks: 'Tarefas',
     notes: 'Notas',
     courses: 'Cursos',
     review: 'Revisão',
@@ -23,10 +22,8 @@ export const strings = {
       'As configurações dos seus dados não puderam ser lidas, então a ordem das áreas não foi salva.',
     failed: 'Não foi possível salvar a ordem das áreas.',
     counts: {
-      tasks: (n: number) =>
-        `, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'tarefa para hoje' : 'tarefas para hoje'}`,
       review: (n: number) =>
-        `, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'revisão para hoje' : 'revisões para hoje'}`,
+        `${n.toLocaleString('pt-BR')} ${n === 1 ? 'revisão para hoje' : 'revisões para hoje'}`,
     },
   },
 
@@ -60,19 +57,24 @@ export const strings = {
     openMenu: 'Abrir menu',
     search: 'Buscar comando ou nota',
     searchHint: 'Buscar comando ou nota…',
-    capture: 'Anotar tarefa',
   },
 
   newMenu: {
     label: 'Novo',
     note: 'Nota',
     daily: 'Nota de hoje',
-    task: 'Tarefa',
     drawing: 'Desenho',
     course: 'Curso',
     deck: 'Pacote de flashcards',
     importPackage: 'Importar curso ou problema…',
     folder: 'Pasta',
+    /** What the items make, as Início's guide names it. */
+    things: {
+      note: 'uma nota',
+      drawing: 'um desenho',
+      course: 'um curso',
+      deck: 'um pacote de flashcards',
+    },
   },
 
   palette: {
@@ -132,7 +134,6 @@ export const strings = {
       appearance: 'Aparência',
       vault: 'Seus dados',
       notes: 'Notas',
-      tasks: 'Tarefas',
       panes: 'Painéis',
       courses: 'Cursos',
       review: 'Revisão',
@@ -178,8 +179,6 @@ export const strings = {
     useSidebar: 'Usar barra lateral',
     exportVault: 'Fazer cópia de segurança',
     goNotes: 'Ir para Notas',
-    goTasks: 'Ir para Tarefas',
-    captureTask: 'Anotar tarefa',
     newNote: 'Nova nota',
     newDrawing: 'Novo desenho',
     closeTab: 'Fechar aba',
@@ -355,10 +354,6 @@ export const strings = {
       `${title} tem texto que não pôde ser salvo; ficou aberto numa aba de Notas para você decidir.`,
   },
 
-  tasks: {
-    title: 'Tarefas',
-  },
-
   notes: {
     title: 'Notas',
     loading: 'Abrindo o editor de notas…',
@@ -407,7 +402,6 @@ export const strings = {
       notes: 'Escreva e organize o que você aprende.',
       courses: 'Siga aulas no seu ritmo, uma de cada vez.',
       decks: 'Memorize com cartões de pergunta e resposta.',
-      tasks: 'Anote o que precisa fazer e marque o que fez.',
     },
   },
 

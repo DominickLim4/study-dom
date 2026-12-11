@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useIndexStatus } from '@/session'
-import { localDate, type IndexedTask, type VaultIndex } from '@/vault'
-import { watchDay } from './day-clock'
+import type { IndexedTask, VaultIndex } from '@/vault'
 
 export type TaskData =
   | { status: 'loading' }
@@ -34,13 +33,4 @@ export function useTaskData(): { data: TaskData; refresh: () => void } {
     data = { status: 'building', indexed: status.value.indexed, total: status.value.total }
   } else data = { status: 'loading' }
   return { data, refresh }
-}
-
-/** Today's local date, 'AAAA-MM-DD'; follows midnight and a page shown again on another day. */
-export function useToday(): string {
-  const [today, setToday] = useState(() => localDate(new Date()))
-  // Given the date first shown: a day that turned before the effect ran is reported at once.
-  const [shown] = useState(today)
-  useEffect(() => watchDay(setToday, undefined, shown), [shown])
-  return today
 }

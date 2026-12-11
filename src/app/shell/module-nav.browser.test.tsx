@@ -219,6 +219,59 @@ describe('a module’s area in the navigation', () => {
     expect(items.indexOf('Leitura')).toBe(items.indexOf('Tarefa') + 1)
     expect(items.indexOf('Desenho')).toBe(items.indexOf('Leitura') + 1)
   })
+
+  it('shows its count beside it, said as one phrase with its name', async () => {
+    const days: string[] = []
+    const count = {
+      read: (source: { index: { tasks(): Promise<unknown> } }, today: string) => {
+        days.push(today)
+        return source.index.tasks().then(() => 3)
+      },
+      spoken: (n: number) => `${String(n)} sondas abertas`,
+    }
+    await mount({ probe: createProbeModule({ count }) })
+    const link = sidebar().getByRole('link', { name: 'Sonda, 3 sondas abertas' })
+    await expect.element(link).toBeVisible()
+    const number = link.element().querySelector('.app-nav-count')
+    expect(number?.textContent).toBe('3')
+    expect(number?.getAttribute('aria-hidden')).toBe('true')
+    expect(days[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
+    root?.unmount()
+    stop?.()
+    document.body.replaceChildren()
+
+    await mount({ nav: 'menubar', probe: createProbeModule({ count }) })
+    const top = page.getByRole('menubar').getByRole('menuitem', { name: 'Sonda, 3 sondas abertas' })
+    await expect.element(top).toBeVisible()
+    const shownNumber = [...top.element().querySelectorAll('[aria-hidden="true"]')].map(
+      (part) => part.textContent,
+    )
+    expect(shownNumber).toContain('3')
+  })
+
+  it('shows no count for zero, nor when it cannot be read', async () => {
+    for (const read of [() => Promise.resolve(0), () => Promise.reject(new Error('unreadable'))]) {
+      let reads = 0
+      await mount({
+        probe: createProbeModule({
+          count: {
+            read: () => {
+              reads++
+              return read()
+            },
+            spoken: (n) => `${String(n)} sondas abertas`,
+          },
+        }),
+      })
+      await expect.poll(() => reads).toBeGreaterThan(0)
+      const link = sidebar().getByRole('link', { name: 'Sonda', exact: true })
+      await expect.element(link).toBeVisible()
+      expect(link.element().querySelector('.app-nav-count')).toBeNull()
+      root?.unmount()
+      stop?.()
+      document.body.replaceChildren()
+    }
+  })
 })
 
 describe('a module’s menu in the menu bar', () => {
@@ -293,6 +346,45 @@ describe('a module’s menu in the menu bar', () => {
     await expect
       .poll(() => openMenu('Sonda').then(() => Number(/Leitura (\d+)/u.exec(menuText())?.[1])))
       .toBeGreaterThan(before)
+  })
+
+  it('reads again after a change in any folder with `anywhere`, and only in its own without', async () => {
+    const reading = async () => {
+      await openMenu('Sonda')
+      const read = Number(/Leitura (\d+)/u.exec(menuText())?.[1])
+      await userEvent.keyboard('{Escape}')
+      return read
+    }
+    const write = async (session: Session) => {
+      const fs = session.vaultFs()
+      if (fs === null) throw new Error('no vault')
+      await fs.write(`notes/Outra ${String(Date.now())}.md`, 'Fora da sonda.\n')
+    }
+
+    // Without it, a change elsewhere does not concern the menu.
+    const quiet = await mount({ nav: 'menubar' })
+    await expect.poll(reading).toBeGreaterThan(0)
+    const before = await reading()
+    await write(quiet)
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    expect(await reading()).toBe(before)
+    stop?.()
+    root?.unmount()
+    document.body.replaceChildren()
+
+    const anywhere = await mount({
+      nav: 'menubar',
+      probe: createProbeModule({
+        menu: () =>
+          import('@/app/testing/probe-menu').then(({ menu }) => ({
+            menu: { ...menu, anywhere: true },
+          })),
+      }),
+    })
+    await expect.poll(reading).toBeGreaterThan(0)
+    const first = await reading()
+    await write(anywhere)
+    await expect.poll(reading, { timeout: 10_000 }).toBeGreaterThan(first)
   })
 
   it('shows what does not need a read when reading fails, and the bar stays', async () => {

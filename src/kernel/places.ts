@@ -7,8 +7,11 @@ import type { VaultPath } from '@/platform/types'
 
 export type Place =
   | { name: 'home' }
-  /** A note of the vault, in the notes area. */
-  | { name: 'note'; path: VaultPath }
+  /**
+   * A note of the vault, in the notes area; with `line`, the caret on the task written at that
+   * line of its body (0 for the first), when the notes can put it there.
+   */
+  | { name: 'note'; path: VaultPath; line?: number }
   /** Any file of the vault, shown the way the app shows its kind (a drawing in Excalidraw). */
   | { name: 'file'; path: VaultPath }
   /**

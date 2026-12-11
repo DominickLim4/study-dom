@@ -7,7 +7,6 @@ import {
   daysFrom,
   isTaskView,
   nextWeek,
-  taskFacts,
   todayView,
   upcomingView,
   visibleWhileFolded,
@@ -141,23 +140,6 @@ describe('Por nota', () => {
 })
 
 describe('facts and dates', () => {
-  it('counts today, overdue, open and the next date', () => {
-    expect(
-      taskFacts(
-        [
-          task('a.md', 0, { due: '2026-11-30' }),
-          task('a.md', 1, { due: '2026-12-01' }),
-          task('a.md', 2, { due: '2026-12-09' }),
-          task('a.md', 3, { due: '2026-12-04' }),
-          task('a.md', 4, { due: '2026-12-02', checked: true }),
-          task('a.md', 5),
-        ],
-        today,
-      ),
-    ).toEqual({ today: 2, overdue: 1, open: 5, total: 6, nextDue: '2026-12-04' })
-    expect(taskFacts([], today)).toEqual({ today: 0, overdue: 0, open: 0, total: 0, nextDue: null })
-  })
-
   it('does calendar arithmetic on local dates, across months, years and leap days', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(addDays('2028-02-28', 1)).toBe('2028-02-29')

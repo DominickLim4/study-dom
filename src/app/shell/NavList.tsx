@@ -16,18 +16,17 @@ import {
   areaLabel,
   areaOf,
   areaRoute,
-  countLabel,
-  isCounted,
+  countedName,
   isHideable,
   navGroups,
   shownCount,
   type AreaActions,
   type AreaId,
-  type Counted,
   type NavGroup,
 } from './nav-model'
+import type { NavCounts } from './nav-counts'
 
-export type NavCounts = Partial<Record<Counted, number | null>>
+export type { NavCounts }
 
 export interface NavListProps {
   current: Route
@@ -119,7 +118,8 @@ function NavItem({
   areaActions: AreaActions | undefined
 }) {
   const label = areaLabel(name)
-  const counted = count !== null && isCounted(name) ? { name, count } : null
+  const spokenName = count === null ? null : countedName(name, count)
+  const counted = count === null || spokenName === null ? null : { count, name: spokenName }
   const link = (
     <a
       href={routeHref(areaRoute(name))}
@@ -141,10 +141,7 @@ function NavItem({
           <span className="app-nav-count" aria-hidden="true">
             {counted.count.toLocaleString('pt-BR')}
           </span>
-          <span className="ui-visually-hidden">
-            {label}
-            {countLabel(counted.name, counted.count)}
-          </span>
+          <span className="ui-visually-hidden">{counted.name}</span>
         </>
       )}
     </a>
@@ -199,7 +196,7 @@ export function NavList({
                   key={name}
                   name={name}
                   current={current}
-                  count={name === 'tasks' || name === 'review' ? shownCount(counts[name]) : null}
+                  count={shownCount(counts[name])}
                   onNavigate={onNavigate}
                   areaActions={areaActions}
                 />

@@ -70,17 +70,6 @@ describe('hash routes', () => {
     expect(parseHash('#/configuracoes/%E0%A4%A')).toEqual({ name: 'home' })
   })
 
-  it('reads Tarefas, with and without a view', () => {
-    expect(parseHash('#/tasks')).toEqual({ name: 'tasks', view: null })
-    expect(parseHash('#/tasks/')).toEqual({ name: 'tasks', view: null })
-    expect(parseHash('#/tasks/hoje')).toEqual({ name: 'tasks', view: 'hoje' })
-    expect(parseHash('#/tasks/proximas')).toEqual({ name: 'tasks', view: 'proximas' })
-    expect(parseHash('#/tasks/por-nota')).toEqual({ name: 'tasks', view: 'por-nota' })
-    expect(parseHash('#/tasks/ontem')).toEqual({ name: 'tasks', view: null })
-    expect(routeHref({ name: 'tasks', view: null })).toBe('#/tasks')
-    expect(routeHref({ name: 'tasks', view: 'por-nota' })).toBe('#/tasks/por-nota')
-  })
-
   it('reads the notes area, its list of recent notes and each note', () => {
     expect(parseHash('#/notes')).toEqual({ name: 'notes', resume: true })
     expect(parseHash('#/notes/')).toEqual({ name: 'notes', resume: true })
@@ -494,6 +483,43 @@ describe('Roadmaps, at the addresses it has always had', () => {
   })
 })
 
+describe('Tarefas, at the addresses it has always had', () => {
+  let stop: () => void = () => undefined
+  beforeEach(() => {
+    stop = startModules()
+  })
+  afterEach(() => {
+    stop()
+  })
+
+  it('reads each address as before and writes it back the same way', () => {
+    // An address someone saved, and the address the app shows for it ('#/tasks' alone stands for
+    // the view used last on this device, which the screen puts in its place).
+    const cases: readonly [string, string][] = [
+      ['#/tasks', '#/tasks'],
+      ['#/tasks/', '#/tasks'],
+      ['#/tasks//', '#/tasks'],
+      ['#/tasks/hoje', '#/tasks/hoje'],
+      ['#/tasks/proximas', '#/tasks/proximas'],
+      ['#/tasks/por-nota', '#/tasks/por-nota'],
+      ['#/tasks/hoje/', '#/tasks/hoje'],
+      ['#/tasks/por%2Dnota', '#/tasks/por-nota'],
+      // Anything that is not one of the views is the view used last.
+      ['#/tasks/ontem', '#/tasks'],
+      ['#/tasks/Hoje', '#/tasks'],
+      ['#/tasks/hoje/x', '#/tasks'],
+      ['#/tasks/%20hoje', '#/tasks'],
+    ]
+    for (const [saved, shown] of cases) {
+      const route = parseHash(saved)
+      expect(routeHref(route), saved).toBe(shown)
+      expect(areaOf(route), saved).toBe('tasks')
+      expect(parseHash(shown)).toEqual(route)
+    }
+    expect(routeHref(parseHash('#/tasksx'))).toBe('#/')
+  })
+})
+
 describe('module routes', () => {
   let undo: () => void = () => undefined
   beforeEach(() => {
@@ -555,7 +581,7 @@ describe('module routes', () => {
   it('leaves the app’s own routes as they were', () => {
     expect(parseHash('#/estudar')).toEqual({ name: 'study' })
     expect(parseHash('#/notes/notes/a.md')).toEqual({ name: 'note', path: 'notes/a.md' })
-    expect(parseHash('#/tasks/hoje')).toEqual({ name: 'tasks', view: 'hoje' })
+    expect(parseHash('#/perfil')).toEqual({ name: 'profile' })
     expect(parseHash('#/')).toEqual({ name: 'home' })
   })
 })

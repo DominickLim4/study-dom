@@ -22,6 +22,7 @@ export { FolderBackupProvider, useFolderBackup } from './folder-backup-react'
 export { DEFAULT_INDEX_RETRY_DELAYS } from './index-owner'
 export { type PendingFlush } from './pending'
 export { measureVault, type VaultStats } from './stats'
+export { useToday, watchDay } from './day-clock'
 export {
   SessionProvider,
   useIndexData,

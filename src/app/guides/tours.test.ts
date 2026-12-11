@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { startModules } from '@/app/modules'
+import { APP_MODULES, startModules } from '@/app/modules'
 import { parseHash, type Route } from '@/app/router'
 import { CORE_AREAS, navGroups } from '@/app/shell/nav-model'
+import { probeModule } from '@/app/testing/probe-module'
 import { guidesStrings } from './strings'
 import { TOUR_IDS, isTourId, startingArea, tourIdFor, tourOf } from './tours'
 
@@ -233,6 +234,61 @@ describe('the guides of the areas', () => {
     expect(fewer).not.toContain('Blog')
     expect(say(new Set(), 'new')).toContain('um pacote de flashcards')
     expect(say(new Set(['decks', 'courses']), 'new')).not.toMatch(/flashcards|curso/u)
+  })
+
+  it('start Tarefas’ guide on any of its views, and say in Início’s what "Novo" makes', () => {
+    for (const hash of ['#/tasks', '#/tasks/hoje', '#/tasks/proximas', '#/tasks/por-nota']) {
+      expect(startingArea(parseHash(hash)), hash).toBe('tasks')
+      expect(tourIdFor(parseHash(hash)), hash).toBe('tasks')
+    }
+    expect(tourOf('tasks')).toEqual({
+      id: 'tasks',
+      area: 'Tarefas',
+      steps: [
+        {
+          title: 'Tudo o que você tem para fazer',
+          text: 'Aqui aparecem as tarefas de todas as suas notas, juntas. Clique no quadradinho para marcar como feita; o menu de cada tarefa muda a data e a prioridade.',
+          target: 'tasks-list',
+        },
+        {
+          title: 'Três jeitos de ver',
+          text: 'Hoje mostra o que vence hoje e o que ficou atrasado. Próximas mostra o que vem depois. Por nota junta as tarefas pela nota onde foram escritas.',
+          target: 'tasks-views',
+        },
+        {
+          title: 'Anotar uma tarefa',
+          text: 'Escreva a tarefa e ela vai para a nota do dia. Dica: dentro de qualquer nota, uma linha que começa com “[ ] ” também vira tarefa.',
+          target: 'tasks-capture',
+        },
+        {
+          title: 'Pelo teclado',
+          text: 'Com uma tarefa escolhida, as setas andam pela lista, Espaço marca como feita e Enter abre a nota onde ela está.',
+          target: null,
+        },
+      ],
+    })
+    const say = (hidden: ReadonlySet<string>) =>
+      tourOf('home', hidden).steps.find((step) => step.target === 'new')?.text
+    expect(say(new Set())).toBe(
+      'O botão Novo cria uma nota, uma tarefa, um desenho, um curso, um pacote de flashcards e mais, de qualquer tela.',
+    )
+    expect(say(new Set(['tasks']))).toBe(
+      'O botão Novo cria uma nota, um desenho, um curso, um pacote de flashcards e mais, de qualquer tela.',
+    )
+    expect(say(new Set(['notes', 'tasks', 'courses', 'decks']))).toBe(
+      'O botão Novo cria o que você precisa, de qualquer tela.',
+    )
+  })
+
+  it('name in Início’s step on "Novo" what a module’s item makes, in the order "Novo" lists it', () => {
+    stop()
+    stop = startModules([...APP_MODULES, probeModule])
+    const say = (hidden: ReadonlySet<string>) =>
+      tourOf('home', hidden).steps.find((step) => step.target === 'new')?.text
+    expect(say(new Set())).toBe(
+      'O botão Novo cria uma nota, uma tarefa, um desenho, um curso, um pacote de flashcards, uma sonda e mais, de qualquer tela.',
+    )
+    expect(say(new Set(['sonda']))).not.toContain('sonda')
   })
 
   it('mark the steps whose part may not be on screen', () => {

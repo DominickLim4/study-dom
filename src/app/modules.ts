@@ -3,6 +3,7 @@ import { HOME_BLOCKS } from '@/features/home/blocks'
 import { problemsModule } from '@/features/problems'
 import { questionsModule } from '@/features/questions'
 import { readingsModule } from '@/features/readings'
+import { tasksModule } from '@/features/tasks'
 import { tracksModule } from '@/features/tracks'
 import { installModules, installNavigation, type AnyModule, type ReservedNames } from '@/kernel'
 import { TOUR_IDS } from './guides/tours'
@@ -21,6 +22,8 @@ export const APP_MODULES: readonly AnyModule[] = [
   readingsModule,
   blogModule,
   problemsModule,
+  // Last: its commands come right after Problemas', the nearest to where they were before it moved.
+  tasksModule,
 ]
 
 /**

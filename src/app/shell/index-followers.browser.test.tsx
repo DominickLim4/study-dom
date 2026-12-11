@@ -101,8 +101,8 @@ async function mount(): Promise<Driven> {
       <Followers />
     </SessionProvider>,
   )
-  // Both read once when they appear.
-  await expect.poll(() => index.calls['tasks']).toBe(2)
+  // Both read the review queue once when they appear.
+  await expect.poll(() => index.calls['reviewQueue']).toBe(2)
   return index
 }
 
@@ -118,7 +118,7 @@ describe('the menu bar and the sidebar counts following the index', () => {
     index.send({ changed: [], status: { ...ready } })
     await pastTheWait()
 
-    expect(index.calls['tasks']).toBe(2)
+    expect(index.calls['reviewQueue']).toBe(2)
   })
 
   it('read again when the index turns ready after a scan', async () => {
@@ -128,6 +128,6 @@ describe('the menu bar and the sidebar counts following the index', () => {
     index.send({ changed: [], status: { ...ready } })
     await pastTheWait()
 
-    expect(index.calls['tasks']).toBe(4)
+    expect(index.calls['reviewQueue']).toBe(4)
   })
 })

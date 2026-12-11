@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import type { VaultPath } from '@/platform/types'
+import { useToday } from '@/session'
 import { MenuBar } from '@/ui/MenuBar'
-import { useToday } from '@/features/tasks'
 import { useLogVersion } from '@/app/events-host'
 import { useFilesHost } from '@/app/files-host'
 import { navigate, type Route } from '@/app/router'

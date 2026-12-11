@@ -17,13 +17,14 @@ const workerEntry = join(src, 'service-worker', 'sw.ts')
 /**
  * Modules loaded on demand that every start of the app loads anyway (the event log, the focus
  * timer in the top bar) or that the first screen may need (the pane dividers, for a saved layout
- * of two panes): they belong to the shell. The offline end-to-end test checks that nothing else
- * loads at start.
+ * of two panes), and Tarefas' screen, which opens offline without a visit before: they belong to
+ * the shell. The offline end-to-end test checks that nothing else loads at start.
  */
 const STARTUP_MODULES = [
   'src/app/event-log.ts',
   'src/features/focus/index.ts',
   'src/app/panes/Split.tsx',
+  'src/features/tasks/route.tsx',
 ]
 
 /**

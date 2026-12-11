@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { IconButton, Kbd } from '@/ui'
 import { reducedMotion } from '@/ui/motion'
-import { useSession } from '@/session'
+import { useSession, useToday } from '@/session'
 import { CommandPalette } from '@/app/commands/CommandPalette'
 import { registerCommands } from '@/kernel'
 import { formatShortcut } from '@/app/commands/shortcuts'
@@ -36,14 +36,12 @@ import { useCompanion } from '@/app/panes/panes-host'
 import { PaneSwitcher, Workspace } from '@/app/panes/Workspace'
 import { navigate, useRoute } from '@/app/router'
 import { strings } from '@/app/strings'
-import { useTasksHost } from '@/app/tasks-host'
 import { useThemeController } from '@/app/theme/ThemeContext'
 import { UpdateNotice } from '@/app/offline/OfflineContext'
 import { AppUpdateNotice } from '@/app/updates/AppUpdateContext'
 import { MusicDockSlot, MusicTopBarSlot } from '@/app/music-host'
 import { GuideButton } from '@/app/guides/guides-host'
 import { AnnouncementLine, useAnnounce } from './Announcer'
-import { CaptureDialog } from './CaptureDialog'
 import { MoveDialogHost } from '@/features/notes/files'
 import { useFilesHost } from '@/app/files-host'
 import { useLogVersion } from '@/app/events-host'
@@ -249,7 +247,7 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useDayCloseCommands()
   const paletteVault = usePaletteVault()
   const { actions } = useFilesHost()
-  const { today } = useTasksHost()
+  const today = useToday()
   const allCounts = useNavCounts(today, useLogVersion())
   const attention = useAttention()
   // Tela enxuta hides the quiet numbers of the navigation.
@@ -411,7 +409,6 @@ export function Shell({ sidebar, apple }: ShellProps) {
       {/* Mounted once, here, so no navigation, pane change or theme change ever remounts it. */}
       <MusicDockSlot />
       <MoveDialogHost actions={actions} />
-      <CaptureDialog />
       <DayCloseSlot />
       <ShortcutsHost apple={apple} />
     </div>

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { SETTINGS_SECTIONS } from '@/features/settings/sections'
 import { settingsStrings } from '@/features/settings/strings'
-import { TASK_VIEWS } from '@/features/tasks/views'
 import type { VaultPath } from '@/platform/types'
 import type { MenuBarContextItem, MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
 import { heading, quiet, separator, withMeta } from '@/ui/menu-bar-entries'
@@ -12,7 +11,7 @@ import {
   areaLabel,
   areaOf,
   areaRoute,
-  countLabel,
+  countedName,
   defaultNavLayout,
   isHideable,
   shownCount,
@@ -106,25 +105,9 @@ function homeEntries(context: MenuContext): MenuBarEntry[] {
   ]
 }
 
-function tasksEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
-  const tasks = data.tasks
-  const counts = {
-    hoje: tasks?.today ?? null,
-    proximas: tasks?.upcoming ?? null,
-    'por-nota': tasks?.notes ?? null,
-  }
-  return TASK_VIEWS.map((view) => {
-    const count = counts[view]
-    const item = placeItem(context, `tasks-${view}`, text.tasks[view], { name: 'tasks', view })
-    return count === null
-      ? item
-      : withMeta(item, count.toLocaleString('pt-BR'), text.tasksSpoken[view](count))
-  })
-}
-
 function reviewEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
-  const due = data.review ?? shownCount(context.counts.review) ?? 0
-  if (data.review === null && context.counts.review === undefined) {
+  const due = data.review ?? shownCount(context.counts['review']) ?? 0
+  if (data.review === null && context.counts['review'] === undefined) {
     return [quiet('review-loading', text.loading)]
   }
   if (due === 0) return [quiet('review-none', text.reviewNone)]
@@ -362,7 +345,6 @@ function settingsEntries(context: MenuContext): MenuBarEntry[] {
 const ENTRIES: Readonly<Record<AreaId, (context: MenuContext, data: MenuData) => MenuBarEntry[]>> =
   {
     home: homeEntries,
-    tasks: tasksEntries,
     review: reviewEntries,
     notes: notesEntries,
     courses: coursesEntries,
@@ -430,7 +412,8 @@ export function buildMenus(data: MenuData, context: MenuContext): MenuBarMenu[] 
   for (const group of (context.layout ?? defaultNavLayout()).groups) {
     group.items.forEach((name, index) => {
       const label = areaLabel(name)
-      const count = name === 'tasks' || name === 'review' ? shownCount(context.counts[name]) : null
+      const count = shownCount(context.counts[name])
+      const spokenName = count === null ? null : countedName(name, count)
       const menu: MenuBarMenu = {
         id: name,
         label,
@@ -447,9 +430,9 @@ export function buildMenus(data: MenuData, context: MenuContext): MenuBarMenu[] 
       }
       const items = contextItems(context, name)
       if (items !== undefined) menu.context = items
-      if (count !== null && (name === 'tasks' || name === 'review')) {
+      if (count !== null && spokenName !== null) {
         menu.meta = count.toLocaleString('pt-BR')
-        menu.name = `${label}${countLabel(name, count)}`
+        menu.name = spokenName
       }
       menus.push(menu)
     })

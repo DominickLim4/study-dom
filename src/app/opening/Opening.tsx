@@ -35,7 +35,6 @@ const APP_OPENING: readonly { area: keyof typeof text.areas & AppAreaId; order: 
   { area: 'notes', order: 10 },
   { area: 'courses', order: 20 },
   { area: 'decks', order: 40 },
-  { area: 'tasks', order: 60 },
 ]
 
 /** A balloon: its area and what the area is for. */

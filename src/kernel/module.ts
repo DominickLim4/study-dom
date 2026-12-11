@@ -50,6 +50,12 @@ export interface ModuleLocation<L> {
    * shows it gives that pane the focus instead.
    */
   single?(location: L): boolean
+  /**
+   * The location whose screen this one shows: locations with the same screen are one screen, which
+   * stays mounted (its scroll, its focus, no entrance) while a pane goes from one to another. Each
+   * location is its own screen when absent.
+   */
+  screen?(location: L): L
 }
 
 export interface ScreenProps<L> {
@@ -92,6 +98,11 @@ export interface CreateEntry {
   order: number
   /** The module's icon in the navigation when absent. */
   icon?: ModuleIcon
+  /**
+   * What it makes, as Início's guide names it in its step on "Novo" ("uma tarefa"), in the order
+   * "Novo" lists the items; without it, the guide does not name it.
+   */
+  thing?: string
 }
 
 /** What a module's menu in the menu bar is made with. */
@@ -128,10 +139,30 @@ export interface ModuleMenu<L, D = undefined> {
   /** `read` also runs again when the event log changes (an attempt changes what is recent). */
   log?: true
   /**
+   * `read` runs again (a few seconds later) after a change in any folder of the vault, not only in
+   * the module's `folders`: for what is written anywhere (the tasks of every note).
+   */
+  anywhere?: true
+  /**
    * What the menu lists, made each time it opens; nothing is read here. `data`: what `read` gave
    * last; null until a read succeeds, and without `read`.
    */
   entries(context: ModuleMenuContext<L>, data: D | null): readonly MenuBarEntry[]
+}
+
+/**
+ * A quiet number beside the module's area in the navigation (and on its top item in the menu bar):
+ * what waits for the person today. Read in the background while a vault is open: at once; a few
+ * seconds after a change of the index (in the module's `folders`, or in any folder with
+ * `anywhere`); at once when the event log changes, with `log`; and when the day turns. Zero,
+ * unknown and a failed read show nothing.
+ */
+export interface ModuleCount {
+  read(source: ModuleMenuSource, today: string): Promise<number>
+  /** What the number adds to the area's name for a screen reader: "3 tarefas para hoje". */
+  spoken(count: number): string
+  log?: true
+  anywhere?: true
 }
 
 /**
@@ -168,6 +199,7 @@ export interface ModuleDefinition<L = unknown> {
      * (10, 20, …), saying in a line what the area is for. Without it, the opening leaves it out.
      */
     opening?: { order: number; text: string }
+    count?: ModuleCount
   }
   /** Its menu in the menu bar, loaded when the bar is shown; without it, one item to the area. */
   menu?: () => Promise<{ menu: ModuleMenu<L, unknown> }>

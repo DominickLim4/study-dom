@@ -505,28 +505,17 @@ describe('menu bar: a module’s area', () => {
 })
 
 describe('menu bar: Hoje', () => {
-  it('Início, Tarefas and Revisão lead to their views, with counts', () => {
+  it('Início and Revisão lead to their views, with counts', () => {
     const { ctx, went, daily } = context()
-    const menus = buildMenus(data({ tasks: { today: 2, upcoming: 5, notes: 1 }, review: 4 }), ctx)
+    const menus = buildMenus(data({ review: 4 }), ctx)
     const home = menu(menus, 'home').entries()
     item(home, 'Nota de hoje').onActivate?.()
     expect(daily()).toBe(1)
     expect(item(home, 'Início').current).toBe(true)
-    const tasks = menu(menus, 'tasks').entries()
-    expect(items(tasks).map((entry) => [entry.label, entry.meta])).toEqual([
-      ['Hoje', '2'],
-      ['Próximas', '5'],
-      ['Por nota', '1'],
-    ])
-    expect(item(tasks, 'Por nota').name).toBe('Por nota, 1 nota com tarefas')
-    item(tasks, 'Próximas').onActivate?.()
     const review = menu(menus, 'review').entries()
     expect(item(review, 'Revisar agora').meta).toBe('4')
     item(review, 'Revisar agora').onActivate?.()
-    expect(went).toEqual([
-      { name: 'tasks', view: 'proximas' },
-      { name: 'review', start: true },
-    ])
+    expect(went).toEqual([{ name: 'review', start: true }])
     const none = buildMenus(data({ review: 0 }), ctx)
     expect(items(menu(none, 'review').entries())[0]).toMatchObject({
       label: 'Nenhuma revisão pendente',
@@ -1024,23 +1013,19 @@ describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
 
 describe('menu bar: reading', () => {
   it('reads again only the areas a change touches', () => {
-    expect([...areasTouched(['courses/x/course.md'])].sort()).toEqual([
-      'courses',
-      'review',
-      'tasks',
-    ])
+    expect([...areasTouched(['courses/x/course.md'])].sort()).toEqual(['courses', 'review'])
     expect([...areasTouched(['notes/a.md', 'flashcards/p/deck.md'])].sort()).toEqual([
       'decks',
       'notes',
       'review',
-      'tasks',
     ])
-    expect(areasTouched(['']).size).toBe(5)
-    expect(areasTouched([]).size).toBe(5)
-    // The blog's, Problemas' and Roadmaps' folders are their modules' menus' to read (see module-menus.ts).
-    expect([...areasTouched(['blog/Post.md'])].sort()).toEqual(['review', 'tasks'])
-    expect([...areasTouched(['problems/x/problem.md'])].sort()).toEqual(['review', 'tasks'])
-    expect([...areasTouched(['tracks/T.md'])].sort()).toEqual(['review', 'tasks'])
+    expect(areasTouched(['']).size).toBe(4)
+    expect(areasTouched([]).size).toBe(4)
+    // The blog's, Problemas' and Roadmaps' folders, and Tarefas' tasks written anywhere, are their
+    // modules' menus' to read (see module-menus.ts).
+    expect([...areasTouched(['blog/Post.md'])].sort()).toEqual(['review'])
+    expect([...areasTouched(['problems/x/problem.md'])].sort()).toEqual(['review'])
+    expect([...areasTouched(['tracks/T.md'])].sort()).toEqual(['review'])
   })
 
   it('builds and opens every menu of a large vault in a few milliseconds', () => {

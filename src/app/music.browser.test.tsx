@@ -131,7 +131,7 @@ describe('the music dock', () => {
     await expect
       .element(page.getByRole('heading', { level: 1, name: /Ainda não há nada guardado/ }))
       .toBeVisible()
-    navigate({ name: 'tasks', view: 'hoje' })
+    navigate({ name: 'module', module: 'tasks', path: ['hoje'], query: '' })
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     await theme.toggle()
     await expect.poll(() => document.documentElement.dataset['theme']).toBe('ardosia')

@@ -1,22 +1,10 @@
-/** What the index knows about the tasks, counted for today. */
-export interface TaskCounts {
-  /** Open tasks due today or earlier. */
-  today: number
-  /** Of those, the ones due before today. */
-  overdue: number
-  /** Open tasks anywhere. */
-  open: number
-  /** Every task, done or not. */
-  total: number
-  /** The nearest date after today of an open task, 'AAAA-MM-DD'; null when none has one. */
-  nextDue: string | null
-}
+import type { TaskFacts } from '@/vault'
 
 export interface GreetingFacts {
   /** Files the person put in the vault. */
   files: number
   /** null: tasks are left out (Tarefas is hidden from the navigation). */
-  tasks: TaskCounts | null
+  tasks: TaskFacts | null
   /** Reviews to do today (due and new cards, problems to redo); 0 when none or not known. */
   reviews?: number
 }

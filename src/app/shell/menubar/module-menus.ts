@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadModuleMenu, useModules, type AnyModule, type ModuleMenu } from '@/kernel'
-import type { VaultPath } from '@/platform/types'
 import { useOpenVault, useVaultIndex } from '@/session'
-import { pathKey, trackIndexChanges, type VaultIndex } from '@/vault'
+import { trackIndexChanges, type VaultIndex } from '@/vault'
 import type { NavLayout } from '@/app/shell/nav-model'
+import { touchesFolders } from '@/app/shell/touches-folders'
 import { EVERY_MS } from './data'
 
 // The menus of the modules in the menu bar. Their code comes when the bar is shown (this file is
@@ -61,13 +61,6 @@ export function useModuleMenus(
   }, [loaded, shown])
 }
 
-/** Whether a change at these paths may change what a module keeping `folders` reads. */
-export function touchesFolders(paths: readonly VaultPath[], folders: readonly string[]): boolean {
-  // None known, or the whole vault: every module's.
-  if (paths.length === 0 || paths.includes('')) return true
-  return paths.some((path) => folders.includes(pathKey(path.split('/')[0] ?? '')))
-}
-
 type Menu = ModuleMenu<unknown, unknown>
 
 const NOTHING_READ: ReadonlyMap<Menu, unknown> = new Map()
@@ -75,9 +68,9 @@ const NOTHING_READ: ReadonlyMap<Menu, unknown> = new Map()
 /**
  * What each module's menu read (its `read`), by module, while the bar is shown: read once the
  * menu's code arrives, and again, a few seconds later, after a change in one of the module's
- * folders; a menu with `log` also at once when the event log changes (`logVersion`, which only
- * grows). A read that fails keeps what the menu had; a module whose menu read nothing yet is left
- * out (its menu is given null).
+ * folders (in any folder, with `anywhere`); a menu with `log` also at once when the event log
+ * changes (`logVersion`, which only grows). A read that fails keeps what the menu had; a module
+ * whose menu read nothing yet is left out (its menu is given null).
  */
 export function useModuleMenuData(
   menus: ReadonlyMap<string, Menu>,
@@ -126,7 +119,9 @@ export function useModuleMenuData(
     const changes = trackIndexChanges()
     const stop = index.subscribe((event) => {
       if (!changes(event)) return
-      const touched = readers.filter((reader) => touchesFolders(event.changed, reader.folders))
+      const touched = readers.filter(
+        (reader) => reader.menu.anywhere === true || touchesFolders(event.changed, reader.folders),
+      )
       if (touched.length === 0) return
       for (const reader of touched) pending.add(reader)
       timer ??= setTimeout(() => {

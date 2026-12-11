@@ -4,7 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { focusedPlace, go, runCommand, type AnyModule } from '@/kernel'
 import { createMemoryPlatform } from '@/platform/memory/memory'
 import type { Platform } from '@/platform/types'
-import { createSession } from '@/session'
+import { createSession, type Session } from '@/session'
 import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
 import { GUIDES_KEY } from './guides/guides'
@@ -19,6 +19,7 @@ import { createProbeModule } from './testing/probe-module'
 
 let root: Root | undefined
 let stop: (() => void) | undefined
+let session: Session | undefined
 
 beforeEach(async () => {
   await page.viewport(1280, 800)
@@ -37,7 +38,7 @@ async function mount(probe: AnyModule = createProbeModule()): Promise<Platform> 
   stop = startModules([probe])
   const platform = createMemoryPlatform()
   await platform.local.set(GUIDES_KEY, 'off')
-  const session = createSession(platform, {
+  const opened = createSession(platform, {
     save: () => undefined,
     createIndex: (vault) => createIndex(vault.fs, vault.info.vaultId, createMemoryIndexCache()),
   })
@@ -58,9 +59,10 @@ async function mount(probe: AnyModule = createProbeModule()): Promise<Platform> 
   container.id = 'root'
   document.body.append(container)
   root = createRoot(container)
-  await session.open()
+  session = opened
+  await opened.open()
   root.render(
-    <App platform={platform} session={session} theme={theme} sidebar={sidebar} apple={false} />,
+    <App platform={platform} session={opened} theme={theme} sidebar={sidebar} apple={false} />,
   )
   await userEvent.click(page.getByRole('button', { name: 'Começar' }))
   await expect.element(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()
@@ -109,6 +111,68 @@ describe('a module’s route', () => {
 
     await expect.element(page.getByText('Nenhum item, aba resumo')).toBeVisible()
     expect(tries).toBe(2)
+  })
+
+  it('keeps one screen mounted across places with the same `screen`, and mounts another', async () => {
+    await mount()
+    location.hash = '#/sonda/item/A'
+    await expect.element(page.getByText('Item A, aba resumo')).toBeVisible()
+    const screen = document.querySelector('.probe')
+    expect(screen).not.toBeNull()
+    page.getByRole('button', { name: 'Falar' }).element().focus()
+
+    // Another tab of the same item: the same screen, the keyboard where it was.
+    location.hash = '#/sonda/item/A?aba=detalhe'
+    await expect.element(page.getByText('Item A, aba detalhe')).toBeVisible()
+    expect(document.querySelector('.probe')).toBe(screen)
+    await expect.element(page.getByRole('button', { name: 'Falar' })).toHaveFocus()
+
+    // Another item: a new screen.
+    location.hash = '#/sonda/item/B'
+    await expect.element(page.getByText('Item B, aba resumo')).toBeVisible()
+    expect(document.querySelector('.probe')).not.toBe(screen)
+  })
+
+  it('opens a note with the caret on a line, by its pane and by the focused one', async () => {
+    await mount()
+    const fs = session?.vaultFs()
+    if (fs === null || fs === undefined) throw new Error('no vault')
+    await fs.write('sonda/Tarefas.md', '- [ ] primeira\n- [ ] segunda\n')
+    const editor = page.getByRole('textbox', { name: /^Texto da nota/u })
+    const caretIn = () => {
+      const node = window.getSelection()?.anchorNode
+      return (node instanceof Element ? node : node?.parentElement)?.closest('li p')?.textContent
+    }
+
+    for (const button of ['Abrir a nota na linha 1', 'Ir à nota na linha 1']) {
+      location.hash = '#/sonda'
+      await expect.element(heading()).toBeVisible()
+      await userEvent.click(page.getByRole('button', { name: button }))
+      await expect.element(editor).toHaveFocus()
+      expect(location.hash).toBe('#/notes/sonda/Tarefas.md')
+      await expect.poll(caretIn).toBe('segunda')
+    }
+  })
+
+  it('gives the screen’s title the keyboard its waiting screen’s title had', async () => {
+    let arrive: () => void = () => undefined
+    const probe = createProbeModule({
+      load: () =>
+        new Promise<void>((resolve) => {
+          arrive = resolve
+        }).then(() =>
+          import('./testing/probe-screen').then((module) => ({ Screen: module.ProbeScreen })),
+        ),
+    })
+    await mount(probe)
+
+    location.hash = '#/sonda'
+    await expect.element(page.getByText('Carregando a sonda…')).toBeVisible()
+    await expect.element(heading()).toHaveFocus()
+    arrive()
+
+    await expect.element(page.getByText('Nenhum item, aba resumo')).toBeVisible()
+    await expect.element(heading()).toHaveFocus()
   })
 
   it('moves the screen’s own pane with usePane().go, not the focused one', async () => {

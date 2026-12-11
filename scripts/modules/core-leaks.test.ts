@@ -159,6 +159,48 @@ const EXCEPTIONS: readonly LeakException[] = [
     until: 'B2',
     why: 'the sample problems handed to the sample history',
   },
+  {
+    file: 'src/app/workers/index-protocol.ts',
+    token: 'tasks',
+    count: 3,
+    until: 'B2',
+    why: 'the index’s method for the tasks of every note',
+  },
+  {
+    file: 'src/app/workers/index-host.ts',
+    token: 'tasks',
+    count: 3,
+    until: 'B2',
+    why: 'the index’s method for the tasks of every note',
+  },
+  {
+    file: 'src/app/workers/index-client.ts',
+    token: 'tasks',
+    count: 2,
+    until: 'B2',
+    why: 'the index’s method for the tasks of every note',
+  },
+  {
+    file: 'src/app/day-close-host.tsx',
+    token: 'tasks',
+    count: 1,
+    until: 'B2',
+    why: 'Fechar o dia reads the day’s tasks from the index',
+  },
+  {
+    file: 'src/app/attention-host.tsx',
+    token: 'tasks',
+    count: 1,
+    until: 'B2',
+    why: 'the strip of the Atenção mode takes its steps from the tasks in the index',
+  },
+  {
+    file: 'src/app/routes.tsx',
+    token: 'tasks',
+    count: 1,
+    until: 'B2',
+    why: 'the count of tasks in Início’s greeting, read from the index',
+  },
 ]
 
 const guarded: GuardedModule[] = APP_MODULES.map((definition) => ({
@@ -187,6 +229,7 @@ describe('the core of the app and the modules of the registry', () => {
     expect(guarded.map((module) => module.id)).toContain('questions')
     expect(guarded.map((module) => module.id)).toContain('problems')
     expect(guarded.map((module) => module.id)).toContain('tracks')
+    expect(guarded.map((module) => module.id)).toContain('tasks')
     const leaks = findCoreLeaks(ts.sys.getCurrentDirectory(), guarded)
     expect(checkLeaks(leaks, EXCEPTIONS)).toEqual({ unlisted: [], leftover: [] })
   })

@@ -115,3 +115,9 @@
     display: none;
   }
 }
+
+/* Quick capture: the palette's place at the top of the window, holding one capture field. */
+.ui-dialog.tasks-capture-dialog {
+  padding: 14px;
+  overflow: visible;
+}

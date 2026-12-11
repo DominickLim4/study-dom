@@ -13,7 +13,6 @@ import { FilesHostProvider } from './files-host'
 import { NotesHostProvider } from './notes-host'
 import { PanesProvider } from './panes/panes-host'
 import { AnnouncerProvider } from './shell/Announcer'
-import { TasksHostProvider } from './tasks-host'
 import { Shell } from './shell/Shell'
 import type { SidebarState } from './shell/sidebar-state'
 import { CustomThemesSync, ThemeCommands } from './theme/ThemeCommands'
@@ -135,47 +134,43 @@ export function App({
                                 <DecksHostProvider>
                                   <NotesHostProvider local={platform.local}>
                                     <FilesHostProvider local={platform.local}>
-                                      <TasksHostProvider local={platform.local}>
-                                        <FocusHostProvider local={platform.local}>
-                                          <MusicHostProvider
-                                            state={musicState}
-                                            accounts={accounts}
-                                            youtubePlays={platform.desktop?.youtubePlays ?? true}
-                                          >
-                                            <OfflineProvider
-                                              controller={offline ?? inactiveOffline}
-                                            >
-                                              <AppUpdateProvider controller={appUpdates ?? null}>
-                                                <ProfileHostProvider local={platform.local}>
-                                                  <AttentionHostProvider
-                                                    state={attention}
-                                                    sidebar={sidebar}
-                                                    local={platform.local}
-                                                  >
-                                                    <GuidesHostProvider local={platform.local}>
-                                                      <AppModuleHost local={platform.local}>
-                                                        <ModuleProviders>
-                                                          <Shell sidebar={sidebar} apple={apple} />
-                                                        </ModuleProviders>
-                                                      </AppModuleHost>
-                                                    </GuidesHostProvider>
-                                                  </AttentionHostProvider>
-                                                  {/* After the shell, so its commands come first in the palette. */}
-                                                  <ThemeCommands />
-                                                  <CustomThemesSync />
-                                                  {/* Over the shell, once, after a vault is created here. */}
-                                                  <VaultOpening local={platform.local} />
-                                                  {SampleCommands === null ? null : (
-                                                    <Suspense fallback={null}>
-                                                      <SampleCommands />
-                                                    </Suspense>
-                                                  )}
-                                                </ProfileHostProvider>
-                                              </AppUpdateProvider>
-                                            </OfflineProvider>
-                                          </MusicHostProvider>
-                                        </FocusHostProvider>
-                                      </TasksHostProvider>
+                                      <FocusHostProvider local={platform.local}>
+                                        <MusicHostProvider
+                                          state={musicState}
+                                          accounts={accounts}
+                                          youtubePlays={platform.desktop?.youtubePlays ?? true}
+                                        >
+                                          <OfflineProvider controller={offline ?? inactiveOffline}>
+                                            <AppUpdateProvider controller={appUpdates ?? null}>
+                                              <ProfileHostProvider local={platform.local}>
+                                                <AttentionHostProvider
+                                                  state={attention}
+                                                  sidebar={sidebar}
+                                                  local={platform.local}
+                                                >
+                                                  <GuidesHostProvider local={platform.local}>
+                                                    <AppModuleHost local={platform.local}>
+                                                      <ModuleProviders>
+                                                        <Shell sidebar={sidebar} apple={apple} />
+                                                      </ModuleProviders>
+                                                    </AppModuleHost>
+                                                  </GuidesHostProvider>
+                                                </AttentionHostProvider>
+                                                {/* After the shell, so its commands come first in the palette. */}
+                                                <ThemeCommands />
+                                                <CustomThemesSync />
+                                                {/* Over the shell, once, after a vault is created here. */}
+                                                <VaultOpening local={platform.local} />
+                                                {SampleCommands === null ? null : (
+                                                  <Suspense fallback={null}>
+                                                    <SampleCommands />
+                                                  </Suspense>
+                                                )}
+                                              </ProfileHostProvider>
+                                            </AppUpdateProvider>
+                                          </OfflineProvider>
+                                        </MusicHostProvider>
+                                      </FocusHostProvider>
                                     </FilesHostProvider>
                                   </NotesHostProvider>
                                 </DecksHostProvider>

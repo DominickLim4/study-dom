@@ -27,7 +27,7 @@ import {
 } from './layout'
 
 const home: Route = { name: 'home' }
-const tasks: Route = { name: 'tasks', view: 'hoje' }
+const review: Route = { name: 'review', start: false }
 const note = (path: string): Route => ({ name: 'note', path })
 
 /** One pane per route, opened beside each other in order; the last one is focused. */
@@ -58,20 +58,20 @@ describe('arrangement and room', () => {
 
 describe('opening, navigating and closing', () => {
   it('starts with one focused pane on the route it is given', () => {
-    const layout = initialLayout(tasks)
-    expect(layout.panes).toEqual([{ id: 'p1', route: tasks }])
+    const layout = initialLayout(review)
+    expect(layout.panes).toEqual([{ id: 'p1', route: review }])
     expect(layout.focused).toBe('p1')
   })
 
   it('opens beside the focused pane, focuses the new one, and navigates only the focused one', () => {
-    let layout = layoutOf(note('a.md'), tasks)
+    let layout = layoutOf(note('a.md'), review)
     expect(layout.panes.map((pane) => pane.id)).toEqual(['p1', 'p2'])
     expect(layout.focused).toBe('p2')
     layout = focusPane(layout, 'p1')
     layout = openBeside(layout, home)
     expect(layout.panes.map((pane) => pane.id)).toEqual(['p1', 'p3', 'p2'])
     layout = navigate(layout, note('b.md'))
-    expect(layout.panes.map((pane) => pane.route)).toEqual([note('a.md'), note('b.md'), tasks])
+    expect(layout.panes.map((pane) => pane.route)).toEqual([note('a.md'), note('b.md'), review])
   })
 
   it('reuses the least recently focused pane when four are open', () => {
@@ -79,14 +79,14 @@ describe('opening, navigating and closing', () => {
     layout = focusPane(layout, 'p1')
     layout = focusPane(layout, 'p3')
     // Recency now: p3, p1, p4, p2: p2 was focused longest ago.
-    layout = openBeside(layout, tasks)
+    layout = openBeside(layout, review)
     expect(layout.panes).toHaveLength(4)
     expect(layout.focused).toBe('p2')
-    expect(layout.panes.find((pane) => pane.id === 'p2')?.route).toEqual(tasks)
+    expect(layout.panes.find((pane) => pane.id === 'p2')?.route).toEqual(review)
   })
 
   it('closes a pane and focuses the one focused before it; the last pane stays', () => {
-    let layout = layoutOf(note('a.md'), note('b.md'), tasks)
+    let layout = layoutOf(note('a.md'), note('b.md'), review)
     layout = focusPane(layout, 'p1')
     layout = focusPane(layout, 'p3')
     layout = closePane(layout, 'p3')
@@ -98,7 +98,7 @@ describe('opening, navigating and closing', () => {
   })
 
   it('closing an unfocused pane keeps the focus, and ids are reused', () => {
-    let layout = layoutOf(home, tasks, note('a.md'))
+    let layout = layoutOf(home, review, note('a.md'))
     layout = closePane(layout, 'p1')
     expect(layout.focused).toBe('p3')
     layout = openBeside(layout, home)
@@ -106,7 +106,7 @@ describe('opening, navigating and closing', () => {
   })
 
   it('changes the route of a pane that is not focused, and ignores what does not change', () => {
-    const layout = layoutOf(home, tasks)
+    const layout = layoutOf(home, review)
     const next = setRoute(layout, 'p1', note('a.md'))
     expect(next.panes[0]?.route).toEqual(note('a.md'))
     expect(next.focused).toBe('p2')
@@ -117,13 +117,13 @@ describe('opening, navigating and closing', () => {
 
 describe('focus and moving by direction', () => {
   it('finds neighbours in two, three and four panes', () => {
-    const two = layoutOf(home, tasks)
+    const two = layoutOf(home, review)
     expect(neighbor(two, 'p1', 'right', 4)).toBe('p2')
     expect(neighbor(two, 'p2', 'left', 4)).toBe('p1')
     expect(neighbor(two, 'p1', 'up', 4)).toBeNull()
 
     // Three: p1 large on the left, p2 above p3 on the right.
-    let three = layoutOf(home, tasks, note('a.md'))
+    let three = layoutOf(home, review, note('a.md'))
     expect(neighbor(three, 'p2', 'down', 4)).toBe('p3')
     expect(neighbor(three, 'p3', 'up', 4)).toBe('p2')
     expect(neighbor(three, 'p3', 'left', 4)).toBe('p1')
@@ -133,7 +133,7 @@ describe('focus and moving by direction', () => {
     expect(neighbor(three, 'p1', 'right', 4)).toBe('p2')
 
     // Four: a 2×2 grid in reading order.
-    const four = layoutOf(home, tasks, note('a.md'), note('b.md'))
+    const four = layoutOf(home, review, note('a.md'), note('b.md'))
     expect(neighbor(four, 'p1', 'down', 4)).toBe('p3')
     expect(neighbor(four, 'p4', 'left', 4)).toBe('p3')
     expect(neighbor(four, 'p4', 'up', 4)).toBe('p2')
@@ -141,7 +141,7 @@ describe('focus and moving by direction', () => {
   })
 
   it('focuses by direction, and next goes through every pane, kept ones included', () => {
-    let layout = layoutOf(home, tasks, note('a.md'))
+    let layout = layoutOf(home, review, note('a.md'))
     layout = focusPane(layout, 'left')
     expect(layout.focused).toBe('p1')
     expect(focusPane(layout, 'up')).toBe(layout)
@@ -155,7 +155,7 @@ describe('focus and moving by direction', () => {
   })
 
   it('moves a pane by swapping it with its neighbour', () => {
-    let layout = layoutOf(home, tasks, note('a.md'))
+    let layout = layoutOf(home, review, note('a.md'))
     layout = movePane(layout, 'p3', 'left')
     expect(layout.panes.map((pane) => pane.id)).toEqual(['p3', 'p2', 'p1'])
     layout = movePane(layout, 'p3', 'next')
@@ -167,7 +167,7 @@ describe('focus and moving by direction', () => {
 
 describe('maximizing', () => {
   it('shows the maximized pane alone, keeps the others, and restores them', () => {
-    let layout = layoutOf(home, tasks, note('a.md'))
+    let layout = layoutOf(home, review, note('a.md'))
     layout = toggleMaximize(layout, 'p2')
     expect(layout.focused).toBe('p2')
     expect(ids(layout)).toEqual(['p2'])
@@ -179,14 +179,14 @@ describe('maximizing', () => {
   })
 
   it('ends the maximization when another pane takes the focus, so the focus is always seen', () => {
-    let layout = toggleMaximize(layoutOf(home, tasks), 'p1')
+    let layout = toggleMaximize(layoutOf(home, review), 'p1')
     layout = focusPane(layout, 'p2')
     expect(layout.maximized).toBeNull()
     expect(ids(layout)).toContain('p2')
   })
 
   it('closing the maximized pane restores the arrangement', () => {
-    const layout = closePane(toggleMaximize(layoutOf(home, tasks, home), 'p2'), 'p2')
+    const layout = closePane(toggleMaximize(layoutOf(home, review, home), 'p2'), 'p2')
     expect(layout.maximized).toBeNull()
     expect(ids(layout)).toEqual(['p1', 'p3'])
   })
@@ -194,7 +194,7 @@ describe('maximizing', () => {
 
 describe('narrow windows (P4)', () => {
   it('shows the focused pane and the most recent others, keeping the rest', () => {
-    let layout = layoutOf(home, tasks, note('a.md'), note('b.md'))
+    let layout = layoutOf(home, review, note('a.md'), note('b.md'))
     layout = focusPane(layout, 'p1')
     expect(ids(layout, 2)).toEqual(['p1', 'p4'])
     expect(ids(layout, 1)).toEqual(['p1'])
@@ -204,7 +204,7 @@ describe('narrow windows (P4)', () => {
   })
 
   it('always shows the focused pane, whichever was hidden', () => {
-    let layout = layoutOf(home, tasks, note('a.md'), note('b.md'))
+    let layout = layoutOf(home, review, note('a.md'), note('b.md'))
     for (const id of ['p2', 'p3', 'p1', 'p4']) {
       layout = focusPane(layout, id)
       for (const capacity of [1, 2, 4]) expect(ids(layout, capacity)).toContain(id)
@@ -212,7 +212,7 @@ describe('narrow windows (P4)', () => {
   })
 
   it('directions only reach panes that are shown', () => {
-    const layout = focusPane(layoutOf(home, tasks, note('a.md'), note('b.md')), 'p1')
+    const layout = focusPane(layoutOf(home, review, note('a.md'), note('b.md')), 'p1')
     expect(neighbor(layout, 'p1', 'right', 2)).toBe('p4')
     expect(neighbor(layout, 'p1', 'down', 2)).toBeNull()
     expect(focusPane(layout, 'right', 1)).toBe(layout)
@@ -234,14 +234,14 @@ describe('divider sizes', () => {
 
 describe('stored layout (P3)', () => {
   it('reads back what it stored', () => {
-    let layout = layoutOf(note('notes/Grafos.md'), { name: 'tasks', view: 'proximas' }, home)
+    let layout = layoutOf(note('notes/Grafos.md'), { name: 'courses' }, home)
     layout = resize(toggleMaximize(layout, 'p2'), '3', [60, 40])
     const stored: unknown = JSON.parse(JSON.stringify(serializeLayout(layout)))
     expect(parseLayout(stored)).toEqual(layout)
   })
 
   it('refuses a layout of another version or shape', () => {
-    const good = serializeLayout(layoutOf(home, tasks))
+    const good = serializeLayout(layoutOf(home, review))
     const broken: unknown[] = [
       undefined,
       null,
@@ -265,7 +265,7 @@ describe('stored layout (P3)', () => {
   })
 
   it('drops the parts that do not fit instead of refusing the layout', () => {
-    const good = serializeLayout(layoutOf(home, tasks))
+    const good = serializeLayout(layoutOf(home, review))
     const layout = parseLayout({
       ...good,
       maximized: 'p9',
@@ -312,7 +312,7 @@ describe('stored layout (P3)', () => {
   })
 
   it('shows the recent notes in panes whose note is gone', () => {
-    const layout = layoutOf(note('notes/fica.md'), note('notes/sumiu.md'), tasks)
+    const layout = layoutOf(note('notes/fica.md'), note('notes/sumiu.md'), review)
     const next = replaceGone(
       layout,
       (route) => route.name === 'note' && route.path === 'notes/sumiu.md',
@@ -320,7 +320,7 @@ describe('stored layout (P3)', () => {
     expect(next.panes.map((pane) => pane.route)).toEqual([
       note('notes/fica.md'),
       { name: 'notes', resume: false },
-      tasks,
+      review,
     ])
     expect(replaceGone(layout, () => false)).toBe(layout)
   })

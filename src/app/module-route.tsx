@@ -1,7 +1,9 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type ReactNode,
@@ -21,20 +23,36 @@ import { strings } from './strings'
 // the pane shows the pane's title there (the module's name, unless its place says another) and its
 // "loading" line, and if it fails, its "did not load" line with "Tentar de novo" (which also
 // happens by itself when the network comes back). Where the screen draws the pane's header, the
-// waiting screen holds the pane's controls.
+// waiting screen holds the pane's controls. When the screen arrives while the waiting screen's
+// title has the keyboard, the screen's own title takes it.
 
 type Screen = ComponentType<ScreenProps<unknown>>
 
-/** The module's screen once loaded; a failed load is forgotten, so "Tentar de novo" loads again. */
-function useModuleScreen(definition: AnyModule) {
+/** Gives `node` to a ref of either kind. */
+function setRef<T>(ref: Ref<T> | undefined, node: T | null): void {
+  if (typeof ref === 'function') ref(node)
+  else if (ref !== null && ref !== undefined) ref.current = node
+}
+
+/**
+ * The module's screen once loaded; a failed load is forgotten, so "Tentar de novo" loads again.
+ * `arriving` is told just before the screen takes the waiting screen's place.
+ */
+function useModuleScreen(definition: AnyModule, arriving: () => void) {
   const [loaded, setLoaded] = useState<{ definition: AnyModule; Screen: Screen } | null>(null)
   const [failed, setFailed] = useState<AnyModule | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const latestArriving = useRef(arriving)
+  useLayoutEffect(() => {
+    latestArriving.current = arriving
+  })
   useEffect(() => {
     let current = true
     loadModuleRoute(definition).then(
       ({ Screen }) => {
-        if (current) setLoaded({ definition, Screen })
+        if (!current) return
+        latestArriving.current()
+        setLoaded({ definition, Screen })
       },
       () => {
         if (current) setFailed(definition)
@@ -72,7 +90,33 @@ export function ModuleRoute({
   apple,
   paneChrome,
 }: ModuleRouteProps) {
-  const { Screen, failed, retry } = useModuleScreen(definition)
+  // The waiting screen's title, and whether it had the keyboard when the screen arrived: the
+  // screen's own title takes it then (the pane gave it to the waiting title, which goes away).
+  const waiting = useRef<HTMLHeadingElement | null>(null)
+  const handOver = useRef(false)
+  const { Screen, failed, retry } = useModuleScreen(definition, () => {
+    handOver.current = waiting.current !== null && document.activeElement === waiting.current
+  })
+  const title = useRef<HTMLHeadingElement | null>(null)
+  useLayoutEffect(() => {
+    if (Screen === null || !handOver.current) return
+    handOver.current = false
+    title.current?.focus({ preventScroll: true })
+  }, [Screen])
+  const keepWaiting = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      waiting.current = node
+      setRef(headingRef, node)
+    },
+    [headingRef],
+  )
+  const keepTitle = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      title.current = node
+      setRef(headingRef, node)
+    },
+    [headingRef],
+  )
   // The same location while the address stays the same: the screen's effects see one place.
   const key = `${path.map(encodeURIComponent).join('/')}?${query}`
   const location = useMemo(
@@ -88,7 +132,7 @@ export function ModuleRoute({
       <div className="notes-loading" aria-busy={!failed}>
         {header ? <div className="notes-loading-tabs">{paneChrome}</div> : null}
         <div className="notes-loading-body">
-          <h1 ref={headingRef} tabIndex={-1}>
+          <h1 ref={keepWaiting} tabIndex={-1}>
             {route.location.title?.(location) ?? definition.label}
           </h1>
           {failed ? (
@@ -109,7 +153,5 @@ export function ModuleRoute({
       </div>
     )
   }
-  return (
-    <Screen location={location} headingRef={headingRef} apple={apple} paneChrome={paneChrome} />
-  )
+  return <Screen location={location} headingRef={keepTitle} apple={apple} paneChrome={paneChrome} />
 }

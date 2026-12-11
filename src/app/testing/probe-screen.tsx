@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useModuleHost, usePane, type ScreenProps } from '@/kernel'
+import { go, useModuleHost, usePane, type ScreenProps } from '@/kernel'
 import type { ProbeLocation } from './probe-module'
 import { useProbeCount } from './probe-provider'
 
 // The probe's screen, loaded on demand as a module's screen is: it shows its place and uses each
 // port a module's screen has (its pane and the one beside, the room beside it, where a place is
-// shown, a course and a section of it, the status line, the offline notice, the device, the notes'
+// shown, a course and a section of it, a note at a line, the status line, the offline notice, the device, the notes'
 // Markdown reader and the built-in theme), and the count its provider holds. On an item it draws
 // the pane's header.
 
@@ -14,6 +14,9 @@ const DEVICE_KEY = 'sonda-nota'
 
 /** The note the probe opens beside itself. */
 const NOTE = 'sonda/Nota.md'
+
+/** The note the probe opens at the line of its second task. */
+const TASKS_NOTE = 'sonda/Tarefas.md'
 
 /** The course the probe goes to, whole or at a section of its outline. */
 const COURSE = 'courses/Python'
@@ -116,6 +119,22 @@ export function ProbeScreen({ location, headingRef, paneChrome }: ScreenProps<Pr
         }}
       >
         Abrir a nota ao lado e ficar
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          pane.go({ name: 'note', path: TASKS_NOTE, line: 1 })
+        }}
+      >
+        Abrir a nota na linha 1
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          go({ name: 'note', path: TASKS_NOTE, line: 1 })
+        }}
+      >
+        Ir à nota na linha 1
       </button>
       <button
         type="button"

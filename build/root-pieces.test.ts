@@ -21,8 +21,8 @@ const ROUTES: Route[] = [
   { name: 'trash' },
   { name: 'file', path: 'notes/imagens/foto 1.png' },
   { name: 'drawing', path: 'desenhos/Grafo.excalidraw' },
-  { name: 'tasks', view: null },
-  { name: 'tasks', view: 'hoje' },
+  { name: 'module', module: 'tasks-teste', path: [], query: '' },
+  { name: 'module', module: 'tasks-teste', path: ['hoje'], query: '' },
   { name: 'module', module: 'problems-teste', path: [], query: '' },
   { name: 'module', module: 'problems-teste', path: [], query: 'topico=grafos&dificuldade=easy' },
   { name: 'module', module: 'problems-teste', path: ['two-sum'], query: '' },
@@ -128,9 +128,22 @@ const tracksStandIn = defineModule<{ path: readonly string[]; query: string }>({
     texts: { loading: '', loadFailed: '' },
   },
 })
+const tasksStandIn = defineModule<{ path: readonly string[]; query: string }>({
+  id: 'tasks-teste',
+  label: 'Tarefas',
+  route: {
+    location: {
+      slug: 'tasks',
+      parse: (path, query) => ({ path, query }),
+      format: (location) => location,
+    },
+    load: () => Promise.reject(new Error('not loaded here')),
+    texts: { loading: '', loadFailed: '' },
+  },
+})
 let stop: () => void = () => undefined
 beforeAll(() => {
-  stop = installModules([standIn, blogStandIn, problemsStandIn, tracksStandIn])
+  stop = installModules([standIn, blogStandIn, problemsStandIn, tracksStandIn, tasksStandIn])
 })
 afterAll(() => {
   stop()

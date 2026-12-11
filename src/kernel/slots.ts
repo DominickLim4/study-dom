@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { VaultPath } from '@/platform/types'
-import type { FrontmatterValue } from '@/vault'
+import type { FrontmatterValue, IndexedTask } from '@/vault'
+import type { Place } from './places'
 
 // Slots: places where one part of the app shows what another part gives, without the two knowing
 // each other. A slot is a map by key: the app fills some keys itself, and a module may add others
@@ -102,3 +103,30 @@ export const fencedBlockSlot: Slot<ComponentType<FencedBlockProps>> = defineSlot
  * title it gives, and not renamed nor moved from the note's header.
  */
 export const typedNotesSlot: Slot<TypedNotes> = defineSlot('typed-notes')
+
+// ---- the day's tasks ---------------------------------------------------------------------------
+
+/**
+ * The tasks of the day, for what the shell shows of them outside their area: the block "Para hoje"
+ * of Início and the tick in the strip of the Atenção mode.
+ *
+ * The value lives in the module's definition, so it is stable: `Capture` and `List` are drawn inside
+ * the shell, below the module's provider, and read it; `toggle` reaches the module's writer through
+ * a store of the module and answers false while its provider is not mounted.
+ */
+export interface DayTasks {
+  /** The capture field of Início (due today). */
+  Capture: ComponentType
+  /** Today's tasks, tickable in place, or the state standing for them. */
+  List: ComponentType
+  /** Where "Todas as tarefas" leads. */
+  all: Place
+  /** Ticks or unticks a task by the module's writer; true once it is saved. */
+  toggle(task: IndexedTask, checked: boolean): Promise<boolean>
+}
+
+/**
+ * The day's tasks, under the key `today` (the block of Início of that id). Without it, Início shows
+ * no block "Para hoje" nor capture, as with the area hidden, and the strip ticks nothing.
+ */
+export const dayTasksSlot: Slot<DayTasks> = defineSlot('day-tasks')

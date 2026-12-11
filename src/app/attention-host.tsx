@@ -11,11 +11,10 @@ import {
 } from 'react'
 import type { AttentionPrefs } from '@/features/attention/prefs'
 import type { LeanLayout, LeanMemory } from '@/features/attention'
-import { useTaskData } from '@/features/tasks'
 import type { LocalStore } from '@/platform/types'
-import { useOpenVault, useVaultIndex } from '@/session'
+import { useIndexData, useOpenVault, useToday, useVaultIndex } from '@/session'
 import { Spinner, Tooltip } from '@/ui'
-import type { IndexedTask } from '@/vault'
+import type { IndexedTask, VaultIndex } from '@/vault'
 import { loadAttention, type AttentionModule } from './attention-loader'
 import type { AttentionState } from './attention-state'
 import { registerCommands } from '@/kernel'
@@ -29,13 +28,16 @@ import { routeHref, useRoute } from './router'
 import { useAnnouncementHold } from './shell/Announcer'
 import type { SidebarState } from './shell/sidebar-state'
 import { strings } from './strings'
-import { useTasksHost } from './tasks-host'
+import { useDayTasks } from './day-tasks'
 
 // The attention mode in the app: its device preferences, the top bar button, the palette commands,
 // Tela enxuta over the shell's own layout stores (sidebar, panes, the notes' backlinks panel), and
 // the strip at the top of the work area. The feature's screens load apart from the first page, as
-// soon as the button is shown. Nothing here writes to the vault except ticking a task through the
-// tasks' own path.
+// soon as the button is shown. Nothing here writes to the vault except ticking a task, through the
+// module that gives the day's tasks.
+
+/** Every task of the vault: the strip's steps are taken from them (its own reading until the B2). */
+const readTasks = (index: VaultIndex): Promise<IndexedTask[]> => index.tasks()
 
 /** The layout as it was before Tela enxuta, kept on the device so a reload can still restore it. */
 const LAYOUT_KEY = 'attention-layout'
@@ -393,12 +395,17 @@ function StripWiring({
   const types = useTypedTitles()
   const panes = usePanes()
   const index = useVaultIndex()
-  const { actions, today } = useTasksHost()
-  const { data } = useTaskData()
-  const readTasks = useCallback(() => index?.tasks() ?? Promise.resolve([]), [index])
+  const today = useToday()
+  const tasks = useIndexData(readTasks)
+  const readNow = useCallback(
+    () => (index === null ? Promise.resolve([]) : readTasks(index)),
+    [index],
+  )
+  const dayTasks = useDayTasks()
+  // Ticked by the module that gives the day's tasks; without one, nothing is ticked.
   const tick = useCallback(
-    async (task: IndexedTask) => (await actions.writer.toggle(task, true)) === 'saved',
-    [actions.writer],
+    (task: IndexedTask) => dayTasks?.toggle(task, true) ?? Promise.resolve(false),
+    [dayTasks],
   )
   const focusPane = useCallback(() => {
     focusInto(panes.store.getSnapshot().focused)
@@ -412,9 +419,9 @@ function StripWiring({
       focus={focus}
       pageKey={routeHref(route)}
       pageTitle={paneTitle(route, types)}
-      tasks={data.status === 'ready' ? data.tasks : null}
+      tasks={tasks.status === 'ready' ? tasks.value : null}
       today={today}
-      readTasks={readTasks}
+      readTasks={readNow}
       tickTask={tick}
       pickRequest={pickRequest}
       focusPane={focusPane}

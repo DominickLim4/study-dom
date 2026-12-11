@@ -18,7 +18,15 @@ import { playEntrance } from '@/ui/motion'
 import { ModulePaneProvider, type ModulePane } from '@/kernel'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useNotesHost } from '@/app/notes-host'
-import { moduleOwnsHeader, moduleTitle, routeHref, routeOfPlace, type Route } from '@/app/router'
+import {
+  moduleOwnsHeader,
+  moduleScreen,
+  moduleTitle,
+  routeHref,
+  routeOfPlace,
+  type Route,
+} from '@/app/router'
+import { showPlace } from '@/app/note-line'
 import { RouteView } from '@/app/routes'
 import { HiddenAreaNotice } from '@/app/shell/HiddenAreaNotice'
 import { routeLabel } from '@/app/shell/NavList'
@@ -249,13 +257,13 @@ function CompanionArrangement({
 // ---- one pane -------------------------------------------------------------------------------
 
 /**
- * Which screen a route shows: Tarefas' views are one screen, and so is a course's screen whatever
- * lesson it shows (switching keeps it mounted: the topics stay, only the text changes).
+ * Which screen a route shows: a course's screen is one whatever lesson it shows (switching keeps
+ * it mounted: the topics stay, only the text changes); a module's place, the screen its module
+ * says (`screen`: Tarefas' views are one screen).
  */
 export function screenOf(route: Route): string {
-  if (route.name === 'tasks') return routeHref({ name: 'tasks', view: null })
   if (route.name === 'course') return routeHref({ name: 'course', dir: route.dir })
-  return routeHref(route)
+  return routeHref(moduleScreen(route))
 }
 
 interface PaneViewProps {
@@ -357,12 +365,14 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
       focused: () => panes.store.getSnapshot().focused === id,
       go: (place, options) => {
         const route = routeOfPlace(place)
-        if (options?.beside !== true) {
-          panes.navigateIn(id, route, options)
-          return
-        }
-        void actions.openBeside(route).then(() => {
-          if (options.stay === true) panes.focus(id)
+        showPlace(place, () => {
+          if (options?.beside !== true) {
+            panes.navigateIn(id, route, options)
+            return
+          }
+          void actions.openBeside(route).then(() => {
+            if (options.stay === true) panes.focus(id)
+          })
         })
       },
       shownIn: (place) => {

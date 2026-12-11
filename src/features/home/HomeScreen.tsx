@@ -23,6 +23,7 @@ import {
   type ArrangedBlock,
   type NoteListItem,
   type StudyActivity,
+  type TaskFacts,
   type TreeEntry,
   type VaultIndex,
 } from '@/vault'
@@ -38,7 +39,7 @@ import {
   type HomeBlockId,
   type HomeExtraBlock,
 } from './blocks'
-import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
+import { backupReminder, greetingFact, salutation } from './greeting'
 import { homeStrings as text } from './strings'
 import './home.css'
 
@@ -97,7 +98,7 @@ export interface HomeScreenProps {
   /** Today's local date, 'AAAA-MM-DD'. */
   today: string
   /** The tasks counted for today; null until the index has them. */
-  taskCounts: TaskCounts | null
+  taskCounts: TaskFacts | null
   /** Reviews to do today (from the review queue); null until it is read. */
   reviews: number | null
   /** Starts a review session. */
@@ -108,7 +109,11 @@ export interface HomeScreenProps {
   todayTasks: ReactNode
   /** The quick capture field. */
   capture: ReactNode
-  tasksHref: string
+  /**
+   * Where "Todas as tarefas" leads; null when no part of the app gives the day's tasks: Início is
+   * then as with Tarefas hidden (no "Para hoje", no tasks in "Continuar" nor in the greeting).
+   */
+  tasksHref: string | null
   noteHref: (path: VaultPath) => string
   openNote: (path: VaultPath) => void
   /**
@@ -177,12 +182,17 @@ export function HomeScreen({
   onCloseDay,
   dayClosed = null,
   announce,
-  hiddenAreas = NO_AREAS,
+  hiddenAreas: navHidden = NO_AREAS,
   extraBlocks = NO_EXTRA_BLOCKS,
 }: HomeScreenProps) {
-  const tasksShown = !hiddenAreas.has('tasks')
-  const reviewShown = !hiddenAreas.has('review')
-  const notesShown = !hiddenAreas.has('notes')
+  const hidden = useMemo(
+    () =>
+      tasksHref === null && !navHidden.has('tasks') ? new Set([...navHidden, 'tasks']) : navHidden,
+    [navHidden, tasksHref],
+  )
+  const tasksShown = !hidden.has('tasks')
+  const reviewShown = !hidden.has('review')
+  const notesShown = !hidden.has('notes')
   const now = useNow()
   // The heading is also where the keyboard goes when the copy line goes away under it.
   const greeting = useRef<HTMLElement>(null)
@@ -242,7 +252,7 @@ export function HomeScreen({
     () => arrangeHomeBlocks(layout?.blocks ?? null, defaultBlockOrder(extraBlocks)),
     [layout, extraBlocks],
   )
-  const rows = homeRows(withoutHiddenAreas(visibleBlocks(arranged), hiddenAreas, extraBlocks))
+  const rows = homeRows(withoutHiddenAreas(visibleBlocks(arranged), hidden, extraBlocks))
   // After "Organizar Início" was used, the blocks come back sliding in, not dealt again.
   const [arrangedOnce, setArrangedOnce] = useState(false)
   if (editing && !arrangedOnce) setArrangedOnce(true)
@@ -283,7 +293,7 @@ export function HomeScreen({
         className="home-today"
         data-tour="home-today"
         actions={
-          <a className="home-link" href={tasksHref}>
+          <a className="home-link" href={tasksHref ?? undefined}>
             {text.allTasks}
           </a>
         }

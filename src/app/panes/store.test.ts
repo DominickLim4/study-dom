@@ -10,7 +10,7 @@ describe('pane layout on the device', () => {
     const store = createPaneStore(local, 'v1', initialLayout({ name: 'home' }))
     const listener = vi.fn()
     store.subscribe(listener)
-    store.update((layout) => openBeside(layout, { name: 'tasks', view: 'hoje' }))
+    store.update((layout) => openBeside(layout, { name: 'review', start: false }))
     store.update((layout) => layout)
     expect(listener).toHaveBeenCalledTimes(1)
     await vi.waitFor(async () => {

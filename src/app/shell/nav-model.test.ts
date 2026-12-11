@@ -20,7 +20,7 @@ import {
   navGroups,
   navLayoutOf,
   showArea,
-  countLabel,
+  countedName,
   shownCount,
 } from './nav-model'
 
@@ -115,7 +115,7 @@ describe('the sidebar groups', () => {
     expect(areaOf(parseHash('#/blog/post/2026-12-02.md'))).toBe('blog')
     expect(areaOf({ name: 'note', path: 'blog/2026-12-02.md' })).toBe('blog')
     expect(areaOf({ name: 'review', start: true })).toBe('review')
-    expect(areaOf({ name: 'tasks', view: 'hoje' })).toBe('tasks')
+    expect(areaOf(parseHash('#/tasks/hoje'))).toBe('tasks')
     expect(areaOf({ name: 'settings', section: 'dados' })).toBe('settings')
     expect(areaOf({ name: 'home' })).toBe('home')
   })
@@ -125,9 +125,23 @@ describe('the sidebar groups', () => {
     expect(shownCount(undefined)).toBeNull()
     expect(shownCount(0)).toBeNull()
     expect(shownCount(4)).toBe(4)
-    expect(countLabel('review', 1)).toBe(', 1 revisão para hoje')
-    expect(countLabel('review', 12)).toBe(', 12 revisões para hoje')
-    expect(countLabel('tasks', 3)).toBe(', 3 tarefas para hoje')
+    expect(countedName('review', 1)).toBe('Revisão, 1 revisão para hoje')
+    expect(countedName('review', 12)).toBe('Revisão, 12 revisões para hoje')
+    expect(countedName('tasks', 3)).toBe('Tarefas, 3 tarefas para hoje')
+    expect(countedName('notes', 3)).toBeNull()
+  })
+})
+
+describe('Tarefas in the navigation', () => {
+  it('is in Hoje after Início, leads to #/tasks, and hides "Ir para Tarefas" and "Anotar tarefa"', () => {
+    expect(navGroups()[0]?.items.slice(0, 2)).toEqual(['home', 'tasks'])
+    expect(areaLabel('tasks')).toBe('Tarefas')
+    expect(routeHref(areaRoute('tasks'))).toBe('#/tasks')
+    expect(areaCommands('tasks')).toEqual(['nav.tasks', 'tasks.capture'])
+    const layout = navLayoutOf([{ group: 'today' }, { area: 'tasks', hidden: true }])
+    expect([...hiddenCommands(layout)]).toEqual(
+      expect.arrayContaining(['nav.tasks', 'tasks.capture']),
+    )
   })
 })
 

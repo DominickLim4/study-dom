@@ -39,6 +39,9 @@
     "src/features/tracks/roadmap-list.tsx",
     "src/features/tracks/roadmap-screen.tsx",
     "src/features/tracks/category-dialogs.tsx",
-    "src/features/tracks/create/RoadmapGuide.tsx"
+    "src/features/tracks/create/RoadmapGuide.tsx",
+    "src/features/tasks/route.tsx",
+    "src/features/tasks/TasksScreen.tsx",
+    "src/features/tasks/menu.ts"
   ]
 }

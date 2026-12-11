@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { localDate } from '@/vault'
 
 /** What the day clock needs from its surroundings; the browser's by default, fakes in tests. */
@@ -76,4 +77,13 @@ export function watchDay(
     if (timer !== null) env.clearTimer(timer)
     stopVisible()
   }
+}
+
+/** Today's local date, 'AAAA-MM-DD'; follows midnight and a page shown again on another day. */
+export function useToday(): string {
+  const [today, setToday] = useState(() => localDate(new Date()))
+  // Given the date first shown: a day that turned before the effect ran is reported at once.
+  const [shown] = useState(today)
+  useEffect(() => watchDay(setToday, undefined, shown), [shown])
+  return today
 }

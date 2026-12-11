@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { SETTINGS_SECTIONS, type SettingsSection } from '@/features/settings/sections'
-import { isTaskView, type TaskViewName } from '@/features/tasks/views'
 import { getModules, moduleSlug, type Navigation, type Place } from '@/kernel'
 import type { VaultPath } from '@/platform/types'
 import { formatCourseCategory, normalizePath, parseCourseCategory } from '@/vault'
+import { showPlace } from './note-line'
 
 // Hash routes: the same static build works under any subpath (GitHub Pages) and in a desktop shell.
 // A few destinations do not need a routing library; this file is the only place that knows the URLs,
@@ -22,7 +22,6 @@ export type Route =
   /** A drawing of the vault (`.excalidraw`), in Excalidraw. */
   | { name: 'drawing'; path: VaultPath }
   /** Tarefas; without a view, the one used last on this device. */
-  | { name: 'tasks'; view: TaskViewName | null }
   /**
    * Cursos: the list of courses; with `category` ('Backend/Python'), the courses of that category
    * and below it; '' for the courses without one.
@@ -60,7 +59,6 @@ const RECENT_QUERY = '?recentes'
 const TRASH_QUERY = '?lixeira'
 const FILES_PATH = '/arquivos'
 const DRAWINGS_PATH = '/desenhos'
-const TASKS_PATH = '/tasks'
 const COURSES_PATH = '/courses'
 const COURSES_DIR = 'courses'
 const REVIEW_PATH = '/review'
@@ -85,7 +83,6 @@ export const CORE_SLUGS: readonly string[] = [
   NOTES_PATH,
   FILES_PATH,
   DRAWINGS_PATH,
-  TASKS_PATH,
   COURSES_PATH,
   REVIEW_PATH,
   STUDY_PATH,
@@ -256,11 +253,6 @@ export function parseHash(hash: string): Route {
     return path === null ? { name: 'notes', resume: true } : { name: 'note', path }
   }
   const path = (decode(raw) ?? '').replace(/\/+$/, '')
-  if (path === TASKS_PATH) return { name: 'tasks', view: null }
-  if (path.startsWith(`${TASKS_PATH}/`)) {
-    const view = path.slice(TASKS_PATH.length + 1)
-    return { name: 'tasks', view: isTaskView(view) ? view : null }
-  }
   if (path === PROFILE_PATH) return { name: 'profile' }
   if (path === SETTINGS_PATH) return { name: 'settings', section: 'aparencia' }
   if (path.startsWith(`${SETTINGS_PATH}/`)) {
@@ -286,8 +278,6 @@ export function routeHref(route: Route): string {
       return `#${FILES_PATH}/${encodePath(route.path)}`
     case 'drawing':
       return `#${DRAWINGS_PATH}/${encodePath(route.path)}`
-    case 'tasks':
-      return route.view === null ? `#${TASKS_PATH}` : `#${TASKS_PATH}/${route.view}`
     case 'review':
       return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
     case 'study':
@@ -396,6 +386,19 @@ export function moduleSingle(route: Route): boolean {
   return read?.spec.location.single?.(read.location) === true
 }
 
+/**
+ * The route of the screen a module's place shows (its `screen`): places of one screen give the
+ * same route. The route itself for any other.
+ */
+export function moduleScreen(route: Route): Route {
+  if (route.name !== 'module') return route
+  const read = moduleRead(route)
+  const screen = read?.spec.location.screen?.(read.location)
+  if (read === null || screen === undefined) return route
+  const { path, query } = read.spec.location.format(screen)
+  return { name: 'module', module: route.module, path: [...path], query }
+}
+
 /** The note a module's place is about (its `pathOf`); null for any other route. */
 export function moduleNotePath(route: Route): VaultPath | null {
   const read = moduleRead(route)
@@ -427,7 +430,9 @@ export function placeOfRoute(route: Route): Place | null {
 export const appNavigation: Navigation = {
   href: (place) => routeHref(routeOfPlace(place)),
   go: (place, options) => {
-    navigate(routeOfPlace(place), options)
+    showPlace(place, () => {
+      navigate(routeOfPlace(place), options)
+    })
   },
   focused: () => placeOfRoute(parseHash(location.hash)),
 }

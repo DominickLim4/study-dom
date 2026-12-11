@@ -1,6 +1,7 @@
 import { FlaskConical } from 'lucide-react'
 import {
   contribute,
+  dayTasksSlot,
   defineModule,
   fencedBlockSlot,
   go,
@@ -9,7 +10,7 @@ import {
   type AnyModule,
   type ModuleRoute,
 } from '@/kernel'
-import type { ModuleDefinition } from '@/kernel'
+import type { DayTasks, ModuleCount, ModuleDefinition } from '@/kernel'
 import { createProbeNotes, type ProbeNotes } from './probe-notes'
 import { createProbeCounter } from './probe-provider'
 import { ProbeAccessory, ProbeFencedBlock } from './probe-slots'
@@ -53,11 +54,18 @@ const loadHomeBlock = () =>
 
 /**
  * The probe; `load` replaces how its screen arrives (a test that makes the first try fail), and
- * `menu` how its menu in the menu bar arrives. Each probe has its own provider and count, and the
+ * `menu` how its menu in the menu bar arrives, `count` its number in the navigation and `dayTasks`
+ * the day's tasks it gives the shell (neither without). Each probe has its own provider and count, and the
  * notes it types (`notes`, for a test to say which).
  */
 export function createProbeModule(
-  options: { load?: ProbeLoad; menu?: ProbeMenuLoad; notes?: ProbeNotes } = {},
+  options: {
+    load?: ProbeLoad
+    menu?: ProbeMenuLoad
+    notes?: ProbeNotes
+    count?: ModuleCount
+    dayTasks?: DayTasks
+  } = {},
 ): AnyModule {
   const notes = options.notes ?? createProbeNotes()
   const counter = createProbeCounter(() => probe, notes)
@@ -88,6 +96,8 @@ export function createProbeModule(
         title: (location) => (location.item === null ? null : `Sonda ${location.item}`),
         // An item is shown by one pane at a time.
         single: (location) => location.item !== null,
+        // The tabs of an item are one screen: it stays mounted from one to the other.
+        screen: (location) => ({ item: location.item, tab: 'resumo' }),
       },
       load: options.load ?? loadScreen,
       texts: { loading: 'Carregando a sonda…', loadFailed: 'A sonda não carregou.' },
@@ -99,6 +109,7 @@ export function createProbeModule(
       order: 90,
       icon: FlaskConical,
       opening: { order: 65, text: 'Teste cada parte do contrato.' },
+      ...(options.count === undefined ? {} : { count: options.count }),
     },
     menu: options.menu ?? (() => import('./probe-menu')),
     commands: [
@@ -132,7 +143,7 @@ export function createProbeModule(
         },
       },
     ],
-    create: [{ command: 'sonda.new', label: 'Sonda', section: 2, order: 90 }],
+    create: [{ command: 'sonda.new', label: 'Sonda', section: 2, order: 90, thing: 'uma sonda' }],
     tour: {
       steps: [
         { title: 'A sonda', text: 'Uma tela feita para os testes.', target: 'probe-heading' },
@@ -161,6 +172,9 @@ export function createProbeModule(
       contribute(noteAccessorySlot, PROBE_ID, ProbeAccessory),
       contribute(fencedBlockSlot, PROBE_ID, ProbeFencedBlock),
       contribute(typedNotesSlot, PROBE_ID, notes),
+      ...(options.dayTasks === undefined
+        ? []
+        : [contribute(dayTasksSlot, 'today', options.dayTasks)]),
     ],
     folders: ['sonda'],
   })

@@ -13,19 +13,11 @@ import {
 import { HomeScreen } from '@/features/home'
 import { EntryMenu, NameField, notesViewFolderName, parentPath } from '@/features/notes/files'
 import { SettingsScreen } from '@/features/settings'
-import {
-  CaptureField,
-  HomeTodayTasks,
-  TasksScreen,
-  taskFacts,
-  useTaskData,
-  type TaskViewName,
-} from '@/features/tasks'
 import type { VaultPath } from '@/platform/types'
-import { useIndexData, useOpenVault, useSession, useVaultIndex } from '@/session'
+import { useIndexData, useOpenVault, useSession, useToday, useVaultIndex } from '@/session'
 import type { LessonImages, LessonWriterSlots } from '@/features/courses/reader/CourseReader'
 import type { ReaderAnnotations } from '@/features/notes'
-import type { ReviewInput, VaultIndex } from '@/vault'
+import { taskFacts, type IndexedTask, type ReviewInput, type VaultIndex } from '@/vault'
 import type { LooseItem } from '@/features/review'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable, useModules } from '@/kernel'
@@ -44,6 +36,7 @@ import { useModuleHomeBlocks } from './module-home'
 import { HealthRoute } from './health-host'
 import { setHomeEditing, useHomeEditing, useHomeLayout } from './home-host'
 import { openDayClose, useDayClosed } from './day-close-host'
+import { useDayTasks } from './day-tasks'
 import { musicSettingsSlots } from './music-host'
 import { AttentionSettingsSlot } from './attention-host'
 import { ReadingSettingsSlot } from './reading-host'
@@ -58,7 +51,6 @@ import { useAppUpdateControls } from './updates/AppUpdateContext'
 import { useAnnounce } from './shell/Announcer'
 import { FirstSteps } from './start/FirstSteps'
 import { strings } from './strings'
-import { useTasksHost } from './tasks-host'
 import { useTheme, useThemeController } from './theme/ThemeContext'
 import { isThemeChoice, isThemeKey, type ThemeSetting } from './theme/theme'
 import { ThemeCreatorSlot } from './theme/creator-host'
@@ -109,8 +101,6 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
   switch (route.name) {
     case 'home':
       return <HomeRoute headingRef={headingRef} />
-    case 'tasks':
-      return <TasksRoute view={route.view} headingRef={headingRef} />
     case 'notes':
     case 'note':
     case 'trash':
@@ -244,7 +234,6 @@ function facesOverride(
   }
 }
 
-/** Início, with today's tasks and the capture field handed in from the tasks feature. */
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** The reviews to do today, as the queue counts them: due items and new cards. */
@@ -253,14 +242,19 @@ const readReviewCount = (index: VaultIndex): Promise<number> =>
     .reviewQueue(new Date().toISOString(), TIME_ZONE)
     .then((queue) => queue.counts.due + queue.fresh.length)
 
+/** Every task of the vault, for the greeting's count (Início's own reading until the B2). */
+const readTasks = (index: VaultIndex): Promise<IndexedTask[]> => index.tasks()
+
 /** Where a note sits in "Minhas notas"; null for a lesson, a statement or a track. */
 const notePlace = (path: VaultPath): string | null => notesViewFolderName(parentPath(path))
 const isMyNote = (path: VaultPath): boolean => notePlace(path) !== null
 
+/** Início, with the day's tasks a module gives (its capture field, its list) drawn in it. */
 function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
-  const { actions, today } = useTasksHost()
-  const { local } = useFilesHost()
-  const { data, refresh } = useTaskData()
+  const today = useToday()
+  const { local, openEntry } = useFilesHost()
+  const tasks = useIndexData(readTasks)
+  const dayTasks = useDayTasks()
   const reviews = useIndexData(readReviewCount)
   const logVersion = useLogVersion()
   const { layout, arrange } = useHomeLayout()
@@ -269,6 +263,16 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const editing = useHomeEditing()
   const dayClosed = useDayClosed(today)
   const announce = useAnnounce()
+  const taskCounts = useMemo(
+    () => (tasks.status === 'ready' ? taskFacts(tasks.value, today) : null),
+    [tasks, today],
+  )
+  const openNote = useCallback(
+    (path: VaultPath) => {
+      openEntry(path, 'note', { background: false })
+    },
+    [openEntry],
+  )
   // Leaving Início leaves "Organizar Início" too: coming back shows the blocks.
   useEffect(
     () => () => {
@@ -280,16 +284,16 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
     <HomeScreen
       headingRef={headingRef}
       today={today}
-      taskCounts={data.status === 'ready' ? taskFacts(data.tasks, today) : null}
+      taskCounts={taskCounts}
       reviews={reviews.status === 'ready' ? reviews.value : reviews.status === 'error' ? 0 : null}
       reviewHref={routeHref({ name: 'review', start: true })}
       studyHref={routeHref({ name: 'study' })}
       logVersion={logVersion}
-      todayTasks={<HomeTodayTasks data={data} refresh={refresh} today={today} actions={actions} />}
-      capture={<CaptureField writer={actions.writer} today={today} defaultDate="today" compact />}
-      tasksHref={routeHref({ name: 'tasks', view: 'hoje' })}
+      todayTasks={dayTasks === null ? null : <dayTasks.List />}
+      capture={dayTasks === null ? null : <dayTasks.Capture />}
+      tasksHref={dayTasks === null ? null : routeHref(routeOfPlace(dayTasks.all))}
       noteHref={noteHref}
-      openNote={actions.openNote}
+      openNote={openNote}
       notePlace={notePlace}
       start={<FirstSteps local={local} isMine={isMyNote} />}
       layout={layout}
@@ -301,42 +305,6 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       announce={announce}
       hiddenAreas={hiddenAreas}
       extraBlocks={moduleBlocks}
-    />
-  )
-}
-
-/** Tarefas; without a view in the address, the one used last on this device. */
-function TasksRoute({
-  view,
-  headingRef,
-}: {
-  view: TaskViewName | null
-  headingRef: Ref<HTMLHeadingElement>
-}) {
-  const { actions, today, lastView, rememberView, setCaptureOpen } = useTasksHost()
-  const { navigate } = usePaneScope()
-
-  useEffect(() => {
-    if (view !== null) {
-      if (view !== lastView && lastView !== undefined) rememberView(view)
-      return
-    }
-    if (lastView === undefined) return
-    navigate({ name: 'tasks', view: lastView ?? 'hoje' }, { replace: true })
-  }, [view, lastView, rememberView, navigate])
-
-  return (
-    <TasksScreen
-      view={view ?? lastView ?? 'hoje'}
-      onViewChange={(next: TaskViewName) => {
-        navigate({ name: 'tasks', view: next })
-      }}
-      today={today}
-      actions={actions}
-      headingRef={headingRef}
-      onCapture={() => {
-        setCaptureOpen(true)
-      }}
     />
   )
 }

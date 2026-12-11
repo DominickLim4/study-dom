@@ -1,6 +1,7 @@
 import { getModules } from '@/kernel'
 import type { Route } from '@/app/router'
-import { areaLabel, areaOf, navGroups, type AppAreaId, type AreaId } from '@/app/shell/nav-model'
+import { areaCommands, areaLabel, areaOf, navGroups, type AreaId } from '@/app/shell/nav-model'
+import { newThings } from '@/app/shell/new-items'
 import { guidesStrings, type StepText } from './strings'
 
 // Each area's guide: its steps, in order, each pointing at a part of the screen marked with
@@ -44,7 +45,6 @@ const TARGETS: Record<CoreTourId, Targets> = {
     'new',
     'help',
   ],
-  tasks: ['tasks-list', 'tasks-views', 'tasks-capture', null],
   review: ['review-counts', 'review-start', null, null],
   notes: [
     'notes-tree',
@@ -78,15 +78,6 @@ export function isTourId(value: string): value is CoreTourId {
   return (TOUR_IDS as string[]).includes(value)
 }
 
-/** What "Novo" makes, by the area it belongs to, in the order Início's guide names them. */
-const NEW_THINGS: readonly (readonly [string, AppAreaId])[] = [
-  ['uma nota', 'notes'],
-  ['uma tarefa', 'tasks'],
-  ['um desenho', 'notes'],
-  ['um curso', 'courses'],
-  ['um pacote de flashcards', 'decks'],
-]
-
 /** Início's steps on the navigation and on "Novo" name only the areas shown. */
 function homeText(target: string | null, text: StepText, hidden: ReadonlySet<string>): StepText {
   if (target === 'nav') {
@@ -97,7 +88,8 @@ function homeText(target: string | null, text: StepText, hidden: ReadonlySet<str
     return { ...text, text: guidesStrings.homeAreas(names) }
   }
   if (target === 'new') {
-    const things = NEW_THINGS.filter(([, area]) => !hidden.has(area)).map(([thing]) => thing)
+    // What the items of "Novo" make, in its order, without those of the hidden areas.
+    const things = newThings(new Set([...hidden].flatMap((area) => areaCommands(area))))
     return { ...text, text: guidesStrings.homeNew(things) }
   }
   return text
@@ -152,7 +144,6 @@ export function startingArea(route: Route): TourId | null {
       return (here ?? route.path.length === 0) ? route.module : null
     }
     case 'home':
-    case 'tasks':
     case 'courses':
     case 'decks':
     case 'settings':

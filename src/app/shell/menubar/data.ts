@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { buildTree, isHiddenIn, viewTree } from '@/features/notes/files'
-import { taskFacts } from '@/features/tasks'
 import type { VaultFS, VaultPath } from '@/platform/types'
 import { useOpenVault, useVaultIndex } from '@/session'
 import {
@@ -57,18 +56,10 @@ export interface DeckFolderSummary {
   decks: number
 }
 
-export interface TasksSummary {
-  today: number
-  upcoming: number
-  /** Notes with open tasks. */
-  notes: number
-}
-
 export interface MenuData {
   notes: NotesSummary | null
   courses: CourseSummary[] | null
   decks: DeckFolderSummary | null
-  tasks: TasksSummary | null
   review: number | null
 }
 
@@ -76,13 +67,12 @@ export const NO_MENU_DATA: MenuData = {
   notes: null,
   courses: null,
   decks: null,
-  tasks: null,
   review: null,
 }
 
 export type MenuArea = Exclude<keyof MenuData, never>
 
-const AREAS: readonly MenuArea[] = ['tasks', 'review', 'notes', 'courses', 'decks']
+const AREAS: readonly MenuArea[] = ['review', 'notes', 'courses', 'decks']
 
 // ---- summaries (pure) --------------------------------------------------------------------------
 
@@ -166,28 +156,16 @@ const readers: Record<MenuArea, Read> = {
     const library = await index.decks(new Date().toISOString(), TIME_ZONE)
     return { decks: decksSummary(library.root, library.decks) }
   },
-  tasks: async (index) => {
-    const tasks = await index.tasks()
-    const facts = taskFacts(tasks, localToday())
-    const notes = new Set(tasks.filter((task) => !task.checked).map((task) => task.path))
-    return { tasks: { today: facts.today, upcoming: facts.open - facts.today, notes: notes.size } }
-  },
   review: async (index) => {
     const queue = await index.reviewQueue(new Date().toISOString(), TIME_ZONE)
     return { review: queue.counts.due + queue.fresh.length }
   },
 }
 
-function localToday(): string {
-  const now = new Date()
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
 /** The areas whose menus a change at these paths can alter ([''] or none known: every area). */
 export function areasTouched(paths: readonly VaultPath[]): Set<MenuArea> {
   if (paths.length === 0 || paths.includes('')) return new Set(AREAS)
-  const areas = new Set<MenuArea>(['tasks', 'review'])
+  const areas = new Set<MenuArea>(['review'])
   for (const path of paths) {
     const top = pathKey(path.split('/')[0] ?? '')
     if (top === 'courses') areas.add('courses')
