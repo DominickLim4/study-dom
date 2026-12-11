@@ -6,7 +6,7 @@ import {
   isValidEntry,
   type JsonValue,
   type SolutionLang,
-} from './problems'
+} from './problem-format'
 
 // The format of activity blocks: fenced code blocks whose language is `quiz`, `exercise` or `card`
 // and whose content is YAML. This module holds the format's names, limits and types and writes new

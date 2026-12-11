@@ -1,6 +1,6 @@
 {
   "initial-js": {
-    "max": 437248
+    "max": 395264
   },
   "initial-css": {
     "max": 35840
@@ -42,6 +42,12 @@
     "src/features/tracks/create/RoadmapGuide.tsx",
     "src/features/tasks/route.tsx",
     "src/features/tasks/TasksScreen.tsx",
-    "src/features/tasks/menu.ts"
+    "src/features/tasks/menu.ts",
+    "src/vault/problems.ts",
+    "src/vault/indexer/frontmatter.ts",
+    "src/vault/packages.ts",
+    "src/vault/questions.ts",
+    "src/vault/activities.ts",
+    "node_modules/yaml/"
   ]
 }

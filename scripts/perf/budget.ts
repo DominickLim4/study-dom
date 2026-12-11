@@ -38,7 +38,7 @@ for (const [measure, { max }] of Object.entries(budget)) {
   const verdict = room < 0 ? `OVER by ${kb(-room)}` : `${kb(room)} left`
   console.log(`  ${measure}: ${kb(value)} of ${kb(max)}, ${verdict}`)
 }
-console.log(`  kept out of the first load: ${String(forbiddenInitial.length)} files`)
+console.log(`  kept out of the first load: ${String(forbiddenInitial.length)} files and folders`)
 for (const { module, chunk } of carried) {
   console.error(`\n${module} is in the first load (${chunk}): it must only load on demand.`)
   process.exitCode = 1

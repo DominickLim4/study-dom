@@ -63,9 +63,8 @@ import {
   isProblemPath,
   problemDirOf,
   solutionLang,
-  type ProblemFacts,
-  type SolutionFile,
-} from '@/vault/problems'
+} from '@/vault/problem-format'
+import type { ProblemFacts, SolutionFile } from '@/vault/problems'
 import { buildProfileModel, type ProfileModel } from '@/vault/profile/model'
 import {
   historyPage,

@@ -2,7 +2,7 @@ import type { VaultPath } from '@/platform/types'
 import { isCoursePath } from './course-format'
 import { isDeckPath } from './deck-format'
 import { basename } from './paths'
-import { isProblemPath } from './problems'
+import { isProblemPath } from './problem-format'
 import { isQuestionTopicPath } from './question-format'
 import { isTrackPath } from './tracks'
 

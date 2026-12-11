@@ -10,7 +10,7 @@ import {
 import { COURSES_DIR, COURSE_FILE, COURSE_TYPE, LESSON_TYPE } from './course-format'
 import { folderName } from './names'
 import { BUNDLE_END, bundleSeparator, formatBundle } from './package-format'
-import { SOLUTION_LANGS } from './problems'
+import { SOLUTION_LANGS } from './problem-format'
 import { TRUE_FALSE_OPTIONS } from './question-format'
 
 // The requests the owner copies into a chat to have a course or a lesson written, and pastes the

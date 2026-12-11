@@ -1,6 +1,8 @@
 // The vault's public API for page code. Everything exported here is safe to import from code the
-// page loads first: it pulls neither the YAML parser nor the FSRS library into the first-load
-// bundle (problems.ts already brings the YAML writer, which createProblem uses). Modules that read
+// page loads first, so it pulls neither the YAML library nor the FSRS library into the first-load
+// bundle, with one exception: the reading and writing of a problem's files (from problems.ts,
+// which uses the YAML library) are for code loaded on demand; code the page loads first uses only
+// the problem names that come from problem-format.ts. Modules that read
 // YAML (activity blocks, course and lesson files, content packages) or schedule reviews (FSRS) are
 // exported from '@/vault/lazy' instead: import that only from code loaded on demand, or from the
 // index worker.
@@ -91,19 +93,25 @@ export {
   DIFFICULTIES,
   PROBLEMS_DIR,
   PROBLEM_FILE,
-  ProblemInputError,
   SOLUTIONS_DIR,
   SOLUTION_LANGS,
   TESTS_FILE,
   TESTS_LIMITS,
   TESTS_VERSION,
-  createPlannedProblem,
-  createProblem,
-  createSolution,
   entryFromTitle,
   isJsonValue,
   isProblemPath,
   isValidEntry,
+  solutionLang,
+  type Difficulty,
+  type JsonValue,
+  type SolutionLang,
+} from './problem-format'
+export {
+  ProblemInputError,
+  createPlannedProblem,
+  createProblem,
+  createSolution,
   listSolutions,
   parseTests,
   planProblem,
@@ -112,12 +120,9 @@ export {
   readProblemFrontmatter,
   readTests,
   saveTests,
-  solutionLang,
   solutionStub,
   testsText,
   type CreatedProblem,
-  type Difficulty,
-  type JsonValue,
   type NewProblem,
   type Problem,
   type ProblemFacts,
@@ -126,7 +131,6 @@ export {
   type ProblemPlan,
   type ProblemTests,
   type SolutionFile,
-  type SolutionLang,
   type TestCase,
   type TestsProblem,
   type TestsRead,

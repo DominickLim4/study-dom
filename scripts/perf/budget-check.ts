@@ -8,7 +8,10 @@ export type Budget = Record<string, { max: number }>
 /** scripts/perf/budget.json: the limits, and the source files the first load must not carry. */
 export interface BudgetFile {
   limits: Budget
-  /** Paths from the root ('src/features/readings/route.tsx'): code that only loads on demand. */
+  /**
+   * Paths from the root ('src/features/readings/route.tsx'), or folders ending in '/'
+   * ('node_modules/yaml/'): code that only loads on demand.
+   */
   forbiddenInitial: string[]
 }
 
@@ -46,22 +49,33 @@ export interface ForbiddenHit {
   chunk: string
 }
 
+/** A forbidden path ending in '/' names every file under that folder (a library), else one file. */
+const matcherOf =
+  (forbidden: string) =>
+  (module: string): boolean =>
+    forbidden.endsWith('/') ? module.startsWith(forbidden) : module === forbidden
+
 /**
- * The forbidden files the first load carries, each with a chunk that carries it. A forbidden file
- * that no chunk holds is an error: a renamed or deleted file must not pass as "kept out".
+ * The forbidden files the first load carries, each with a chunk that carries it (for a folder, the
+ * first file under it that the first load carries). A forbidden file or folder that no chunk holds
+ * is an error: a renamed or deleted file must not pass as "kept out".
  */
 export function checkForbidden(
   chunks: readonly BuiltChunk[],
   forbidden: readonly string[],
 ): ForbiddenHit[] {
-  const built = new Set(chunks.flatMap((chunk) => chunk.modules))
-  const missing = forbidden.filter((module) => !built.has(module))
+  const built = chunks.flatMap((chunk) => chunk.modules)
+  const missing = forbidden.filter((path) => !built.some(matcherOf(path)))
   if (missing.length > 0) {
     throw new Error(`${FORBIDDEN_KEY} names files the build does not have: ${missing.join(', ')}`)
   }
-  return forbidden.flatMap((module) => {
-    const carrier = chunks.find((chunk) => chunk.initial && chunk.modules.includes(module))
-    return carrier === undefined ? [] : [{ module, chunk: carrier.file }]
+  return forbidden.flatMap((path) => {
+    const matches = matcherOf(path)
+    for (const chunk of chunks) {
+      const module = chunk.initial ? chunk.modules.find(matches) : undefined
+      if (module !== undefined) return [{ module, chunk: chunk.file }]
+    }
+    return []
   })
 }
 

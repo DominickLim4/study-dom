@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { MARK_LIMITS } from '@/vault/marks'
 import { isValidName, normalizePath } from '@/vault/paths'
 import { isQuestionTopicPath } from '@/vault/question-format'
-import { SOLUTION_LANGS } from '@/vault/problems'
+import { SOLUTION_LANGS } from '@/vault/problem-format'
 
 /** Version of the event format; written as `v` on every line. Lines of a newer version are skipped. */
 export const LOG_VERSION = 1

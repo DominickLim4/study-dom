@@ -14,7 +14,7 @@ import {
   type CardActivity,
   type ExerciseCase,
 } from './activity-format'
-import { isValidEntry, type JsonValue } from './problems'
+import { isValidEntry, type JsonValue } from './problem-format'
 import { scanBody, type Fence } from './scan'
 
 // Reading activity blocks out of a note body. Loads the YAML library: page code reaches it only

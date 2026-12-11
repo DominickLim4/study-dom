@@ -114,4 +114,35 @@ describe('checkForbidden', () => {
   it('refuses a file the build does not have, so a renamed file does not pass unseen', () => {
     expect(() => checkForbidden(chunks, ['src/features/readings/Gone.tsx'])).toThrow(/Gone\.tsx/u)
   })
+
+  describe('a path ending in "/" names every file under that folder (a library)', () => {
+    const library = [
+      chunk('assets/index-a.js', true, ['src/main.tsx', 'node_modules/yamlish/x.js']),
+      chunk('assets/lazy-b.js', false, [
+        'node_modules/yaml/browser/dist/public-api.js',
+        'node_modules/yaml/browser/dist/parse/parser.js',
+      ]),
+    ]
+
+    it('passes while every file under the folder loads on demand only', () => {
+      expect(checkForbidden(library, ['node_modules/yaml/'])).toEqual([])
+    })
+
+    it('names a file under the folder the first load carries, with its chunk', () => {
+      const grown = [
+        chunk('assets/index-a.js', true, [
+          'src/main.tsx',
+          'node_modules/yaml/browser/dist/parse/parser.js',
+        ]),
+        ...library.slice(1),
+      ]
+      expect(checkForbidden(grown, ['node_modules/yaml/'])).toEqual([
+        { module: 'node_modules/yaml/browser/dist/parse/parser.js', chunk: 'assets/index-a.js' },
+      ])
+    })
+
+    it('refuses a folder no file of the build is under', () => {
+      expect(() => checkForbidden(library, ['node_modules/gone/'])).toThrow(/node_modules\/gone\//u)
+    })
+  })
 })

@@ -102,6 +102,19 @@ export default defineConfig({
             .join('/')
             .startsWith(`${src.split(sep).join('/')}/vault/`),
       },
+      output: {
+        // Left alone, the build gives each icon and each small vault module of the first load a
+        // file of its own (one per set of screens sharing it): dozens of files of a few hundred
+        // bytes. These groups join them, and the modules they depend on, into two files. The tag
+        // '$initial' keeps each group to modules the first load already carries, so nothing loaded
+        // on demand moves into it, and a screen loaded later finds the files already there.
+        codeSplitting: {
+          groups: [
+            { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/u, tags: ['$initial'] },
+            { name: 'vault', test: /[\\/]src[\\/](vault|platform)[\\/]/u, tags: ['$initial'] },
+          ],
+        },
+      },
     },
   },
 })
