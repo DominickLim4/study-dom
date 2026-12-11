@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { AnyModule } from './module'
 
 export interface Command {
   id: string
@@ -39,6 +40,26 @@ export function registerCommands(commands: Command[]): () => void {
     registered = registered.filter((command) => !added.includes(command))
     emit()
   }
+}
+
+/**
+ * Commands a module adds while something of it is mounted (a list that follows its state), until
+ * the returned function is called. Each id must be the module's ('<id>.…'); the group is the
+ * module's label unless the command names one.
+ */
+export function registerModuleCommands(
+  definition: AnyModule,
+  commands: readonly Command[],
+): () => void {
+  const { id } = definition
+  for (const command of commands) {
+    if (!command.id.startsWith(`${id}.`) || command.id.length === id.length + 1) {
+      throw new Error(`module "${id}": the command "${command.id}" must be "${id}.<name>"`)
+    }
+  }
+  return registerCommands(
+    commands.map((command) => ({ ...command, group: command.group ?? definition.label })),
+  )
 }
 
 export function getCommands(): readonly Command[] {

@@ -80,6 +80,17 @@ export interface ModuleMenu<L> {
   entries(context: ModuleMenuContext<L>): readonly MenuBarEntry[]
 }
 
+/**
+ * What a module mounts around the shell while a vault is open: state its screen, its commands and
+ * the modules after it read. The shell's own hosts sit outside, so they never read it.
+ */
+export interface ModuleProvider {
+  /** Imported with the definition, so it stays light: the area's heavy code loads inside it. */
+  Provider: ComponentType<{ children: ReactNode }>
+  /** Modules whose provider this one reads: each must come before this module in the list. */
+  needs?: readonly string[]
+}
+
 export interface TourStep {
   title: string
   text: string
@@ -92,6 +103,8 @@ export interface ModuleDefinition<L = unknown> {
   id: string
   label: string
   route?: ModuleRoute<L>
+  /** Mounted around the shell, in list order (the first outermost). */
+  provider?: ModuleProvider
   nav?: { group: NavGroupId; order: number; icon: ModuleIcon }
   /** Its menu in the menu bar, loaded when the bar is shown; without it, one item to the area. */
   menu?: () => Promise<{ menu: ModuleMenu<L> }>

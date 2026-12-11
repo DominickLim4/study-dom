@@ -1,6 +1,7 @@
 import { FlaskConical } from 'lucide-react'
 import { defineModule, go, type AnyModule, type ModuleRoute } from '@/kernel'
 import type { ModuleDefinition } from '@/kernel'
+import { createProbeCounter } from './probe-provider'
 
 // The probe ("sonda"): a module for tests only, never in APP_MODULES. It declares every part of
 // the module contract, so a test can install it and see the shell read each one. Its places: the
@@ -39,14 +40,16 @@ const loadHomeBlock = () =>
 
 /**
  * The probe; `load` replaces how its screen arrives (a test that makes the first try fail), and
- * `menu` how its menu in the menu bar arrives.
+ * `menu` how its menu in the menu bar arrives. Each probe has its own provider and count.
  */
 export function createProbeModule(
   options: { load?: ProbeLoad; menu?: ProbeMenuLoad } = {},
 ): AnyModule {
-  return defineModule<ProbeLocation>({
+  const counter = createProbeCounter(() => probe)
+  const probe = defineModule<ProbeLocation>({
     id: PROBE_ID,
     label: 'Sonda',
+    provider: counter.provider,
     route: {
       location: {
         parse: (path, query) => ({
@@ -86,6 +89,15 @@ export function createProbeModule(
           go({ name: 'module', module: PROBE_ID, path: [ITEM, here?.item ?? 'nova'] })
         },
       },
+      {
+        id: 'sonda.contar',
+        title: 'Contar na sonda',
+        keywords: ['sonda', 'contar'],
+        when: () => counter.mounted(),
+        run: () => {
+          counter.add()
+        },
+      },
     ],
     create: [{ command: 'sonda.new', label: 'Sonda', section: 2, order: 90 }],
     tour: {
@@ -113,6 +125,7 @@ export function createProbeModule(
     ],
     home: [{ id: 'sonda-resumo', label: 'Resumo da sonda', order: 35, load: loadHomeBlock }],
   })
+  return probe
 }
 
 export const probeModule = createProbeModule()

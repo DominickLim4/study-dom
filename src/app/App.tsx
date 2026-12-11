@@ -40,6 +40,7 @@ import type { AppUpdateController } from './updates/controller'
 import { AttentionHostProvider } from './attention-host'
 import { GuidesHostProvider } from './guides/guides-host'
 import { AppModuleHost } from './module-host'
+import { ModuleProviders } from './module-providers'
 import type { AttentionState } from './attention-state'
 import { ReadingProvider } from './ReadingContext'
 import { VaultOpening } from './opening/Opening'
@@ -167,10 +168,12 @@ export function App({
                                                               local={platform.local}
                                                             >
                                                               <AppModuleHost>
-                                                                <Shell
-                                                                  sidebar={sidebar}
-                                                                  apple={apple}
-                                                                />
+                                                                <ModuleProviders>
+                                                                  <Shell
+                                                                    sidebar={sidebar}
+                                                                    apple={apple}
+                                                                  />
+                                                                </ModuleProviders>
                                                               </AppModuleHost>
                                                             </GuidesHostProvider>
                                                           </AttentionHostProvider>

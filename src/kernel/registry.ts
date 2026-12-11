@@ -6,6 +6,7 @@ import {
   type CommandSpec,
   type HomeBlockSpec,
   type ModuleMenu,
+  type ModuleProvider,
   type ScreenProps,
   type SettingsRowSpec,
 } from './module'
@@ -42,9 +43,17 @@ export interface ModuleRegistry {
   readonly settings: readonly ModuleSettingsRow[]
   /** Every module's blocks of Início, module by module in list order, as declared. */
   readonly home: readonly ModuleHomeBlock[]
+  /** The modules' providers in list order: the first is mounted outermost. */
+  readonly providers: readonly ModuleProviderEntry[]
   byId(id: string): AnyModule | undefined
   /** The module whose URLs start with this segment; only modules with a route have one. */
   bySlug(slug: string): AnyModule | undefined
+}
+
+/** A module's provider with the module that declared it. */
+export interface ModuleProviderEntry {
+  module: AnyModule
+  provider: ModuleProvider
 }
 
 /** A declared row of Configurações with the module that declared it. */
@@ -106,6 +115,25 @@ function checkHomeBlock(
   if (block.label.trim() === '') refuse(definition, `${name} needs a label`)
 }
 
+/** Each module a provider reads is mounted outside it: one with a provider, earlier in the list. */
+function checkNeeds(
+  definition: AnyModule,
+  provider: ModuleProvider,
+  definitions: readonly AnyModule[],
+  earlier: readonly ModuleProviderEntry[],
+): void {
+  for (const needed of provider.needs ?? []) {
+    const name = `its provider needs "${needed}"`
+    if (needed === definition.id) refuse(definition, `${name}, which is this module`)
+    const other = definitions.find((candidate) => candidate.id === needed)
+    if (other === undefined) refuse(definition, `${name}, which is not a module of the set`)
+    if (other.provider === undefined) refuse(definition, `${name}, which has no provider`)
+    if (!earlier.some((entry) => entry.module === other)) {
+      refuse(definition, `${name}, which must come before it in the list`)
+    }
+  }
+}
+
 /** Checks the set and builds its lookups; throws, naming the module and the rule, when invalid. */
 export function createModuleRegistry(
   definitions: readonly AnyModule[],
@@ -119,6 +147,7 @@ export function createModuleRegistry(
   const settings: ModuleSettingsRow[] = []
   const blockIds = new Set<string>()
   const home: ModuleHomeBlock[] = []
+  const providers: ModuleProviderEntry[] = []
 
   for (const definition of definitions) {
     const { id } = definition
@@ -190,6 +219,11 @@ export function createModuleRegistry(
       blockIds.add(block.id)
       home.push({ module: definition, block })
     }
+
+    if (definition.provider !== undefined) {
+      checkNeeds(definition, definition.provider, definitions, providers)
+      providers.push({ module: definition, provider: definition.provider })
+    }
   }
 
   return {
@@ -197,6 +231,7 @@ export function createModuleRegistry(
     commands: Object.freeze(commands),
     settings: Object.freeze(settings),
     home: Object.freeze(home),
+    providers: Object.freeze(providers),
     byId: (id) => byId.get(id),
     bySlug: (slug) => bySlug.get(slug),
   }

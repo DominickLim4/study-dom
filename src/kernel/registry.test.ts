@@ -1,4 +1,4 @@
-import { createElement, type ComponentType } from 'react'
+import { createElement, type ComponentType, type ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -555,6 +555,57 @@ describe('loadModuleMenu', () => {
   it('refuses a module without a menu', async () => {
     await expect(loadModuleMenu(moduleOf({ id: 'quieto', label: 'Quieto' }))).rejects.toThrow(
       /no menu/,
+    )
+  })
+})
+
+describe('providers in the registry', () => {
+  const Provider: ComponentType<{ children: ReactNode }> = ({ children }) => children
+
+  function provided(id: string, needs?: readonly string[]): AnyModule {
+    return moduleOf({
+      id,
+      label: id,
+      provider: needs === undefined ? { Provider } : { Provider, needs },
+    })
+  }
+
+  it('has no providers for a set that declares none', () => {
+    expect(createModuleRegistry([commanded('blog', [])], NONE).providers).toEqual([])
+  })
+
+  it('keeps the providers in the order of the module list, skipping modules without one', () => {
+    const outer = provided('outer')
+    const plain = commanded('plain', [])
+    const inner = provided('inner', ['outer'])
+
+    const registry = createModuleRegistry([outer, plain, inner], NONE)
+
+    expect(registry.providers.map((entry) => entry.module.id)).toEqual(['outer', 'inner'])
+    expect(registry.providers[1]?.provider).toBe(inner.provider)
+  })
+
+  it('refuses a provider that needs a module the set does not have', () => {
+    expect(() => createModuleRegistry([provided('inner', ['ghost'])], NONE)).toThrow(
+      'module "inner": its provider needs "ghost", which is not a module of the set',
+    )
+  })
+
+  it('refuses a provider that needs a module without a provider', () => {
+    expect(() =>
+      createModuleRegistry([commanded('plain', []), provided('inner', ['plain'])], NONE),
+    ).toThrow('module "inner": its provider needs "plain", which has no provider')
+  })
+
+  it('refuses a provider that needs a module coming after it in the list', () => {
+    expect(() =>
+      createModuleRegistry([provided('inner', ['outer']), provided('outer')], NONE),
+    ).toThrow('module "inner": its provider needs "outer", which must come before it in the list')
+  })
+
+  it('refuses a provider that needs its own module', () => {
+    expect(() => createModuleRegistry([provided('loop', ['loop'])], NONE)).toThrow(
+      'module "loop": its provider needs "loop", which is this module',
     )
   })
 })

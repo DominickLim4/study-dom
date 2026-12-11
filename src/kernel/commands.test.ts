@@ -5,10 +5,12 @@ import {
   getCommands,
   isAvailable,
   registerCommands,
+  registerModuleCommands,
   runCommand,
   subscribeCommands,
   type Command,
 } from './commands'
+import { defineModule } from './module'
 
 const cleanups: (() => void)[] = []
 afterEach(() => {
@@ -103,5 +105,60 @@ describe('commands run from the keyboard', () => {
     expect(ranFromKeyboardWithin('palette.toggle', 500, 1_300)).toBe(true)
     expect(ranFromKeyboardWithin('palette.toggle', 500, 1_600)).toBe(false)
     expect(ranFromKeyboardWithin('nav.settings', 500, 1_300)).toBe(false)
+  })
+})
+
+describe('commands a module registers while something of it is mounted', () => {
+  const probe = defineModule({ id: 'sonda', label: 'Sonda' })
+
+  function registerFor(commands: Command[]) {
+    const unregister = registerModuleCommands(probe, commands)
+    cleanups.push(unregister)
+    return unregister
+  }
+
+  it('refuses an id outside the module, registering none of the list', () => {
+    for (const id of ['sondas.zerar', 'sonda', 'sonda.', 'nav.sonda', 'zerar']) {
+      expect(() => registerFor([command('sonda.contar'), command(id)])).toThrow(
+        `module "sonda": the command "${id}" must be "sonda.<name>"`,
+      )
+    }
+    expect(getCommands()).toEqual([])
+  })
+
+  it('puts them under the module’s name unless a command names its group', () => {
+    registerFor([command('sonda.zerar'), command('sonda.ir', { group: 'Navegação' })])
+
+    expect(getCommands().map((entry) => [entry.id, entry.group])).toEqual([
+      ['sonda.zerar', 'Sonda'],
+      ['sonda.ir', 'Navegação'],
+    ])
+  })
+
+  it('keeps what each command says and does', () => {
+    const ran: string[] = []
+    let open = false
+    registerFor([
+      command('sonda.zerar', {
+        title: 'Zerar a sonda',
+        run: () => void ran.push('zerar'),
+        when: () => open,
+      }),
+    ])
+
+    expect(getCommands()[0]?.title).toBe('Zerar a sonda')
+    expect(runCommand('sonda.zerar')).toBe(false)
+    open = true
+    expect(runCommand('sonda.zerar')).toBe(true)
+    expect(ran).toEqual(['zerar'])
+  })
+
+  it('takes them away with the function it returns', () => {
+    register([command('palette.toggle')])
+    const unregister = registerFor([command('sonda.zerar')])
+
+    unregister()
+
+    expect(getCommands().map((entry) => entry.id)).toEqual(['palette.toggle'])
   })
 })
