@@ -61,6 +61,7 @@ export const readingsModule: AnyModule = defineModule<ReadingsLocation>({
     texts: { loading: text.loading, loadFailed: text.loadFailed },
   },
   nav: { group: 'library', order: 50, icon: BookMarked },
+  menu: () => import('./menu'),
   commands: [
     {
       id: 'nav.readings',
@@ -82,4 +83,12 @@ export const readingsModule: AnyModule = defineModule<ReadingsLocation>({
     },
   ],
   create: [{ command: 'readings.new', label: text.newItem, section: 0, order: 40 }],
+  // Its guide keeps the id 'readings': the guides a device has seen stay seen.
+  tour: {
+    steps: [
+      { ...text.tour.shelves, target: 'readings-shelves' },
+      { ...text.tour.newReading, target: 'readings-new' },
+      { ...text.tour.annotate, target: null },
+    ],
+  },
 })

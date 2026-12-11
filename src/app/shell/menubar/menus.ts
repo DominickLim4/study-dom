@@ -5,7 +5,8 @@ import { TASK_VIEWS } from '@/features/tasks/views'
 import type { VaultPath } from '@/platform/types'
 import type { MenuBarContextItem, MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
 import { categoryTree, formatCourseCategory, shownNoteTitle, type CategoryNode } from '@/vault'
-import { routeHref, type Route } from '@/app/router'
+import { getModules, type ModuleMenu } from '@/kernel'
+import { routeHref, routeOfPlace, type Route } from '@/app/router'
 import {
   areaLabel,
   areaOf,
@@ -48,6 +49,8 @@ export interface MenuContext {
   layout?: NavLayout
   /** What a right click on a top item offers; without it, nothing. */
   areaActions?: AreaActions
+  /** The menus of the modules whose code has arrived; a module without one has one item. */
+  moduleMenus?: ReadonlyMap<string, ModuleMenu<unknown>>
 }
 
 type Item = MenuBarItem
@@ -324,17 +327,6 @@ function tracksEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
   )
 }
 
-function readingsEntries(context: MenuContext): MenuBarEntry[] {
-  return [
-    placeItem(context, 'readings', text.readingQueue, {
-      name: 'module',
-      module: 'readings',
-      path: [],
-      query: '',
-    }),
-  ]
-}
-
 function deckFolderEntries(context: MenuContext, folder: DeckFolderSummary): MenuBarEntry[] {
   const route: Route = { name: 'decks', category: folder.path }
   const folders = folder.children
@@ -496,7 +488,7 @@ function settingsEntries(context: MenuContext): MenuBarEntry[] {
   )
 }
 
-/** The menu of each area of the app; a module's, until it declares its own, goes to the module. */
+/** The menu of each area of the app; a module's comes from the module (moduleEntries). */
 const ENTRIES: Readonly<Record<AreaId, (context: MenuContext, data: MenuData) => MenuBarEntry[]>> =
   {
     home: homeEntries,
@@ -506,12 +498,42 @@ const ENTRIES: Readonly<Record<AreaId, (context: MenuContext, data: MenuData) =>
     courses: coursesEntries,
     tracks: tracksEntries,
     decks: decksEntries,
-    readings: readingsEntries,
     problems: problemsEntries,
     questions: questionsEntries,
     blog: blogEntries,
     settings: settingsEntries,
   }
+
+/**
+ * A module's menu: what it declares, made with its location on screen and items that go to its
+ * places. Until its code arrives, or when it cannot, one item to the area (its name).
+ */
+function moduleEntries(context: MenuContext, name: AreaId, label: string): MenuBarEntry[] {
+  const own = context.moduleMenus?.get(name)
+  const location = getModules().byId(name)?.route?.location
+  if (own === undefined || location === undefined) {
+    return [placeItem(context, name, label, areaRoute(name))]
+  }
+  const route = context.route
+  const here =
+    route.name === 'module' && route.module === name
+      ? location.parse(route.path, route.query)
+      : null
+  return [
+    ...own.entries({
+      here,
+      item: (id, itemLabel, place) => {
+        const { path, query } = location.format(place)
+        return placeItem(
+          context,
+          id,
+          itemLabel,
+          routeOfPlace({ name: 'module', module: name, path, query }),
+        )
+      },
+    }),
+  ]
+}
 
 /** A right click on a top item: hide its area (not Início or Configurações), organize them all. */
 function contextItems(context: MenuContext, name: AreaId): MenuBarContextItem[] | undefined {
@@ -554,9 +576,8 @@ export function buildMenus(data: MenuData, context: MenuContext): MenuBarMenu[] 
         },
         entries: () =>
           // Own entries only: a module's id may be the name of an object's property ('constructor').
-          (Object.hasOwn(ENTRIES, name) ? ENTRIES[name] : undefined)?.(context, data) ?? [
-            placeItem(context, name, label, areaRoute(name)),
-          ],
+          (Object.hasOwn(ENTRIES, name) ? ENTRIES[name] : undefined)?.(context, data) ??
+          moduleEntries(context, name, label),
       }
       const items = contextItems(context, name)
       if (items !== undefined) menu.context = items

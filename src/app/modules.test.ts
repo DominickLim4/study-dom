@@ -8,7 +8,7 @@ import {
 } from '@/kernel'
 import { recentKeyOfRoute } from './commands/findables'
 import { startingArea, tourIdFor, tourOf } from './guides/tours'
-import { APP_MODULES, AREAS_NOW_MODULES, RESERVED_NAMES, startModules } from './modules'
+import { APP_MODULES, RESERVED_NAMES, startModules } from './modules'
 import { parseHash, routeHref, type Route } from './router'
 import {
   CORE_AREAS,
@@ -87,13 +87,9 @@ describe('the app’s modules', () => {
     expect(() => createModuleRegistry([routed('course', 'outra')], RESERVED_NAMES)).toThrow(/area/)
   })
 
-  it('leave to the registry only the areas of the app that are among its modules', () => {
-    const ids = APP_MODULES.map((definition) => definition.id)
-    expect(AREAS_NOW_MODULES).toEqual(['readings'])
-    for (const area of AREAS_NOW_MODULES) {
-      expect(ids).toContain(area)
-      expect(RESERVED_NAMES.areas).not.toContain(area)
-    }
+  it('leave every id of a module to the registry, Leituras’ too', () => {
+    expect(RESERVED_NAMES.areas).not.toContain('readings')
+    expect([...RESERVED_NAMES.areas].sort()).toEqual([...new Set([...CORE_AREAS, 'course'])].sort())
     // Another module by that id is still refused next to the module that has it.
     expect(() =>
       createModuleRegistry([...APP_MODULES, routed('readings', 'outra')], RESERVED_NAMES),
@@ -166,9 +162,25 @@ describe('the shell on a module’s route', () => {
     expect(tourOf(tourIdFor(at('quieto', []))).steps).toEqual([])
   })
 
-  it('keeps the app’s guide for a module that was one of its areas', () => {
-    // A module by the id of one of the app's areas, before its guide moves to it (Leituras until
-    // T9), with the contract's default: the guide starts by itself on the empty path only.
+  it('starts Leituras’ guide on its queue, from what the module declares', () => {
+    start(APP_MODULES)
+    const at = (path: readonly string[]): Route => ({
+      name: 'module',
+      module: 'readings',
+      path,
+      query: '',
+    })
+    expect(startingArea(at([]))).toBe('readings')
+    expect(tourIdFor(at([]))).toBe('readings')
+    expect(tourOf('readings').steps.map((step) => step.target)).toEqual([
+      'readings-shelves',
+      'readings-new',
+      null,
+    ])
+  })
+
+  it('starts no guide for a module without one, even by the id of a former area of the app', () => {
+    // A module by Leituras' id that declares no guide: the app has no guide of its own for it.
     const readings = defineModule<readonly string[]>({
       id: 'readings',
       label: 'Leituras',
@@ -184,17 +196,9 @@ describe('the shell on a module’s route', () => {
     })
     cleanups.push(installModules([readings]))
 
-    const at = (path: readonly string[]): Route => ({
-      name: 'module',
-      module: 'readings',
-      path,
-      query: '',
-    })
-    expect(startingArea(at([]))).toBe('readings')
-    expect(startingArea(at(['notes', 'a.md']))).toBeNull()
-    expect(tourIdFor(at([]))).toBe('readings')
-    expect(tourOf(tourIdFor(at([]))).area).toBe('Leituras')
-    expect(tourOf(tourIdFor(at([]))).steps.length).toBeGreaterThan(0)
+    const queue: Route = { name: 'module', module: 'readings', path: [], query: '' }
+    expect(startingArea(queue)).toBeNull()
+    expect(tourOf(tourIdFor(queue))).toEqual({ id: 'readings', area: 'Leituras', steps: [] })
   })
 
   it('remembers among the recent ones what the module says, and nothing else', () => {

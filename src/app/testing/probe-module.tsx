@@ -1,5 +1,6 @@
 import { FlaskConical } from 'lucide-react'
 import { defineModule, go, type AnyModule, type ModuleRoute } from '@/kernel'
+import type { ModuleDefinition } from '@/kernel'
 
 // The probe ("sonda"): a module for tests only, never in APP_MODULES. It declares every part of
 // the module contract, so a test can install it and see the shell read each one. Its places: the
@@ -23,6 +24,7 @@ function itemName(path: readonly string[]): string | null {
 }
 
 type ProbeLoad = ModuleRoute<ProbeLocation>['load']
+type ProbeMenuLoad = NonNullable<ModuleDefinition<ProbeLocation>['menu']>
 
 const loadScreen: ProbeLoad = () =>
   import('./probe-screen').then((module) => ({ Screen: module.ProbeScreen }))
@@ -31,8 +33,13 @@ const loadScreen: ProbeLoad = () =>
 const loadSettingRow = () =>
   import('./probe-settings').then((module) => ({ Row: module.ProbeSettingRow }))
 
-/** The probe; `load` replaces how its screen arrives (a test that makes the first try fail). */
-export function createProbeModule(options: { load?: ProbeLoad } = {}): AnyModule {
+/**
+ * The probe; `load` replaces how its screen arrives (a test that makes the first try fail), and
+ * `menu` how its menu in the menu bar arrives.
+ */
+export function createProbeModule(
+  options: { load?: ProbeLoad; menu?: ProbeMenuLoad } = {},
+): AnyModule {
   return defineModule<ProbeLocation>({
     id: PROBE_ID,
     label: 'Sonda',
@@ -53,6 +60,7 @@ export function createProbeModule(options: { load?: ProbeLoad } = {}): AnyModule
       texts: { loading: 'Carregando a sonda…', loadFailed: 'A sonda não carregou.' },
     },
     nav: { group: 'practice', order: 90, icon: FlaskConical },
+    menu: options.menu ?? (() => import('./probe-menu')),
     commands: [
       {
         id: 'nav.sonda',

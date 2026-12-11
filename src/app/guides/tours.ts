@@ -10,8 +10,8 @@ import { guidesStrings, type StepText } from './strings'
 // the middle instead.
 
 /**
- * The app's own guides, those it has texts for: its areas (and an area that became a module before
- * its guide moved to it), plus the course screen (topics beside a lesson), which has its own.
+ * The app's own guides, those it has texts for: its areas, plus the course screen (topics beside a
+ * lesson), which has its own.
  */
 type CoreTourId = keyof typeof guidesStrings.tours
 
@@ -62,7 +62,6 @@ const TARGETS: Record<CoreTourId, Targets> = {
   ],
   tracks: ['tracks-list', 'tracks-new', 'tracks-more', null],
   decks: ['decks-library', 'decks-new', 'decks-search', 'decks-more', null],
-  readings: ['readings-shelves', 'readings-new', null],
   problems: [
     'problems-list',
     'problems-new',
@@ -160,12 +159,10 @@ export function tourIdFor(route: Route): TourId {
 export function startingArea(route: Route): TourId | null {
   switch (route.name) {
     case 'module': {
-      // A module's guide, where its location says (by default, at its empty path). A module that
-      // was an area of the app keeps the app's guide until it declares its own (B1, T9).
+      // A module's guide, where its location says (by default, at its empty path).
       const definition = getModules().byId(route.module)
       const location = definition?.route?.location
-      const guided = definition?.tour !== undefined || isTourId(route.module)
-      if (!guided || location === undefined) return null
+      if (definition?.tour === undefined || location === undefined) return null
       const here = location.startsTour?.(location.parse(route.path, route.query))
       return (here ?? route.path.length === 0) ? route.module : null
     }

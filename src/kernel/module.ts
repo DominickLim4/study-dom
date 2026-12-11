@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode, Ref } from 'react'
+import type { MenuBarEntry, MenuBarItem } from '@/ui/menu-bar-entries'
 import type { Command } from './commands'
 
 // The module contract: what a module declares, in a light `module.ts` of its own, so the shell can
@@ -65,6 +66,20 @@ export interface CreateEntry {
   icon?: ModuleIcon
 }
 
+/** What a module's menu in the menu bar is made with. */
+export interface ModuleMenuContext<L> {
+  /** The module's location on screen (the pane in focus); null when another area is. */
+  here: L | null
+  /** An item that goes to `location`, marked current when that is the place on screen. */
+  item(id: string, label: string, location: L): MenuBarItem
+}
+
+/** A module's menu in the menu bar: its code comes when the bar is shown, never with the module. */
+export interface ModuleMenu<L> {
+  /** What the menu lists, made each time it opens; nothing is read here. */
+  entries(context: ModuleMenuContext<L>): readonly MenuBarEntry[]
+}
+
 export interface TourStep {
   title: string
   text: string
@@ -78,6 +93,8 @@ export interface ModuleDefinition<L = unknown> {
   label: string
   route?: ModuleRoute<L>
   nav?: { group: NavGroupId; order: number; icon: ModuleIcon }
+  /** Its menu in the menu bar, loaded when the bar is shown; without it, one item to the area. */
+  menu?: () => Promise<{ menu: ModuleMenu<L> }>
   commands?: readonly CommandSpec<L>[]
   create?: readonly CreateEntry[]
   tour?: { steps: readonly TourStep[] }

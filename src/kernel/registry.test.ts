@@ -5,6 +5,7 @@ import {
   defineModule,
   type AnyModule,
   type ModuleDefinition,
+  type ModuleMenu,
   type ScreenProps,
   type SettingsRowSpec,
 } from './module'
@@ -12,6 +13,7 @@ import {
   createModuleRegistry,
   getModules,
   installModules,
+  loadModuleMenu,
   loadModuleRoute,
   loadSettingsRow,
   subscribeModules,
@@ -516,5 +518,43 @@ describe('loadSettingsRow', () => {
     await loadSettingsRow(b)
     expect(first).toHaveBeenCalledTimes(1)
     expect(second).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('loadModuleMenu', () => {
+  const menu: ModuleMenu<string> = { entries: () => [] }
+
+  it('loads a module’s menu once and keeps it', async () => {
+    const load = vi.fn(() => Promise.resolve({ menu }))
+    const probe = moduleOf({ id: 'sonda', label: 'Sonda', menu: load })
+
+    const first = loadModuleMenu(probe)
+    expect(loadModuleMenu(probe)).toBe(first)
+    expect(await first).toBe(menu)
+    expect(loadModuleMenu(probe)).toBe(first)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets a failed load, so the next try loads again', async () => {
+    const failure = new Error('offline')
+    const load = vi
+      .fn<() => Promise<{ menu: ModuleMenu<string> }>>()
+      .mockRejectedValueOnce(failure)
+      .mockImplementationOnce(() => {
+        throw failure
+      })
+      .mockResolvedValue({ menu })
+    const probe = moduleOf({ id: 'sonda', label: 'Sonda', menu: load })
+
+    await expect(loadModuleMenu(probe)).rejects.toBe(failure)
+    await expect(loadModuleMenu(probe)).rejects.toBe(failure)
+    expect(await loadModuleMenu(probe)).toBe(menu)
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('refuses a module without a menu', async () => {
+    await expect(loadModuleMenu(moduleOf({ id: 'quieto', label: 'Quieto' }))).rejects.toThrow(
+      /no menu/,
+    )
   })
 })

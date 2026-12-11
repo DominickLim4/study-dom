@@ -7,7 +7,8 @@ import { SETTINGS_PATH, createIndex, createMemoryIndexCache, createVault } from 
 import { App } from '@/app/App'
 import { GUIDES_KEY } from '@/app/guides/guides'
 import { APP_MODULES, startModules } from '@/app/modules'
-import { probeModule } from '@/app/testing/probe-module'
+import type { AnyModule } from '@/kernel'
+import { createProbeModule, probeModule } from '@/app/testing/probe-module'
 import { applyThemeToDocument } from '@/app/theme/ThemeContext'
 import { DEFAULT_THEME_SETTING, createThemeController } from '@/app/theme/theme'
 import { createNavModeState } from './nav-mode'
@@ -37,9 +38,9 @@ afterEach(() => {
 })
 
 async function mount(
-  options: { nav?: 'sidebar' | 'menubar'; hash?: string } = {},
+  options: { nav?: 'sidebar' | 'menubar'; hash?: string; probe?: AnyModule } = {},
 ): Promise<Session> {
-  stop = startModules([...APP_MODULES, probeModule])
+  stop = startModules([...APP_MODULES, options.probe ?? probeModule])
   const platform = createMemoryPlatform()
   await platform.local.set(GUIDES_KEY, 'off')
   const fs = await platform.restoreVault()
@@ -217,5 +218,71 @@ describe('a module’s area in the navigation', () => {
     expect(items.indexOf('Sonda')).toBe(items.indexOf('Post do blog') + 1)
     expect(items.indexOf('Leitura')).toBe(items.indexOf('Tarefa') + 1)
     expect(items.indexOf('Desenho')).toBe(items.indexOf('Leitura') + 1)
+  })
+})
+
+describe('a module’s menu in the menu bar', () => {
+  /** Opens a top item's menu from the keyboard and gives its items' names, in order. */
+  async function openMenu(name: string): Promise<string[]> {
+    page.getByRole('menubar').getByRole('menuitem', { name }).element().focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(page.getByRole('menu')).toBeVisible()
+    return [...page.getByRole('menu').element().querySelectorAll('[role="menuitem"]')].map(
+      (item) => item.textContent,
+    )
+  }
+
+  it('lists what the module declares, and an item goes to its place', async () => {
+    await mount({ nav: 'menubar' })
+    await expect
+      .element(page.getByRole('menubar').getByRole('menuitem', { name: 'Sonda' }))
+      .toBeVisible()
+    await openMenu('Sonda')
+    const menu = page.getByRole('menu')
+    await expect.element(menu.getByRole('menuitem', { name: 'Exemplo' })).toBeVisible()
+    expect(
+      [...menu.element().querySelectorAll('[role="menuitem"]')].map((item) => item.textContent),
+    ).toEqual(['Todas as sondas', 'Exemplo'])
+    expect(menu.element().querySelectorAll('[role="separator"]')).toHaveLength(1)
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Exemplo' }).click()
+    await expect.element(page.getByText('Item exemplo, aba resumo')).toBeVisible()
+    expect(location.hash).toBe('#/sonda/item/exemplo')
+  })
+
+  it('stays one item to the area when its code cannot be loaded', async () => {
+    let tries = 0
+    await mount({
+      nav: 'menubar',
+      probe: createProbeModule({
+        menu: () => {
+          tries++
+          return Promise.reject(new Error('offline'))
+        },
+      }),
+    })
+    await expect
+      .element(page.getByRole('menubar').getByRole('menuitem', { name: 'Sonda' }))
+      .toBeVisible()
+    await expect.poll(() => tries).toBeGreaterThan(0)
+    expect(await openMenu('Sonda')).toEqual(['Sonda'])
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Sonda' }).click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Sonda' })).toBeVisible()
+    expect(location.hash).toBe('#/sonda')
+  })
+
+  it('is not loaded while the sidebar is used', async () => {
+    let tries = 0
+    await mount({
+      probe: createProbeModule({
+        menu: () => {
+          tries++
+          return import('@/app/testing/probe-menu')
+        },
+      }),
+    })
+    await expect.element(sidebar().getByRole('link', { name: 'Sonda' })).toBeVisible()
+    await sidebar().getByRole('link', { name: 'Sonda' }).click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Sonda' })).toBeVisible()
+    expect(tries).toBe(0)
   })
 })

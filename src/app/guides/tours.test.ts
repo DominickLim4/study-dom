@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startModules } from '@/app/modules'
 import type { Route } from '@/app/router'
-import { navGroups } from '@/app/shell/nav-model'
+import { CORE_AREAS, navGroups } from '@/app/shell/nav-model'
 import { guidesStrings } from './strings'
 import { TOUR_IDS, isTourId, startingArea, tourIdFor, tourOf } from './tours'
 
@@ -16,10 +16,14 @@ describe('the guides of the areas', () => {
   })
 
   it('cover every area of the navigation, Configurações and Perfil', () => {
-    const areas = navGroups().flatMap((group) => group.items)
-    expect([...TOUR_IDS].sort()).toEqual([...areas, 'settings', 'profile', 'course'].sort())
+    // The app's own guides are its own areas' (and the course screen's); a module's is its own.
+    expect([...TOUR_IDS].sort()).toEqual([...CORE_AREAS, 'course'].sort())
     expect(isTourId('tracks')).toBe(true)
+    expect(isTourId('readings')).toBe(false)
     expect(isTourId('music')).toBe(false)
+    for (const area of navGroups().flatMap((group) => group.items)) {
+      expect(tourOf(area).steps.length).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it('have 3 to 6 steps, each with a title and a text, the first one pointing at something', () => {
@@ -36,6 +40,30 @@ describe('the guides of the areas', () => {
         expect(step.text.length).toBeLessThan(260)
       }
     }
+  })
+
+  it('give Leituras its guide as it has always been: same id, steps, texts and targets', () => {
+    expect(tourOf('readings')).toEqual({
+      id: 'readings',
+      area: 'Leituras',
+      steps: [
+        {
+          title: 'O que ler e assistir',
+          text: 'Artigos, vídeos, livros e cursos que você quer ver, separados em Lendo, Quero ler e Lidos. O botão ao lado de cada um passa para o próximo estado.',
+          target: 'readings-shelves',
+        },
+        {
+          title: 'Nova leitura',
+          text: 'Guarde um título e, se tiver, o link. O app não abre nem baixa nada do link: ele só aparece aqui para você abrir numa outra aba.',
+          target: 'readings-new',
+        },
+        {
+          title: 'Anotar',
+          text: 'Cada leitura é uma nota. Clique no título para escrever o que achou; ela entra na busca e nos links como qualquer outra nota.',
+          target: null,
+        },
+      ],
+    })
   })
 
   it('are named after their area', () => {

@@ -209,20 +209,6 @@ export const guidesStrings = {
         text: 'Abra um pacote e clique em Estudar. Espaço vira o cartão; depois diga se acertou ou errou (teclas 1 e 2). Os cartões também entram na Revisão do dia.',
       },
     ],
-    readings: [
-      {
-        title: 'O que ler e assistir',
-        text: 'Artigos, vídeos, livros e cursos que você quer ver, separados em Lendo, Quero ler e Lidos. O botão ao lado de cada um passa para o próximo estado.',
-      },
-      {
-        title: 'Nova leitura',
-        text: 'Guarde um título e, se tiver, o link. O app não abre nem baixa nada do link: ele só aparece aqui para você abrir numa outra aba.',
-      },
-      {
-        title: 'Anotar',
-        text: 'Cada leitura é uma nota. Clique no título para escrever o que achou; ela entra na busca e nos links como qualquer outra nota.',
-      },
-    ],
     problems: [
       {
         title: 'Treino de algoritmos',

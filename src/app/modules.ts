@@ -10,21 +10,12 @@ import { CORE_AREAS } from './shell/nav-model'
 export const APP_MODULES: readonly AnyModule[] = [readingsModule]
 
 /**
- * Areas of the app that are modules already, while the menu bar and the guides still know them by
- * the app's own tables (B1, T8 and T9): their ids are taken by their own modules, so the app does
- * not keep them from the registry. Every other area of the app stays reserved.
- */
-export const AREAS_NOW_MODULES: readonly string[] = ['readings']
-
-/**
  * What the app keeps for itself: the first segments of its own URLs, and the ids of its own areas
  * and guides (a module's id is also its area's and its guide's).
  */
 export const RESERVED_NAMES: ReservedNames = {
   slugs: CORE_SLUGS,
-  areas: [...new Set<string>([...CORE_AREAS, ...TOUR_IDS])].filter(
-    (area) => !AREAS_NOW_MODULES.includes(area),
-  ),
+  areas: [...new Set<string>([...CORE_AREAS, ...TOUR_IDS])],
 }
 
 /**

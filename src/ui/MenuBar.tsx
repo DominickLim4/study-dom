@@ -24,6 +24,7 @@ import {
   tookFocus,
 } from './ContextMenu'
 import { useLayoutShift } from './motion'
+import type { MenuBarEntry, MenuBarItem } from './menu-bar-entries'
 import './menu.css'
 import './menubar.css'
 
@@ -43,36 +44,12 @@ export const MENU_CLOSE_DELAY_MS = 300
  */
 const SWITCH_GRACE_MS = 120
 
-export interface MenuBarItem {
-  kind: 'item'
-  id: string
-  label: string
-  icon?: ReactNode
-  /** A quiet fact after the label: a count, "3 de 10". */
-  meta?: string
-  /** What is said instead of the label and meta, when together they do not read as a phrase. */
-  name?: string
-  /** The place on screen now. */
-  current?: boolean
-  disabled?: boolean
-  /** Goes to the item's place (click, Enter, or Space on an item without submenu). */
-  onActivate?: () => void
-  /** Its submenu, read only when it opens. */
-  children?: () => readonly MenuBarEntry[]
-}
-
-export interface MenuBarHeading {
-  kind: 'heading'
-  id: string
-  label: string
-}
-
-export interface MenuBarSeparator {
-  kind: 'separator'
-  id: string
-}
-
-export type MenuBarEntry = MenuBarItem | MenuBarHeading | MenuBarSeparator
+export type {
+  MenuBarEntry,
+  MenuBarHeading,
+  MenuBarItem,
+  MenuBarSeparator,
+} from './menu-bar-entries'
 
 export interface MenuBarMenu {
   id: string

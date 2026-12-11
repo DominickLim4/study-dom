@@ -38,7 +38,6 @@ export const menubarStrings = {
     `${label}, ${done.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`,
   noTracks: 'Nenhum roadmap ainda',
   noDecks: 'Nenhum pacote ainda',
-  readingQueue: 'Fila de leitura',
   dueSpoken: (label: string, n: number) =>
     `${label}, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'cartão para hoje' : 'cartões para hoje'}`,
   noProblems: 'Nenhum problema ainda',

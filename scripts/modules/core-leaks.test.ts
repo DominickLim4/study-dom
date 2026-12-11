@@ -17,36 +17,6 @@ import {
 // places in each file; a place more and a place less both fail, so the list shrinks with the work.
 
 const EXCEPTIONS: readonly LeakException[] = [
-  // The menu bar (T8).
-  {
-    file: 'src/app/shell/menubar/menus.ts',
-    token: 'readings',
-    count: 3,
-    until: 'T8',
-    why: 'the menu of the area: its item, its route and its entry in ENTRIES',
-  },
-  // The guides (T9).
-  {
-    file: 'src/app/guides/tours.ts',
-    token: 'readings',
-    count: 1,
-    until: 'T9',
-    why: 'the targets of the area’s guide',
-  },
-  {
-    file: 'src/app/guides/strings.ts',
-    token: 'readings',
-    count: 1,
-    until: 'T9',
-    why: 'the texts of the area’s guide',
-  },
-  {
-    file: 'src/app/modules.ts',
-    token: 'readings',
-    count: 1,
-    until: 'T9',
-    why: 'AREAS_NOW_MODULES: an area of the app that is a module, while the tables above have it',
-  },
   // The index, the palette's catalog and Saúde dos dados (B2).
   {
     file: 'src/app/commands/findables.ts',

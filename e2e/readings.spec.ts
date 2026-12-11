@@ -64,7 +64,7 @@ test.describe('leituras', () => {
     await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
 
     // ---- the queue, from the sidebar ----------------------------------------------------------
-    await page.getByRole('link', { name: 'Leituras' }).click()
+    await page.getByRole('link', { name: 'Leituras', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Leituras' })).toBeVisible()
     const wanted = page.getByRole('region', { name: /^Quero ler/ })
     await expect(wanted.getByRole('link', { name: 'Palestra estranha' })).toBeVisible()

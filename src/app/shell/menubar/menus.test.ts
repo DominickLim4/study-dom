@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { getModules, loadModuleMenu, type ModuleMenu } from '@/kernel'
 import { APP_MODULES, startModules } from '@/app/modules'
 import { probeModule } from '@/app/testing/probe-module'
 import type { MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
@@ -214,23 +215,56 @@ describe('menu bar: the top items', () => {
   })
 })
 
+/** The menus of these modules, as the bar has them once their code arrived. */
+async function moduleMenus(...ids: string[]): Promise<ReadonlyMap<string, ModuleMenu<unknown>>> {
+  const loaded = new Map<string, ModuleMenu<unknown>>()
+  for (const id of ids) {
+    const definition = getModules().byId(id)
+    if (definition === undefined) throw new Error(`no module ${id}`)
+    loaded.set(id, await loadModuleMenu(definition))
+  }
+  return loaded
+}
+
 describe('menu bar: Leituras', () => {
-  it('leads to the reading queue, the current place while it is shown', () => {
+  it('leads to the reading queue, the current place while it is shown', async () => {
     const queueRoute: Route = { name: 'module', module: 'readings', path: [], query: '' }
     const { ctx, went } = context(queueRoute)
-    const menus = buildMenus(NO_MENU_DATA, ctx)
+    const menus = buildMenus(NO_MENU_DATA, { ...ctx, moduleMenus: await moduleMenus('readings') })
     expect(menu(menus, 'readings').current).toBe(true)
-    const queue = item(menu(menus, 'readings').entries(), 'Fila de leitura')
+    const entries = menu(menus, 'readings').entries()
+    expect(entries.map((entry) => [entry.kind, entry.id])).toEqual([['item', 'readings']])
+    const queue = item(entries, 'Fila de leitura')
     expect(queue.current).toBe(true)
     queue.onActivate?.()
     expect(went).toEqual([queueRoute])
-    // At a reading, the queue is still where the person is.
+    // At a reading, the queue is still where the person is; its item is not the place on screen.
     const atReading = context({ ...queueRoute, path: ['reading', 'Redes.md'] })
-    expect(menu(buildMenus(NO_MENU_DATA, atReading.ctx), 'readings').current).toBe(true)
+    const there = buildMenus(NO_MENU_DATA, {
+      ...atReading.ctx,
+      moduleMenus: await moduleMenus('readings'),
+    })
+    expect(menu(there, 'readings').current).toBe(true)
+    expect(item(menu(there, 'readings').entries(), 'Fila de leitura').current).toBe(false)
+  })
+
+  it('has one item to the queue until its menu arrives', () => {
+    const { ctx, went } = context()
+    const only = items(menu(buildMenus(NO_MENU_DATA, ctx), 'readings').entries())
+    expect(only.map((entry) => entry.label)).toEqual(['Leituras'])
+    only[0]?.onActivate?.()
+    expect(went).toEqual([{ name: 'module', module: 'readings', path: [], query: '' }])
   })
 })
 
 describe('menu bar: a module’s area', () => {
+  const sondaAt = (path: string[] = [], query = ''): Route => ({
+    name: 'module',
+    module: 'sonda',
+    path,
+    query,
+  })
+
   it('stands in its group’s place and, until the module has a menu of its own, leads to it', () => {
     stopModules()
     stopModules = startModules([...APP_MODULES, probeModule])
@@ -243,7 +277,53 @@ describe('menu bar: a module’s area', () => {
     const only = items(probe.entries())
     expect(only.map((entry) => entry.label)).toEqual(['Sonda'])
     only[0]?.onActivate?.()
-    expect(went).toEqual([{ name: 'module', module: 'sonda', path: [], query: '' }])
+    expect(went).toEqual([sondaAt()])
+  })
+
+  it('lists what the module’s menu declares, the place on screen marked', async () => {
+    stopModules()
+    stopModules = startModules([...APP_MODULES, probeModule])
+    const { ctx, went } = context(sondaAt(['item', 'exemplo']))
+    const entries = menu(
+      buildMenus(NO_MENU_DATA, { ...ctx, moduleMenus: await moduleMenus('sonda') }),
+      'sonda',
+    ).entries()
+    expect(entries.map((entry) => entry.kind)).toEqual(['item', 'separator', 'item'])
+    expect(items(entries).map((entry) => [entry.label, entry.current])).toEqual([
+      ['Todas as sondas', false],
+      ['Exemplo', true],
+    ])
+    items(entries)[0]?.onActivate?.()
+    items(entries)[1]?.onActivate?.()
+    expect(went).toEqual([sondaAt(), sondaAt(['item', 'exemplo'])])
+
+    // The module learns where it is: on its list, the list is the place on screen.
+    const atList = context(sondaAt())
+    const listed = menu(
+      buildMenus(NO_MENU_DATA, { ...atList.ctx, moduleMenus: await moduleMenus('sonda') }),
+      'sonda',
+    ).entries()
+    expect(items(listed).map((entry) => entry.current)).toEqual([true, false])
+  })
+
+  it('gives the module nothing of where it is when another area is on screen', () => {
+    stopModules()
+    stopModules = startModules([...APP_MODULES, probeModule])
+    const seen: unknown[] = []
+    const watching: ModuleMenu<unknown> = {
+      entries: (context) => {
+        seen.push(context.here)
+        return []
+      },
+    }
+    for (const route of [{ name: 'courses' } as Route, sondaAt(['item', 'B'], 'aba=detalhe')]) {
+      const { ctx } = context(route)
+      menu(
+        buildMenus(NO_MENU_DATA, { ...ctx, moduleMenus: new Map([['sonda', watching]]) }),
+        'sonda',
+      ).entries()
+    }
+    expect(seen).toEqual([null, { item: 'B', tab: 'detalhe' }])
   })
 })
 

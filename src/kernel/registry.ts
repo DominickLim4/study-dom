@@ -4,6 +4,7 @@ import {
   SETTINGS_SECTION_IDS,
   type AnyModule,
   type CommandSpec,
+  type ModuleMenu,
   type ScreenProps,
   type SettingsRowSpec,
 } from './module'
@@ -249,5 +250,29 @@ export function loadSettingsRow(entry: ModuleSettingsRow): Promise<LoadedSetting
     throw error
   })
   rowLoads.set(row, loading)
+  return loading
+}
+
+const menus = new WeakMap<AnyModule, Promise<ModuleMenu<unknown>>>()
+
+/** Keeps the promise; forgets it when the load fails, so the next try loads again. */
+export function loadModuleMenu(definition: AnyModule): Promise<ModuleMenu<unknown>> {
+  const kept = menus.get(definition)
+  if (kept !== undefined) return kept
+  const load = definition.menu
+  if (load === undefined) {
+    return Promise.reject(new Error(`module "${definition.id}": it has no menu to load`))
+  }
+  // A load that throws instead of rejecting is a failure like any other.
+  const loading = new Promise<{ menu: ModuleMenu<unknown> }>((resolve) => {
+    resolve(load())
+  }).then(
+    (loaded) => loaded.menu,
+    (error: unknown) => {
+      if (menus.get(definition) === loading) menus.delete(definition)
+      throw error
+    },
+  )
+  menus.set(definition, loading)
   return loading
 }
