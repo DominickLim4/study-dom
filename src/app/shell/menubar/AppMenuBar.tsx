@@ -1,17 +1,3 @@
-import {
-  BookMarked,
-  Braces,
-  ClipboardCheck,
-  GalleryVerticalEnd,
-  GraduationCap,
-  House,
-  ListChecks,
-  NotebookPen,
-  Newspaper,
-  Repeat,
-  Route as RouteIcon,
-  Settings,
-} from 'lucide-react'
 import { useCallback, useMemo, type ReactNode } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { MenuBar } from '@/ui/MenuBar'
@@ -20,24 +6,20 @@ import { useLogVersion } from '@/app/events-host'
 import { useFilesHost } from '@/app/files-host'
 import { navigate, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
-import type { AreaActions, Destination, NavLayout } from '@/app/shell/nav-model'
+import { areaIcon, type AreaActions, type NavLayout } from '@/app/shell/nav-model'
 import type { NavCounts } from '@/app/shell/NavList'
 import { useMenuData } from './data'
 import { buildMenus } from './menus'
 
-const icons: Readonly<Record<Destination | 'settings', ReactNode>> = {
-  home: <House aria-hidden="true" />,
-  tasks: <ListChecks aria-hidden="true" />,
-  review: <Repeat aria-hidden="true" />,
-  notes: <NotebookPen aria-hidden="true" />,
-  courses: <GraduationCap aria-hidden="true" />,
-  tracks: <RouteIcon aria-hidden="true" />,
-  decks: <GalleryVerticalEnd aria-hidden="true" />,
-  readings: <BookMarked aria-hidden="true" />,
-  problems: <Braces aria-hidden="true" />,
-  questions: <ClipboardCheck aria-hidden="true" />,
-  blog: <Newspaper aria-hidden="true" />,
-  settings: <Settings aria-hidden="true" />,
+/** The icon of each area the bar shows, and of Configurações. */
+function iconsOf(layout: NavLayout): Readonly<Record<string, ReactNode>> {
+  const names = [...layout.groups.flatMap((group) => group.items), 'settings']
+  return Object.fromEntries(
+    names.map((name) => {
+      const Icon = areaIcon(name)
+      return [name, <Icon key={name} aria-hidden="true" />]
+    }),
+  )
 }
 
 export interface AppMenuBarProps {
@@ -70,6 +52,7 @@ export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: 
     [actions, showSidebar],
   )
 
+  const icons = useMemo(() => iconsOf(layout), [layout])
   const menus = useMemo(
     () =>
       buildMenus(data, {
@@ -87,7 +70,7 @@ export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: 
         },
         revealFolder,
       }),
-    [actions, areaActions, counts, data, layout, revealFolder, route, today],
+    [actions, areaActions, counts, data, icons, layout, revealFolder, route, today],
   )
 
   return (

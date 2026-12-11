@@ -1,23 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { createElement, useEffect, useRef, useState } from 'react'
 import { Button } from '@/ui'
 import { ReorderList } from '@/ui/ReorderList'
 import { Switch } from '@/ui/Switch'
 import type { NavigationEntry } from '@/vault'
 import { strings } from '@/app/strings'
-import { navIcons } from './NavList'
 import {
-  DEFAULT_NAV_LAYOUT,
-  NAV_GROUPS,
   PINNED_DESTINATION,
-  destinationLabel,
+  areaIcon,
+  areaLabel,
+  defaultNavLayout,
   isHideable,
-  type Destination,
+  type AreaId,
 } from './nav-model'
 import { useAreasRequested, useNavLayoutEditor } from './nav-layout'
 import './nav-areas.css'
 
 const text = strings.navAreas
-const GROUP_LABELS = new Map<string, string>(NAV_GROUPS.map((group) => [group.id, group.label]))
+const GROUP_LABELS = new Map<string, string>(Object.entries(strings.nav.groups))
 
 const keyOf = (entry: NavigationEntry) =>
   'group' in entry ? `group:${entry.group}` : `area:${entry.area}`
@@ -25,7 +24,7 @@ const keyOf = (entry: NavigationEntry) =>
 const nameOf = (entry: NavigationEntry) =>
   'group' in entry
     ? text.group(GROUP_LABELS.get(entry.group) ?? entry.group)
-    : destinationLabel(entry.area as Destination)
+    : areaLabel(entry.area)
 
 function moved<T>(list: readonly T[], from: number, to: number): T[] {
   const next = [...list]
@@ -62,12 +61,7 @@ function movedMessage(next: readonly NavigationEntry[], at: number): string {
   }
   const head = next[start]
   const group = head !== undefined && 'group' in head ? (GROUP_LABELS.get(head.group) ?? '') : ''
-  return text.movedArea(
-    destinationLabel(entry.area as Destination),
-    group,
-    at - start,
-    end - start - 1,
-  )
+  return text.movedArea(areaLabel(entry.area), group, at - start, end - start - 1)
 }
 
 /** Whether a group divider at `index` has no shown area under it (it then leaves the bar). */
@@ -80,12 +74,11 @@ function emptyAfter(entries: readonly NavigationEntry[], index: number): boolean
   return true
 }
 
-function AreaName({ name }: { name: Destination }) {
-  const Icon = navIcons[name]
+function AreaName({ name }: { name: AreaId }) {
   return (
     <span className="nav-areas-name">
-      <Icon aria-hidden="true" />
-      <span>{destinationLabel(name)}</span>
+      {createElement(areaIcon(name), { 'aria-hidden': 'true' })}
+      <span>{areaLabel(name)}</span>
     </span>
   )
 }
@@ -106,7 +99,7 @@ export function NavAreasSetting() {
   const entries = layout.entries
   const pinned = entries.slice(0, 2)
   const movable = entries.slice(2)
-  const isDefault = JSON.stringify(entries) === JSON.stringify(DEFAULT_NAV_LAYOUT.entries)
+  const isDefault = JSON.stringify(entries) === JSON.stringify(defaultNavLayout().entries)
   const firstGroup = pinned[0]
 
   useEffect(() => {
@@ -174,7 +167,7 @@ export function NavAreasSetting() {
                   </span>
                 )
               }
-              const name = entry.area as Destination
+              const name = entry.area
               return (
                 <span className="nav-areas-area" data-hidden={entry.hidden === true || undefined}>
                   <AreaName name={name} />
@@ -182,9 +175,7 @@ export function NavAreasSetting() {
                     <Switch
                       checked={entry.hidden !== true}
                       label={
-                        <span className="ui-visually-hidden">
-                          {text.show(destinationLabel(name))}
-                        </span>
+                        <span className="ui-visually-hidden">{text.show(areaLabel(name))}</span>
                       }
                       onCheckedChange={(shown) => {
                         save(
@@ -211,7 +202,7 @@ export function NavAreasSetting() {
           variant="ghost"
           disabled={unreadable || isDefault}
           onClick={() => {
-            arrange(DEFAULT_NAV_LAYOUT.entries)
+            arrange(defaultNavLayout().entries)
             setMessage(text.restored)
             // The button goes quiet once all is back: the keyboard stays in the section.
             region.current?.focus({ preventScroll: true })

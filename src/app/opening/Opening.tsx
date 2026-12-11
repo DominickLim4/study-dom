@@ -13,8 +13,7 @@ import { decorativeMotion } from '@/ui/motion'
 import { isOpeningShown, setOpeningShown } from '@/app/guides/guides'
 import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
-import { navIcons } from '@/app/shell/NavList'
-import { destinationLabel, destinationRoute, type Destination } from '@/app/shell/nav-model'
+import { areaIcon, areaLabel, areaRoute, type AppAreaId } from '@/app/shell/nav-model'
 import { useNavLayout } from '@/app/shell/nav-layout'
 import { finishOpening, loadOpening } from './opening-state'
 import './opening.css'
@@ -39,7 +38,7 @@ export const OPENING_AREAS = [
   'problems',
   'tasks',
   'blog',
-] as const satisfies readonly Destination[]
+] as const satisfies readonly AppAreaId[]
 
 export type OpeningArea = (typeof OPENING_AREAS)[number]
 
@@ -109,7 +108,7 @@ export function Opening({
     const content = layer.current
     if (content === null || !decorativeMotion()) {
       // Still: the area loads behind the layer while it fades away.
-      if (choice !== 'explore') navigate(destinationRoute(choice))
+      if (choice !== 'explore') navigate(areaRoute(choice))
       setPhase('closed')
       return
     }
@@ -257,7 +256,7 @@ async function handOff(layer: HTMLElement, choice: Choice): Promise<void> {
   if (choice !== 'explore') {
     await wait(time.navigate)
     const before = screenTitle()
-    navigate(destinationRoute(choice))
+    navigate(areaRoute(choice))
     const started = performance.now()
     await nextFrame()
     while (performance.now() - started < AREA_WAIT_MS) {
@@ -499,7 +498,7 @@ function OpeningScene({
 
         <ul ref={list} className="opening-balloons" aria-label={text.question} onKeyDown={onArrows}>
           {areas.map((area, index) => {
-            const Icon = navIcons[area]
+            const Icon = areaIcon(area)
             return (
               <li key={area} className="opening-slot">
                 <button
@@ -528,7 +527,7 @@ function OpeningScene({
                         <span className="opening-bubble-in">
                           <span className="opening-name">
                             <Icon aria-hidden="true" />
-                            {destinationLabel(area)}
+                            {areaLabel(area)}
                           </span>
                           <span className="opening-says">{text.areas[area]}</span>
                         </span>

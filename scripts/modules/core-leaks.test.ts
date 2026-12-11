@@ -17,57 +17,6 @@ import {
 // places in each file; a place more and a place less both fail, so the list shrinks with the work.
 
 const EXCEPTIONS: readonly LeakException[] = [
-  // Navigation, icon and name of the area (T6).
-  {
-    file: 'src/app/shell/nav-model.ts',
-    token: 'readings',
-    count: 5,
-    until: 'T6',
-    why: 'the area in Destination, NAV_GROUPS, destinationRoute (twice) and AREA_COMMANDS',
-  },
-  {
-    file: 'src/app/shell/nav-model.ts',
-    token: 'nav.readings',
-    count: 1,
-    until: 'T6',
-    why: 'AREA_COMMANDS: the commands hidden with the area',
-  },
-  {
-    file: 'src/app/shell/nav-model.ts',
-    token: 'readings.new',
-    count: 1,
-    until: 'T6',
-    why: 'AREA_COMMANDS: the commands hidden with the area',
-  },
-  {
-    file: 'src/app/shell/NavList.tsx',
-    token: 'readings',
-    count: 1,
-    until: 'T6',
-    why: 'the icon of the area in the sidebar',
-  },
-  {
-    file: 'src/app/shell/menubar/AppMenuBar.tsx',
-    token: 'readings',
-    count: 1,
-    until: 'T6',
-    why: 'the icon of the area in the menu bar',
-  },
-  {
-    file: 'src/app/strings.ts',
-    token: 'readings',
-    count: 1,
-    until: 'T6',
-    why: 'the name of the area (strings.nav)',
-  },
-  // "Novo" (T7).
-  {
-    file: 'src/app/shell/NewMenu.tsx',
-    token: 'readings.new',
-    count: 1,
-    until: 'T7',
-    why: 'the item of "Novo"',
-  },
   // The menu bar (T8).
   {
     file: 'src/app/shell/menubar/menus.ts',

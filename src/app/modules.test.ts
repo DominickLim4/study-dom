@@ -10,7 +10,15 @@ import { recentKeyOfRoute } from './commands/findables'
 import { startingArea, tourIdFor, tourOf } from './guides/tours'
 import { APP_MODULES, AREAS_NOW_MODULES, RESERVED_NAMES, startModules } from './modules'
 import { parseHash, routeHref, type Route } from './router'
-import { NAV_GROUPS, areaOf, destinationLabel, hiddenAreaOf, navLayoutOf } from './shell/nav-model'
+import {
+  CORE_AREAS,
+  areaLabel,
+  areaOf,
+  defaultNavLayout,
+  hiddenAreaOf,
+  hideArea,
+  navLayoutOf,
+} from './shell/nav-model'
 import { probeModule } from './testing/probe-module'
 
 const cleanups: (() => void)[] = []
@@ -72,10 +80,8 @@ describe('the app’s modules', () => {
   })
 
   it('cannot take an area of the app, nor the id of one of its guides', () => {
-    for (const area of [...NAV_GROUPS.flatMap((group) => group.items), 'settings', 'profile']) {
-      if (AREAS_NOW_MODULES.includes(area)) continue
-      expect(RESERVED_NAMES.areas).toContain(area)
-    }
+    for (const area of CORE_AREAS) expect(RESERVED_NAMES.areas).toContain(area)
+    expect(CORE_AREAS).toEqual(expect.arrayContaining(['home', 'blog', 'settings', 'profile']))
     expect(RESERVED_NAMES.areas).toContain('course')
     expect(() => createModuleRegistry([routed('courses', 'outra')], RESERVED_NAMES)).toThrow(/area/)
     expect(() => createModuleRegistry([routed('course', 'outra')], RESERVED_NAMES)).toThrow(/area/)
@@ -101,11 +107,12 @@ describe('the shell on a module’s route', () => {
 
     expect(areaOf(probe())).toBe('sonda')
     expect(areaOf(probe(['item', 'B']))).toBe('sonda')
-    expect(destinationLabel(areaOf(probe()))).toBe('Sonda')
+    expect(areaLabel(areaOf(probe()))).toBe('Sonda')
     // The app's own areas keep their names.
-    expect(destinationLabel(areaOf({ name: 'courses' }))).toBe('Cursos')
-    // A module's area is never hidden before the navigation knows it (T6).
+    expect(areaLabel(areaOf({ name: 'courses' }))).toBe('Cursos')
+    // Its area hides like any other.
     expect(hiddenAreaOf(navLayoutOf(null), probe())).toBeNull()
+    expect(hiddenAreaOf(navLayoutOf(hideArea(defaultNavLayout(), 'sonda')), probe())).toBe('sonda')
   })
 
   it('starts the module’s guide by itself only where the module says', () => {

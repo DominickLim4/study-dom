@@ -54,6 +54,7 @@ export function createProbeModule(options: { load?: ProbeLoad } = {}): AnyModule
         id: 'nav.sonda',
         title: 'Ir para a sonda',
         group: 'navigation',
+        area: true,
         keywords: ['sonda', 'teste'],
         run: () => {
           go({ name: 'module', module: PROBE_ID })

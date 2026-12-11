@@ -54,12 +54,15 @@ export interface CommandSpec<L> extends Omit<Command, 'group' | 'run'> {
   run(context: CommandContext<L>): void | Promise<void>
 }
 
+/** An item of "Novo": in one of its three sections, at its order there (the app's at 10, 20, …). */
 export interface CreateEntry {
   /** One of the module's own commands. */
   command: string
   label: string
   section: 0 | 1 | 2
   order: number
+  /** The module's icon in the navigation when absent. */
+  icon?: ModuleIcon
 }
 
 export interface TourStep {

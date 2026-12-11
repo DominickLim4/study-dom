@@ -1,20 +1,26 @@
+import { FlaskConical } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { startModules } from '@/app/modules'
+import { defineModule, type AnyModule } from '@/kernel'
+import { createMemoryVaultFS } from '@/platform/memory/memory'
+import { readNavigationLayout, writeNavigation } from '@/vault'
+import { APP_MODULES, startModules } from '@/app/modules'
 import { routeHref, type Route } from '@/app/router'
+import { probeModule } from '@/app/testing/probe-module'
 import {
-  AREA_COMMANDS,
-  DEFAULT_NAV_LAYOUT,
-  NAV_GROUPS,
+  areaCommands,
+  areaIcon,
+  areaLabel,
   areaOf,
+  areaRoute,
+  defaultNavLayout,
   hiddenAreaOf,
   hiddenCommands,
   hideArea,
   isHideable,
+  navGroups,
   navLayoutOf,
   showArea,
   countLabel,
-  destinationLabel,
-  destinationRoute,
   shownCount,
 } from './nav-model'
 
@@ -36,21 +42,21 @@ const readings = (path: string[] = []): Route => ({
 
 describe('the sidebar groups', () => {
   it('go in the order of a study day, each destination once, Configurações apart', () => {
-    expect(NAV_GROUPS.map((group) => [group.label, group.items.map(destinationLabel)])).toEqual([
+    expect(navGroups().map((group) => [group.label, group.items.map(areaLabel)])).toEqual([
       ['Hoje', ['Início', 'Tarefas', 'Revisão']],
       ['Biblioteca', ['Notas', 'Cursos', 'Roadmaps', 'Flashcards', 'Leituras']],
       ['Prática', ['Problemas', 'Questões']],
       ['Escrita', ['Blog']],
     ])
-    const all = NAV_GROUPS.flatMap((group) => group.items)
+    const all = navGroups().flatMap((group) => group.items)
     expect(new Set(all).size).toBe(all.length)
     expect(all).not.toContain('settings')
   })
 
   it('lead each destination to its screen', () => {
-    const hrefs = NAV_GROUPS.flatMap((group) => group.items).map((name) =>
-      routeHref(destinationRoute(name)),
-    )
+    const hrefs = navGroups()
+      .flatMap((group) => group.items)
+      .map((name) => routeHref(areaRoute(name)))
     expect(hrefs).toEqual([
       '#/',
       '#/tasks',
@@ -64,7 +70,7 @@ describe('the sidebar groups', () => {
       '#/questions',
       '#/blog',
     ])
-    expect(routeHref(destinationRoute('settings'))).toBe('#/configuracoes/aparencia')
+    expect(routeHref(areaRoute('settings'))).toBe('#/configuracoes/aparencia')
   })
 
   it('mark the area of nested things: a lesson its course, a statement its problem', () => {
@@ -77,11 +83,11 @@ describe('the sidebar groups', () => {
     // Leituras, a module, is still the app's area of that name (its queue and a reading in it).
     expect(areaOf(readings())).toBe('readings')
     expect(areaOf(readings(['reading', 'Redes.md']))).toBe('readings')
-    expect(destinationLabel(areaOf(readings()))).toBe('Leituras')
-    expect(hiddenAreaOf(navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'readings')), readings())).toBe(
+    expect(areaLabel(areaOf(readings()))).toBe('Leituras')
+    expect(hiddenAreaOf(navLayoutOf(hideArea(defaultNavLayout(), 'readings')), readings())).toBe(
       'readings',
     )
-    expect(hiddenAreaOf(DEFAULT_NAV_LAYOUT, readings())).toBeNull()
+    expect(hiddenAreaOf(defaultNavLayout(), readings())).toBeNull()
     // Saúde dos dados is reached from Configurações › Dados.
     expect(areaOf({ name: 'health' })).toBe('settings')
     expect(areaOf({ name: 'trash' })).toBe('notes')
@@ -120,16 +126,16 @@ describe('the sidebar groups', () => {
 describe('the navigation layout', () => {
   it('is the default groups, every area shown, when the vault chose nothing', () => {
     const layout = navLayoutOf(null)
-    expect(layout.groups).toEqual(NAV_GROUPS)
+    expect(layout.groups).toEqual(navGroups())
     expect(layout.hidden.size).toBe(0)
-    expect(DEFAULT_NAV_LAYOUT.groups).toEqual(NAV_GROUPS)
+    expect(defaultNavLayout().groups).toEqual(navGroups())
     expect(layout.entries[0]).toEqual({ group: 'today' })
     expect(layout.entries[1]).toEqual({ area: 'home' })
   })
 
   it('ships these groups, in this order, each with its areas in this order', () => {
     expect(
-      DEFAULT_NAV_LAYOUT.groups.map((group) => ({
+      defaultNavLayout().groups.map((group) => ({
         id: group.id,
         label: group.label,
         items: group.items,
@@ -144,7 +150,7 @@ describe('the navigation layout', () => {
       { id: 'practice', label: 'Prática', items: ['problems', 'questions'] },
       { id: 'writing', label: 'Escrita', items: ['blog'] },
     ])
-    expect(DEFAULT_NAV_LAYOUT.hidden.size).toBe(0)
+    expect(defaultNavLayout().hidden.size).toBe(0)
   })
 
   it('follows the order and groups chosen, and leaves hidden areas out of the groups shown', () => {
@@ -174,17 +180,17 @@ describe('the navigation layout', () => {
   })
 
   it('hides and shows one area, never Início', () => {
-    const hidden = navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'decks'))
+    const hidden = navLayoutOf(hideArea(defaultNavLayout(), 'decks'))
     expect(hidden.hidden).toEqual(new Set(['decks']))
     expect(hidden.groups[1]?.items).toEqual(['notes', 'courses', 'tracks', 'readings'])
     expect(navLayoutOf(showArea(hidden, 'decks')).hidden.size).toBe(0)
-    expect(navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'home')).hidden.size).toBe(0)
+    expect(navLayoutOf(hideArea(defaultNavLayout(), 'home')).hidden.size).toBe(0)
     expect(isHideable('home')).toBe(false)
     expect(isHideable('blog')).toBe(true)
   })
 
   it('says which palette commands belong to the hidden areas: going there and making its things', () => {
-    const layout = navLayoutOf(hideArea(navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'notes')), 'blog'))
+    const layout = navLayoutOf(hideArea(navLayoutOf(hideArea(defaultNavLayout(), 'notes')), 'blog'))
     const commands = hiddenCommands(layout)
     expect([...commands].sort()).toEqual(
       [
@@ -198,21 +204,183 @@ describe('the navigation layout', () => {
         'notes.new',
       ].sort(),
     )
-    expect(hiddenCommands(DEFAULT_NAV_LAYOUT).size).toBe(0)
+    expect(hiddenCommands(defaultNavLayout()).size).toBe(0)
   })
 
   it('gives each area a way there in the palette', () => {
-    for (const name of NAV_GROUPS.flatMap((group) => group.items)) {
+    for (const name of navGroups().flatMap((group) => group.items)) {
       if (name === 'home') continue
-      expect(AREA_COMMANDS[name]).toContain(`nav.${name}`)
+      expect(areaCommands(name)).toContain(`nav.${name}`)
     }
   })
 
   it('names the hidden area a route belongs to, and nothing for a shown one', () => {
-    const layout = navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'courses'))
+    const layout = navLayoutOf(hideArea(defaultNavLayout(), 'courses'))
     expect(hiddenAreaOf(layout, { name: 'course', dir: 'courses/grafos' })).toBe('courses')
     expect(hiddenAreaOf(layout, { name: 'note', path: 'courses/grafos/01.md' })).toBe('courses')
     expect(hiddenAreaOf(layout, { name: 'problems' })).toBeNull()
     expect(hiddenAreaOf(layout, { name: 'settings', section: 'aparencia' })).toBeNull()
+  })
+})
+
+describe('the areas of the modules', () => {
+  // The app with one more module, as a test installs the probe: over the app's own modules.
+  const withModules = (...more: AnyModule[]) => {
+    stop()
+    stop = startModules([...APP_MODULES, ...more])
+  }
+
+  /** A module with an area only: where it goes in the navigation, and one command of each kind. */
+  const areaModule = (id: string, group: 'library' | 'practice', order: number): AnyModule =>
+    defineModule<null>({
+      id,
+      label: id,
+      nav: { group, order, icon: FlaskConical },
+      commands: [
+        { id: `${id}.make`, title: 'Fazer', area: true, run: () => undefined },
+        { id: `${id}.stay`, title: 'Ficar', run: () => undefined },
+      ],
+    })
+
+  it('are today’s order with the app’s modules, Leituras where it always was', () => {
+    expect(navGroups().map((group) => [group.id, group.items])).toEqual([
+      ['today', ['home', 'tasks', 'review']],
+      ['library', ['notes', 'courses', 'tracks', 'decks', 'readings']],
+      ['practice', ['problems', 'questions']],
+      ['writing', ['blog']],
+    ])
+    expect(areaLabel('readings')).toBe('Leituras')
+    expect(routeHref(areaRoute('readings'))).toBe('#/leituras')
+  })
+
+  it('put an installed module where it declares, with its name, icon and address', () => {
+    withModules(probeModule)
+
+    expect(navGroups().find((group) => group.id === 'practice')?.items).toEqual([
+      'problems',
+      'questions',
+      'sonda',
+    ])
+    expect(defaultNavLayout().groups.find((group) => group.id === 'practice')?.items).toEqual([
+      'problems',
+      'questions',
+      'sonda',
+    ])
+    expect(areaLabel('sonda')).toBe('Sonda')
+    expect(areaIcon('sonda')).toBe(FlaskConical)
+    expect(routeHref(areaRoute('sonda'))).toBe('#/sonda')
+    // Every other group is as the app ships it.
+    expect(navGroups().find((group) => group.id === 'library')?.items).toEqual([
+      'notes',
+      'courses',
+      'tracks',
+      'decks',
+      'readings',
+    ])
+  })
+
+  it('give a tie in order to the app’s area first', () => {
+    withModules(areaModule('zeta', 'library', 20), areaModule('alfa', 'practice', 10))
+
+    expect(navGroups().find((group) => group.id === 'library')?.items).toEqual([
+      'notes',
+      'courses',
+      'zeta',
+      'tracks',
+      'decks',
+      'readings',
+    ])
+    expect(navGroups().find((group) => group.id === 'practice')?.items).toEqual([
+      'problems',
+      'alfa',
+      'questions',
+    ])
+  })
+
+  it('hide with their area only the commands that say so', () => {
+    withModules(probeModule, areaModule('extra', 'library', 90))
+
+    expect(areaCommands('readings')).toEqual(['nav.readings', 'readings.new'])
+    expect(areaCommands('sonda')).toEqual(['nav.sonda', 'sonda.new'])
+    expect(areaCommands('extra')).toEqual(['extra.make'])
+    expect(areaCommands('nenhum')).toEqual([])
+  })
+
+  it('hide like any other area: its commands leave, and its screens say so', () => {
+    withModules(probeModule)
+    const layout = navLayoutOf(hideArea(defaultNavLayout(), 'sonda'))
+    const probe: Route = { name: 'module', module: 'sonda', path: ['item', 'B'], query: '' }
+
+    expect(layout.hidden).toEqual(new Set(['sonda']))
+    expect(layout.groups.find((group) => group.id === 'practice')?.items).toEqual([
+      'problems',
+      'questions',
+    ])
+    expect([...hiddenCommands(layout)]).toEqual(['nav.sonda', 'sonda.new'])
+    expect(hiddenAreaOf(layout, probe)).toBe('sonda')
+    expect(hiddenAreaOf(defaultNavLayout(), probe)).toBeNull()
+    expect(navLayoutOf(showArea(layout, 'sonda')).hidden.size).toBe(0)
+  })
+
+  it('move like any other area, and the layout keeps the place', () => {
+    withModules(probeModule)
+    const layout = navLayoutOf([
+      { group: 'today' },
+      { area: 'home' },
+      { area: 'sonda' },
+      { area: 'tasks' },
+    ])
+
+    expect(layout.groups[0]?.items).toEqual(['home', 'sonda', 'tasks', 'review'])
+    expect(layout.groups.find((group) => group.id === 'practice')?.items).toEqual([
+      'problems',
+      'questions',
+    ])
+  })
+
+  it('stay saved while the module is away, and come back where they were', async () => {
+    const fs = createMemoryVaultFS()
+    withModules(probeModule)
+    const saved = await writeNavigation(
+      fs,
+      hideArea(
+        navLayoutOf([{ group: 'today' }, { area: 'home' }, { area: 'sonda' }, { area: 'tasks' }]),
+        'sonda',
+      ),
+    )
+
+    // Without the module, its area is not shown, and saving another change keeps it in its place.
+    withModules()
+    const away = navLayoutOf(saved)
+    expect(away.groups[0]?.items).toEqual(['home', 'tasks', 'review'])
+    expect(away.hidden.size).toBe(0)
+    await writeNavigation(fs, hideArea(away, 'decks'))
+    const kept = (await readNavigationLayout(fs)).entries
+    expect(kept?.slice(0, 4)).toEqual([
+      { group: 'today' },
+      { area: 'home' },
+      { area: 'sonda', hidden: true },
+      { area: 'tasks' },
+    ])
+
+    // The module back: hidden where it was.
+    withModules(probeModule)
+    const back = navLayoutOf(kept ?? null)
+    expect(back.hidden).toEqual(new Set(['sonda', 'decks']))
+    expect(back.entries.slice(0, 4)).toEqual([
+      { group: 'today' },
+      { area: 'home' },
+      { area: 'sonda', hidden: true },
+      { area: 'tasks' },
+    ])
+  })
+
+  it('follow the registry, never what was installed when the app was loaded', () => {
+    const before = navGroups()
+    withModules(probeModule)
+    expect(navGroups()).not.toEqual(before)
+    stop()
+    stop = startModules()
+    expect(navGroups()).toEqual(before)
   })
 })

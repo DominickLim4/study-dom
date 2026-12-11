@@ -1,0 +1,221 @@
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { createMemoryPlatform } from '@/platform/memory/memory'
+import { createSession, type Session } from '@/session'
+import { SETTINGS_PATH, createIndex, createMemoryIndexCache, createVault } from '@/vault'
+import { App } from '@/app/App'
+import { GUIDES_KEY } from '@/app/guides/guides'
+import { APP_MODULES, startModules } from '@/app/modules'
+import { probeModule } from '@/app/testing/probe-module'
+import { applyThemeToDocument } from '@/app/theme/ThemeContext'
+import { DEFAULT_THEME_SETTING, createThemeController } from '@/app/theme/theme'
+import { createNavModeState } from './nav-mode'
+import { createSidebarState } from './sidebar-state'
+
+// A module's area in the navigation: the probe ("sonda") installed over the app's modules shows in
+// every list of the areas only by being installed (the sidebar, the phone menu, the menu bar,
+// "Áreas do app", "Novo"), hides and moves like any area of the app, and hidden takes its
+// commands out of the palette and of "Novo".
+
+let root: Root | undefined
+let stop: (() => void) | undefined
+
+beforeEach(async () => {
+  await page.viewport(1440, 900)
+  location.hash = '#/'
+  document.documentElement.dataset['motion'] = 'reduce'
+})
+
+afterEach(() => {
+  root?.unmount()
+  root = undefined
+  stop?.()
+  stop = undefined
+  document.body.replaceChildren()
+  delete document.documentElement.dataset['motion']
+})
+
+async function mount(
+  options: { nav?: 'sidebar' | 'menubar'; hash?: string } = {},
+): Promise<Session> {
+  stop = startModules([...APP_MODULES, probeModule])
+  const platform = createMemoryPlatform()
+  await platform.local.set(GUIDES_KEY, 'off')
+  const fs = await platform.restoreVault()
+  if (fs === null) throw new Error('no vault storage')
+  await createVault(fs)
+  const session = createSession(platform, {
+    save: () => undefined,
+    createIndex: (vault) => createIndex(vault.fs, vault.info.vaultId, createMemoryIndexCache()),
+  })
+  const theme = createThemeController(
+    {
+      local: platform.local,
+      systemQuery: {
+        matches: false,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      },
+      apply: applyThemeToDocument,
+    },
+    DEFAULT_THEME_SETTING,
+  )
+  if (options.hash !== undefined) location.hash = options.hash
+  const container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await session.open()
+  root.render(
+    <App
+      platform={platform}
+      session={session}
+      theme={theme}
+      sidebar={createSidebarState(platform.local, false)}
+      navMode={createNavModeState(platform.local, options.nav ?? 'sidebar')}
+      apple={false}
+    />,
+  )
+  return session
+}
+
+async function storedItems(session: Session): Promise<unknown> {
+  const fs = session.vaultFs()
+  if (fs === null) return null
+  const text = (await fs.readText(SETTINGS_PATH)).text
+  return (JSON.parse(text) as { navigation?: { items?: unknown } }).navigation?.items
+}
+
+/** The sidebar's areas of one group, top to bottom. */
+function sidebarGroup(label: string): string[] {
+  const group = [...document.querySelectorAll('.app-sidebar .app-nav-group')].find(
+    (candidate) => candidate.querySelector('.app-nav-group-label')?.textContent === label,
+  )
+  return [...(group?.querySelectorAll('.app-nav-label') ?? [])].map((name) => name.textContent)
+}
+
+const sidebar = () => page.getByRole('navigation', { name: 'Principal' }).first()
+
+/** Opens the palette by its button and searches; Escape closes it again. */
+async function paletteFinds(query: string) {
+  await page.getByRole('button', { name: /Buscar comando ou nota/u }).click()
+  const palette = page.getByRole('dialog')
+  await userEvent.keyboard(query)
+  await expect.element(palette.getByText(`Criar nota “${query}”`)).toBeVisible()
+  return palette
+}
+
+describe('a module’s area in the navigation', () => {
+  it('shows in the sidebar where it declares, leads to its screen and is marked there', async () => {
+    await mount()
+    const link = sidebar().getByRole('link', { name: 'Sonda' })
+    await expect.element(link).toBeVisible()
+    expect(link.element().getAttribute('href')).toBe('#/sonda')
+    expect(sidebarGroup('Prática')).toEqual(['Problemas', 'Questões', 'Sonda'])
+    expect(sidebarGroup('Biblioteca')).toEqual([
+      'Notas',
+      'Cursos',
+      'Roadmaps',
+      'Flashcards',
+      'Leituras',
+    ])
+    await expect.element(link).not.toHaveAttribute('aria-current')
+
+    await link.click()
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Sonda' })).toBeVisible()
+    await expect.element(link).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('hides from its right-click menu, taking its commands out of the palette and of "Novo"', async () => {
+    await mount()
+    await page.getByRole('button', { name: 'Novo' }).click()
+    await expect.element(page.getByRole('menuitem', { name: 'Sonda' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    let palette = await paletteFinds('sonda')
+    await expect.element(palette.getByText('Ir para a sonda')).toBeVisible()
+    await expect.element(palette.getByText('Nova sonda')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(palette).not.toBeInTheDocument()
+
+    await sidebar().getByRole('link', { name: 'Sonda' }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Ocultar Sonda' }).click()
+    await expect.element(sidebar().getByRole('link', { name: 'Sonda' })).not.toBeInTheDocument()
+    await expect
+      .element(page.getByText('Sonda saiu da navegação. Os dados continuam guardados.'))
+      .toBeVisible()
+
+    palette = await paletteFinds('sonda')
+    await expect.element(palette.getByText('Ir para a sonda')).not.toBeInTheDocument()
+    await expect.element(palette.getByText('Nova sonda')).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(palette).not.toBeInTheDocument()
+
+    await page.getByRole('button', { name: 'Novo' }).click()
+    await expect.element(page.getByRole('menuitem', { name: 'Nota' })).toBeVisible()
+    await expect.element(page.getByRole('menuitem', { name: 'Sonda' })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    // Its screen, opened by a link, says the area is hidden.
+    location.hash = '#/sonda'
+    await expect.element(page.getByText('A área Sonda está oculta na navegação.')).toBeVisible()
+    await page.getByRole('button', { name: 'Mostrar Sonda' }).click()
+    await expect.element(sidebar().getByRole('link', { name: 'Sonda' })).toBeVisible()
+  })
+
+  it('is listed in "Áreas do app", moves there by the keyboard, and the move is kept', async () => {
+    const session = await mount({ hash: '#/configuracoes/aparencia' })
+    const section = page.getByRole('group', { name: 'Áreas do app' })
+    await expect.element(section.getByRole('switch', { name: 'Mostrar Sonda' })).toBeChecked()
+    const handle = section.getByRole('button', { name: /^Sonda, 12 de 14: mover/u })
+    await expect.element(handle).toBeVisible()
+    handle.element().focus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect
+      .element(section.getByText('Sonda agora está em Prática, 2 de 3.'))
+      .toBeInTheDocument()
+    await expect.poll(() => sidebarGroup('Prática')).toEqual(['Problemas', 'Sonda', 'Questões'])
+    await expect
+      .poll(async () => {
+        const items = (await storedItems(session)) as { area?: string; group?: string }[] | null
+        return items?.slice(-6)
+      })
+      .toEqual([
+        { group: 'practice' },
+        { area: 'problems' },
+        { area: 'sonda' },
+        { area: 'questions' },
+        { group: 'writing' },
+        { area: 'blog' },
+      ])
+  })
+
+  it('shows in the menu bar, in its group’s place', async () => {
+    await mount({ nav: 'menubar' })
+    const bar = page.getByRole('menubar', { name: 'Áreas' })
+    await expect.element(bar.getByRole('menuitem', { name: 'Sonda' })).toBeVisible()
+    const names = [...bar.element().querySelectorAll('[role="menuitem"]')].map(
+      (item) => item.textContent,
+    )
+    expect(names.indexOf('Sonda')).toBe(names.indexOf('Questões') + 1)
+  })
+
+  it('shows in the phone menu', async () => {
+    await page.viewport(390, 844)
+    await mount()
+    await page.getByRole('button', { name: 'Abrir menu' }).click()
+    const menu = page.getByRole('dialog')
+    await expect.element(menu.getByRole('link', { name: 'Sonda' })).toBeVisible()
+  })
+
+  it('is in "Novo" at the place its module declares', async () => {
+    await mount()
+    await page.getByRole('button', { name: 'Novo' }).click()
+    await expect.element(page.getByRole('menuitem', { name: 'Sonda' })).toBeVisible()
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map(
+      (item) => item.textContent,
+    )
+    expect(items.indexOf('Sonda')).toBe(items.indexOf('Post do blog') + 1)
+    expect(items.indexOf('Leitura')).toBe(items.indexOf('Tarefa') + 1)
+    expect(items.indexOf('Desenho')).toBe(items.indexOf('Leitura') + 1)
+  })
+})

@@ -7,15 +7,15 @@ import type { MenuBarContextItem, MenuBarEntry, MenuBarItem, MenuBarMenu } from 
 import { categoryTree, formatCourseCategory, shownNoteTitle, type CategoryNode } from '@/vault'
 import { routeHref, type Route } from '@/app/router'
 import {
-  DEFAULT_NAV_LAYOUT,
+  areaLabel,
   areaOf,
+  areaRoute,
   countLabel,
-  destinationLabel,
-  destinationRoute,
+  defaultNavLayout,
   isHideable,
   shownCount,
   type AreaActions,
-  type Destination,
+  type AreaId,
   type NavLayout,
 } from '@/app/shell/nav-model'
 import { strings } from '@/app/strings'
@@ -42,7 +42,8 @@ export interface MenuContext {
   openDaily: () => void
   /** Shows a folder of "Minhas notas": the notes area, with the folder open in the sidebar. */
   revealFolder: (path: VaultPath) => void
-  icons: Readonly<Record<Destination | 'settings', ReactNode>>
+  /** The icon of each area shown, and of Configurações. */
+  icons: Readonly<Record<AreaId, ReactNode>>
   /** The areas' order, groups and hidden ones; the default when absent. */
   layout?: NavLayout
   /** What a right click on a top item offers; without it, nothing. */
@@ -91,7 +92,7 @@ function withMeta(item: Item, meta: string | undefined, name?: string): Item {
 
 function homeEntries(context: MenuContext): MenuBarEntry[] {
   // Today's note is a note: it leaves with Notas.
-  const notesShown = !(context.layout ?? DEFAULT_NAV_LAYOUT).hidden.has('notes')
+  const notesShown = !(context.layout ?? defaultNavLayout()).hidden.has('notes')
   return [
     placeItem(context, 'home', text.home, { name: 'home' }),
     ...(notesShown
@@ -495,29 +496,25 @@ function settingsEntries(context: MenuContext): MenuBarEntry[] {
   )
 }
 
-const ENTRIES: Record<
-  Destination | 'settings',
-  (context: MenuContext, data: MenuData) => MenuBarEntry[]
-> = {
-  home: homeEntries,
-  tasks: tasksEntries,
-  review: reviewEntries,
-  notes: notesEntries,
-  courses: coursesEntries,
-  tracks: tracksEntries,
-  decks: decksEntries,
-  readings: readingsEntries,
-  problems: problemsEntries,
-  questions: questionsEntries,
-  blog: blogEntries,
-  settings: settingsEntries,
-}
+/** The menu of each area of the app; a module's, until it declares its own, goes to the module. */
+const ENTRIES: Readonly<Record<AreaId, (context: MenuContext, data: MenuData) => MenuBarEntry[]>> =
+  {
+    home: homeEntries,
+    tasks: tasksEntries,
+    review: reviewEntries,
+    notes: notesEntries,
+    courses: coursesEntries,
+    tracks: tracksEntries,
+    decks: decksEntries,
+    readings: readingsEntries,
+    problems: problemsEntries,
+    questions: questionsEntries,
+    blog: blogEntries,
+    settings: settingsEntries,
+  }
 
 /** A right click on a top item: hide its area (not Início or Configurações), organize them all. */
-function contextItems(
-  context: MenuContext,
-  name: Destination | 'settings',
-): MenuBarContextItem[] | undefined {
+function contextItems(context: MenuContext, name: AreaId): MenuBarContextItem[] | undefined {
   const actions = context.areaActions
   if (actions === undefined) return undefined
   const organize: MenuBarContextItem = {
@@ -529,7 +526,7 @@ function contextItems(
   return [
     {
       id: 'hide',
-      label: strings.nav.hide(destinationLabel(name)),
+      label: strings.nav.hide(areaLabel(name)),
       onSelect: () => {
         actions.hide(name)
       },
@@ -542,9 +539,9 @@ function contextItems(
 export function buildMenus(data: MenuData, context: MenuContext): MenuBarMenu[] {
   const area = areaOf(context.route)
   const menus: MenuBarMenu[] = []
-  for (const group of (context.layout ?? DEFAULT_NAV_LAYOUT).groups) {
+  for (const group of (context.layout ?? defaultNavLayout()).groups) {
     group.items.forEach((name, index) => {
-      const label = destinationLabel(name)
+      const label = areaLabel(name)
       const count = name === 'tasks' || name === 'review' ? shownCount(context.counts[name]) : null
       const menu: MenuBarMenu = {
         id: name,
@@ -553,9 +550,13 @@ export function buildMenus(data: MenuData, context: MenuContext): MenuBarMenu[] 
         current: area === name,
         groupStart: index === 0 && menus.length > 0,
         onActivate: () => {
-          context.go(destinationRoute(name))
+          context.go(areaRoute(name))
         },
-        entries: () => ENTRIES[name](context, data),
+        entries: () =>
+          // Own entries only: a module's id may be the name of an object's property ('constructor').
+          (Object.hasOwn(ENTRIES, name) ? ENTRIES[name] : undefined)?.(context, data) ?? [
+            placeItem(context, name, label, areaRoute(name)),
+          ],
       }
       const items = contextItems(context, name)
       if (items !== undefined) menu.context = items
@@ -568,12 +569,12 @@ export function buildMenus(data: MenuData, context: MenuContext): MenuBarMenu[] 
   }
   const settings: MenuBarMenu = {
     id: 'settings',
-    label: destinationLabel('settings'),
-    icon: context.icons.settings,
+    label: areaLabel('settings'),
+    icon: context.icons['settings'],
     current: area === 'settings',
     end: true,
     onActivate: () => {
-      context.go(destinationRoute('settings'))
+      context.go(areaRoute('settings'))
     },
     entries: () => settingsEntries(context),
   }

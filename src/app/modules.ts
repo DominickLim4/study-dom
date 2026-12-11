@@ -10,10 +10,9 @@ import { CORE_AREAS } from './shell/nav-model'
 export const APP_MODULES: readonly AnyModule[] = [readingsModule]
 
 /**
- * Areas of the app that are modules already, while the navigation, "Novo", the menu bar and the
- * guides still know them by the app's own tables (B1, T6 to T9): their ids are taken by their own
- * modules, so the app does not keep them from the registry. Every other area of the app stays
- * reserved.
+ * Areas of the app that are modules already, while the menu bar and the guides still know them by
+ * the app's own tables (B1, T8 and T9): their ids are taken by their own modules, so the app does
+ * not keep them from the registry. Every other area of the app stays reserved.
  */
 export const AREAS_NOW_MODULES: readonly string[] = ['readings']
 

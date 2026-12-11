@@ -1,19 +1,4 @@
-import {
-  BookMarked,
-  Braces,
-  ClipboardCheck,
-  GalleryVerticalEnd,
-  GraduationCap,
-  House,
-  ListChecks,
-  NotebookPen,
-  Newspaper,
-  Repeat,
-  Route as RouteIcon,
-  Settings,
-  type LucideIcon,
-} from 'lucide-react'
-import { useId, useRef, type MouseEvent, type ReactNode } from 'react'
+import { createElement, useId, useRef, type MouseEvent, type ReactNode } from 'react'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -23,37 +8,24 @@ import {
 } from '@/ui/ContextMenu'
 import { tookFocus } from '@/ui/ContextMenu'
 import { useLayoutShift } from '@/ui/motion'
+import { useModules } from '@/kernel'
 import { routeHref, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
 import {
-  NAV_GROUPS,
+  areaIcon,
+  areaLabel,
   areaOf,
+  areaRoute,
   countLabel,
-  destinationLabel,
-  destinationRoute,
+  isCounted,
   isHideable,
+  navGroups,
   shownCount,
   type AreaActions,
+  type AreaId,
   type Counted,
-  type Destination,
   type NavGroup,
 } from './nav-model'
-
-/** The icon of each destination, wherever the destinations are shown. */
-export const navIcons: Readonly<Record<Destination | 'settings', LucideIcon>> = {
-  home: House,
-  tasks: ListChecks,
-  review: Repeat,
-  notes: NotebookPen,
-  courses: GraduationCap,
-  tracks: RouteIcon,
-  decks: GalleryVerticalEnd,
-  readings: BookMarked,
-  problems: Braces,
-  questions: ClipboardCheck,
-  blog: Newspaper,
-  settings: Settings,
-}
 
 export type NavCounts = Partial<Record<Counted, number | null>>
 
@@ -83,7 +55,7 @@ function AreaMenu({
   actions,
   children,
 }: {
-  name: Destination | 'settings'
+  name: AreaId
   actions: AreaActions
   children: ReactNode
 }) {
@@ -106,7 +78,7 @@ function AreaMenu({
         <li ref={row}>{children}</li>
       </ContextMenuTrigger>
       <ContextMenuContent
-        label={destinationLabel(name)}
+        label={areaLabel(name)}
         onCloseAutoFocus={(event) => {
           // What an action gave the keyboard to (the section "Organizar áreas…" opens) keeps it.
           if (tookFocus()) {
@@ -124,7 +96,7 @@ function AreaMenu({
               actions.hide(name)
             }}
           >
-            {strings.nav.hide(destinationLabel(name))}
+            {strings.nav.hide(areaLabel(name))}
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onSelect={actions.organize}>{strings.nav.organize}</ContextMenuItem>
@@ -140,18 +112,17 @@ function NavItem({
   onNavigate,
   areaActions,
 }: {
-  name: Destination | 'settings'
+  name: AreaId
   current: Route
   count: number | null
   onNavigate: NavListProps['onNavigate']
   areaActions: AreaActions | undefined
 }) {
-  const Icon = navIcons[name]
-  const label = destinationLabel(name)
-  const counted = count !== null && (name === 'tasks' || name === 'review') ? { name, count } : null
+  const label = areaLabel(name)
+  const counted = count !== null && isCounted(name) ? { name, count } : null
   const link = (
     <a
-      href={routeHref(destinationRoute(name))}
+      href={routeHref(areaRoute(name))}
       className="app-nav-item"
       data-area={name}
       data-motion-key={name}
@@ -159,7 +130,7 @@ function NavItem({
       onClick={onNavigate}
       onKeyDown={areaActions === undefined ? undefined : openContextMenuFromKeyboard}
     >
-      <Icon aria-hidden="true" />
+      {createElement(areaIcon(name), { 'aria-hidden': 'true' })}
       {/* With a count the name is one phrase ("Revisão, 2 revisões para hoje"): composed from
             the label and the number's own spans, a browser puts a space before the comma. */}
       <span className="app-nav-label" aria-hidden={counted === null ? undefined : true}>
@@ -193,13 +164,16 @@ function NavItem({
  */
 export function NavList({
   current,
-  groups = NAV_GROUPS,
+  groups: arranged,
   areaActions,
   counts = {},
   onNavigate,
   between,
   profile,
 }: NavListProps) {
+  // The default groups follow the modules in use.
+  useModules()
+  const groups = arranged ?? navGroups()
   const id = useId()
   const destinations = useRef<HTMLDivElement>(null)
   // Areas that change places (moved, shown again) slide there; a group that comes back fades in.
@@ -251,5 +225,5 @@ export function NavList({
 
 /** The name of the area a route belongs to, for the phone's top bar and the panes' titles. */
 export function routeLabel(route: Route): string {
-  return destinationLabel(areaOf(route))
+  return areaLabel(areaOf(route))
 }

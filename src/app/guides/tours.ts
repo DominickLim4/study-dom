@@ -1,13 +1,6 @@
 import { getModules } from '@/kernel'
 import type { Route } from '@/app/router'
-import {
-  NAV_GROUPS,
-  areaOf,
-  destinationLabel,
-  isModuleArea,
-  type Destination,
-  type ModuleAreaId,
-} from '@/app/shell/nav-model'
+import { areaLabel, areaOf, navGroups, type AppAreaId, type AreaId } from '@/app/shell/nav-model'
 import { guidesStrings, type StepText } from './strings'
 
 // Each area's guide: its steps, in order, each pointing at a part of the screen marked with
@@ -16,11 +9,14 @@ import { guidesStrings, type StepText } from './strings'
 // other step whose part is missing (the tree of notes, folded into the phone's menu) is shown in
 // the middle instead.
 
-/** The app's areas, plus the course screen (topics beside a lesson), which has its own guide. */
-type CoreTourId = Destination | 'settings' | 'profile' | 'course'
+/**
+ * The app's own guides, those it has texts for: its areas (and an area that became a module before
+ * its guide moved to it), plus the course screen (topics beside a lesson), which has its own.
+ */
+type CoreTourId = keyof typeof guidesStrings.tours
 
-/** A guide: one of the app's, or a module's (its id, the steps it declares). */
-export type TourId = CoreTourId | ModuleAreaId
+/** A guide: one of the app's (CoreTourId), or a module's (its id, the steps it declares). */
+export type TourId = AreaId
 
 export interface TourStep extends StepText {
   /** The `data-tour` value of the part it points at; null for a balloon in the middle. */
@@ -94,16 +90,12 @@ const TARGETS: Record<CoreTourId, Targets> = {
 /** The app's own guides. */
 export const TOUR_IDS = Object.keys(TARGETS) as CoreTourId[]
 
-function isModuleTour(id: TourId): id is ModuleAreaId {
-  return id !== 'course' && isModuleArea(id)
-}
-
 export function isTourId(value: string): value is CoreTourId {
   return (TOUR_IDS as string[]).includes(value)
 }
 
 /** What "Novo" makes, by the area it belongs to, in the order Início's guide names them. */
-const NEW_THINGS: readonly (readonly [string, Destination])[] = [
+const NEW_THINGS: readonly (readonly [string, AppAreaId])[] = [
   ['uma nota', 'notes'],
   ['uma tarefa', 'tasks'],
   ['um desenho', 'notes'],
@@ -114,9 +106,10 @@ const NEW_THINGS: readonly (readonly [string, Destination])[] = [
 /** Início's steps on the navigation and on "Novo" name only the areas shown. */
 function homeText(target: string | null, text: StepText, hidden: ReadonlySet<string>): StepText {
   if (target === 'nav') {
-    const names = NAV_GROUPS.flatMap((group) => group.items)
+    const names = navGroups()
+      .flatMap((group) => group.items)
       .filter((area) => area !== 'home' && !hidden.has(area))
-      .map((area) => destinationLabel(area))
+      .map((area) => areaLabel(area))
     return { ...text, text: guidesStrings.homeAreas(names) }
   }
   if (target === 'new') {
@@ -133,7 +126,7 @@ const NO_AREAS: ReadonlySet<string> = new Set()
  * navigation, which Início's guide does not name.
  */
 export function tourOf(id: TourId, hidden: ReadonlySet<string> = NO_AREAS): Tour {
-  if (isModuleTour(id)) {
+  if (!isTourId(id)) {
     // A module's guide as it declares it; a module without one has a guide with nothing to show.
     const definition = getModules().byId(id)
     return { id, area: definition?.label ?? id, steps: definition?.tour?.steps ?? [] }
@@ -147,7 +140,7 @@ export function tourOf(id: TourId, hidden: ReadonlySet<string> = NO_AREAS): Tour
     if (target === null || typeof target === 'string') return { ...text, target }
     return { ...text, target: target.target, optional: true }
   })
-  return { id, area: id === 'course' ? guidesStrings.courseArea : destinationLabel(id), steps }
+  return { id, area: id === 'course' ? guidesStrings.courseArea : areaLabel(id), steps }
 }
 
 /**
@@ -174,7 +167,7 @@ export function startingArea(route: Route): TourId | null {
       const guided = definition?.tour !== undefined || isTourId(route.module)
       if (!guided || location === undefined) return null
       const here = location.startsTour?.(location.parse(route.path, route.query))
-      return (here ?? route.path.length === 0) ? (route.module as ModuleAreaId) : null
+      return (here ?? route.path.length === 0) ? route.module : null
     }
     case 'home':
     case 'tasks':

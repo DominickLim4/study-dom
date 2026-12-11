@@ -1,13 +1,7 @@
 import '@/ui/menubar.css'
 import { routeHref, type Route } from '@/app/router'
 import { strings } from '@/app/strings'
-import {
-  DEFAULT_NAV_LAYOUT,
-  areaOf,
-  destinationLabel,
-  destinationRoute,
-  type NavLayout,
-} from './nav-model'
+import { areaLabel, areaOf, areaRoute, defaultNavLayout, type NavLayout } from './nav-model'
 
 /**
  * The menu bar's destinations as plain links, drawn like its top items: shown while the bar's own
@@ -15,7 +9,7 @@ import {
  */
 export function MenuBarStandIn({
   route,
-  layout = DEFAULT_NAV_LAYOUT,
+  layout = defaultNavLayout(),
 }: {
   route: Route
   /** The areas as the person arranged them (the menu bar's own props, which it stands in for). */
@@ -28,12 +22,12 @@ export function MenuBarStandIn({
       {names.map((name) => (
         <a
           key={name}
-          href={routeHref(destinationRoute(name))}
+          href={routeHref(areaRoute(name))}
           className="ui-menubar-trigger"
           data-end={name === 'settings' ? '' : undefined}
           aria-current={area === name ? 'page' : undefined}
         >
-          <span className="ui-menu-label">{destinationLabel(name)}</span>
+          <span className="ui-menu-label">{areaLabel(name)}</span>
         </a>
       ))}
     </nav>

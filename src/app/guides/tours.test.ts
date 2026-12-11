@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startModules } from '@/app/modules'
 import type { Route } from '@/app/router'
-import { NAV_GROUPS } from '@/app/shell/nav-model'
+import { navGroups } from '@/app/shell/nav-model'
 import { guidesStrings } from './strings'
 import { TOUR_IDS, isTourId, startingArea, tourIdFor, tourOf } from './tours'
 
@@ -16,7 +16,7 @@ describe('the guides of the areas', () => {
   })
 
   it('cover every area of the navigation, Configurações and Perfil', () => {
-    const areas = NAV_GROUPS.flatMap((group) => group.items)
+    const areas = navGroups().flatMap((group) => group.items)
     expect([...TOUR_IDS].sort()).toEqual([...areas, 'settings', 'profile', 'course'].sort())
     expect(isTourId('tracks')).toBe(true)
     expect(isTourId('music')).toBe(false)

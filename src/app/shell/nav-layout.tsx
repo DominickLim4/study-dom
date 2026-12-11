@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useModules } from '@/kernel'
 import { useOpenVault } from '@/session'
 import { navigationLayoutStore, saveNavigationLayout, useStore } from '@/session/personal'
 import { isSettingsUnreadableError, type NavigationEntry } from '@/vault'
@@ -6,13 +7,13 @@ import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
 import { useAnnounce } from './Announcer'
 import {
-  DEFAULT_NAV_LAYOUT,
-  destinationLabel,
+  areaLabel,
+  defaultNavLayout,
   hideArea,
   navLayoutOf,
   showArea,
   type AreaActions,
-  type Destination,
+  type AreaId,
   type NavLayout,
 } from './nav-model'
 
@@ -24,12 +25,21 @@ import {
 /** How long the app waits for the layout before it shows the default one (see VaultGate). */
 export const LAYOUT_WAIT_MS = 300
 
-/** The layout to show now: the vault's, or the default one while it is read or when it failed. */
+/**
+ * The layout to show now: the vault's, or the default one while it is read or when it failed; made
+ * again when a module comes or goes.
+ */
 export function useNavLayout(): NavLayout {
   const { fs } = useOpenVault()
   const state = useStore(navigationLayoutStore(fs))
+  const modules = useModules()
   const entries = state.status === 'ready' ? state.value.entries : null
-  return useMemo(() => (entries === null ? DEFAULT_NAV_LAYOUT : navLayoutOf(entries)), [entries])
+  return useMemo(
+    () => (entries === null ? defaultNavLayout() : navLayoutOf(entries)),
+    // The layout is made over the modules in use, which navLayoutOf reads from the registry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- made again when the modules change
+    [entries, modules],
+  )
 }
 
 /**
@@ -116,7 +126,7 @@ export function useAreasRequested(): { requested: boolean; done: () => void } {
 }
 
 /** Hide an area (said in the status line, with Desfazer) or show it again; organize them all. */
-export function useAreaActions(): AreaActions & { show: (name: Destination) => void } {
+export function useAreaActions(): AreaActions & { show: (name: AreaId) => void } {
   const { fs } = useOpenVault()
   const { layout, arrange } = useNavLayoutEditor()
   const announce = useAnnounce()
@@ -126,14 +136,14 @@ export function useAreaActions(): AreaActions & { show: (name: Destination) => v
       const state = navigationLayoutStore(fs).get()
       return state.status === 'ready' ? navLayoutOf(state.value.entries) : layout
     }
-    const show = (name: Destination) => {
+    const show = (name: AreaId) => {
       arrange(showArea(layout, name))
-      announce(strings.nav.shownAgain(destinationLabel(name)), 'positive')
+      announce(strings.nav.shownAgain(areaLabel(name)), 'positive')
     }
     return {
-      hide: (name: Destination) => {
+      hide: (name: AreaId) => {
         arrange(hideArea(layout, name))
-        announce(strings.nav.hidden(destinationLabel(name)), 'positive', {
+        announce(strings.nav.hidden(areaLabel(name)), 'positive', {
           action: {
             label: strings.nav.undo,
             run: () => {

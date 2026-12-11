@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { Route } from '@/app/router'
 import { strings } from '@/app/strings'
-import { destinationLabel, hiddenAreaOf } from './nav-model'
+import { areaLabel, hiddenAreaOf } from './nav-model'
 import { useAreaActions, useNavLayout } from './nav-layout'
 
 /**
@@ -15,7 +15,7 @@ export function HiddenAreaNotice({ route }: { route: Route }) {
   const line = useRef<HTMLParagraphElement>(null)
   const area = hiddenAreaOf(layout, route)
   if (area === null) return null
-  const name = destinationLabel(area)
+  const name = areaLabel(area)
   return (
     <p ref={line} className="app-hidden-area">
       <span>{strings.nav.hiddenHere(name)}</span>{' '}

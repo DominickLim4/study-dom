@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { startModules } from '@/app/modules'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { APP_MODULES, startModules } from '@/app/modules'
+import { probeModule } from '@/app/testing/probe-module'
 import type { MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
 import type { IndexedCourse, IndexedProblem } from '@/vault'
 import type { Route } from '@/app/router'
@@ -13,8 +14,17 @@ import {
   type CourseSummary,
   type MenuData,
 } from './data'
-import { DEFAULT_NAV_LAYOUT, hideArea, navLayoutOf } from '@/app/shell/nav-model'
+import { defaultNavLayout, hideArea, navLayoutOf } from '@/app/shell/nav-model'
 import { FEW_COURSES, buildMenus, type MenuContext } from './menus'
+
+// The app as it starts: its modules installed (Leituras is one, and an area of the bar).
+let stopModules: () => void = () => undefined
+beforeEach(() => {
+  stopModules = startModules()
+})
+afterEach(() => {
+  stopModules()
+})
 
 function context(route: Route = { name: 'home' }) {
   const went: Route[] = []
@@ -186,7 +196,7 @@ describe('menu bar: the top items', () => {
 
   it('leaves "Nota de hoje" out of Início while Notas is hidden', () => {
     const { ctx } = context()
-    const layout = navLayoutOf(hideArea(DEFAULT_NAV_LAYOUT, 'notes'))
+    const layout = navLayoutOf(hideArea(defaultNavLayout(), 'notes'))
     const labels = items(menu(buildMenus(NO_MENU_DATA, { ...ctx, layout }), 'home').entries()).map(
       (entry) => entry.label,
     )
@@ -206,7 +216,6 @@ describe('menu bar: the top items', () => {
 
 describe('menu bar: Leituras', () => {
   it('leads to the reading queue, the current place while it is shown', () => {
-    const stop = startModules()
     const queueRoute: Route = { name: 'module', module: 'readings', path: [], query: '' }
     const { ctx, went } = context(queueRoute)
     const menus = buildMenus(NO_MENU_DATA, ctx)
@@ -218,7 +227,23 @@ describe('menu bar: Leituras', () => {
     // At a reading, the queue is still where the person is.
     const atReading = context({ ...queueRoute, path: ['reading', 'Redes.md'] })
     expect(menu(buildMenus(NO_MENU_DATA, atReading.ctx), 'readings').current).toBe(true)
-    stop()
+  })
+})
+
+describe('menu bar: a module’s area', () => {
+  it('stands in its group’s place and, until the module has a menu of its own, leads to it', () => {
+    stopModules()
+    stopModules = startModules([...APP_MODULES, probeModule])
+    const { ctx, went } = context()
+    const menus = buildMenus(NO_MENU_DATA, ctx)
+    const ids = menus.map((entry) => entry.id)
+    expect(ids.indexOf('sonda')).toBe(ids.indexOf('questions') + 1)
+    const probe = menu(menus, 'sonda')
+    expect(probe.label).toBe('Sonda')
+    const only = items(probe.entries())
+    expect(only.map((entry) => entry.label)).toEqual(['Sonda'])
+    only[0]?.onActivate?.()
+    expect(went).toEqual([{ name: 'module', module: 'sonda', path: [], query: '' }])
   })
 })
 
