@@ -43,12 +43,16 @@ function count(page: Page, label: string): Locator {
   return page.locator('.rev-counts > div').filter({ hasText: label }).locator('dd')
 }
 
-/** Places the cursor at the end of the paragraph holding `text`. */
+/**
+ * Places the cursor at the end of the paragraph holding `text`. The click goes through the locator,
+ * which places it when it lands and checks the paragraph is still under the pointer: what is above
+ * can move just before (a card block shows its drawing for a frame or two while it is typed in).
+ */
 async function caretAfter(page: Page, text: string): Promise<void> {
   const paragraph = editor(page).locator('p', { hasText: text }).last()
   const box = await paragraph.boundingBox()
   if (box === null) throw new Error(`no paragraph with ${text}`)
-  await page.mouse.click(box.x + box.width - 1, box.y + box.height - 4)
+  await paragraph.click({ position: { x: box.width - 1, y: box.height - 4 } })
 }
 
 /** "/Cartão" on a new line after `after`, then the front and the back typed over the placeholders. */
