@@ -1,12 +1,19 @@
 import { createElement, type ComponentType } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineModule, type AnyModule, type ModuleDefinition, type ScreenProps } from './module'
+import {
+  defineModule,
+  type AnyModule,
+  type ModuleDefinition,
+  type ScreenProps,
+  type SettingsRowSpec,
+} from './module'
 import {
   createModuleRegistry,
   getModules,
   installModules,
   loadModuleRoute,
+  loadSettingsRow,
   subscribeModules,
   useModules,
 } from './registry'
@@ -353,5 +360,161 @@ describe('loadModuleRoute', () => {
     await expect(loadModuleRoute(commanded('blog', []))).rejects.toThrow(
       'module "blog": it has no route to load',
     )
+  })
+})
+
+const Row: ComponentType = () => null
+
+function settingsRow(id: string, overrides: Partial<SettingsRowSpec> = {}): SettingsRowSpec {
+  return {
+    id,
+    section: 'acessibilidade',
+    order: 15,
+    title: `Linha ${id}`,
+    text: 'Uma linha de teste.',
+    load: () => Promise.resolve({ Row }),
+    ...overrides,
+  }
+}
+
+function withSettings(id: string, rows: readonly SettingsRowSpec[]): AnyModule {
+  return moduleOf({ id, label: id, settings: rows })
+}
+
+describe('settings rows in the registry', () => {
+  it('has no rows for a set that declares none', () => {
+    expect(createModuleRegistry([commanded('blog', [])], NONE).settings).toEqual([])
+  })
+
+  it('keeps the rows in the order of the module list, each module in its declared order', () => {
+    const blog = withSettings('blog', [
+      settingsRow('posts', { section: 'dados', order: 30 }),
+      settingsRow('feed', { section: 'acessibilidade', order: 5 }),
+    ])
+    const quiet = commanded('quiet', [])
+    const decks = withSettings('decks', [settingsRow('cards', { section: 'revisao', order: 10 })])
+
+    const registry = createModuleRegistry([decks, quiet, blog], NONE)
+
+    expect(registry.settings.map(({ module, row }) => [module.id, row.id])).toEqual([
+      ['decks', 'cards'],
+      ['blog', 'posts'],
+      ['blog', 'feed'],
+    ])
+    expect(registry.settings[0]?.module).toBe(decks)
+  })
+
+  it('lets two modules use the same row id', () => {
+    expect(() =>
+      createModuleRegistry(
+        [withSettings('blog', [settingsRow('feed')]), withSettings('decks', [settingsRow('feed')])],
+        NONE,
+      ),
+    ).not.toThrow()
+  })
+
+  it('refuses a row id outside the rule', () => {
+    for (const id of ['', 'Feed', '1st', 'a_b', 'a:b', '-a', `a${'b'.repeat(40)}`]) {
+      expect(() => createModuleRegistry([withSettings('blog', [settingsRow(id)])], NONE)).toThrow(
+        `module "blog": the settings row "${id}" must match ^[a-z][a-z0-9-]{0,39}$`,
+      )
+    }
+  })
+
+  it('refuses a row id given twice in the same module', () => {
+    expect(() =>
+      createModuleRegistry(
+        [withSettings('blog', [settingsRow('feed'), settingsRow('feed', { section: 'dados' })])],
+        NONE,
+      ),
+    ).toThrow('module "blog": the settings row "feed" is declared twice')
+  })
+
+  it('refuses a section the settings do not have', () => {
+    const row = { ...settingsRow('feed'), section: 'conta' } as unknown as SettingsRowSpec
+    expect(() => createModuleRegistry([withSettings('blog', [row])], NONE)).toThrow(
+      'module "blog": the settings row "feed" is in "conta", which is not a section of the settings',
+    )
+  })
+
+  it('refuses an order that is not a finite number', () => {
+    for (const order of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, '10']) {
+      const row = { ...settingsRow('feed'), order } as unknown as SettingsRowSpec
+      expect(() => createModuleRegistry([withSettings('blog', [row])], NONE)).toThrow(
+        'module "blog": the settings row "feed" needs a finite order',
+      )
+    }
+  })
+
+  it('refuses an empty title or text', () => {
+    for (const blank of ['', '   ']) {
+      expect(() =>
+        createModuleRegistry([withSettings('blog', [settingsRow('feed', { title: blank })])], NONE),
+      ).toThrow('module "blog": the settings row "feed" needs a title and a text')
+      expect(() =>
+        createModuleRegistry([withSettings('blog', [settingsRow('feed', { text: blank })])], NONE),
+      ).toThrow('module "blog": the settings row "feed" needs a title and a text')
+    }
+  })
+})
+
+describe('loadSettingsRow', () => {
+  it('loads a row once and keeps the result', async () => {
+    const load = vi.fn(() => Promise.resolve({ Row }))
+    const registry = createModuleRegistry(
+      [withSettings('sonda', [settingsRow('aviso', { load })])],
+      NONE,
+    )
+    const entry = registry.settings[0]
+    if (entry === undefined) throw new Error('the row is missing')
+
+    const first = loadSettingsRow(entry)
+    expect(loadSettingsRow(entry)).toBe(first)
+    expect((await first).Row).toBe(Row)
+    expect(loadSettingsRow(entry)).toBe(first)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets a failed load, so the next try loads again', async () => {
+    const failure = new Error('offline')
+    const load = vi
+      .fn<() => Promise<{ Row: ComponentType }>>()
+      .mockRejectedValueOnce(failure)
+      .mockImplementationOnce(() => {
+        throw failure
+      })
+      .mockResolvedValue({ Row })
+    const registry = createModuleRegistry(
+      [withSettings('sonda', [settingsRow('aviso', { load })])],
+      NONE,
+    )
+    const entry = registry.settings[0]
+    if (entry === undefined) throw new Error('the row is missing')
+
+    await expect(loadSettingsRow(entry)).rejects.toBe(failure)
+    await expect(loadSettingsRow(entry)).rejects.toBe(failure)
+    expect((await loadSettingsRow(entry)).Row).toBe(Row)
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps one load per row', async () => {
+    const first = vi.fn(() => Promise.resolve({ Row }))
+    const second = vi.fn(() => Promise.resolve({ Row }))
+    const registry = createModuleRegistry(
+      [
+        withSettings('sonda', [
+          settingsRow('aviso', { load: first }),
+          settingsRow('copia', { load: second }),
+        ]),
+      ],
+      NONE,
+    )
+    const [a, b] = registry.settings
+    if (a === undefined || b === undefined) throw new Error('the rows are missing')
+
+    await loadSettingsRow(a)
+    await loadSettingsRow(b)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
   })
 })

@@ -16,6 +16,7 @@ export {
   defineModule,
   moduleSlug,
   NAV_GROUP_IDS,
+  SETTINGS_SECTION_IDS,
   type AnyModule,
   type CommandContext,
   type CommandSpec,
@@ -26,6 +27,8 @@ export {
   type ModuleRoute,
   type NavGroupId,
   type ScreenProps,
+  type SettingsRowSpec,
+  type SettingsSectionId,
   type TourStep,
 } from './module'
 export {
@@ -33,10 +36,12 @@ export {
   getModules,
   installModules,
   loadModuleRoute,
+  loadSettingsRow,
   subscribeModules,
   useModules,
   type ModuleCommand,
   type ModuleRegistry,
+  type ModuleSettingsRow,
   type ReservedNames,
 } from './registry'
 export {

@@ -43,6 +43,7 @@ import { loadLooseQuizzes, type LooseQuiz } from './loose-practice'
 import { useTracksHost } from './tracks-host'
 import { StudyRoute } from './study-host'
 import { ModuleRoute } from './module-route'
+import { useModuleSettingsRows } from './module-settings'
 import { HealthRoute } from './health-host'
 import { setHomeEditing, useHomeEditing, useHomeLayout } from './home-host'
 import { openDayClose, useDayClosed } from './day-close-host'
@@ -107,6 +108,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
   const navModeState = useNavModeState()
   const navMode = useNavMode()
   const modules = useModules()
+  const moduleSettingsRows = useModuleSettingsRows()
 
   switch (route.name) {
     case 'home':
@@ -219,6 +221,7 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
             guides: <GuidesSettingsSlot />,
           }}
           study={{ pretest: <PretestSettingSlot /> }}
+          extraRows={moduleSettingsRows}
           appearance={{
             setting,
             shown,

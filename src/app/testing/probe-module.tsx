@@ -27,6 +27,10 @@ type ProbeLoad = ModuleRoute<ProbeLocation>['load']
 const loadScreen: ProbeLoad = () =>
   import('./probe-screen').then((module) => ({ Screen: module.ProbeScreen }))
 
+/** The control of the probe's rows in Configurações, loaded as a module's row control is. */
+const loadSettingRow = () =>
+  import('./probe-settings').then((module) => ({ Row: module.ProbeSettingRow }))
+
 /** The probe; `load` replaces how its screen arrives (a test that makes the first try fail). */
 export function createProbeModule(options: { load?: ProbeLoad } = {}): AnyModule {
   return defineModule<ProbeLocation>({
@@ -77,6 +81,24 @@ export function createProbeModule(options: { load?: ProbeLoad } = {}): AnyModule
         { title: 'A sonda', text: 'Uma tela feita para os testes.', target: 'probe-heading' },
       ],
     },
+    settings: [
+      {
+        id: 'aviso',
+        section: 'acessibilidade',
+        order: 15,
+        title: 'Aviso da sonda',
+        text: 'Uma linha da sonda em Acessibilidade.',
+        load: loadSettingRow,
+      },
+      {
+        id: 'copia',
+        section: 'dados',
+        order: 10,
+        title: 'Cópia da sonda',
+        text: 'Uma linha da sonda em Dados.',
+        load: loadSettingRow,
+      },
+    ],
   })
 }
 

@@ -81,6 +81,8 @@ export interface ModuleDefinition<L = unknown> {
   commands?: readonly CommandSpec<L>[]
   create?: readonly CreateEntry[]
   tour?: { steps: readonly TourStep[] }
+  /** Rows the module adds to sections of Configurações that already exist. */
+  settings?: readonly SettingsRowSpec[]
 }
 
 /**
@@ -107,4 +109,28 @@ export function defineModule<L>(definition: ModuleDefinition<L>): AnyModule {
 export function moduleSlug(definition: AnyModule): string | null {
   if (definition.route === undefined) return null
   return definition.route.location.slug ?? definition.id
+}
+
+/** The sections of Configurações, in the order of their tabs; modules add rows, never sections. */
+export const SETTINGS_SECTION_IDS = [
+  'aparencia',
+  'acessibilidade',
+  'revisao',
+  'musica',
+  'dados',
+  'sobre',
+] as const
+export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number]
+
+/** A row a module adds to a section of Configurações: a title and a line beside its control. */
+export interface SettingsRowSpec {
+  /** Unique within the module; '<module>:<id>' keys the row. */
+  id: string
+  section: SettingsSectionId
+  /** Its place among the section's rows; the app's own rows are at 10, 20, 30… */
+  order: number
+  title: string
+  text: string
+  /** The control inside the row's panel. Loaded when the section shows, never with the definition. */
+  load(): Promise<{ Row: ComponentType }>
 }

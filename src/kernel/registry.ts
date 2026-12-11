@@ -1,5 +1,12 @@
 import { useSyncExternalStore, type ComponentType } from 'react'
-import { moduleSlug, type AnyModule, type CommandSpec, type ScreenProps } from './module'
+import {
+  moduleSlug,
+  SETTINGS_SECTION_IDS,
+  type AnyModule,
+  type CommandSpec,
+  type ScreenProps,
+  type SettingsRowSpec,
+} from './module'
 
 // The module registry: the list of module definitions the app runs with, checked once, and the
 // lookups the shell needs (a module by id, by URL segment; the declared commands in order). The
@@ -27,13 +34,41 @@ export interface ModuleRegistry {
   readonly modules: readonly AnyModule[]
   /** Every module's commands, module by module in list order, each in its declared order. */
   readonly commands: readonly ModuleCommand[]
+  /** Every module's rows in Configurações, module by module in list order, as declared. */
+  readonly settings: readonly ModuleSettingsRow[]
   byId(id: string): AnyModule | undefined
   /** The module whose URLs start with this segment; only modules with a route have one. */
   bySlug(slug: string): AnyModule | undefined
 }
 
+/** A declared row of Configurações with the module that declared it. */
+export interface ModuleSettingsRow {
+  module: AnyModule
+  row: SettingsRowSpec
+}
+
 function refuse(definition: AnyModule, rule: string): never {
   throw new Error(`module "${definition.id}": ${rule}`)
+}
+
+function checkSettingsRow(
+  definition: AnyModule,
+  row: SettingsRowSpec,
+  taken: ReadonlySet<string>,
+): void {
+  const name = `the settings row "${row.id}"`
+  if (!NAME.test(row.id)) refuse(definition, `${name} must match ${NAME.source}`)
+  if (taken.has(row.id)) refuse(definition, `${name} is declared twice`)
+  // Read as plain strings: the declaration comes from a module, the check holds it to the list.
+  if (!(SETTINGS_SECTION_IDS as readonly string[]).includes(row.section)) {
+    refuse(definition, `${name} is in "${row.section}", which is not a section of the settings`)
+  }
+  if (typeof row.order !== 'number' || !Number.isFinite(row.order)) {
+    refuse(definition, `${name} needs a finite order`)
+  }
+  if (row.title.trim() === '' || row.text.trim() === '') {
+    refuse(definition, `${name} needs a title and a text`)
+  }
 }
 
 /** Checks the set and builds its lookups; throws, naming the module and the rule, when invalid. */
@@ -46,6 +81,7 @@ export function createModuleRegistry(
   const commandIds = new Set<string>()
   const navOrders = new Map<string, AnyModule>()
   const commands: ModuleCommand[] = []
+  const settings: ModuleSettingsRow[] = []
 
   for (const definition of definitions) {
     const { id } = definition
@@ -104,11 +140,19 @@ export function createModuleRegistry(
       }
       navOrders.set(key, definition)
     }
+
+    const rowIds = new Set<string>()
+    for (const row of definition.settings ?? []) {
+      checkSettingsRow(definition, row, rowIds)
+      rowIds.add(row.id)
+      settings.push({ module: definition, row })
+    }
   }
 
   return {
     modules: Object.freeze([...definitions]),
     commands: Object.freeze(commands),
+    settings: Object.freeze(settings),
     byId: (id) => byId.get(id),
     bySlug: (slug) => bySlug.get(slug),
   }
@@ -183,5 +227,27 @@ export function loadModuleRoute(definition: AnyModule): Promise<LoadedRoute> {
     throw error
   })
   loads.set(definition, loading)
+  return loading
+}
+
+interface LoadedSettingsRow {
+  Row: ComponentType
+}
+
+const rowLoads = new WeakMap<SettingsRowSpec, Promise<LoadedSettingsRow>>()
+
+/** Keeps the promise per row; forgets it when the load fails, so the next try loads again. */
+export function loadSettingsRow(entry: ModuleSettingsRow): Promise<LoadedSettingsRow> {
+  const { row } = entry
+  const kept = rowLoads.get(row)
+  if (kept !== undefined) return kept
+  // A load that throws instead of rejecting is a failure like any other.
+  const loading = new Promise<LoadedSettingsRow>((resolve) => {
+    resolve(row.load())
+  }).catch((error: unknown) => {
+    if (rowLoads.get(row) === loading) rowLoads.delete(row)
+    throw error
+  })
+  rowLoads.set(row, loading)
   return loading
 }

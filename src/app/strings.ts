@@ -433,6 +433,12 @@ export const strings = {
     retry: 'Tentar de novo',
   },
 
+  /** A module's row in Configurações whose control could not be fetched (offline, say). */
+  moduleSettings: {
+    loadFailed: 'Não foi possível carregar esta configuração. Confira a conexão e tente de novo.',
+    retry: 'Tentar de novo',
+  },
+
   loading: 'Abrindo seus dados…',
 
   areaBars: {
