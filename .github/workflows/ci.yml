@@ -106,7 +106,11 @@ jobs:
       - run: npm run build:desktop
       - run: cargo fmt --check
         working-directory: src-tauri
-      - run: cargo clippy --all-targets --target aarch64-apple-darwin --target x86_64-apple-darwin -- -D warnings
+      # One target at a time: in one command both build scripts run at once and write the same
+      # src-tauri/gen/schemas files, and the macro of one target can read them half written.
+      - run: cargo clippy --all-targets --target aarch64-apple-darwin -- -D warnings
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets --target x86_64-apple-darwin -- -D warnings
         working-directory: src-tauri
       - run: cargo test
         working-directory: src-tauri
