@@ -44,6 +44,11 @@ export interface AppServer {
   /** Answers these paths with 503 Service Unavailable while set (a deploy half-propagated). */
   setUnavailable: (paths: string[]) => void
   /**
+   * Holds the next request for this path until `release` is called: a network that is slow at one
+   * precise moment. `arrived` settles when the request comes in.
+   */
+  hold: (path: string) => { arrived: Promise<void>; release: () => void }
+  /**
    * Drops every request while true, as if the network were gone: the connection closes without an
    * answer. Playwright's offline mode does not reach a service worker's own requests in Firefox, so
    * offline tests cut the network here too.
@@ -61,6 +66,7 @@ export async function startAppServer(): Promise<AppServer> {
   let mount = { prefix: basePath, root: distDir, pages: false }
   let reachable = true
   let unavailable = new Set<string>()
+  const held = new Map<string, { arrive: () => void; released: Promise<void> }>()
   const handle = (request: IncomingMessage, response: ServerResponse) => {
     if (!reachable) {
       request.socket.destroy()
@@ -72,6 +78,12 @@ export async function startAppServer(): Promise<AppServer> {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
         response.end('<!doctype html><title>blank</title>')
         return
+      }
+      const hold = held.get(path)
+      if (hold !== undefined) {
+        held.delete(path)
+        hold.arrive()
+        await hold.released
       }
       if (unavailable.has(path)) {
         response.writeHead(503, { 'cache-control': 'no-store' }).end()
@@ -126,6 +138,18 @@ export async function startAppServer(): Promise<AppServer> {
     },
     setUnavailable: (paths) => {
       unavailable = new Set(paths)
+    },
+    hold: (path) => {
+      let arrive: () => void = () => undefined
+      let release: () => void = () => undefined
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve
+      })
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      held.set(path, { arrive, released })
+      return { arrived, release }
     },
     setReachable: (value) => {
       reachable = value

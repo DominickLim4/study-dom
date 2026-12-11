@@ -299,6 +299,9 @@ async function answer(request: PageRequest): Promise<HelloReply | StatusReply | 
     case 'activate':
       await self.skipWaiting()
       return { type: 'done' }
+    case 'claim':
+      await self.clients.claim()
+      return { type: 'done' }
   }
 }
 

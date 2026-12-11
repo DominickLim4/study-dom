@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
@@ -150,6 +151,77 @@ test.describe('offline', () => {
     await expect(editor(page)).toContainText('Escrita offline.')
     await go(page, '#/tasks/proximas')
     await expect(page.getByRole('checkbox', { name: 'revisar sem rede' })).toBeVisible()
+  })
+
+  test('a page loaded while the first worker installs comes under it, even if it arrives after the takeover', async ({
+    app,
+    browserName,
+  }) => {
+    // WebKit counts that page among the worker's (the takeover reached it while it was on its way),
+    // yet the page is not under the worker and its requests skip it; asking again changes nothing
+    // there. Only its next load is under the worker.
+    test.skip(
+      browserName === 'webkit',
+      'WebKit keeps the page out of the worker until it loads again',
+    )
+    const { page, server, context } = app
+    const folder = new URL(server.url).pathname
+    // Only the installing worker asks for index.html by that name (the page asks for its folder):
+    // holding it keeps the first install going while the page loads again.
+    const install = server.hold(`${folder}index.html`)
+    await app.open()
+    await install.arrived
+    const document = server.hold(folder)
+    const loading = page.goto(server.url)
+    await document.arrived
+    install.release()
+    // The worker installs and takes over the pages already running while the new one is on its
+    // way, out of the takeover's reach.
+    const watcher = await context.newPage()
+    await watcher.goto(`${server.origin}/blank`)
+    await expect
+      .poll(() =>
+        watcher.evaluate(
+          async (url) =>
+            (await navigator.serviceWorker.getRegistration(url))?.active?.state ?? null,
+          server.url,
+        ),
+      )
+      .toBe('activated')
+    document.release()
+    await loading
+    await page.getByRole('heading', { level: 1 }).waitFor()
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+      timeout: 10_000,
+    })
+    // What it loaded before, and while, it came under the worker is stored too.
+    await expect.poll(() => notCachedYet(page), { timeout: 20_000 }).toEqual([])
+  })
+
+  test('a file still on its way when the first worker takes the page over is stored too', async ({
+    app,
+  }) => {
+    const { page, server } = app
+    const folder = new URL(server.url).pathname
+    // A file of the build the worker does not store when it installs (a font kept for later).
+    const font = readdirSync(join('dist', 'assets')).find((name) =>
+      /^fraunces-latin-opsz-normal-.+\.woff2$/u.test(name),
+    )
+    if (font === undefined) throw new Error('no Fraunces font in dist/assets')
+    const install = server.hold(`${folder}index.html`)
+    await app.open()
+    await install.arrived
+    const late = server.hold(`${folder}assets/${font}`)
+    void page
+      .evaluate(async (url) => {
+        await (await fetch(url)).arrayBuffer()
+      }, `assets/${font}`)
+      .catch(() => undefined)
+    await late.arrived
+    install.release()
+    await workerInControl(page)
+    late.release()
+    await expect.poll(() => notCachedYet(page), { timeout: 20_000 }).toEqual([])
   })
 
   test('clearing the app cache keeps the vault; offline, a part never downloaded says so and loads when the network is back', async ({

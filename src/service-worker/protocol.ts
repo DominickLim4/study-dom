@@ -58,6 +58,11 @@ export type PageRequest =
   | { type: 'clear' }
   /** Lets the waiting worker take over (the person accepted the update). */
   | { type: 'activate' }
+  /**
+   * Takes the asking page under the active worker: a page of this build that loaded while the
+   * first worker installed, and arrived after it took over the pages open then.
+   */
+  | { type: 'claim' }
 
 export interface HelloReply {
   type: 'hello'

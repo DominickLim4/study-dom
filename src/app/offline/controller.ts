@@ -70,6 +70,11 @@ const SAVE_TIMEOUT_MS = 15_000
 /** How long a page waits, after it starts, before letting older builds' caches go. */
 const CLEANUP_DELAY_MS = 3000
 const PARALLEL_DOWNLOADS = 4
+/**
+ * How long, after the first worker takes a page over, the page still tells it about requests it had
+ * begun before: they finish outside the worker.
+ */
+const LATE_FILES_MS = 5 * 60_000
 
 type TabMessage =
   | { type: 'prepare'; id: string }
@@ -351,16 +356,31 @@ export function startOffline(options: OfflineOptions): OfflineController {
     dispatch({ type: 'found', how: 'activate' })
   }
 
-  /** Stores what this page fetched before the worker controlled it (its first visit). */
-  function warm(worker: ServiceWorker): void {
-    const paths = performance
-      .getEntriesByType('resource')
-      .map((resource) => pathUnder(resource.name, options.base))
-      .filter((path) => path !== null)
-    void ask(worker, { type: 'warm', paths }, 120_000)
+  /**
+   * Stores what this page fetched before the worker controlled it (its first visit), and what it
+   * was still fetching then: those requests end outside the worker, after the takeover.
+   */
+  function warm(worker: ServiceWorker, takenOver: number): void {
+    const send = (entries: PerformanceEntryList) => {
+      const paths = entries
+        .filter((entry) => entry.startTime < takenOver)
+        .map((entry) => pathUnder(entry.name, options.base))
+        .filter((path) => path !== null)
+      if (paths.length > 0) void ask(worker, { type: 'warm', paths }, 120_000)
+    }
+    send(performance.getEntriesByType('resource'))
+    if (typeof PerformanceObserver !== 'function') return
+    const late = new PerformanceObserver((list) => {
+      send(list.getEntries())
+    })
+    late.observe({ type: 'resource' })
+    setTimeout(() => {
+      late.disconnect()
+    }, LATE_FILES_MS)
   }
 
   async function onControllerChange(): Promise<void> {
+    const takenOver = performance.now()
     const controller = ownController()
     if (controller === null) return
     const accepted =
@@ -370,11 +390,26 @@ export function startOffline(options: OfflineOptions): OfflineController {
     const hello = await ask<HelloReply>(controller, { type: 'hello' })
     if (hello !== null && hello.entry === entry) {
       // The first worker took over the page that installed it.
-      if (!accepted) warm(controller)
+      if (!accepted) warm(controller, takenOver)
       return
     }
     if (accepted) await reloadAfterSaving()
     else dispatch({ type: 'found', how: 'reload' })
+  }
+
+  /**
+   * A page that started loading while the first worker installed, and arrived after the worker
+   * took over the pages open then, is left out: the takeover reaches only pages already running,
+   * and nothing brings it in later. It asks the active worker to take it too, when that worker is
+   * this page's build; a worker of another build waits for a reload, as before.
+   */
+  async function joinActiveWorker(current: ServiceWorkerRegistration): Promise<void> {
+    const active = current.active
+    if (active === null) return
+    await activated(active)
+    if (ownController() !== null || active.state !== 'activated') return
+    const hello = await ask<HelloReply>(active, { type: 'hello' })
+    if (hello?.entry === entry && ownController() === null) await ask(active, { type: 'claim' })
   }
 
   async function start(): Promise<void> {
@@ -419,6 +454,8 @@ export function startOffline(options: OfflineOptions): OfflineController {
         const others = await otherTabsEntries()
         if (others.every((other) => other === entry)) await ask(controller, { type: 'cleanup' })
       }
+    } else {
+      await joinActiveWorker(current)
     }
   }
 

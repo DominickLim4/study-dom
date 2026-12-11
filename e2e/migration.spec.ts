@@ -81,6 +81,19 @@ async function useOldApp(app: AppFixture): Promise<void> {
   await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   await writeVaultFile(page, NOTE, `${NOTE_TEXT}\n`)
+  // The released app's page does not join its worker by itself: a load that begins while the first
+  // worker installs and arrives after the worker took over the open pages stays out of it (see
+  // joinActiveWorker in src/app/offline/controller.ts). The next load starts with the worker
+  // active, so it is under the worker from the start.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          async () => (await navigator.serviceWorker.getRegistration())?.active?.state ?? null,
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe('activated')
   // A new load, so the app reads the note written behind its back.
   await page.goto(`${server.origin}/blank`)
   await page.goto(`${server.pagesUrl}${NOTE_ROUTE}`)
