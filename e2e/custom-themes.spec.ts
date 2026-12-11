@@ -227,12 +227,19 @@ test.describe('created themes', () => {
       '#faf5ec',
     )
     // Something changed: leaving asks first, and Escape there keeps the dialog.
+    // Radix hands Escape to the layer on top one render after that layer opens or closes (focus
+    // moves a render earlier), in the same render that makes the creator inert or live again. An
+    // Escape pressed in between, faster than a person can, reaches the layer underneath: wait for
+    // the creator's pointer-events to say which layer is on top before pressing.
+    const creator = page.locator('.tc-dialog')
     await page.keyboard.press('Escape')
     const ask = page.getByRole('alertdialog', { name: 'Descartar as mudanças?' })
     await expect(ask.getByRole('button', { name: 'Continuar editando' })).toBeFocused()
+    await expect(creator).toHaveCSS('pointer-events', 'none')
     await page.keyboard.press('Escape')
     await expect(ask).toHaveCount(0)
     await expect(dialog).toBeVisible()
+    await expect(creator).toHaveCSS('pointer-events', 'auto')
     await page.keyboard.press('Escape')
     await ask.getByRole('button', { name: 'Descartar' }).click()
     await expect(dialog).toHaveCount(0)
