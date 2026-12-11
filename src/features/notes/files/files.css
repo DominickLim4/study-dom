@@ -348,7 +348,7 @@
   color: var(--negative);
 }
 
-/* States: reading, failed, empty. */
+/* States: reading (in the heading row, below), failed, empty. */
 .files-status {
   display: flex;
   flex: none;
@@ -406,6 +406,39 @@
   background: var(--accent);
   transform-origin: left;
   transition: transform var(--duration-panel) var(--ease-out);
+}
+
+/*
+ * Reading: a quiet word before the options, with a hairline of progress under it, inside the
+ * heading row's own height. It takes no room of its own, so the tree does not change height when
+ * the reading starts or ends.
+ */
+.files-status.files-reading {
+  flex: none;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  white-space: nowrap;
+}
+
+.files-reading .files-progress {
+  height: 2px;
+  border-radius: 1px;
+}
+
+/* Nothing listed yet while reading: the empty state's room, kept under the placeholder. */
+.files-waiting {
+  display: grid;
+}
+
+.files-waiting > * {
+  grid-area: 1 / 1;
+}
+
+.files-waiting > .files-empty {
+  visibility: hidden;
 }
 
 .files-empty {

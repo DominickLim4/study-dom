@@ -27,6 +27,8 @@ export const notesStrings = {
     emptyVault: 'Ainda não há nada guardado.',
     emptyVaultAction: 'Criar a primeira nota',
     emptyFolder: 'Pasta vazia',
+    /** Beside the tree's heading while the vault is read; `scanning` is what is said. */
+    reading: 'Lendo…',
     scanning: (done: number, total: number) =>
       total === 0
         ? 'Lendo seus dados…'

@@ -985,21 +985,24 @@ export function FileTree({
     </div>
   )
   const status = data.kind === 'ready' ? data.status : null
-  const statusLine =
-    status === null ? null : status.phase === 'error' ? (
-      failure(status.error)
-    ) : status.phase === 'scanning' || status.phase === 'idle' ? (
-      <div className="files-status" role="status">
-        <p>{text.scanning(status.indexed, status.total)}</p>
-        <span className="files-progress" aria-hidden="true">
-          <span
-            style={{
-              transform: `scaleX(${String(status.total === 0 ? 0 : status.indexed / status.total)})`,
-            }}
-          />
-        </span>
-      </div>
-    ) : null
+  const statusLine = status?.phase === 'error' ? failure(status.error) : null
+  const reading = status !== null && (status.phase === 'scanning' || status.phase === 'idle')
+  // While the vault is read: a word beside the heading and a hairline of progress under it, in the
+  // room the heading row already has. The tree below keeps its height, so nothing under it moves
+  // when the reading ends.
+  const readingStatus = reading ? (
+    <p className="files-status files-reading" role="status">
+      <span aria-hidden="true">{text.reading}</span>
+      <span className="ui-visually-hidden">{text.scanning(status.indexed, status.total)}</span>
+      <span className="files-progress" aria-hidden="true">
+        <span
+          style={{
+            transform: `scaleX(${String(status.total === 0 ? 0 : status.indexed / status.total)})`,
+          }}
+        />
+      </span>
+    </p>
+  ) : null
   const filterLine = important ? (
     <div className="files-filter" role="status">
       <ListFilter aria-hidden="true" />
@@ -1093,19 +1096,38 @@ export function FileTree({
   const renamingSection =
     sectionEdit !== null && sectionEdit.id !== null ? `:section:${sectionEdit.id}` : null
 
+  const placeholder = (
+    <div className="files-placeholder" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </div>
+  )
   let body
   if (data.kind === 'loading' || chosenView === null) {
-    body = (
-      <div className="files-placeholder" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-    )
+    body = placeholder
   } else if (data.kind === 'failed') {
     body = failure(data.detail)
   } else {
-    const showEmpty = rows.length === 0 && creatingAt === null && !important
+    const nothing = rows.length === 0 && creatingAt === null && !important
+    const showEmpty = nothing && !reading
+    // Nothing listed yet, still reading: the empty state is not said before it is known, but its
+    // room is kept, hidden under the placeholder, so the tree does not change height when it shows.
+    const waiting = nothing && reading
+    const emptyState = (
+      <div className="files-empty" {...(waiting ? { 'aria-hidden': true, inert: true } : {})}>
+        <p>{view === 'notes' ? text.emptyNotes : text.emptyVault}</p>
+        <Button
+          size="sm"
+          icon={<FilePlus2 aria-hidden="true" />}
+          onClick={() => {
+            startCreate('note', null)
+          }}
+        >
+          {text.emptyVaultAction}
+        </Button>
+      </div>
+    )
     body = (
       <ContextMenu
         onOpenChange={(openMenu) => {
@@ -1135,19 +1157,13 @@ export function FileTree({
             }}
             onDrop={onDrop}
           >
-            {showEmpty ? (
-              <div className="files-empty">
-                <p>{view === 'notes' ? text.emptyNotes : text.emptyVault}</p>
-                <Button
-                  size="sm"
-                  icon={<FilePlus2 aria-hidden="true" />}
-                  onClick={() => {
-                    startCreate('note', null)
-                  }}
-                >
-                  {text.emptyVaultAction}
-                </Button>
+            {waiting ? (
+              <div className="files-waiting">
+                {emptyState}
+                {placeholder}
               </div>
+            ) : showEmpty ? (
+              emptyState
             ) : (
               <div
                 role="tree"
@@ -1316,6 +1332,7 @@ export function FileTree({
         <h2 id={`files-heading-${variant}`} className="files-heading">
           {text.heading[view]}
         </h2>
+        {readingStatus}
         <Menu>
           <MenuTrigger asChild>
             <IconButton

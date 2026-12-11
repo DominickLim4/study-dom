@@ -13,11 +13,6 @@ const greeting = /^Bo(m dia|a tarde|a noite)\./
 const FOLDER = 'Cópias do teste'
 
 async function openSettingsData(page: Page): Promise<void> {
-  // The sidebar's notes tree grows while the new vault is first read (a "Lendo seus dados…" line,
-  // then the empty state) and pushes the links below it down: a click in that moment can press on
-  // Configurações and let go on Perfil, and nothing opens. The vaults here are empty.
-  await expect(page.locator('.app-sidebar .files-empty')).toBeVisible()
-  await expect(page.locator('.app-sidebar .files-status')).toHaveCount(0)
   await page.getByRole('link', { name: 'Configurações' }).click()
   await page.getByRole('link', { name: 'Dados' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Dados' })).toBeVisible()
