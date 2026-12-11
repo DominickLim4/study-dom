@@ -209,28 +209,6 @@ export const guidesStrings = {
         text: 'Abra um pacote e clique em Estudar. Espaço vira o cartão; depois diga se acertou ou errou (teclas 1 e 2). Os cartões também entram na Revisão do dia.',
       },
     ],
-    problems: [
-      {
-        title: 'Treino de algoritmos',
-        text: 'Cada problema tem um enunciado, uma função para você escrever e casos de teste que rodam aqui mesmo. A lista mostra a dificuldade e como foram suas tentativas.',
-      },
-      {
-        title: 'Novo problema',
-        text: 'Guia você passo a passo pelo enunciado, pela função e pelos casos de teste.',
-      },
-      {
-        title: 'Achar o próximo',
-        text: 'Filtre por tópico, padrão, dificuldade ou situação para escolher o que treinar agora.',
-      },
-      {
-        title: 'Importar',
-        text: 'No menu ⋯, Importar problemas traz uma lista pronta.',
-      },
-      {
-        title: 'Resolver',
-        text: 'Abra um problema, escreva a solução e clique em Executar para rodar os testes. No fim, Concluir tentativa guarda como foi, e o problema volta na Revisão para você refazer.',
-      },
-    ],
     settings: [
       {
         title: 'As partes das configurações',

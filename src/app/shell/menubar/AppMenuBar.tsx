@@ -36,7 +36,8 @@ export interface AppMenuBarProps {
 
 /** The menu bar across the top, on a device that chose it over the sidebar. */
 export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: AppMenuBarProps) {
-  const data = useMenuData(useLogVersion())
+  const logVersion = useLogVersion()
+  const data = useMenuData(logVersion)
   const today = useToday()
   const { actions } = useFilesHost()
 
@@ -55,7 +56,7 @@ export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: 
 
   const icons = useMemo(() => iconsOf(layout), [layout])
   const moduleMenus = useModuleMenus(layout)
-  const moduleMenuData = useModuleMenuData(moduleMenus)
+  const moduleMenuData = useModuleMenuData(moduleMenus, logVersion)
   const menus = useMemo(
     () =>
       buildMenus(data, {

@@ -11,9 +11,11 @@ import {
 import type { FocusController, FocusTopic } from '@/features/focus'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
-import { pathKey, type FocusSubject } from '@/vault'
+import { pathKey, type FocusSubject, type VaultIndex } from '@/vault'
 import { registerCommands } from '@/kernel'
 import { useCoursesHost } from './courses-host'
+import { moduleNotePath, type Route } from './router'
+import type { CourseCatalog } from './typed-notes'
 import { useEventsHost } from './events-host'
 import { usePanes } from './panes/panes-host'
 import { useAnnounce } from './shell/Announcer'
@@ -48,6 +50,58 @@ const DEFAULT_MINUTES = 25
 
 function fileTitle(path: VaultPath): string {
   return path.slice(path.lastIndexOf('/') + 1).replace(/\.(md|excalidraw)$/iu, '')
+}
+
+/** What the typed notes say of a note: what the focus subject of a route reads of them. */
+export type FocusCatalog = Pick<CourseCatalog, 'get' | 'lessonAt' | 'lessonIn'>
+
+/** What `route` shows, as a focus subject: a note, a lesson, a course, a problem, a drawing. */
+export async function topicOfRoute(
+  route: Route,
+  catalog: FocusCatalog,
+  index: VaultIndex | null,
+): Promise<FocusTopic | null> {
+  const make = (kind: FocusSubject['kind'], path: VaultPath, id?: string): FocusTopic => ({
+    subject: id === undefined ? { kind, path } : { kind, id, path },
+    label: catalog.get(path)?.title ?? fileTitle(path),
+  })
+  // A note, or a module's place that shows one: a lesson, a course, a problem or a plain note. A
+  // module's place is a problem also when only the index knows it (the catalog may not be read).
+  const noteTopic = async (path: VaultPath, place: boolean): Promise<FocusTopic> => {
+    const typed = catalog.get(path)
+    if (typed?.type === 'lesson') {
+      return make('lesson', path, catalog.lessonAt(path)?.lesson.id)
+    }
+    if (typed?.type === 'course') {
+      return make('course', path, (await index?.note(path).catch(() => null))?.id)
+    }
+    if (typed?.type === 'problem' || place) {
+      const problems = (await index?.problems().catch(() => [])) ?? []
+      const found = problems.find((problem) => pathKey(problem.path) === pathKey(path))
+      if (typed?.type === 'problem' || found !== undefined) return make('problem', path, found?.id)
+    }
+    return make('note', path, (await index?.note(path).catch(() => null))?.id)
+  }
+  const shown = moduleNotePath(route)
+  if (shown !== null) return noteTopic(shown, true)
+  switch (route.name) {
+    case 'note':
+      return noteTopic(route.path, false)
+    case 'course': {
+      // A lesson on its course's screen is the lesson studied; the presentation, the course.
+      const lesson = route.lesson === undefined ? null : catalog.lessonIn(route.dir, route.lesson)
+      if (lesson?.lesson.path != null) {
+        return make('lesson', lesson.lesson.path, lesson.lesson.id)
+      }
+      const courses = (await index?.courses().catch(() => [])) ?? []
+      const found = courses.find((course) => pathKey(course.dir) === pathKey(route.dir))
+      return make('course', found?.path ?? `${route.dir}/course.md`, found?.id)
+    }
+    case 'drawing':
+      return make('drawing', route.path)
+    default:
+      return null
+  }
 }
 
 export function FocusHostProvider({ local, children }: { local: LocalStore; children: ReactNode }) {
@@ -108,47 +162,8 @@ export function FocusHostProvider({ local, children }: { local: LocalStore; chil
   const topic = useCallback(async (): Promise<FocusTopic | null> => {
     const layout = panes.store.getSnapshot()
     const route = layout.panes.find((pane) => pane.id === layout.focused)?.route
-    const index = session.index()
     if (route === undefined) return null
-    const make = (kind: FocusSubject['kind'], path: VaultPath, id?: string): FocusTopic => ({
-      subject: id === undefined ? { kind, path } : { kind, id, path },
-      label: catalog.get(path)?.title ?? fileTitle(path),
-    })
-    switch (route.name) {
-      case 'note': {
-        const typed = catalog.get(route.path)
-        if (typed?.type === 'lesson') {
-          return make('lesson', route.path, catalog.lessonAt(route.path)?.lesson.id)
-        }
-        const id = (await index?.note(route.path).catch(() => null))?.id
-        if (typed?.type === 'course') return make('course', route.path, id)
-        if (typed?.type === 'problem') {
-          const problems = (await index?.problems().catch(() => [])) ?? []
-          const found = problems.find((problem) => pathKey(problem.path) === pathKey(route.path))
-          return make('problem', route.path, found?.id)
-        }
-        return make('note', route.path, id)
-      }
-      case 'problem': {
-        const problems = (await index?.problems().catch(() => [])) ?? []
-        const found = problems.find((problem) => pathKey(problem.dir) === pathKey(route.dir))
-        return make('problem', found?.path ?? `${route.dir}/problem.md`, found?.id)
-      }
-      case 'course': {
-        // A lesson on its course's screen is the lesson studied; the presentation, the course.
-        const lesson = route.lesson === undefined ? null : catalog.lessonIn(route.dir, route.lesson)
-        if (lesson?.lesson.path != null) {
-          return make('lesson', lesson.lesson.path, lesson.lesson.id)
-        }
-        const courses = (await index?.courses().catch(() => [])) ?? []
-        const found = courses.find((course) => pathKey(course.dir) === pathKey(route.dir))
-        return make('course', found?.path ?? `${route.dir}/course.md`, found?.id)
-      }
-      case 'drawing':
-        return make('drawing', route.path)
-      default:
-        return null
-    }
+    return topicOfRoute(route, catalog, session.index())
   }, [catalog, panes.store, session])
 
   const host = useMemo(() => ({ loaded, topic, labelOf }), [labelOf, loaded, topic])

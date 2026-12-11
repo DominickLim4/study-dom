@@ -1,5 +1,5 @@
 import { getModules } from '@/kernel'
-import type { Route } from '@/app/router'
+import { routeOfPlace, type Route } from '@/app/router'
 import type { VaultPath } from '@/platform/types'
 import { pathKey, type CatalogEntry } from '@/vault'
 
@@ -32,7 +32,8 @@ export function routeOf(item: Findable): Route {
     case 'note':
       return { name: 'note', path: item.path }
     case 'problem':
-      return { name: 'problem', dir: item.dir }
+      // Its workspace: what Problemas shows of the problem's statement.
+      return routeOfPlace({ name: 'item', path: `${item.dir}/problem.md` })
     case 'course':
       return { name: 'course', dir: item.dir }
     case 'lesson':
@@ -60,8 +61,6 @@ export function recentKeyOfRoute(route: Route): string | null {
   switch (route.name) {
     case 'note':
       return `note:${pathKey(route.path)}`
-    case 'problem':
-      return `problem:${pathKey(route.dir)}`
     case 'course':
       return route.lesson === undefined
         ? `course:${pathKey(route.dir)}`

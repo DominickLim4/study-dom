@@ -17,6 +17,8 @@ import { ProbeAccessory, ProbeFencedBlock } from './probe-slots'
 // The probe ("sonda"): a module for tests only, never in APP_MODULES. It declares every part of
 // the module contract, so a test can install it and see the shell read each one. Its places: the
 // list ('#/sonda') and an item ('#/sonda/item/<nome>'), each with a tab after '?' ('?aba=detalhe').
+// An item is shown by one pane at a time, titles its pane, draws its pane's header and is about the
+// note of its name in sonda/.
 
 export const PROBE_ID = 'sonda'
 
@@ -80,9 +82,17 @@ export function createProbeModule(
         },
         recentKey: (location) => (location.item === null ? null : `sonda:${location.item}`),
         startsTour: (location) => location.item === null,
+        // An item is about the note of its name, right inside sonda/ (the inverse of ofPath).
+        pathOf: (location) => (location.item === null ? null : `sonda/${location.item}.md`),
+        // A pane on an item is titled by it; on the list, by the module's label.
+        title: (location) => (location.item === null ? null : `Sonda ${location.item}`),
+        // An item is shown by one pane at a time.
+        single: (location) => location.item !== null,
       },
       load: options.load ?? loadScreen,
       texts: { loading: 'Carregando a sonda…', loadFailed: 'A sonda não carregou.' },
+      // An item's screen draws the pane's header itself.
+      ownsHeader: (location) => location.item !== null,
     },
     nav: {
       group: 'practice',

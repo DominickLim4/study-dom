@@ -271,6 +271,30 @@ describe('a module’s menu in the menu bar', () => {
       .toContain('1 arquivo na sonda')
   })
 
+  it('reads with the vault’s index, and again when the event log changes', async () => {
+    const session = await mount({ nav: 'menubar', hash: '#/sonda' })
+    await expect
+      .element(page.getByRole('menubar').getByRole('menuitem', { name: 'Sonda' }))
+      .toBeVisible()
+    await expect.poll(() => openMenu('Sonda').then(() => menuText())).toContain('0 no índice')
+    await userEvent.keyboard('{Escape}')
+
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('no vault')
+    await fs.write('sonda/Exemplo.md', 'Uma nota da sonda.\n')
+    await expect
+      .poll(() => openMenu('Sonda').then(() => menuText()), { timeout: 10_000 })
+      .toContain('1 no índice')
+    const before = Number(/Leitura (\d+)/u.exec(menuText())?.[1])
+    await userEvent.keyboard('{Escape}')
+
+    // An event written to the log: the menu reads again, at once.
+    await userEvent.click(page.getByRole('button', { name: 'Registrar na sonda' }))
+    await expect
+      .poll(() => openMenu('Sonda').then(() => Number(/Leitura (\d+)/u.exec(menuText())?.[1])))
+      .toBeGreaterThan(before)
+  })
+
   it('shows what does not need a read when reading fails, and the bar stays', async () => {
     let reads = 0
     await mount({

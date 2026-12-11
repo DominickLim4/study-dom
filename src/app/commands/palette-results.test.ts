@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogEntry, SearchHit } from '@/vault'
 import {
   createSearchRunner,
@@ -11,6 +11,16 @@ import {
   type PaletteInput,
 } from './palette-results'
 import type { Command } from '@/kernel'
+import { startModules } from '@/app/modules'
+
+// The app's modules, as it runs: a problem is remembered by Problemas' own key.
+let stopModules: () => void = () => undefined
+beforeEach(() => {
+  stopModules = startModules()
+})
+afterEach(() => {
+  stopModules()
+})
 
 const command = (id: string, title: string, group: string, keywords?: string[]): Command => ({
   id,

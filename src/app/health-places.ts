@@ -1,6 +1,6 @@
 import type { FindingPlace } from '@/features/health'
 import type { RevealTarget } from '@/features/notes'
-import { routeForFile, type Route } from './router'
+import { routeForFile, routeOfPlace, type Route } from './router'
 
 // Where each finding of Saúde dos dados opens. Types only from the features: this stays out of
 // their code until the screen loads.
@@ -25,7 +25,10 @@ export function placeOf(place: FindingPlace): { route: Route; reveal: RevealTarg
       return { route: { name: 'note', path: at.path }, reveal: { kind: 'card', line: at.line } }
     }
     case 'problem':
-      return { route: { name: 'problem', dir: finding.dir }, reveal: null }
+      return {
+        route: routeOfPlace({ name: 'item', path: `${finding.dir}/problem.md` }),
+        reveal: null,
+      }
     case 'track-item':
       return { route: { name: 'track', path: finding.path }, reveal: null }
     case 'orphan':

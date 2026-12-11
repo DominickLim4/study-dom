@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import type { NoteAccessoryProps } from '@/features/notes'
 import { usePanes } from './panes/panes-host'
-import { routeHref, type Route } from './router'
+import { routeHref, routeOfPlace, type Route } from './router'
 import { strings } from './strings'
 import './area-bars.css'
 
@@ -48,13 +48,13 @@ export function CourseFileBar({ path, placement }: NoteAccessoryProps) {
   )
 }
 
-/** On a problem's statement: to the problem's workspace. */
+/** On a problem's statement: to the problem's workspace (what Problemas shows of the statement). */
 export function ProblemFileBar({ path, placement }: NoteAccessoryProps) {
   if (placement !== 'top') return null
   return (
     <AreaBar
       label={strings.areaBars.problem}
-      route={{ name: 'problem', dir: dirOf(path) }}
+      route={routeOfPlace({ name: 'item', path })}
       action={strings.areaBars.openProblem}
     />
   )

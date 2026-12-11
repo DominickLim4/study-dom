@@ -36,7 +36,6 @@ const APP_OPENING: readonly { area: keyof typeof text.areas & AppAreaId; order: 
   { area: 'courses', order: 20 },
   { area: 'tracks', order: 30 },
   { area: 'decks', order: 40 },
-  { area: 'problems', order: 50 },
   { area: 'tasks', order: 60 },
 ]
 

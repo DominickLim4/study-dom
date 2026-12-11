@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -9,54 +7,46 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import type { AreaLayout, AreaSizes, ProblemsRuntime, WorkspaceActions } from '@/features/problems'
-import type { LocalStore, VaultPath } from '@/platform/types'
+import {
+  getModules,
+  go,
+  registerModuleCommands,
+  useModuleHost,
+  type Announce,
+  type ModulePane,
+} from '@/kernel'
+import type { VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import type { AttemptInput, RecordResult } from '@/vault'
-import { registerCommands } from '@/kernel'
-import { useEventsHost } from './events-host'
-import { usePanes } from './panes/panes-host'
-import { navigate } from './router'
-import { useAnnounce } from './shell/Announcer'
-import { strings } from './strings'
+import type { AreaLayout, AreaSizes, WorkspaceActions } from './area'
+import { ProblemsContext, type LoadedProblems, type ProblemsCode } from './context'
+import { problemsLabels as text } from './labels'
+import { PROBLEMS_ID, problemPlace } from './places'
+import { provideNewProblem } from './requests'
 
-// Problems for the whole app. The feature (list, workspace, save pipeline) loads on first use;
-// CodeMirror and the code runner load later still, with a workspace. What must work without it
-// lives here: the "Novo problema" guide, the palette commands, and the remembered sizes of the workspace areas.
+// Problemas' provider, mounted around the shell while a vault is open. The area's code (the list,
+// the workspace, the save pipeline of a problem's files) loads on first use; CodeMirror and the
+// code runner load later still, with a workspace. What must work without it lives here: the
+// changes a closed page left in a problem's files, taken up when the vault opens; the "Novo
+// problema" guide; running and concluding from the palette, for the workspace in the focused pane;
+// and the sizes of the workspace's areas, kept on the device. Light: the first load carries it.
 
-type ProblemsModule = typeof import('@/features/problems')
+let loadingCode: Promise<ProblemsCode> | null = null
 
-let modulePromise: Promise<ProblemsModule> | null = null
-
-function loadProblemsModule(): Promise<ProblemsModule> {
-  modulePromise ??= import('@/features/problems').catch((error: unknown) => {
-    modulePromise = null
+/** The area's code, kept once it arrived; a failed load is forgotten, so the next try loads. */
+function loadCode(): Promise<ProblemsCode> {
+  loadingCode ??= import('./area').catch((error: unknown) => {
+    loadingCode = null
     throw error
   })
-  return modulePromise
+  return loadingCode
 }
-
-export interface LoadedProblems {
-  module: ProblemsModule
-  runtime: ProblemsRuntime
-}
-
-interface ProblemsHost {
-  /** Loads the feature and makes the runtime of the open vault (once). */
-  ensure: () => Promise<LoadedProblems>
-  loaded: LoadedProblems | null
-  /** Shows the "Novo problema" dialog. */
-  openNew: () => void
-  /** The workspace in pane `paneId` answers the run and conclude commands while focused. */
-  registerWorkspace: (paneId: string, actions: WorkspaceActions) => () => void
-  areas: AreaLayout
-}
-
-const ProblemsHostContext = createContext<ProblemsHost | null>(null)
 
 /** Tries again to adopt changes of a page that just reloaded and still held its lock. */
 const RECOVERY_RETRIES_MS = [300, 1500, 5000]
+/** The device's drafts of a problem's files (the save pipeline's keys). */
 const DRAFT_PREFIX = 'problem-file:'
+/** The sizes of the workspace's areas, on the device. */
 const AREAS_KEY = 'problem-areas'
 
 function nameOf(path: VaultPath): string {
@@ -91,8 +81,8 @@ interface Loader {
 }
 
 function createLoader(
-  options: Omit<Parameters<ProblemsModule['createProblemsRuntime']>[0], 'now'>,
-  announce: ReturnType<typeof useAnnounce>,
+  options: Omit<Parameters<ProblemsCode['createProblemsRuntime']>[0], 'now'>,
+  announce: Announce,
 ): Loader {
   let pending: Promise<LoadedProblems> | null = null
   let loaded: LoadedProblems | null = null
@@ -104,14 +94,14 @@ function createLoader(
   return {
     ensure() {
       if (pending !== null) return pending
-      const promise = loadProblemsModule().then((module) => {
-        const runtime = module.createProblemsRuntime(options)
+      const promise = loadCode().then((code) => {
+        const runtime = code.createProblemsRuntime(options)
         runtime.onNotice((notice) => {
           const name = nameOf(notice.path)
-          if (notice.kind === 'recovered') announce(strings.problems.recovered(name), 'positive')
-          else announce(strings.problems.recoveryNeedsYou(name), 'negative')
+          if (notice.kind === 'recovered') announce(text.recovered(name), 'positive')
+          else announce(text.recoveryNeedsYou(name), 'negative')
         })
-        return { module, runtime }
+        return { code, runtime }
       })
       pending = promise
       promise.then(
@@ -148,24 +138,17 @@ function createLoader(
   }
 }
 
-export function ProblemsHostProvider({
-  local,
-  children,
-}: {
-  local: LocalStore
-  children: ReactNode
-}) {
+export function ProblemsProvider({ children }: { children: ReactNode }) {
+  const host = useModuleHost()
+  const { announce, local } = host
   const session = useSession()
   const vault = useOpenVault()
-  const announce = useAnnounce()
-  const panes = usePanes()
 
-  // Attempts are written through the device's outbox (see events-host).
-  const events = useEventsHost()
+  // Attempts are written through the device's outbox, as every event of the log.
   const recordAttempt = useCallback(
     (input: AttemptInput): Promise<RecordResult> =>
-      events.record((log, device) => log.newAttemptEvent(input, device)),
-    [events],
+      host.record((log, device) => log.newAttemptEvent(input, device)),
+    [host],
   )
 
   const loader = useMemo(
@@ -248,89 +231,75 @@ export function ProblemsHostProvider({
   )
 
   // ---- the workspaces' commands -------------------------------------------------------------
-  const workspaces = useRef(new Map<string, WorkspaceActions>())
-  const registerWorkspace = useCallback((paneId: string, actions: WorkspaceActions) => {
-    workspaces.current.set(paneId, actions)
+  const workspaces = useRef(new Map<string, { pane: ModulePane; actions: WorkspaceActions }>())
+  const registerWorkspace = useCallback((pane: ModulePane, actions: WorkspaceActions) => {
+    const entry = { pane, actions }
+    workspaces.current.set(pane.id, entry)
     return () => {
-      if (workspaces.current.get(paneId) === actions) workspaces.current.delete(paneId)
+      if (workspaces.current.get(pane.id) === entry) workspaces.current.delete(pane.id)
     }
   }, [])
-  const focusedWorkspace = useCallback(
-    () => workspaces.current.get(panes.store.getSnapshot().focused),
-    [panes.store],
-  )
+  const focusedWorkspace = useCallback(() => {
+    for (const { pane, actions } of workspaces.current.values()) {
+      if (pane.focused()) return actions
+    }
+    return undefined
+  }, [])
 
   const [newOpen, setNewOpen] = useState(false)
   const openNew = useCallback(() => {
-    // The dialog comes with the feature: load it first, then open.
+    // The guide comes with the area's code: load it first, then open.
     ensure().then(
       () => {
         setNewOpen(true)
       },
       () => {
-        announce(strings.problems.loadFailed, 'negative')
+        announce(text.loadFailed, 'negative')
       },
     )
   }, [announce, ensure])
+  useEffect(() => provideNewProblem(openNew), [openNew])
 
   const created = useCallback(
     (dir: VaultPath, title: string) => {
-      navigate({ name: 'problem', dir })
-      announce(strings.problems.created(title), 'positive')
+      go(problemPlace(dir))
+      announce(text.created(title), 'positive')
     },
     [announce],
   )
 
-  useEffect(
-    () =>
-      registerCommands([
-        {
-          id: 'nav.problems',
-          title: strings.commands.goProblems,
-          group: strings.commands.groups.navigation,
-          keywords: ['problemas', 'algoritmos', 'leetcode', 'exercicios', 'problems'],
-          run: () => {
-            navigate({ name: 'problems' })
-          },
+  useEffect(() => {
+    const definition = getModules().byId(PROBLEMS_ID)
+    if (definition === undefined) return undefined
+    return registerModuleCommands(definition, [
+      {
+        id: 'problems.run',
+        title: text.runTests,
+        keywords: ['executar', 'rodar', 'testes', 'casos', 'run'],
+        run: () => {
+          focusedWorkspace()?.run()
         },
-        {
-          id: 'problems.new',
-          title: strings.commands.newProblem,
-          group: strings.commands.groups.problems,
-          keywords: ['problema', 'algoritmo', 'leetcode', 'novo', 'criar', 'problem'],
-          run: openNew,
+        when: () => focusedWorkspace()?.canRun() === true,
+      },
+      {
+        id: 'problems.conclude',
+        title: text.concludeAttempt,
+        keywords: ['concluir', 'tentativa', 'registrar', 'attempt'],
+        run: () => {
+          focusedWorkspace()?.conclude()
         },
-        {
-          id: 'problems.run',
-          title: strings.commands.runTests,
-          group: strings.commands.groups.problems,
-          keywords: ['executar', 'rodar', 'testes', 'casos', 'run'],
-          run: () => {
-            focusedWorkspace()?.run()
-          },
-          when: () => focusedWorkspace()?.canRun() === true,
-        },
-        {
-          id: 'problems.conclude',
-          title: strings.commands.concludeAttempt,
-          group: strings.commands.groups.problems,
-          keywords: ['concluir', 'tentativa', 'registrar', 'attempt'],
-          run: () => {
-            focusedWorkspace()?.conclude()
-          },
-          when: () => focusedWorkspace()?.canConclude() === true,
-        },
-      ]),
-    [focusedWorkspace, openNew],
-  )
+        when: () => focusedWorkspace()?.canConclude() === true,
+      },
+    ])
+  }, [focusedWorkspace])
 
-  const host = useMemo(
+  const problems = useMemo(
     () => ({ ensure, loaded, openNew, registerWorkspace, areas }),
     [areas, ensure, loaded, openNew, registerWorkspace],
   )
-  const Guide = loaded?.module.ProblemGuide
+  const Guide = loaded?.code.ProblemGuide
   return (
-    <ProblemsHostContext value={host}>
+    <ProblemsContext value={problems}>
       {children}
       {Guide === undefined ? null : (
         <Guide
@@ -342,12 +311,6 @@ export function ProblemsHostProvider({
           onCreated={created}
         />
       )}
-    </ProblemsHostContext>
+    </ProblemsContext>
   )
-}
-
-export function useProblemsHost(): ProblemsHost {
-  const host = useContext(ProblemsHostContext)
-  if (host === null) throw new Error('useProblemsHost needs a ProblemsHostProvider above it')
-  return host
 }

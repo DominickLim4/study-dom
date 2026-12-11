@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { VaultPath } from '@/platform/types'
 import { useNotesHost } from '@/app/notes-host'
-import type { Route } from '@/app/router'
+import { moduleSingle, type Route } from '@/app/router'
 import { useAnnounce } from '@/app/shell/Announcer'
 import { strings } from '@/app/strings'
 import {
@@ -25,7 +25,7 @@ export interface PaneActions {
   /**
    * Opens `route` beside the focused pane. A note already open in another pane is shown there
    * instead (one tab per note); a note open in the focused pane moves to the new pane. A drawing
-   * a pane already shows is focused there.
+   * (or a module's place only one pane may show) a pane already shows is focused there.
    */
   openBeside: (route: Route) => Promise<void>
   /**
@@ -69,8 +69,9 @@ export function usePaneActions(): PaneActions {
     }
     const actions: PaneActions = {
       async openBeside(route) {
-        if (route.name === 'drawing' || route.name === 'problem') {
-          // One editor per drawing or problem: a pane that shows it already takes the focus.
+        if (route.name === 'drawing' || moduleSingle(route)) {
+          // One editor per drawing (or a module's place only one pane may show, a problem): a
+          // pane that shows it already takes the focus.
           const layout = store.getSnapshot()
           const shown = layout.panes.find((pane) => sameRoute(pane.route, route))
           if (shown !== undefined) {

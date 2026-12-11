@@ -18,7 +18,7 @@ import { playEntrance } from '@/ui/motion'
 import { ModulePaneProvider, type ModulePane } from '@/kernel'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { useNotesHost } from '@/app/notes-host'
-import { routeHref, routeOfPlace, type Route } from '@/app/router'
+import { moduleOwnsHeader, moduleTitle, routeHref, routeOfPlace, type Route } from '@/app/router'
 import { RouteView } from '@/app/routes'
 import { HiddenAreaNotice } from '@/app/shell/HiddenAreaNotice'
 import { routeLabel } from '@/app/shell/NavList'
@@ -30,6 +30,7 @@ import {
   companionOf,
   companionShown,
   focusPane,
+  sameRoute,
   visiblePanes,
   type Companion,
   type Pane,
@@ -55,8 +56,7 @@ export function paneTitle(route: Route, types: TypedNotes | null = null): string
     return route.name === 'drawing' ? name.replace(/\.excalidraw$/i, '') : name
   }
   if (route.name === 'trash') return strings.panes.trash
-  if (route.name === 'problem') return route.dir.slice(route.dir.lastIndexOf('/') + 1)
-  return routeLabel(route)
+  return moduleTitle(route) ?? routeLabel(route)
 }
 
 /** The typed notes' titles, re-rendering whenever they change. */
@@ -69,7 +69,10 @@ export function useTypedTitles(): TypedNotes {
   return types
 }
 
-/** Screens whose top strip is the pane's header: the pane's controls go at its end. */
+/**
+ * Screens whose top strip is the pane's header: the pane's controls go at its end. A module's
+ * place says so itself (`route.ownsHeader`).
+ */
 function ownsHeader(route: Route): boolean {
   return (
     route.name === 'notes' ||
@@ -77,7 +80,7 @@ function ownsHeader(route: Route): boolean {
     route.name === 'trash' ||
     route.name === 'file' ||
     route.name === 'drawing' ||
-    route.name === 'problem'
+    moduleOwnsHeader(route)
   )
 }
 
@@ -307,6 +310,7 @@ function PaneChrome({
 function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }: PaneViewProps) {
   const panes = usePanes()
   const actions = usePaneActions()
+  const notes = useNotesHost()
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const href = screenOf(pane.route)
@@ -342,16 +346,43 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
     [id, panes],
   )
   // The same pane as a module's screen sees it (src/kernel/host.ts): it moves by place, or opens
-  // one beside with the panes' own "open beside".
+  // one beside with the panes' own "open beside"; it knows the room beside it, which pane shows a
+  // place, and whether it has the focus.
+  const room = panes.capacity >= 2
+  const tabs = notes.loaded?.runtime.workspace ?? null
   const modulePane = useMemo<ModulePane>(
     () => ({
       id,
+      room,
+      focused: () => panes.store.getSnapshot().focused === id,
       go: (place, options) => {
-        if (options?.beside === true) void actions.openBeside(routeOfPlace(place))
-        else panes.navigateIn(id, routeOfPlace(place), options)
+        const route = routeOfPlace(place)
+        if (options?.beside !== true) {
+          panes.navigateIn(id, route, options)
+          return
+        }
+        void actions.openBeside(route).then(() => {
+          if (options.stay === true) panes.focus(id)
+        })
+      },
+      shownIn: (place) => {
+        const route = routeOfPlace(place)
+        const shown = panes.store.getSnapshot().panes.find((pane) => sameRoute(pane.route, route))
+        if (shown !== undefined) return shown.id
+        // A note this pane keeps as a tab, not shown now.
+        return route.name === 'note' && tabs?.groupOf(route.path) === id ? id : null
+      },
+      focusOther: (place) => {
+        const route = routeOfPlace(place)
+        const other = panes.store
+          .getSnapshot()
+          .panes.find((pane) => pane.id !== id && sameRoute(pane.route, route))
+        if (other === undefined) return false
+        panes.focus(other.id)
+        return true
       },
     }),
-    [actions, id, panes],
+    [actions, id, panes, room, tabs],
   )
   const take = () => {
     if (!isFocused.current && !restoring) panes.focus(id)

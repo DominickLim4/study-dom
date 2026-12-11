@@ -1,22 +1,5 @@
-// The problems area: the list, the workspace where a problem is solved, and the save pipeline of
-// its files. Loaded on first use; CodeMirror loads later still, when an editor is first shown, and
-// the code runner only when something runs.
-import './problems.css'
-
-export { ProblemsScreen, type ProblemsScreenProps } from './list/ProblemsScreen'
-export { ProblemGuide, type ProblemGuideProps } from './create/ProblemGuide'
-export { dismissFresh, isFresh } from './create/fresh'
-export {
-  ProblemWorkspace,
-  type AreaLayout,
-  type AreaSizes,
-  type ProblemWorkspaceProps,
-  type WorkspaceActions,
-} from './workspace/ProblemWorkspace'
-export {
-  ProblemsRuntime,
-  createProblemsRuntime,
-  type ProblemsNotice,
-  type ProblemsRuntimeOptions,
-} from './runtime'
-export { problemsStrings } from './strings'
+// Problemas: exercises of code (one folder of problems/ per problem), solved in a workspace whose
+// tests run here, with the attempts kept in the event log. The app knows it by its declaration,
+// which is light; the screens (./route), the area's code (./area, through ./provider) and the menu
+// (./menu) are loaded on first use.
+export { problemsModule, type ProblemsLocation } from './module'

@@ -22,7 +22,14 @@ const host: ModuleHost = {
   markdown: () => Promise.resolve(() => ({ type: 'doc' })),
   builtInTheme: () => 'light',
 }
-const pane: ModulePane = { id: 'p1', go: () => undefined }
+const pane: ModulePane = {
+  id: 'p1',
+  room: false,
+  focused: () => true,
+  go: () => undefined,
+  shownIn: () => null,
+  focusOther: () => false,
+}
 
 function ShowsPorts() {
   const shown = useModuleHost()

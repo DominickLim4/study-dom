@@ -10,7 +10,7 @@ import { useLogVersion } from './events-host'
 import { useFilesHost } from './files-host'
 import { useFocusController } from './focus-host'
 import { loadReviewModule } from './review-host'
-import { navigate, useRoute, type Route } from './router'
+import { moduleNotePath, navigate, routeOfPlace, useRoute, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 
@@ -85,7 +85,7 @@ export function stepRoute(step: StudyStep): Route | null {
     case 'review':
       return { name: 'review', start: true }
     case 'problem':
-      return { name: 'problem', dir: step.dir }
+      return routeOfPlace({ name: 'item', path: `${step.dir}/problem.md` })
     case 'lesson':
       return { name: 'course', dir: step.dir, lesson: step.target }
     case 'empty':
@@ -94,12 +94,15 @@ export function stepRoute(step: StudyStep): Route | null {
 }
 
 /** Whether `route` shows the step (Revisão, its problem, its lesson). */
-function showsStep(route: Route, step: StudyStep): boolean {
+export function showsStep(route: Route, step: StudyStep): boolean {
   switch (step.kind) {
     case 'review':
       return route.name === 'review'
-    case 'problem':
-      return route.name === 'problem' && pathKey(route.dir) === pathKey(step.dir)
+    case 'problem': {
+      // Its workspace: the module's place about the problem's statement.
+      const shown = moduleNotePath(route)
+      return shown !== null && pathKey(shown) === pathKey(`${step.dir}/problem.md`)
+    }
     case 'lesson':
       return (
         route.name === 'course' &&

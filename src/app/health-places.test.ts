@@ -1,7 +1,32 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { linkTarget, placeOf } from './health-places'
+import { startModules } from './modules'
+import { routeHref } from './router'
+
+// The app as it starts: its modules installed.
+let stop: () => void = () => undefined
+beforeEach(() => {
+  stop = startModules()
+})
+afterEach(() => {
+  stop()
+})
 
 describe('where a finding of Saúde dos dados opens', () => {
+  it('a problem with something wrong in its files: its workspace, by its address', () => {
+    const place = placeOf({
+      finding: {
+        kind: 'problem',
+        path: 'problems/Two Sum/problem.md',
+        dir: 'problems/Two Sum',
+        title: 'Two Sum',
+        issues: [],
+      },
+    })
+    expect(routeHref(place.route)).toBe('#/problems/Two%20Sum')
+    expect(place.reveal).toBeNull()
+  })
+
   it('a broken link: its note, at that mention of the link', () => {
     expect(
       placeOf({
@@ -54,7 +79,10 @@ describe('where a finding of Saúde dos dados opens', () => {
           issues: [],
         },
       }),
-    ).toEqual({ route: { name: 'problem', dir: 'problems/x' }, reveal: null })
+    ).toEqual({
+      route: { name: 'module', module: 'problems', path: ['x'], query: '' },
+      reveal: null,
+    })
     expect(
       placeOf({
         finding: { kind: 'track-item', path: 'tracks/T.md', title: 'T', target: 'Y', line: 3 },

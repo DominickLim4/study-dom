@@ -18,8 +18,10 @@ import { OfflineHint } from './offline/OfflineContext'
 import { strings } from './strings'
 
 // A module's screen in a pane: its code arrives on demand (the module's `route.load`); until then
-// the pane shows the module's name and its "loading" line, and if it fails, its "did not load"
-// line with "Tentar de novo" (which also happens by itself when the network comes back).
+// the pane shows the pane's title there (the module's name, unless its place says another) and its
+// "loading" line, and if it fails, its "did not load" line with "Tentar de novo" (which also
+// happens by itself when the network comes back). Where the screen draws the pane's header, the
+// waiting screen holds the pane's controls.
 
 type Screen = ComponentType<ScreenProps<unknown>>
 
@@ -81,11 +83,13 @@ export function ModuleRoute({
   )
 
   if (Screen === null) {
+    const header = route.ownsHeader?.(location) === true
     return (
       <div className="notes-loading" aria-busy={!failed}>
+        {header ? <div className="notes-loading-tabs">{paneChrome}</div> : null}
         <div className="notes-loading-body">
           <h1 ref={headingRef} tabIndex={-1}>
-            {definition.label}
+            {route.location.title?.(location) ?? definition.label}
           </h1>
           {failed ? (
             <div className="notes-loading-status" role="alert">

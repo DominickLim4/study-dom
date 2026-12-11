@@ -11,11 +11,11 @@ import {
   areasTouched,
   courseSummary,
   notesSummary,
-  problemsSummary,
   type CourseSummary,
   type MenuData,
 } from './data'
 import { defaultNavLayout, hideArea, navLayoutOf } from '@/app/shell/nav-model'
+import { problemsSummary } from '@/features/problems/menu'
 import { FEW_COURSES, buildMenus, type MenuContext } from './menus'
 
 // The app as it starts: its modules installed (Leituras is one, and an area of the bar).
@@ -207,7 +207,7 @@ describe('menu bar: the top items', () => {
   it('says it is reading while an area has not been read yet', () => {
     const { ctx } = context()
     const menus = buildMenus(NO_MENU_DATA, ctx)
-    for (const id of ['notes', 'courses', 'tracks', 'decks', 'problems']) {
+    for (const id of ['notes', 'courses', 'tracks', 'decks']) {
       expect(
         items(menu(menus, id).entries()).map((entry) => [entry.label, entry.disabled]),
       ).toEqual([['Lendo…', true]])
@@ -727,31 +727,124 @@ describe('menu bar: Cursos', () => {
   })
 })
 
-describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
-  it('Problemas by topic, by difficulty and the recent ones', () => {
-    const problem = (dir: string, topics: string[], difficulty?: 'easy' | 'hard', at?: string) =>
-      ({
-        path: `${dir}/problem.md`,
-        dir,
-        title: dir.slice(9),
-        topics,
-        patterns: [],
-        solutions: [],
-        size: 1,
-        mtime: 1,
-        issues: [],
-        status: 'untried',
-        attempts: 0,
-        ...(difficulty === undefined ? {} : { difficulty }),
-        ...(at === undefined ? {} : { lastAttemptAt: at }),
-      }) as IndexedProblem
-    const summary = problemsSummary([
-      problem('problems/a', ['grafos'], 'easy', '2026-12-01T10:00:00Z'),
-      problem('problems/b', ['Grafos', 'heap'], 'hard', '2026-12-02T10:00:00Z'),
-      problem('problems/c', []),
+/** A problem as the index lists it. */
+function indexedProblem(
+  dir: string,
+  topics: string[],
+  difficulty?: 'easy' | 'hard',
+  at?: string,
+): IndexedProblem {
+  return {
+    path: `${dir}/problem.md`,
+    dir,
+    title: dir.slice(9),
+    topics,
+    patterns: [],
+    solutions: [],
+    size: 1,
+    mtime: 1,
+    issues: [],
+    status: 'untried',
+    attempts: 0,
+    ...(difficulty === undefined ? {} : { difficulty }),
+    ...(at === undefined ? {} : { lastAttemptAt: at }),
+  }
+}
+
+/** The bar on `hash`, with what the index lists of the problems (or, with null, not read yet). */
+async function problemsMenu(hash: string, problems: IndexedProblem[] | null) {
+  const { ctx, went } = context(parseHash(hash))
+  const summary = problems === null ? null : problemsSummary(problems)
+  const menus = buildMenus(NO_MENU_DATA, {
+    ...ctx,
+    moduleMenus: await installedMenus(),
+    ...(summary === null ? {} : { moduleMenuData: new Map([['problems', summary]]) }),
+  })
+  return { problems: menu(menus, 'problems'), went }
+}
+
+describe('menu bar: Problemas, its items with the index read and before', () => {
+  it('says it is reading until the problems are read, and when there are none', async () => {
+    const before = await problemsMenu('#/', null)
+    expect(before.problems.label).toBe('Problemas')
+    expect(shape(before.problems.entries())).toEqual([['item', 'problems-loading', 'Lendo…']])
+    const none = await problemsMenu('#/problems', [])
+    expect(none.problems.current).toBe(true)
+    expect(shape(none.problems.entries())).toEqual([
+      ['item', 'problems-none', 'Nenhum problema ainda'],
     ])
-    const { ctx, went } = context()
-    const entries = menu(buildMenus(data({ problems: summary }), ctx), 'problems').entries()
+  })
+
+  it('lists topics, difficulties and the recent problems, each going to its place', async () => {
+    const { problems, went } = await problemsMenu('#/problems/b', [
+      indexedProblem('problems/a', ['grafos'], 'easy', '2026-12-01T10:00:00Z'),
+      indexedProblem('problems/b', ['Grafos', 'heap'], 'hard', '2026-12-02T10:00:00Z'),
+      indexedProblem('problems/c', []),
+    ])
+    expect(problems.current).toBe(true)
+    const entries = problems.entries()
+    expect(shape(entries)).toEqual([
+      ['item', 'problems-topics', 'Por tópico'],
+      ['item', 'problems-difficulty', 'Por dificuldade'],
+      ['separator', 'problems-sep', ''],
+      ['heading', 'problems-recent', 'Recentes'],
+      ['item', 'problem:problems/b', 'b'],
+      ['item', 'problem:problems/a', 'a'],
+      ['item', 'problem:problems/c', 'c'],
+    ])
+    expect(items(entries).map((entry) => entry.current)).toEqual([false, false, true, false, false])
+    const topics = item(entries, 'Por tópico').children?.() ?? []
+    expect(shape(topics)).toEqual([
+      ['item', 'topic:grafos', 'grafos'],
+      ['item', 'topic:heap', 'heap'],
+    ])
+    const difficulty = item(entries, 'Por dificuldade').children?.() ?? []
+    expect(shape(difficulty)).toEqual([
+      ['item', 'difficulty:easy', 'Fácil'],
+      ['item', 'difficulty:medium', 'Médio'],
+      ['item', 'difficulty:hard', 'Difícil'],
+    ])
+    for (const entry of [...items(entries), ...items(topics), ...items(difficulty)]) {
+      entry.onActivate?.()
+    }
+    expect(went.map(routeHref)).toEqual([
+      '#/problems',
+      '#/problems',
+      '#/problems/b',
+      '#/problems/a',
+      '#/problems/c',
+      '#/problems?topico=grafos',
+      '#/problems?topico=heap',
+      '#/problems?dificuldade=easy',
+      '#/problems?dificuldade=medium',
+      '#/problems?dificuldade=hard',
+    ])
+  })
+
+  it('says so when no problem has a topic, and cuts a long list of topics', async () => {
+    const plain = await problemsMenu('#/', [indexedProblem('problems/a', [])])
+    const none = item(plain.problems.entries(), 'Por tópico').children?.() ?? []
+    expect(shape(none)).toEqual([['item', 'problems-topics-none', 'Nenhum problema com tópico']])
+    const many = Array.from({ length: MENU_CAP + 2 }, (_, n) =>
+      indexedProblem(`problems/p${String(n)}`, [`t${String(n).padStart(2, '0')}`]),
+    )
+    const long = await problemsMenu('#/', many)
+    const topics = item(long.problems.entries(), 'Por tópico').children?.() ?? []
+    expect(shape(topics.slice(MENU_CAP))).toEqual([
+      ['separator', 'problems-topics-sep-all', ''],
+      ['item', 'problems-topics-all', `Ver todos (${String(MENU_CAP + 2)})…`],
+    ])
+  })
+})
+
+describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
+  it('Problemas by topic, by difficulty and the recent ones', async () => {
+    const { problems, went } = await problemsMenu('#/', [
+      indexedProblem('problems/a', ['grafos'], 'easy', '2026-12-01T10:00:00Z'),
+      indexedProblem('problems/b', ['Grafos', 'heap'], 'hard', '2026-12-02T10:00:00Z'),
+      indexedProblem('problems/c', []),
+    ])
+    const entries = problems.entries()
     const topics = item(entries, 'Por tópico').children?.() ?? []
     expect(items(topics).map((entry) => [entry.label, entry.meta])).toEqual([
       ['grafos', '2'],
@@ -771,10 +864,10 @@ describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
         .slice(2)
         .map((entry) => entry.label),
     ).toEqual(['b', 'a', 'c'])
-    expect(went).toEqual([
-      { name: 'problems', topic: 'heap' },
-      { name: 'problems', difficulty: 'hard' },
-      { name: 'problems' },
+    expect(went.map(routeHref)).toEqual([
+      '#/problems?topico=heap',
+      '#/problems?dificuldade=hard',
+      '#/problems',
     ])
   })
 
@@ -861,10 +954,11 @@ describe('menu bar: reading', () => {
       'review',
       'tasks',
     ])
-    expect(areasTouched(['']).size).toBe(7)
-    expect(areasTouched([]).size).toBe(7)
-    // The blog's folder is the blog module's menu's to read (see module-menus.ts).
+    expect(areasTouched(['']).size).toBe(6)
+    expect(areasTouched([]).size).toBe(6)
+    // The blog's and Problemas' folders are their modules' menus' to read (see module-menus.ts).
     expect([...areasTouched(['blog/Post.md'])].sort()).toEqual(['review', 'tasks'])
+    expect([...areasTouched(['problems/x/problem.md'])].sort()).toEqual(['review', 'tasks'])
   })
 
   it('builds and opens every menu of a large vault in a few milliseconds', () => {

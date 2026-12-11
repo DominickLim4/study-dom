@@ -75,10 +75,14 @@ const NOTHING_READ: ReadonlyMap<Menu, unknown> = new Map()
 /**
  * What each module's menu read (its `read`), by module, while the bar is shown: read once the
  * menu's code arrives, and again, a few seconds later, after a change in one of the module's
- * folders. A read that fails keeps what the menu had; a module whose menu read nothing yet is
- * left out (its menu is given null).
+ * folders; a menu with `log` also at once when the event log changes (`logVersion`, which only
+ * grows). A read that fails keeps what the menu had; a module whose menu read nothing yet is left
+ * out (its menu is given null).
  */
-export function useModuleMenuData(menus: ReadonlyMap<string, Menu>): ReadonlyMap<string, unknown> {
+export function useModuleMenuData(
+  menus: ReadonlyMap<string, Menu>,
+  logVersion: number,
+): ReadonlyMap<string, unknown> {
   const modules = useModules()
   const index = useVaultIndex()
   const vault = useOpenVault()
@@ -103,7 +107,7 @@ export function useModuleMenuData(menus: ReadonlyMap<string, Menu>): ReadonlyMap
       for (const reader of list) {
         // A read that throws instead of rejecting is a failure like any other.
         new Promise<unknown>((resolve) => {
-          resolve(reader.menu.read?.({ fs }))
+          resolve(reader.menu.read?.({ fs, index }))
         }).then(
           (value) => {
             if (!alive) return
@@ -138,6 +142,34 @@ export function useModuleMenuData(menus: ReadonlyMap<string, Menu>): ReadonlyMap
       stop()
     }
   }, [index, menus, modules, vault])
+
+  // The log changed (an attempt, a review): the menus that read it, read again.
+  useEffect(() => {
+    if (index === null || logVersion === 0) return undefined
+    const fs = vault.fs
+    let alive = true
+    for (const menu of menus.values()) {
+      if (menu.read === undefined || menu.log !== true) continue
+      new Promise<unknown>((resolve) => {
+        resolve(menu.read?.({ fs, index }))
+      }).then(
+        (value) => {
+          if (!alive) return
+          setState((previous) =>
+            previous?.index === index && previous.fs === fs
+              ? { index, fs, data: new Map(previous.data).set(menu, value) }
+              : previous,
+          )
+        },
+        () => undefined,
+      )
+    }
+    return () => {
+      alive = false
+    }
+    // Only a change of the log reads again here; the menus' own arrival is read above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logVersion])
 
   return useMemo(() => {
     const data =

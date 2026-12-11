@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, Ref } from 'react'
 import type { VaultFS, VaultPath } from '@/platform/types'
+import type { VaultIndex } from '@/vault'
 import type { MenuBarEntry, MenuBarItem } from '@/ui/menu-bar-entries'
 import type { Command } from './commands'
 import type { SlotContribution } from './slots'
@@ -34,6 +35,21 @@ export interface ModuleLocation<L> {
    * module does not show it, and the app shows the file as its kind (a note in the notes).
    */
   ofPath?(path: VaultPath): L | null
+  /**
+   * The note this location is about (a problem's statement), the inverse of `ofPath`; null (or
+   * absent) when it is about none. The focus timer and the comparison of places read it.
+   */
+  pathOf?(location: L): VaultPath | null
+  /**
+   * The title of a pane at this location (its header, the label of its region, the pane
+   * switcher); the module's label when absent or null.
+   */
+  title?(location: L): string | null
+  /**
+   * Whether only one pane may show this location (an editor): asking for it while another pane
+   * shows it gives that pane the focus instead.
+   */
+  single?(location: L): boolean
 }
 
 export interface ScreenProps<L> {
@@ -47,6 +63,11 @@ export interface ModuleRoute<L> {
   location: ModuleLocation<L>
   load(): Promise<{ Screen: ComponentType<ScreenProps<L>> }>
   texts: { loading: string; loadFailed: string }
+  /**
+   * Whether the screen's top strip is the pane's header at this location: the pane's controls then
+   * come to the screen in `paneChrome` (and to the pane's waiting screen) instead of a strip above.
+   */
+  ownsHeader?(location: L): boolean
 }
 
 export interface CommandContext<L> {
@@ -86,10 +107,12 @@ export interface ModuleMenuContext<L> {
   capped(id: string, items: readonly MenuBarEntry[], all: L): readonly MenuBarEntry[]
 }
 
-/** Where a module's menu reads its facts from, in the background (the index comes with B2). */
+/** Where a module's menu reads its facts from, in the background. */
 export interface ModuleMenuSource {
   /** The open vault's files. */
   fs: VaultFS
+  /** The open vault's index, the one the session gives the features. */
+  index: VaultIndex
 }
 
 /**
@@ -102,6 +125,8 @@ export interface ModuleMenu<L, D = undefined> {
    * seconds later) when something changes in one of the module's `folders`; never when it opens.
    */
   read?(source: ModuleMenuSource): Promise<D>
+  /** `read` also runs again when the event log changes (an attempt changes what is recent). */
+  log?: true
   /**
    * What the menu lists, made each time it opens; nothing is read here. `data`: what `read` gave
    * last; null until a read succeeds, and without `read`.

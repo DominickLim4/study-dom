@@ -40,10 +40,5 @@ export const menubarStrings = {
   noDecks: 'Nenhum pacote ainda',
   dueSpoken: (label: string, n: number) =>
     `${label}, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'cartão para hoje' : 'cartões para hoje'}`,
-  noProblems: 'Nenhum problema ainda',
-  byTopic: 'Por tópico',
-  byDifficulty: 'Por dificuldade',
-  noTopics: 'Nenhum problema com tópico',
-  difficulty: { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' },
   countSpoken: (label: string, n: number) => `${label}, ${n.toLocaleString('pt-BR')}`,
 } as const

@@ -10,7 +10,13 @@ import {
 } from 'react'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault } from '@/session'
-import { navigate as navigateTo, parseHash, routeHref, type Route } from '@/app/router'
+import {
+  moduleSingle,
+  navigate as navigateTo,
+  parseHash,
+  routeHref,
+  type Route,
+} from '@/app/router'
 import {
   capacityFor,
   companionOf,
@@ -118,11 +124,12 @@ function followAddress(store: PaneStore, owner: OwnerSlot): void {
       next = focusPane(next, tagged)
     }
     // A note another pane has open is shown there, which takes the focus (one tab per note);
-    // so is a drawing or a problem another pane shows (one editor for each).
+    // so is a drawing another pane shows (one editor for each), or a module's place only one pane
+    // may show (a problem).
     const holder =
       route.name === 'note'
         ? owner.find(route.path)
-        : route.name === 'drawing' || route.name === 'problem'
+        : route.name === 'drawing' || moduleSingle(route)
           ? (next.panes.find((pane) => pane.id !== next.focused && sameRoute(pane.route, route))
               ?.id ?? null)
           : null

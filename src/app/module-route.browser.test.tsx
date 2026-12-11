@@ -185,3 +185,164 @@ describe('a module’s route', () => {
     await expect.element(page.getByText('A sonda falou.')).toBeVisible()
   })
 })
+
+const panes = () => [...document.querySelectorAll<HTMLElement>('[data-pane-id]')]
+
+/** The pane whose text holds `text`. */
+function paneWith(text: string): HTMLElement {
+  const found = panes().find((pane) => pane.textContent.includes(text))
+  if (found === undefined) throw new Error(`no pane with ${text}`)
+  return found
+}
+
+const focusedPane = () =>
+  panes()
+    .find((pane) => pane.hasAttribute('data-focused'))
+    ?.getAttribute('data-pane-id') ?? null
+
+/**
+ * A second pane beside the first, which takes the focus (and the address: the recent notes). The
+ * keyboard follows it at the next frame; the test waits for that frame, or a frame that comes late
+ * would give the focus back to this pane after the test moved it.
+ */
+async function secondPane(): Promise<void> {
+  expect(runCommand('panes.new')).toBe(true)
+  await expect.poll(() => panes().length).toBe(2)
+  await expect.poll(() => location.hash.startsWith('#/notes')).toBe(true)
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+describe('a module’s place in a pane', () => {
+  it('titles its pane, and its screen draws the pane’s header where the module says', async () => {
+    await mount()
+    location.hash = '#/sonda/item/A'
+    await expect.element(page.getByText('Item A, aba resumo')).toBeVisible()
+    await secondPane()
+
+    const item = paneWith('Item A, aba resumo')
+    expect(item.getAttribute('aria-label')).toBe('Painel 1 de 2: Sonda A')
+    expect(item.querySelector('.app-pane-head')).toBeNull()
+    expect(item.querySelector('.probe-head [aria-label="Fechar painel"]')).not.toBeNull()
+
+    location.hash = '#/sonda'
+    await expect.element(page.getByText('Nenhum item, aba resumo')).toBeVisible()
+    const list = paneWith('Nenhum item, aba resumo')
+    expect(list.getAttribute('aria-label')).toBe('Painel 2 de 2: Sonda')
+    expect(list.querySelector('.app-pane-head')?.textContent).toContain('Sonda')
+    expect(list.querySelector('.probe-head [aria-label="Fechar painel"]')).toBeNull()
+  })
+
+  it('says its title while its screen arrives, with the pane’s controls where it says', async () => {
+    await mount(createProbeModule({ load: () => new Promise(() => undefined) }))
+    await secondPane()
+
+    location.hash = '#/sonda/item/A'
+    await expect.element(page.getByText('Carregando a sonda…')).toBeVisible()
+    const waiting = paneWith('Carregando a sonda…')
+    expect(waiting.querySelector('.notes-loading h1')?.textContent).toBe('Sonda A')
+    expect(waiting.querySelector('.notes-loading-tabs [aria-label="Fechar painel"]')).not.toBeNull()
+    expect(waiting.querySelector('.app-pane-head')).toBeNull()
+
+    location.hash = '#/sonda'
+    await expect
+      .poll(() => paneWith('Carregando a sonda…').querySelector('h1')?.textContent)
+      .toBe('Sonda')
+    expect(paneWith('Carregando a sonda…').querySelector('.notes-loading-tabs')).toBeNull()
+  })
+
+  it('is shown by one pane when the module says so: asked for again, that pane is focused', async () => {
+    await mount()
+    location.hash = '#/sonda/item/A'
+    await expect.element(page.getByText('Item A, aba resumo')).toBeVisible()
+    const first = paneWith('Item A, aba resumo').getAttribute('data-pane-id')
+    await secondPane()
+
+    // By its address, from the other pane.
+    location.hash = '#/sonda/item/A'
+    await expect.poll(() => focusedPane()).toBe(first)
+    expect(panes()).toHaveLength(2)
+    expect(document.body.textContent.split('Item A, aba resumo')).toHaveLength(2)
+
+    // Beside, from the other pane's screen.
+    const other = panes().find((pane) => pane.getAttribute('data-pane-id') !== first)
+    other?.focus()
+    await expect.poll(() => focusedPane()).not.toBe(first)
+    location.hash = '#/sonda'
+    await expect.element(page.getByText('Nenhum item, aba resumo')).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Abrir o item A ao lado' }).last())
+    await expect.poll(() => focusedPane()).toBe(first)
+    expect(panes()).toHaveLength(2)
+
+    // Another place (the same item at another tab) goes to the focused pane, as any place does.
+    // The keyboard may still be in that pane (WebKit does not focus a clicked button): it leaves,
+    // then comes back.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    other?.focus()
+    await expect.poll(() => focusedPane()).not.toBe(first)
+    location.hash = '#/sonda/item/A?aba=detalhe'
+    await expect.element(page.getByText('Item A, aba detalhe')).toBeVisible()
+    expect(focusedPane()).not.toBe(first)
+    expect(panes()).toHaveLength(2)
+  })
+
+  it('knows the room beside it, where a place is shown, and which pane has the focus', async () => {
+    await mount()
+    location.hash = '#/sonda/item/A'
+    await expect.element(page.getByText('Cabe um painel ao lado')).toBeVisible()
+    const first = paneWith('Item A, aba resumo').getAttribute('data-pane-id')
+
+    await userEvent.click(page.getByRole('button', { name: 'Onde está a nota' }))
+    await expect.element(page.getByText('A nota está em nenhum painel')).toBeVisible()
+
+    // Beside, and this pane takes the focus back.
+    await userEvent.click(page.getByRole('button', { name: 'Abrir a nota ao lado e ficar' }))
+    await expect.poll(() => panes().length).toBe(2)
+    await expect.poll(() => focusedPane()).toBe(first)
+    expect(location.hash).toBe('#/sonda/item/A')
+
+    await userEvent.click(page.getByRole('button', { name: 'Onde está a nota' }))
+    await expect.element(page.getByText('A nota está em outro painel')).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Onde está este lugar' }))
+    await expect.element(page.getByText('Este lugar está neste painel')).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Mostrar no outro painel' }))
+    await expect.element(page.getByText('Nenhum outro painel o mostra')).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Tem o foco' }))
+    await expect.element(page.getByText('Este painel tem o foco')).toBeVisible()
+
+    // The other pane takes the focus; a click that does not focus this one asks again.
+    panes()
+      .find((pane) => pane.getAttribute('data-pane-id') !== first)
+      ?.focus()
+    await expect.poll(() => focusedPane()).not.toBe(first)
+    page
+      .getByRole('button', { name: 'Tem o foco' })
+      .element()
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await expect.element(page.getByText('Este painel não tem o foco')).toBeVisible()
+  })
+
+  it('gives the focus to another pane that shows the same place', async () => {
+    await mount()
+    location.hash = '#/sonda'
+    await expect.element(page.getByText('Nenhum item, aba resumo')).toBeVisible()
+    const first = paneWith('Nenhum item, aba resumo').getAttribute('data-pane-id')
+    await secondPane()
+    // The list is not single: two panes may show it.
+    location.hash = '#/sonda'
+    await expect.poll(() => document.querySelectorAll('.probe').length).toBe(2)
+    expect(focusedPane()).not.toBe(first)
+
+    await userEvent.click(page.getByRole('button', { name: 'Mostrar no outro painel' }).last())
+    await expect.poll(() => focusedPane()).toBe(first)
+  })
+
+  it('has no room beside it in a narrow window, and has it again when the window widens', async () => {
+    await mount()
+    location.hash = '#/sonda'
+    await expect.element(page.getByText('Cabe um painel ao lado')).toBeVisible()
+    await page.viewport(600, 800)
+    await expect.element(page.getByText('Não cabe um painel ao lado')).toBeVisible()
+    await page.viewport(1280, 800)
+    await expect.element(page.getByText('Cabe um painel ao lado')).toBeVisible()
+  })
+})

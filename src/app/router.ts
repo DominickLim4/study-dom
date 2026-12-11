@@ -3,13 +3,7 @@ import { SETTINGS_SECTIONS, type SettingsSection } from '@/features/settings/sec
 import { isTaskView, type TaskViewName } from '@/features/tasks/views'
 import { getModules, moduleSlug, type Navigation, type Place } from '@/kernel'
 import type { VaultPath } from '@/platform/types'
-import {
-  DIFFICULTIES,
-  formatCourseCategory,
-  normalizePath,
-  parseCourseCategory,
-  type Difficulty,
-} from '@/vault'
+import { formatCourseCategory, normalizePath, parseCourseCategory } from '@/vault'
 
 // Hash routes: the same static build works under any subpath (GitHub Pages) and in a desktop shell.
 // A few destinations do not need a routing library; this file is the only place that knows the URLs,
@@ -29,10 +23,6 @@ export type Route =
   | { name: 'drawing'; path: VaultPath }
   /** Tarefas; without a view, the one used last on this device. */
   | { name: 'tasks'; view: TaskViewName | null }
-  /** Problemas: the list of problems, filtered by a topic or a difficulty when given. */
-  | { name: 'problems'; topic?: string; difficulty?: Difficulty }
-  /** A problem's workspace; `dir` is 'problems/<folder>'. */
-  | { name: 'problem'; dir: VaultPath }
   /**
    * Cursos: the list of courses; with `category` ('Backend/Python'), the courses of that category
    * and below it; '' for the courses without one.
@@ -75,8 +65,6 @@ const TRASH_QUERY = '?lixeira'
 const FILES_PATH = '/arquivos'
 const DRAWINGS_PATH = '/desenhos'
 const TASKS_PATH = '/tasks'
-const PROBLEMS_PATH = '/problems'
-const PROBLEMS_DIR = 'problems'
 const COURSES_PATH = '/courses'
 const COURSES_DIR = 'courses'
 const TRACKS_PATH = '/tracks'
@@ -96,9 +84,6 @@ const MODULE_PARAM = 'modulo'
 const WRITE_PARAM = 'escrever'
 const MAX_MODULE_LENGTH = 300
 const MAX_LESSON_LENGTH = 300
-const TOPIC_PARAM = 'topico'
-const DIFFICULTY_PARAM = 'dificuldade'
-const MAX_TOPIC_LENGTH = 100
 
 /** The first segments of the app's own routes: no module may take one (see src/app/modules.ts). */
 export const CORE_SLUGS: readonly string[] = [
@@ -107,7 +92,6 @@ export const CORE_SLUGS: readonly string[] = [
   FILES_PATH,
   DRAWINGS_PATH,
   TASKS_PATH,
-  PROBLEMS_PATH,
   COURSES_PATH,
   TRACKS_PATH,
   REVIEW_PATH,
@@ -125,17 +109,6 @@ function coursesRoute(query: string): Route {
   return names === null
     ? { name: 'courses' }
     : { name: 'courses', category: formatCourseCategory(names) }
-}
-
-/** Problemas from the query after '/problems' ('?topico=grafos&dificuldade=easy'). */
-function problemsRoute(query: string): Route {
-  const params = new URLSearchParams(query)
-  const route: Route = { name: 'problems' }
-  const topic = params.get(TOPIC_PARAM)?.replace(/\s+/gu, ' ').trim() ?? ''
-  if (topic !== '' && topic.length <= MAX_TOPIC_LENGTH) route.topic = topic
-  const difficulty = DIFFICULTIES.find((value) => value === params.get(DIFFICULTY_PARAM))
-  if (difficulty !== undefined) route.difficulty = difficulty
-  return route
 }
 
 function isSection(value: string): value is SettingsSection {
@@ -248,12 +221,6 @@ export function parseHash(hash: string): Route {
     if (path === null) return { name: 'notes', resume: true }
     return routeForFile(path)
   }
-  if (raw === PROBLEMS_PATH || raw === `${PROBLEMS_PATH}/`) return { name: 'problems' }
-  if (raw.startsWith(`${PROBLEMS_PATH}?`)) return problemsRoute(raw.slice(PROBLEMS_PATH.length + 1))
-  if (raw.startsWith(`${PROBLEMS_PATH}/`)) {
-    const dir = folderIn(PROBLEMS_DIR, raw.slice(PROBLEMS_PATH.length + 1).replace(/\/+$/, ''))
-    return dir === null ? { name: 'problems' } : { name: 'problem', dir }
-  }
   if (raw === TRACKS_PATH || raw === `${TRACKS_PATH}/`) return { name: 'tracks' }
   if (raw.startsWith(`${TRACKS_PATH}/`)) {
     const path = notePath(`${TRACKS_DIR}/${raw.slice(TRACKS_PATH.length + 1)}`)
@@ -333,15 +300,6 @@ export function routeHref(route: Route): string {
       return `#${DRAWINGS_PATH}/${encodePath(route.path)}`
     case 'tasks':
       return route.view === null ? `#${TASKS_PATH}` : `#${TASKS_PATH}/${route.view}`
-    case 'problems': {
-      const params = new URLSearchParams()
-      if (route.topic !== undefined) params.set(TOPIC_PARAM, route.topic)
-      if (route.difficulty !== undefined) params.set(DIFFICULTY_PARAM, route.difficulty)
-      const query = params.toString()
-      return query === '' ? `#${PROBLEMS_PATH}` : `#${PROBLEMS_PATH}?${query}`
-    }
-    case 'problem':
-      return `#${PROBLEMS_PATH}/${encodeURIComponent(route.dir.slice(route.dir.indexOf('/') + 1))}`
     case 'tracks':
       return `#${TRACKS_PATH}`
     case 'track':
@@ -422,6 +380,38 @@ function itemRoute(path: VaultPath): Route {
   if (owner === undefined || location === undefined || shown === null) return routeForFile(path)
   const { path: segments, query } = location.format(shown)
   return { name: 'module', module: owner.id, path: [...segments], query }
+}
+
+/** A module's route as its module reads it: the module's route and the location there. */
+function moduleRead(route: Route) {
+  if (route.name !== 'module') return null
+  const spec = getModules().byId(route.module)?.route
+  if (spec === undefined) return null
+  return { spec, location: spec.location.parse(route.path, route.query) }
+}
+
+/** The title its module gives a pane on this route; null for the app's routes, or without one. */
+export function moduleTitle(route: Route): string | null {
+  const read = moduleRead(route)
+  return read?.spec.location.title?.(read.location) ?? null
+}
+
+/** Whether the module of this route draws the pane's header itself there. */
+export function moduleOwnsHeader(route: Route): boolean {
+  const read = moduleRead(route)
+  return read?.spec.ownsHeader?.(read.location) === true
+}
+
+/** Whether only one pane may show this route: a module's place its module says so of. */
+export function moduleSingle(route: Route): boolean {
+  const read = moduleRead(route)
+  return read?.spec.location.single?.(read.location) === true
+}
+
+/** The note a module's place is about (its `pathOf`); null for any other route. */
+export function moduleNotePath(route: Route): VaultPath | null {
+  const read = moduleRead(route)
+  return read?.spec.location.pathOf?.(read.location) ?? null
 }
 
 /** The place a route shows; null for the app's screens that are not places. */

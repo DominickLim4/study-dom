@@ -365,65 +365,7 @@ function decksEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
   return deckFolderEntries(context, decks)
 }
 
-// ---- Prática, Escrita -------------------------------------------------------------------------
-
-function problemsEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
-  const problems = data.problems
-  if (problems === null) return [quiet('problems-loading', text.loading)]
-  if (problems.total === 0) return [quiet('problems-none', text.noProblems)]
-  const all: Route = { name: 'problems' }
-  const byTopic: Item = {
-    ...placeItem(context, 'problems-topics', text.byTopic, all),
-    current: false,
-    children: () =>
-      problems.topics.length === 0
-        ? [quiet('problems-topics-none', text.noTopics)]
-        : capped(
-            context,
-            'problems-topics',
-            problems.topics.map((topic) =>
-              withMeta(
-                placeItem(context, `topic:${topic.label}`, topic.label, {
-                  name: 'problems',
-                  topic: topic.label,
-                }),
-                topic.count.toLocaleString('pt-BR'),
-                text.countSpoken(topic.label, topic.count),
-              ),
-            ),
-            all,
-          ),
-  }
-  const byDifficulty: Item = {
-    ...placeItem(context, 'problems-difficulty', text.byDifficulty, all),
-    current: false,
-    children: () =>
-      problems.difficulties.map(({ value, count }) =>
-        withMeta(
-          placeItem(context, `difficulty:${value}`, text.difficulty[value], {
-            name: 'problems',
-            difficulty: value,
-          }),
-          count.toLocaleString('pt-BR'),
-          text.countSpoken(text.difficulty[value], count),
-        ),
-      ),
-  }
-  const entries: MenuBarEntry[] = [byTopic, byDifficulty]
-  if (problems.recent.length > 0) {
-    entries.push(
-      separator('problems-sep'),
-      heading('problems-recent', text.recent),
-      ...problems.recent.map((problem) =>
-        placeItem(context, `problem:${problem.dir}`, problem.title, {
-          name: 'problem',
-          dir: problem.dir,
-        }),
-      ),
-    )
-  }
-  return entries
-}
+// ---- Configurações ----------------------------------------------------------------------------
 
 function settingsEntries(context: MenuContext): MenuBarEntry[] {
   return SETTINGS_SECTIONS.map((section) =>
@@ -444,7 +386,6 @@ const ENTRIES: Readonly<Record<AreaId, (context: MenuContext, data: MenuData) =>
     courses: coursesEntries,
     tracks: tracksEntries,
     decks: decksEntries,
-    problems: problemsEntries,
     settings: settingsEntries,
   }
 

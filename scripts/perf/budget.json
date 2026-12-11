@@ -24,6 +24,13 @@
     "src/features/blog/dialogs.tsx",
     "src/features/blog/site.ts",
     "src/features/blog/site-style.ts",
-    "src/features/blog/menu.ts"
+    "src/features/blog/menu.ts",
+    "src/features/problems/route.tsx",
+    "src/features/problems/area.ts",
+    "src/features/problems/menu.ts",
+    "src/features/problems/list/ProblemsScreen.tsx",
+    "src/features/problems/workspace/ProblemWorkspace.tsx",
+    "src/features/problems/create/ProblemGuide.tsx",
+    "src/features/problems/runtime.ts"
   ]
 }

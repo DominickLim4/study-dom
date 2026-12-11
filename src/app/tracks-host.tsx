@@ -18,7 +18,7 @@ import { registerCommands } from '@/kernel'
 import { useEventsHost } from './events-host'
 import { usePaneActions } from './panes/pane-actions'
 import { usePanes } from './panes/panes-host'
-import { navigate, routeHref, type Route } from './router'
+import { navigate, routeHref, routeOfPlace, type Route } from './router'
 import { useAnnounce } from './shell/Announcer'
 import { strings } from './strings'
 
@@ -80,7 +80,7 @@ function routeOf(target: ItemTarget): Route {
     case 'note':
       return { name: 'note', path: target.path }
     case 'problem':
-      return { name: 'problem', dir: target.dir }
+      return routeOfPlace({ name: 'item', path: `${target.dir}/problem.md` })
     case 'course':
       return target.module === undefined
         ? { name: 'course', dir: target.dir }

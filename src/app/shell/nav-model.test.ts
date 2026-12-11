@@ -94,7 +94,7 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'note', path: 'courses/grafos/01-introducao.md' })).toBe('courses')
     expect(areaOf({ name: 'course', dir: 'courses/grafos' })).toBe('courses')
     expect(areaOf({ name: 'note', path: 'problems/Ilhas/problem.md' })).toBe('problems')
-    expect(areaOf({ name: 'problem', dir: 'problems/Ilhas' })).toBe('problems')
+    expect(areaOf(parseHash('#/problems/Ilhas'))).toBe('problems')
     expect(areaOf({ name: 'module', module: 'questions', path: [], query: '' })).toBe('questions')
     expect(
       areaOf({
@@ -225,7 +225,7 @@ describe('the navigation layout', () => {
     const layout = navLayoutOf(hideArea(defaultNavLayout(), 'courses'))
     expect(hiddenAreaOf(layout, { name: 'course', dir: 'courses/grafos' })).toBe('courses')
     expect(hiddenAreaOf(layout, { name: 'note', path: 'courses/grafos/01.md' })).toBe('courses')
-    expect(hiddenAreaOf(layout, { name: 'problems' })).toBeNull()
+    expect(hiddenAreaOf(layout, parseHash('#/problems'))).toBeNull()
     expect(hiddenAreaOf(layout, { name: 'settings', section: 'aparencia' })).toBeNull()
   })
 })
@@ -303,7 +303,7 @@ describe('the areas of the modules', () => {
   })
 
   it('give a tie in order to the app’s area first', () => {
-    withModules(areaModule('zeta', 'library', 20), areaModule('alfa', 'practice', 10))
+    withModules(areaModule('zeta', 'library', 20), areaModule('alfa', 'library', 40))
 
     expect(navGroups().find((group) => group.id === 'library')?.items).toEqual([
       'notes',
@@ -311,11 +311,12 @@ describe('the areas of the modules', () => {
       'zeta',
       'tracks',
       'decks',
+      'alfa',
       'readings',
     ])
+    // Prática holds modules only: Problemas, then Questões.
     expect(navGroups().find((group) => group.id === 'practice')?.items).toEqual([
       'problems',
-      'alfa',
       'questions',
     ])
   })

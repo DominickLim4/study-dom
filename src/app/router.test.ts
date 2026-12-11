@@ -27,6 +27,14 @@ const questions = (path: readonly string[] = []): Route => ({
   query: '',
 })
 
+/** Problemas' route (a module): the list, filtered by the query, or a problem by its folder. */
+const problems = (path: readonly string[] = [], query = ''): Route => ({
+  name: 'module',
+  module: 'problems',
+  path,
+  query,
+})
+
 describe('hash routes', () => {
   // The app as it starts: its modules installed (Leituras is one).
   let stop: () => void = () => undefined
@@ -140,12 +148,12 @@ describe('hash routes', () => {
       { name: 'file', path: 'attachments/diagrama de camadas.png' },
       { name: 'file', path: 'anexos/Árvore.PDF' },
       { name: 'drawing', path: 'drawings/Busca em largura.excalidraw' },
-      { name: 'problems' },
-      { name: 'problems', topic: 'Grafos & árvores' },
-      { name: 'problems', difficulty: 'hard' },
-      { name: 'problems', topic: 'heap', difficulty: 'easy' },
-      { name: 'problem', dir: 'problems/Two Sum' },
-      { name: 'problem', dir: 'problems/Árvore & grafo (2)' },
+      problems(),
+      problems([], 'topico=Grafos+%26+%C3%A1rvores'),
+      problems([], 'dificuldade=hard'),
+      problems([], 'topico=heap&dificuldade=easy'),
+      problems(['Two Sum']),
+      problems(['Árvore & grafo (2)']),
       questions(),
       questions(['tema', 'questions', 'Informática', 'Redes & IP (2).md']),
       questions(['tema', 'courses', 'Go', 'm1', 'aula.md']),
@@ -195,13 +203,51 @@ describe('hash routes', () => {
   })
 
   it('reads problem routes, falling back to the list', () => {
-    expect(parseHash('#/problems')).toEqual({ name: 'problems' })
-    expect(parseHash('#/problems/')).toEqual({ name: 'problems' })
-    expect(parseHash('#/problems/Two%20Sum')).toEqual({ name: 'problem', dir: 'problems/Two Sum' })
-    expect(parseHash('#/problems/a%2Fb')).toEqual({ name: 'problems' })
-    expect(parseHash('#/problems/..')).toEqual({ name: 'problems' })
-    expect(parseHash('#/problems/%E0%A4%A')).toEqual({ name: 'problems' })
-    expect(routeHref({ name: 'problem', dir: 'problems/Two Sum' })).toBe('#/problems/Two%20Sum')
+    expect(parseHash('#/problems')).toEqual(problems())
+    expect(parseHash('#/problems/')).toEqual(problems())
+    expect(parseHash('#/problems/Two%20Sum')).toEqual(problems(['Two Sum']))
+    expect(parseHash('#/problems/a%2Fb')).toEqual(problems())
+    expect(parseHash('#/problems/..')).toEqual(problems())
+    expect(parseHash('#/problems/%E0%A4%A')).toEqual(problems())
+    expect(routeHref(problems(['Two Sum']))).toBe('#/problems/Two%20Sum')
+  })
+
+  it('keeps the three addresses of Problemas; one it does not read shows the list', () => {
+    const shown = (hash: string) => routeHref(parseHash(hash))
+    expect(shown('#/problems')).toBe('#/problems')
+    expect(shown('#/problems/')).toBe('#/problems')
+    expect(shown('#/problems?topico=grafos&dificuldade=easy')).toBe(
+      '#/problems?topico=grafos&dificuldade=easy',
+    )
+    expect(shown('#/problems?dificuldade=medium&topico=grafos')).toBe(
+      '#/problems?topico=grafos&dificuldade=medium',
+    )
+    expect(shown('#/problems?topico=%20Grafos%20%20e%20%C3%A1rvores%20')).toBe(
+      '#/problems?topico=Grafos+e+%C3%A1rvores',
+    )
+    expect(shown('#/problems?dificuldade=impossivel&topico=%20%20')).toBe('#/problems')
+    expect(shown(`#/problems?topico=${'x'.repeat(101)}`)).toBe('#/problems')
+    expect(shown(`#/problems?topico=${'x'.repeat(100)}`)).toBe(
+      `#/problems?topico=${'x'.repeat(100)}`,
+    )
+    expect(shown('#/problems/Two%20Sum')).toBe('#/problems/Two%20Sum')
+    expect(shown('#/problems/Two%20Sum/')).toBe('#/problems/Two%20Sum')
+    expect(shown('#/problems/%C3%81rvore%20%26%20grafo%20(2)')).toBe(
+      '#/problems/%C3%81rvore%20%26%20grafo%20(2)',
+    )
+    for (const hash of [
+      '#/problems/a%2Fb',
+      '#/problems/..',
+      '#/problems/.',
+      '#/problems/%E0%A4%A',
+      '#/problems/a/b',
+    ]) {
+      expect(shown(hash)).toBe('#/problems')
+    }
+    expect(shown('#/problemsx')).toBe('#/')
+    for (const hash of ['#/problems', '#/problems?dificuldade=hard', '#/problems/Two%20Sum']) {
+      expect(areaOf(parseHash(hash))).toBe('problems')
+    }
   })
 
   it('reads question routes, falling back to the bank', () => {
@@ -307,17 +353,12 @@ describe('hash routes', () => {
   })
 
   it('reads the filters of the problems list, leaving out what is not one', () => {
-    expect(routeHref({ name: 'problems', topic: 'grafos', difficulty: 'easy' })).toBe(
+    expect(routeHref(problems([], 'topico=grafos&dificuldade=easy'))).toBe(
       '#/problems?topico=grafos&dificuldade=easy',
     )
-    expect(parseHash('#/problems?dificuldade=impossivel&topico=%20%20')).toEqual({
-      name: 'problems',
-    })
-    expect(parseHash(`#/problems?topico=${'x'.repeat(101)}`)).toEqual({ name: 'problems' })
-    expect(parseHash('#/problems?dificuldade=medium')).toEqual({
-      name: 'problems',
-      difficulty: 'medium',
-    })
+    expect(parseHash('#/problems?dificuldade=impossivel&topico=%20%20')).toEqual(problems())
+    expect(parseHash(`#/problems?topico=${'x'.repeat(101)}`)).toEqual(problems())
+    expect(parseHash('#/problems?dificuldade=medium')).toEqual(problems([], 'dificuldade=medium'))
   })
 
   it('reads flashcard routes, falling back to the collection', () => {

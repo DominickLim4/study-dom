@@ -91,15 +91,31 @@ export interface ModuleHost {
 export interface ModulePane {
   id: string
   /**
+   * Whether a pane fits beside this one: the window's room for panes, not the panes open now. A
+   * new value comes with a new pane object when the window changes.
+   */
+  room: boolean
+  /** Whether this pane has the focus now; read when asked. */
+  focused(): boolean
+  /**
    * Shows the place in this pane (the address follows only when this pane has the focus);
    * `beside`: the panes' own "open beside", relative to the pane that has the focus. A new pane is
    * opened beside it; with the most panes open, the other pane used last shows the place instead.
    * A note that is a tab of another pane is shown there, and that pane takes the focus; a note
    * that is a tab of the focused pane moves to the new pane, and the focused pane shows the tab
-   * now active there, or the recent notes. A drawing or problem a pane shows already is focused
-   * there. `replace` does not apply.
+   * now active there, or the recent notes. A drawing, or a module's place only one pane may show
+   * (`single`), that a pane shows already is focused there. `replace` does not apply. `stay`, with
+   * `beside`: once it is shown, this pane takes the focus back.
    */
-  go(place: Place, options?: { replace?: boolean; beside?: boolean }): void
+  go(place: Place, options?: { replace?: boolean; beside?: boolean; stay?: boolean }): void
+  /**
+   * Where the place is at hand: the id of a pane that shows it now (this one included; open,
+   * even when the window hides it); else, for a note this pane keeps as a tab, this pane's id;
+   * null when neither.
+   */
+  shownIn(place: Place): string | null
+  /** Gives the focus to another pane that shows the place; false when no other pane does. */
+  focusOther(place: Place): boolean
 }
 
 const ModuleHostContext = createContext<ModuleHost | null>(null)

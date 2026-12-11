@@ -1,5 +1,6 @@
 import { blogModule } from '@/features/blog'
 import { HOME_BLOCKS } from '@/features/home/blocks'
+import { problemsModule } from '@/features/problems'
 import { questionsModule } from '@/features/questions'
 import { readingsModule } from '@/features/readings'
 import { installModules, installNavigation, type AnyModule, type ReservedNames } from '@/kernel'
@@ -12,7 +13,12 @@ import { CORE_AREAS, CORE_FOLDERS } from './shell/nav-model'
 // which never imports its screen). The shell reads their declarations from the registry. The order
 // is the palette's: the modules' commands come in one block, module by module.
 
-export const APP_MODULES: readonly AnyModule[] = [questionsModule, readingsModule, blogModule]
+export const APP_MODULES: readonly AnyModule[] = [
+  questionsModule,
+  readingsModule,
+  blogModule,
+  problemsModule,
+]
 
 /**
  * What the app keeps for itself: the first segments of its own URLs, the ids of its own areas and

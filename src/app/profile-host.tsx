@@ -208,10 +208,9 @@ export function historyRoute(item: HistoryItem): Route | null {
   const path = item.path
   if (path === undefined) return null
   switch (item.kind) {
-    case 'problem': {
-      const dir = path.slice(0, path.lastIndexOf('/'))
-      return dir.split('/').length === 2 ? { name: 'problem', dir } : routeForFile(path)
-    }
+    case 'problem':
+      // Its workspace, when the path is a problem's statement; otherwise the file.
+      return routeOfPlace({ name: 'item', path })
     case 'course': {
       const dir = path.endsWith('.md') ? path.slice(0, path.lastIndexOf('/')) : path
       return { name: 'course', dir }

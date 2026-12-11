@@ -19,6 +19,12 @@ const href = (item: Parameters<typeof historyRoute>[0]) => {
 }
 
 describe('the history of Perfil', () => {
+  it('opens a problem’s workspace from its statement', () => {
+    expect(
+      href({ kind: 'problem', path: 'problems/Two Sum/problem.md', title: 'Soma de dois' }),
+    ).toBe('#/problems/Two%20Sum')
+  })
+
   it('opens a post on the blog, and a note as a note', () => {
     expect(href({ kind: 'post', path: 'blog/Rebase sem medo.md', title: 'Rebase sem medo' })).toBe(
       '#/blog/post/Rebase%20sem%20medo.md',

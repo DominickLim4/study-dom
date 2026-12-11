@@ -62,13 +62,6 @@ const TARGETS: Record<CoreTourId, Targets> = {
   ],
   tracks: ['tracks-list', 'tracks-new', 'tracks-more', null],
   decks: ['decks-library', 'decks-new', 'decks-search', 'decks-more', null],
-  problems: [
-    'problems-list',
-    'problems-new',
-    { target: 'problems-filters', optional: true },
-    { target: 'problems-more', optional: true },
-    null,
-  ],
   settings: [
     'settings-tabs',
     'settings-tab-aparencia',
@@ -164,7 +157,6 @@ export function startingArea(route: Route): TourId | null {
     case 'courses':
     case 'tracks':
     case 'decks':
-    case 'problems':
     case 'settings':
     case 'profile':
       return route.name

@@ -1,5 +1,4 @@
 import {
-  Braces,
   GalleryVerticalEnd,
   GraduationCap,
   House,
@@ -41,8 +40,7 @@ import { strings } from '@/app/strings'
 export type AreaId = string
 
 /** The areas of the app itself, which are not modules. */
-export type AppAreaId =
-  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems'
+export type AppAreaId = 'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks'
 
 /** The areas that can carry a count: a queue that asks for action today. */
 export type Counted = 'tasks' | 'review'
@@ -154,15 +152,6 @@ const APP_AREAS: readonly AppArea[] = [
     route: { name: 'decks', category: 'flashcards' },
     commands: ['nav.decks', 'decks.new', 'decks.newCategory'],
   },
-  {
-    id: 'problems',
-    group: 'practice',
-    order: 10,
-    label: strings.nav.problems,
-    icon: Braces,
-    route: { name: 'problems' },
-    commands: ['nav.problems', 'problems.new'],
-  },
 ]
 
 const APP_AREA_BY_ID: ReadonlyMap<string, AppArea> = new Map(
@@ -264,7 +253,6 @@ export type RouteArea = AreaId
 /** The top folders of the vault the app's own areas keep, and whose they are. */
 const APP_FOLDERS: ReadonlyMap<string, AppAreaId> = new Map([
   ['courses', 'courses'],
-  ['problems', 'problems'],
   ['tracks', 'tracks'],
   ['flashcards', 'decks'],
 ])
@@ -276,9 +264,6 @@ export function areaOf(route: Route): RouteArea {
   switch (route.name) {
     case 'module':
       return route.module
-    case 'problem':
-    case 'problems':
-      return 'problems'
     case 'course':
     case 'courses':
       return 'courses'

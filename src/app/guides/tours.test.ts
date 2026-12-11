@@ -137,6 +137,50 @@ describe('the guides of the areas', () => {
     expect(startingArea(parseHash('#/notes/blog/Rebase.md'))).toBeNull()
   })
 
+  it('keep the guide of Problemas, its steps and where it starts by itself', () => {
+    expect(tourOf('problems')).toEqual({
+      id: 'problems',
+      area: 'Problemas',
+      steps: [
+        {
+          title: 'Treino de algoritmos',
+          text: 'Cada problema tem um enunciado, uma função para você escrever e casos de teste que rodam aqui mesmo. A lista mostra a dificuldade e como foram suas tentativas.',
+          target: 'problems-list',
+        },
+        {
+          title: 'Novo problema',
+          text: 'Guia você passo a passo pelo enunciado, pela função e pelos casos de teste.',
+          target: 'problems-new',
+        },
+        {
+          title: 'Achar o próximo',
+          text: 'Filtre por tópico, padrão, dificuldade ou situação para escolher o que treinar agora.',
+          target: 'problems-filters',
+          optional: true,
+        },
+        {
+          title: 'Importar',
+          text: 'No menu ⋯, Importar problemas traz uma lista pronta.',
+          target: 'problems-more',
+          optional: true,
+        },
+        {
+          title: 'Resolver',
+          text: 'Abra um problema, escreva a solução e clique em Executar para rodar os testes. No fim, Concluir tentativa guarda como foi, e o problema volta na Revisão para você refazer.',
+          target: null,
+        },
+      ],
+    })
+    // It starts by itself on the list, filtered or not, never in a workspace.
+    expect(startingArea(parseHash('#/problems'))).toBe('problems')
+    expect(startingArea(parseHash('#/problems?topico=grafos'))).toBe('problems')
+    expect(startingArea(parseHash('#/problems/Two%20Sum'))).toBeNull()
+    expect(tourIdFor(parseHash('#/problems/Two%20Sum'))).toBe('problems')
+    // A statement opened as a note is the problem's, and its guide does not start there.
+    expect(tourIdFor(parseHash('#/notes/problems/Two%20Sum/problem.md'))).toBe('problems')
+    expect(startingArea(parseHash('#/notes/problems/Two%20Sum/problem.md'))).toBeNull()
+  })
+
   it('are named after their area', () => {
     expect(tourOf('tracks').area).toBe('Roadmaps')
     expect(tourOf('home').area).toBe('Início')

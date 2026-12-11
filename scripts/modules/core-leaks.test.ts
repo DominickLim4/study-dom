@@ -67,6 +67,63 @@ const EXCEPTIONS: readonly LeakException[] = [
     until: 'B2',
     why: 'the index’s method for the bank of questions',
   },
+  {
+    file: 'src/app/workers/index-protocol.ts',
+    token: 'problems',
+    count: 4,
+    until: 'B2',
+    why: 'the index’s method for the problems',
+  },
+  {
+    file: 'src/app/workers/index-host.ts',
+    token: 'problems',
+    count: 3,
+    until: 'B2',
+    why: 'the index’s method for the problems',
+  },
+  {
+    file: 'src/app/workers/index-client.ts',
+    token: 'problems',
+    count: 2,
+    until: 'B2',
+    why: 'the index’s method for the problems',
+  },
+  {
+    file: 'src/app/typed-notes.ts',
+    token: 'problems',
+    count: 1,
+    until: 'B2',
+    why: 'the titles of the problems’ statements, read from the index',
+  },
+  {
+    file: 'src/app/focus-host.tsx',
+    token: 'problems',
+    count: 1,
+    until: 'B2',
+    why: 'a focus session on a problem names it by its id, read from the index',
+  },
+  {
+    file: 'src/app/study-host.tsx',
+    token: 'problems',
+    count: 1,
+    until: 'B2',
+    why: 'Estudar agora reads its problem step’s attempts from the index',
+  },
+  // The sample vault (development only) writes problems and the attempts of its history.
+  {
+    file: 'src/app/samples/history.ts',
+    token: 'problems',
+    count: 2,
+    until: 'B2',
+    why: 'the sample history’s attempts at the sample problems',
+  },
+  {
+    file: 'src/app/samples/seed.ts',
+    token: 'problems',
+    count: 1,
+    until: 'B2',
+    why: 'the sample problems handed to the sample history',
+  },
 ]
 
 const guarded: GuardedModule[] = APP_MODULES.map((definition) => ({
@@ -93,6 +150,7 @@ describe('the core of the app and the modules of the registry', () => {
   it('names a module of the registry only in the list of modules and the listed exceptions', () => {
     expect(guarded.map((module) => module.id)).toContain('readings')
     expect(guarded.map((module) => module.id)).toContain('questions')
+    expect(guarded.map((module) => module.id)).toContain('problems')
     const leaks = findCoreLeaks(ts.sys.getCurrentDirectory(), guarded)
     expect(checkLeaks(leaks, EXCEPTIONS)).toEqual({ unlisted: [], leftover: [] })
   })

@@ -21,7 +21,6 @@ import {
   useTaskData,
   type TaskViewName,
 } from '@/features/tasks'
-import type { WorkspaceActions } from '@/features/problems'
 import type { VaultPath } from '@/platform/types'
 import { useIndexData, useOpenVault, useSession, useVaultIndex } from '@/session'
 import type { LessonImages, LessonWriterSlots } from '@/features/courses/reader/CourseReader'
@@ -30,7 +29,7 @@ import type { ReviewInput, VaultIndex } from '@/vault'
 import type { LooseItem } from '@/features/review'
 import { Button, Spinner } from '@/ui'
 import { getCommands, isAvailable, useModules } from '@/kernel'
-import { findByShortcut, formatShortcut } from './commands/shortcuts'
+import { findByShortcut } from './commands/shortcuts'
 import { PretestSettingSlot, useCoursesHost } from './courses-host'
 import { DeckRoute, DecksRoute } from './decks-routes'
 import { ProfileRoute } from './profile-host'
@@ -54,8 +53,7 @@ import { useFilesHost } from './files-host'
 import { useNotesHost, type LoadedNotes } from './notes-host'
 import { usePaneActions } from './panes/pane-actions'
 import { useBesidePrefs, useCompanion, usePaneScope, usePanes } from './panes/panes-host'
-import { useProblemsHost, type LoadedProblems } from './problems-host'
-import { routeForFile, routeHref, type Route } from './router'
+import { routeForFile, routeHref, routeOfPlace, type Route } from './router'
 import { OfflineHint, useOfflineControls } from './offline/OfflineContext'
 import { useAppUpdateControls } from './updates/AppUpdateContext'
 import { useAnnounce } from './shell/Announcer'
@@ -125,18 +123,6 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return (
         <DrawingRoute
           path={route.path}
-          headingRef={headingRef}
-          apple={apple}
-          paneChrome={paneChrome}
-        />
-      )
-    case 'problems':
-      // A new topic or difficulty asked for from elsewhere starts the list over with it.
-      return <ProblemsRoute key={routeHref(route)} route={route} headingRef={headingRef} />
-    case 'problem':
-      return (
-        <ProblemRoute
-          dir={route.dir}
           headingRef={headingRef}
           apple={apple}
           paneChrome={paneChrome}
@@ -723,118 +709,6 @@ function DrawingRoute({
   )
 }
 
-type ProblemsLoading =
-  { status: 'loading' } | { status: 'ready'; loaded: LoadedProblems } | { status: 'error' }
-
-/** The problems feature, loaded on first use, with a loading state and a retry. */
-function useProblemsLoaded(): { state: ProblemsLoading; retry: () => void } {
-  const { ensure, loaded } = useProblemsHost()
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let current = true
-    ensure().catch(() => {
-      if (current) setFailed(true)
-    })
-    return () => {
-      current = false
-    }
-  }, [ensure, attempt])
-  const state: ProblemsLoading =
-    loaded !== null
-      ? { status: 'ready', loaded }
-      : failed
-        ? { status: 'error' }
-        : { status: 'loading' }
-  const retry = useCallback(() => {
-    setFailed(false)
-    setAttempt((value) => value + 1)
-  }, [])
-  return { state, retry }
-}
-
-function ProblemsLoadingView({
-  title,
-  status,
-  retry,
-  headingRef,
-  paneChrome,
-}: {
-  title: string
-  status: 'loading' | 'error'
-  retry: () => void
-  headingRef: Ref<HTMLHeadingElement>
-  paneChrome?: ReactNode
-}) {
-  return (
-    <div className="notes-loading" aria-busy={status === 'loading'}>
-      {paneChrome === undefined ? null : <div className="notes-loading-tabs">{paneChrome}</div>}
-      <div className="notes-loading-body">
-        <h1 ref={headingRef} tabIndex={-1}>
-          {title}
-        </h1>
-        {status === 'loading' ? (
-          <p className="notes-loading-status" role="status">
-            <Spinner size={14} label={null} />
-            {strings.problems.loading}
-          </p>
-        ) : (
-          <div className="notes-loading-status" role="alert">
-            <p>{strings.problems.loadFailed}</p>
-            <OfflineHint onOnline={retry} />
-            <Button size="sm" onClick={retry}>
-              {strings.notes.retry}
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** Problemas: the list, with "Novo problema" from the app's dialog. */
-function ProblemsRoute({
-  route,
-  headingRef,
-}: {
-  route: Extract<Route, { name: 'problems' }>
-  headingRef: Ref<HTMLHeadingElement>
-}) {
-  const { openNew } = useProblemsHost()
-  const courses = useCoursesHost()
-  const { state, retry } = useProblemsLoaded()
-  const pane = usePaneScope()
-  const panes = usePaneActions()
-  if (state.status !== 'ready') {
-    return (
-      <ProblemsLoadingView
-        title={strings.nav.problems}
-        status={state.status}
-        retry={retry}
-        headingRef={headingRef}
-      />
-    )
-  }
-  const { ProblemsScreen } = state.loaded.module
-  return (
-    <ProblemsScreen
-      headingRef={headingRef}
-      problemHref={(dir) => routeHref({ name: 'problem', dir })}
-      onOpen={(dir, beside) => {
-        const route: Route = { name: 'problem', dir }
-        if (beside) void panes.openBeside(route)
-        else pane.navigate(route)
-      }}
-      onNew={openNew}
-      onImport={courses.openImport}
-      initialFilters={{
-        ...(route.topic === undefined ? {} : { topic: route.topic }),
-        ...(route.difficulty === undefined ? {} : { difficulty: route.difficulty }),
-      }}
-    />
-  )
-}
-
 type CoursesLoading =
   | { status: 'loading' }
   | { status: 'ready'; module: NonNullable<ReturnType<typeof useCoursesHost>['loaded']> }
@@ -1353,7 +1227,7 @@ function useLocalTrackServices(
       openItem: (target, beside) => {
         go(
           target.kind === 'problem'
-            ? { name: 'problem', dir: target.dir }
+            ? routeOfPlace({ name: 'item', path: `${target.dir}/problem.md` })
             : target.kind === 'course'
               ? target.module === undefined
                 ? { name: 'course', dir: target.dir }
@@ -1488,7 +1362,7 @@ function ReviewRoute({
         void panes.openBeside({ name: 'note', path })
       }}
       openProblem={(dir) => {
-        void panes.openBeside({ name: 'problem', dir })
+        void panes.openBeside(routeOfPlace({ name: 'item', path: `${dir}/problem.md` }))
       }}
       openLink={(target, from) => {
         courses.openLink(target, from, true)
@@ -1496,122 +1370,6 @@ function ReviewRoute({
       announce={announceReview}
       {...(mix === undefined ? {} : { mix })}
       loose={loose}
-    />
-  )
-}
-
-/** Problems whose statement this page already opened beside them, by pane: once is enough. */
-const statementShown = new Set<string>()
-
-/** A problem's workspace; its statement (a note) opens in the pane beside it when there is room. */
-function ProblemRoute({
-  dir,
-  headingRef,
-  apple,
-  paneChrome,
-}: {
-  dir: VaultPath
-  headingRef: Ref<HTMLHeadingElement>
-  apple: boolean
-  paneChrome: ReactNode
-}) {
-  const { registerWorkspace, areas } = useProblemsHost()
-  const { state, retry } = useProblemsLoaded()
-  const pane = usePaneScope()
-  const panes = usePanes()
-  const actions = usePaneActions()
-  const notes = useNotesHost()
-  const announce = useAnnounce()
-  const statement: VaultPath = `${dir}/problem.md`
-  const beside = panes.capacity >= 2
-
-  const openStatement = useCallback(() => {
-    const route: Route = { name: 'note', path: statement }
-    // A tab of this pane's own notes holds the statement: opening it beside would move this pane
-    // away from the workspace, so it opens here instead.
-    const ownTab = notes.loaded?.runtime.workspace.groupOf(statement) === pane.id
-    if (!beside || ownTab) {
-      pane.navigate(route)
-      return
-    }
-    void actions.openBeside(route).then(() => {
-      // The workspace keeps the focus: the statement is there to read beside the code.
-      panes.focus(pane.id)
-    })
-  }, [actions, beside, notes.loaded, pane, panes, statement])
-
-  const ready = state.status === 'ready'
-  useEffect(() => {
-    if (!ready || !beside) return
-    const key = `${pane.id}:${dir}`
-    if (statementShown.has(key)) return
-    statementShown.add(key)
-    const shown = panes.store
-      .getSnapshot()
-      .panes.some((other) => other.route.name === 'note' && other.route.path === statement)
-    if (shown || notes.loaded?.runtime.workspace.groupOf(statement) === pane.id) return
-    openStatement()
-  }, [beside, dir, notes.loaded, openStatement, pane.id, panes.store, ready, statement])
-
-  const register = useCallback(
-    (workspace: WorkspaceActions) => registerWorkspace(pane.id, workspace),
-    [pane.id, registerWorkspace],
-  )
-  const onShowElsewhere = useCallback(() => {
-    const other = panes.store
-      .getSnapshot()
-      .panes.find(
-        (candidate) =>
-          candidate.id !== pane.id &&
-          candidate.route.name === 'problem' &&
-          candidate.route.dir === dir,
-      )
-    if (other === undefined) return false
-    panes.focus(other.id)
-    return true
-  }, [dir, pane.id, panes])
-  const announceProblem = useCallback(
-    (
-      message: string,
-      tone: 'positive' | 'negative' = 'positive',
-      options?: { action?: { label: string; run: () => void } },
-    ) => {
-      announce(message, tone, options?.action === undefined ? {} : { action: options.action })
-    },
-    [announce],
-  )
-
-  if (state.status !== 'ready') {
-    return (
-      <ProblemsLoadingView
-        title={dir.slice(dir.lastIndexOf('/') + 1)}
-        status={state.status}
-        retry={retry}
-        headingRef={headingRef}
-        paneChrome={paneChrome}
-      />
-    )
-  }
-  const { module, runtime } = state.loaded
-  const ProblemWorkspace = module.ProblemWorkspace
-  return (
-    <ProblemWorkspace
-      runtime={runtime}
-      dir={dir}
-      headingRef={headingRef}
-      {...(paneChrome === null || paneChrome === undefined ? {} : { chrome: paneChrome })}
-      announce={announceProblem}
-      statementHref={routeHref({ name: 'note', path: statement })}
-      listHref={routeHref({ name: 'problems' })}
-      statementBeside={beside}
-      onOpenStatement={openStatement}
-      onShowElsewhere={onShowElsewhere}
-      registerActions={register}
-      areas={areas}
-      runShortcut={{
-        label: formatShortcut('Mod+Enter', apple),
-        aria: apple ? 'Meta+Enter' : 'Control+Enter',
-      }}
     />
   )
 }

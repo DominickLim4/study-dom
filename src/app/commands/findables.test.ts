@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pathKey, type CatalogEntry } from '@/vault'
 import { startModules } from '@/app/modules'
-import type { Route } from '@/app/router'
+import { parseHash, routeHref, type Route } from '@/app/router'
 import {
   RECENT_LIMIT,
   parseRecent,
@@ -54,7 +54,12 @@ const reading: CatalogEntry = { kind: 'reading', path: 'reading/Redes.md', title
 describe('routeOf', () => {
   it('opens each kind on its own screen', () => {
     expect(routeOf(note)).toEqual({ name: 'note', path: 'notes/Grafos.md' })
-    expect(routeOf(problem)).toEqual({ name: 'problem', dir: 'problems/two-sum' })
+    expect(routeOf(problem)).toEqual({
+      name: 'module',
+      module: 'problems',
+      path: ['two-sum'],
+      query: '',
+    })
     expect(routeOf(course)).toEqual({ name: 'course', dir: 'courses/grafos' })
     expect(routeOf(lesson)).toEqual({ name: 'course', dir: 'courses/grafos', lesson: '01-Intro' })
     expect(routeOf(deck)).toEqual({ name: 'deck', dir: 'flashcards/Python' })
@@ -66,6 +71,16 @@ describe('routeOf', () => {
       path: ['reading', 'Redes.md'],
       query: '',
     })
+  })
+})
+
+describe('a problem found by the palette', () => {
+  it('opens its workspace, and is remembered by its folder', () => {
+    expect(routeHref(routeOf(problem))).toBe('#/problems/two-sum')
+    expect(recentKeyOf(problem)).toBe('problem:problems/two-sum')
+    // Its workspace, opened from a link in another case, counts as the same problem.
+    expect(recentKeyOfRoute(parseHash('#/problems/Two-Sum'))).toBe('problem:problems/two-sum')
+    expect(recentKeyOfRoute(parseHash('#/problems?dificuldade=easy'))).toBeNull()
   })
 })
 
@@ -100,7 +115,7 @@ describe('recent keys', () => {
 
   it('has no key for screens that are not one thing', () => {
     expect(recentKeyOfRoute({ name: 'home' })).toBeNull()
-    expect(recentKeyOfRoute({ name: 'problems' })).toBeNull()
+    expect(recentKeyOfRoute(parseHash('#/problems'))).toBeNull()
     expect(recentKeyOfRoute({ name: 'module', module: 'readings', path: [], query: '' })).toBeNull()
     expect(recentKeyOfRoute({ name: 'decks', category: 'flashcards' })).toBeNull()
   })

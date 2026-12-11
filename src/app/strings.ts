@@ -6,7 +6,6 @@ export const strings = {
     home: 'Início',
     tasks: 'Tarefas',
     notes: 'Notas',
-    problems: 'Problemas',
     courses: 'Cursos',
     review: 'Revisão',
     tracks: 'Roadmaps',
@@ -71,7 +70,6 @@ export const strings = {
     daily: 'Nota de hoje',
     task: 'Tarefa',
     drawing: 'Desenho',
-    problem: 'Problema',
     course: 'Curso',
     track: 'Roadmap',
     deck: 'Pacote de flashcards',
@@ -138,7 +136,6 @@ export const strings = {
       notes: 'Notas',
       tasks: 'Tarefas',
       panes: 'Painéis',
-      problems: 'Problemas',
       courses: 'Cursos',
       review: 'Revisão',
       study: 'Estudar agora',
@@ -209,10 +206,6 @@ export const strings = {
     toggleBacklinks: 'Mostrar/ocultar menções',
     openTrash: 'Abrir lixeira',
     rebuildIndex: 'Ler todos os dados de novo',
-    goProblems: 'Ir para Problemas',
-    newProblem: 'Novo problema',
-    runTests: 'Executar testes',
-    concludeAttempt: 'Concluir tentativa',
     goCourses: 'Ir para Cursos',
     newCourse: 'Novo curso',
     importPackage: 'Importar curso ou problema',
@@ -266,15 +259,6 @@ export const strings = {
     loadFailed: 'Não foi possível abrir a saúde dos dados.',
     created: (title: string) => `Nota criada: ${title}.`,
     createFailed: 'Não foi possível criar a nota do link.',
-  },
-
-  problems: {
-    loading: 'Carregando os problemas…',
-    loadFailed: 'Não foi possível carregar os problemas.',
-    created: (title: string) => `Problema “${title}” criado.`,
-    recovered: (name: string) => `Alterações recuperadas e salvas em ${name}.`,
-    recoveryNeedsYou: (name: string) =>
-      `${name} tem alterações recuperadas que precisam da sua escolha: abra o problema.`,
   },
 
   focus: {
@@ -444,7 +428,6 @@ export const strings = {
       courses: 'Siga aulas no seu ritmo, uma de cada vez.',
       tracks: 'Desenhe o caminho do que quer aprender.',
       decks: 'Memorize com cartões de pergunta e resposta.',
-      problems: 'Pratique resolvendo exercícios de código.',
       tasks: 'Anote o que precisa fazer e marque o que fez.',
     },
   },

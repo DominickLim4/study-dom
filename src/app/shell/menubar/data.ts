@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react'
 import { buildTree, isHiddenIn, viewTree } from '@/features/notes/files'
-import { facets } from '@/features/problems/filters'
 import { taskFacts } from '@/features/tasks'
 import type { VaultFS, VaultPath } from '@/platform/types'
 import { useOpenVault, useVaultIndex } from '@/session'
 import {
-  DIFFICULTIES,
   pathKey,
   trackIndexChanges,
   type DeckCategory,
-  type Difficulty,
   type IndexedCourse,
   type VaultIndex,
 } from '@/vault'
@@ -23,7 +20,6 @@ export const EVERY_MS = 2000
 /** What a menu shows of a list it lists in full elsewhere, before "Ver todos…". */
 export const MENU_CAP = 12
 const RECENT_NOTES = 8
-const RECENT_PROBLEMS = 6
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export interface FolderSummary {
@@ -61,13 +57,6 @@ export interface DeckFolderSummary {
   decks: number
 }
 
-export interface ProblemsSummary {
-  total: number
-  topics: { label: string; count: number }[]
-  difficulties: { value: Difficulty; count: number }[]
-  recent: { dir: VaultPath; title: string }[]
-}
-
 export interface TasksSummary {
   today: number
   upcoming: number
@@ -79,7 +68,6 @@ export interface MenuData {
   notes: NotesSummary | null
   courses: CourseSummary[] | null
   decks: DeckFolderSummary | null
-  problems: ProblemsSummary | null
   tracks: { path: VaultPath; title: string; done: number; total: number }[] | null
   tasks: TasksSummary | null
   review: number | null
@@ -89,7 +77,6 @@ export const NO_MENU_DATA: MenuData = {
   notes: null,
   courses: null,
   decks: null,
-  problems: null,
   tracks: null,
   tasks: null,
   review: null,
@@ -97,15 +84,7 @@ export const NO_MENU_DATA: MenuData = {
 
 export type MenuArea = Exclude<keyof MenuData, never>
 
-const AREAS: readonly MenuArea[] = [
-  'tasks',
-  'review',
-  'notes',
-  'courses',
-  'tracks',
-  'decks',
-  'problems',
-]
+const AREAS: readonly MenuArea[] = ['tasks', 'review', 'notes', 'courses', 'tracks', 'decks']
 
 // ---- summaries (pure) --------------------------------------------------------------------------
 
@@ -175,27 +154,6 @@ export function decksSummary(
   return walk(root)
 }
 
-export function problemsSummary(problems: Parameters<typeof facets>[0]): ProblemsSummary {
-  const counts = new Map<Difficulty, number>()
-  for (const problem of problems) {
-    if (problem.difficulty !== undefined) {
-      counts.set(problem.difficulty, (counts.get(problem.difficulty) ?? 0) + 1)
-    }
-  }
-  const recent = [...problems]
-    .sort(
-      (a, b) => (b.lastAttemptAt ?? '').localeCompare(a.lastAttemptAt ?? '') || b.mtime - a.mtime,
-    )
-    .slice(0, RECENT_PROBLEMS)
-    .map(({ dir, title }) => ({ dir, title }))
-  return {
-    total: problems.length,
-    topics: facets(problems).topics.map(({ label, count }) => ({ label, count })),
-    difficulties: DIFFICULTIES.map((value) => ({ value, count: counts.get(value) ?? 0 })),
-    recent,
-  }
-}
-
 // ---- reading -----------------------------------------------------------------------------------
 
 type Read = (index: VaultIndex, fs: VaultFS) => Promise<Partial<MenuData>>
@@ -210,7 +168,6 @@ const readers: Record<MenuArea, Read> = {
     const library = await index.decks(new Date().toISOString(), TIME_ZONE)
     return { decks: decksSummary(library.root, library.decks) }
   },
-  problems: async (index) => ({ problems: problemsSummary(await index.problems()) }),
   tracks: async (index) => ({
     // A roadmap counts its blocks (see IndexedTrack.roadmap), not its items.
     tracks: (await index.tracks()).map(({ path, title, roadmap }) => ({
@@ -245,7 +202,6 @@ export function areasTouched(paths: readonly VaultPath[]): Set<MenuArea> {
   for (const path of paths) {
     const top = pathKey(path.split('/')[0] ?? '')
     if (top === 'courses') areas.add('courses')
-    else if (top === 'problems') areas.add('problems')
     else if (top === 'tracks') areas.add('tracks')
     else if (top === 'flashcards') areas.add('decks')
     if (!isHiddenIn('notes', path)) areas.add('notes')
@@ -254,7 +210,7 @@ export function areasTouched(paths: readonly VaultPath[]): Set<MenuArea> {
 }
 
 /** Areas the event log feeds: progress, due cards, attempts. */
-const LOG_AREAS: readonly MenuArea[] = ['courses', 'decks', 'problems', 'tracks', 'review']
+const LOG_AREAS: readonly MenuArea[] = ['courses', 'decks', 'tracks', 'review']
 
 /**
  * The menus' data while the bar is shown: read in the background when it appears and again after
