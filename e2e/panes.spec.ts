@@ -1,5 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, test, vaultFiles, writeVaultFile } from './app/fixtures'
+import {
+  expect,
+  openVaultId,
+  readDeviceValue,
+  test,
+  vaultFiles,
+  writeVaultFile,
+} from './app/fixtures'
 
 // Panes side by side in the built app, on real browser storage: the arrangement and the text
 // survive a reload, a note is in one pane only, closing a pane never loses text, narrow windows
@@ -302,6 +309,16 @@ test.describe('panes side by side', () => {
     await expect(left).toHaveAttribute('data-focused', '')
     await expect(page).toHaveURL(/#\/notes\/notes\/Grafos\.md$/)
 
+    // The device has it: it is written right after the click, and a reload a few milliseconds
+    // later, faster than any hand, would come before it.
+    const layout = `pane-layout:${await openVaultId(page)}`
+    await expect
+      .poll(async () => {
+        const stored = (await readDeviceValue(page, layout)) as
+          { focused?: string; panes?: { id: string; route: string }[] } | undefined
+        return stored?.panes?.find((one) => one.id === stored.focused)?.route
+      })
+      .toBe('#/notes/notes/Grafos.md')
     await page.reload()
     await expect(pane(page, 1, 2)).toHaveAttribute('data-focused', '')
     await expect(editorIn(pane(page, 1, 2))).toContainText('Vértices.')

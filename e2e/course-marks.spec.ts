@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test'
-import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
+import {
+  expect,
+  readDeviceValue,
+  test,
+  vaultFiles,
+  writeVaultFile,
+  type AppFixture,
+} from './app/fixtures'
 
 // The course screen's highlighter and "Notas ao lado", in the built app: a passage marked and
 // commented stays after a reload, lives in the event log and never in the lesson, and follows the
@@ -328,6 +335,11 @@ test.describe('the columns beside a course', () => {
       await expect(tree).toHaveCount(0)
 
       // Both stay folded after a reload (this device), on the same side.
+      // The device has it: it is written right after the click, and a reload a few milliseconds
+      // later, faster than any hand, would come before it.
+      await expect
+        .poll(() => readDeviceValue(page, 'notes-beside'))
+        .toMatchObject({ side, topics: false, tree: false })
       await page.reload()
       await expect(
         reader.getByRole('heading', { level: 1, name: 'Vértices e arestas' }),

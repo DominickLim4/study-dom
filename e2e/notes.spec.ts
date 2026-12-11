@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test'
-import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
+import {
+  expect,
+  openVaultId,
+  readDeviceValue,
+  test,
+  vaultFiles,
+  writeVaultFile,
+  type AppFixture,
+} from './app/fixtures'
 
 // The note editor in the built app, on real browser storage. Each test gets an origin of its own
 // (see e2e/app/fixtures.ts).
@@ -480,6 +488,16 @@ test.describe('tabs', () => {
       })
 
     await expect(tabs).toHaveText(['Terceira', 'Primeira', 'Segunda'])
+    // The device has it: it is written right after the drop, and a reload a few milliseconds
+    // later, faster than any hand, would come before it.
+    const kept = `note-tabs:${await openVaultId(app.page)}`
+    await expect
+      .poll(async () => {
+        const stored = (await readDeviceValue(app.page, kept)) as
+          { groups?: Record<string, { tabs?: string[] }> } | undefined
+        return Object.values(stored?.groups ?? {}).map((group) => group.tabs)
+      })
+      .toEqual([['notes/Terceira.md', 'notes/Primeira.md', 'notes/Segunda.md']])
     await app.page.reload()
     await expect(app.page.getByRole('tab')).toHaveText(['Terceira', 'Primeira', 'Segunda'])
     await expect(app.page.getByRole('tab', { name: 'Terceira' })).toHaveAttribute(

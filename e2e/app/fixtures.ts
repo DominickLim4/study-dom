@@ -99,6 +99,15 @@ export async function readDeviceValue(page: Page, key: string): Promise<unknown>
 }
 
 /**
+ * The open vault's id (from .studydom/vault.json): what the device keeps of a vault is stored
+ * under it (`courses-categories-collapsed:<id>`, `note-tabs:<id>`, `pane-layout:<id>`…).
+ */
+export async function openVaultId(page: Page): Promise<string> {
+  const record = (await vaultFiles(page))['.studydom/vault.json'] ?? ''
+  return (JSON.parse(record.slice(record.indexOf(' ') + 1)) as { vaultId: string }).vaultId
+}
+
+/**
  * What a test's device holds before the app first loads. The specs were written against the
  * sidebar, a theme that follows the system, no guide over the screen and lessons that open on
  * their text (no "Antes de ler"); a spec about the defaults, the guides or that step sets its own

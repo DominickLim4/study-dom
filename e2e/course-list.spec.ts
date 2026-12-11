@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 import {
   expect,
+  openVaultId,
   readDeviceValue,
   test,
-  vaultFiles,
   writeVaultFile,
   type AppFixture,
 } from './app/fixtures'
@@ -68,12 +68,6 @@ async function createVault(app: AppFixture): Promise<Page> {
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   return page
-}
-
-/** The open vault's id, which keys what the device keeps of it. */
-async function vaultId(page: Page): Promise<string> {
-  const record = (await vaultFiles(page))['.studydom/vault.json'] ?? ''
-  return (JSON.parse(record.slice(record.indexOf(' ') + 1)) as { vaultId: string }).vaultId
 }
 
 async function go(page: Page, hash: string): Promise<void> {
@@ -165,6 +159,11 @@ test.describe('the list of courses', () => {
     await expect(sections).toHaveText([/^Algoritmos.*1 de 2 cursos/u])
 
     // Kept on the device: both are there after a reload.
+    // The device has it: it is written right after the click, and a reload a few milliseconds
+    // later, faster than any hand, would come before it.
+    await expect
+      .poll(() => readDeviceValue(page, 'courses-list'))
+      .toEqual({ filter: 'done', sort: 'name' })
     await page.reload()
     await courses(page)
     await expect(tools(page).getByRole('radio', { name: 'Concluídos' })).toBeChecked()
@@ -201,7 +200,7 @@ test.describe('the list of courses', () => {
     await expect(card(page, 'Redes')).toBeHidden()
     // The device has it: it is written right after the click, and a reload a few milliseconds
     // later, faster than any hand, would come before it.
-    const collapsed = `courses-categories-collapsed:${await vaultId(page)}`
+    const collapsed = `courses-categories-collapsed:${await openVaultId(page)}`
     await expect.poll(() => readDeviceValue(page, collapsed)).toEqual(['computação'])
     await page.reload()
     await courses(page)
