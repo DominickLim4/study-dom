@@ -46,6 +46,15 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       # The suite builds and serves the app itself (playwright.config.ts).
       - run: npx playwright test --project=${{ matrix.browser }}
+      # Keeps the trace of every failed attempt, including one whose retry passed (flaky), so the
+      # cause can be read later. Only the traces: test-results also holds a browser profile per test.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-traces-${{ matrix.browser }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The Windows app: its shell (Rust) and its build of the page, so a mistake there shows up here
   # and not only when a release is built. No installer is packaged.
