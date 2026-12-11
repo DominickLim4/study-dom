@@ -117,15 +117,21 @@ test.describe('the highlighter of a lesson', () => {
     await page.keyboard.press('Escape')
     await expect(card).toBeHidden()
 
-    // In the event log, never in the lesson.
+    // In the event log, never in the lesson. The comment is an event of its own, written after the
+    // mark's: reloaded before it, the lesson shows the mark first and the comment a moment later,
+    // and a pointer that came to rest on the mark in between gets no balloon.
     await expect
       .poll(async () => {
-        const all = await vaultFiles(page)
-        return Object.entries(all).some(
-          ([path, text]) => path.startsWith('.studydom/log/') && text.includes('"type":"mark"'),
-        )
+        const logged = Object.entries(await vaultFiles(page))
+          .filter(([path]) => path.startsWith('.studydom/log/'))
+          .map(([, text]) => text)
+          .join('\n')
+        return {
+          mark: logged.includes('"type":"mark"'),
+          comment: logged.includes('Conexo: um caminho entre todos.'),
+        }
       })
-      .toBe(true)
+      .toEqual({ mark: true, comment: true })
     expect((await vaultFiles(page))[LESSON]).toBe(untouched)
 
     await page.reload()
