@@ -263,12 +263,35 @@ export { expect } from '@playwright/test'
  * Every file of the open vault, read straight from the browser's storage: path → text. The app may
  * be writing while this reads: a file replaced between its handle and its text (NotReadableError)
  * or gone once listed (NotFoundError) starts the whole read over, so what comes back is one moment.
+ *
+ * Each file is read under the storage adapter's own locks, as the app reads (src/platform/opfs):
+ * the vault's lock and the locks of the file and of each folder above it, shared. A write holds
+ * its file's lock from the moment it creates the file (empty) until the content is in place, so a
+ * file is never seen half written.
  */
 export async function vaultFiles(page: Page): Promise<Record<string, string>> {
   return page.evaluate(async (folder) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder)
     const id = (await (await (await root.getFileHandle('current')).getFile()).text()).trim()
     const vault = await (await root.getDirectoryHandle('vaults')).getDirectoryHandle(id)
+    const pathLock = (path: string) =>
+      [folder, 'path', id, path.normalize('NFC').toLowerCase().normalize('NFC')].join(':')
+    /** The file's text under the shared locks of the file and its folders, taken in name order. */
+    function readLocked(path: string, handle: FileSystemFileHandle): Promise<string> {
+      const parts = path.split('/')
+      const names = [
+        ...new Set(parts.map((_, index) => pathLock(parts.slice(0, index + 1).join('/')))),
+      ].sort()
+      const acquire = async (index: number): Promise<string> => {
+        const name = names[index]
+        if (name === undefined) {
+          const file = await handle.getFile()
+          return `${String(file.lastModified)} ${await file.text()}`
+        }
+        return navigator.locks.request(name, { mode: 'shared' }, () => acquire(index + 1))
+      }
+      return acquire(0)
+    }
     async function walk(
       dir: FileSystemDirectoryHandle,
       prefix: string,
@@ -280,16 +303,16 @@ export async function vaultFiles(page: Page): Promise<Record<string, string>> {
         const path = prefix === '' ? name : `${prefix}/${name}`
         if (handle.kind === 'directory')
           await walk(handle as FileSystemDirectoryHandle, path, files)
-        else {
-          const file = await (handle as FileSystemFileHandle).getFile()
-          files[path] = `${String(file.lastModified)} ${await file.text()}`
-        }
+        else files[path] = await readLocked(path, handle as FileSystemFileHandle)
       }
     }
     for (let attempt = 1; ; attempt++) {
       const files: Record<string, string> = {}
       try {
-        await walk(vault, '', files)
+        // A commit (replacing the vault) takes this lock exclusively.
+        await navigator.locks.request([folder, 'vault', id].join(':'), { mode: 'shared' }, () =>
+          walk(vault, '', files),
+        )
         return files
       } catch (error) {
         const name = error instanceof DOMException ? error.name : ''
