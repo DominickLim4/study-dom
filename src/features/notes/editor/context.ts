@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { FencedBlockProps, FencedBlockSource } from '@/kernel'
 import type { VaultPath } from '@/platform/types'
 import type { ResolvedLink } from '@/vault'
 import type { LinkSuggestion } from '@/features/notes/workspace/link-directory'
@@ -15,27 +16,9 @@ export interface EmbedPreviews {
   create(path: VaultPath, label: string): EmbedPreview | null
 }
 
-/** A fenced code block of a note, as handed to the component the app registered for its language. */
-export interface FencedBlockSource {
-  /** The fence's language word, as written (`quiz`). */
-  language: string
-  /** The text between the fences, as in the document. */
-  source: string
-}
-
-export interface FencedBlockProps extends FencedBlockSource {
-  /** The note the block is in. */
-  path: VaultPath
-  /** False when the block sits inside another block (a list item, a quote). */
-  topLevel: boolean
-  /** The blocks of the note before this one whose language has a component, in order. */
-  earlier: readonly FencedBlockSource[]
-  /**
-   * Given while the note is editable: puts `source` in place of the block's text, as an edit of
-   * the note (undone like any other). A component offers it to change the block by a form.
-   */
-  replaceSource?: (source: string) => void
-}
+// The props of a fenced block's component are the kernel's, so a module can fill the slot
+// without the notes.
+export type { FencedBlockProps, FencedBlockSource }
 
 /**
  * Why a pasted, dropped or chosen file was not stored, in words for the person: the editor shows

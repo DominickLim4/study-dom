@@ -14,8 +14,8 @@ import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { CourseFileBar, ProblemFileBar } from './area-bars'
 import { PostAccessory, useBlogHost } from './blog-host'
-import { combineTypedNotes } from './typed-notes'
-import { registerCommands } from '@/kernel'
+import { appNoteSlots, withModuleSlots, withModuleTypedNotes } from './note-slots'
+import { registerCommands, useModules } from '@/kernel'
 import { useCoursesHost } from './courses-host'
 import { useEventsHost } from './events-host'
 import { useTracksHost } from './tracks-host'
@@ -76,12 +76,17 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const { accessory: trackAccessory } = useTracksHost()
   const { postTitles } = useBlogHost()
   const events = useEventsHost()
+  const modules = useModules()
   // Read when "Guardar" runs, so a new events host never makes a new runtime.
   const latestEvents = useRef(events)
   useLayoutEffect(() => {
     latestEvents.current = events
   })
-  const types = useMemo(() => combineTypedNotes(catalog, postTitles), [catalog, postTitles])
+  // The app's catalogs, then what the modules know: the one source of every typed title shown.
+  const types = useMemo(
+    () => withModuleTypedNotes([catalog, postTitles], modules),
+    [catalog, modules, postTitles],
+  )
   const deviceFaces = useNoteFacesState()
   const themeController = useThemeController()
   const defaultFaces = useMemo(
@@ -105,14 +110,17 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
         registerPendingWrite: session.registerPendingWrite,
         embeds: drawingPreviews,
         createDrawing: () => createDrawing(),
-        blocks: slots.blocks,
-        accessories: {
-          ...slots.accessories,
-          track: trackAccessory,
-          course: CourseFileBar,
-          problem: ProblemFileBar,
-          post: PostAccessory,
-        },
+        // The app's pieces, then the installed modules' (installed before the first render).
+        ...withModuleSlots(
+          appNoteSlots({
+            courses: slots,
+            track: trackAccessory,
+            course: CourseFileBar,
+            problem: ProblemFileBar,
+            post: PostAccessory,
+          }),
+          modules,
+        ),
         types,
         defaultFaces,
         flushPending: (path) => session.flushPending(path),
@@ -153,6 +161,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
     defaultFaces,
     drawingPreviews,
     local,
+    modules,
     session,
     slots,
     trackAccessory,

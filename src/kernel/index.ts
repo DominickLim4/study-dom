@@ -52,7 +52,22 @@ export {
   type ModuleRegistry,
   type ModuleSettingsRow,
   type ReservedNames,
+  type SlotEntry,
 } from './registry'
+export {
+  contribute,
+  defineSlot,
+  fencedBlockSlot,
+  noteAccessorySlot,
+  typedNotesSlot,
+  type FencedBlockProps,
+  type FencedBlockSource,
+  type NoteAccessoryProps,
+  type Slot,
+  type SlotContribution,
+  type TypedNote,
+  type TypedNotes,
+} from './slots'
 export {
   focusedPlace,
   go,

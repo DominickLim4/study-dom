@@ -2,6 +2,7 @@ import { HOME_BLOCKS } from '@/features/home/blocks'
 import { readingsModule } from '@/features/readings'
 import { installModules, installNavigation, type AnyModule, type ReservedNames } from '@/kernel'
 import { TOUR_IDS } from './guides/tours'
+import { APP_SLOT_KEYS } from './note-slots'
 import { CORE_SLUGS, appNavigation } from './router'
 import { CORE_AREAS } from './shell/nav-model'
 
@@ -12,12 +13,14 @@ export const APP_MODULES: readonly AnyModule[] = [readingsModule]
 
 /**
  * What the app keeps for itself: the first segments of its own URLs, the ids of its own areas and
- * guides (a module's id is also its area's and its guide's), and the ids of Início's own blocks.
+ * guides (a module's id is also its area's and its guide's), the ids of Início's own blocks, and
+ * the keys the app fills itself in the notes' slots.
  */
 export const RESERVED_NAMES: ReservedNames = {
   slugs: CORE_SLUGS,
   areas: [...new Set<string>([...CORE_AREAS, ...TOUR_IDS])],
   blocks: HOME_BLOCKS,
+  slotKeys: APP_SLOT_KEYS,
 }
 
 /**

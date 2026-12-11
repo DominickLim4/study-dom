@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode, Ref } from 'react'
 import type { MenuBarEntry, MenuBarItem } from '@/ui/menu-bar-entries'
 import type { Command } from './commands'
+import type { SlotContribution } from './slots'
 
 // The module contract: what a module declares, in a light `module.ts` of its own, so the shell can
 // read the declarations instead of knowing each module. The declaration never imports the module's
@@ -115,6 +116,8 @@ export interface ModuleDefinition<L = unknown> {
   settings?: readonly SettingsRowSpec[]
   /** Blocks the module adds to Início. */
   home?: readonly HomeBlockSpec[]
+  /** What the module puts in the app's slots (a note accessory, a fenced block…), by key. */
+  slots?: readonly SlotContribution[]
 }
 
 /**

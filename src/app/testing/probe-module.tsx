@@ -1,7 +1,18 @@
 import { FlaskConical } from 'lucide-react'
-import { defineModule, go, type AnyModule, type ModuleRoute } from '@/kernel'
+import {
+  contribute,
+  defineModule,
+  fencedBlockSlot,
+  go,
+  noteAccessorySlot,
+  typedNotesSlot,
+  type AnyModule,
+  type ModuleRoute,
+} from '@/kernel'
 import type { ModuleDefinition } from '@/kernel'
+import { createProbeNotes, type ProbeNotes } from './probe-notes'
 import { createProbeCounter } from './probe-provider'
+import { ProbeAccessory, ProbeFencedBlock } from './probe-slots'
 
 // The probe ("sonda"): a module for tests only, never in APP_MODULES. It declares every part of
 // the module contract, so a test can install it and see the shell read each one. Its places: the
@@ -40,12 +51,14 @@ const loadHomeBlock = () =>
 
 /**
  * The probe; `load` replaces how its screen arrives (a test that makes the first try fail), and
- * `menu` how its menu in the menu bar arrives. Each probe has its own provider and count.
+ * `menu` how its menu in the menu bar arrives. Each probe has its own provider and count, and the
+ * notes it types (`notes`, for a test to say which).
  */
 export function createProbeModule(
-  options: { load?: ProbeLoad; menu?: ProbeMenuLoad } = {},
+  options: { load?: ProbeLoad; menu?: ProbeMenuLoad; notes?: ProbeNotes } = {},
 ): AnyModule {
-  const counter = createProbeCounter(() => probe)
+  const notes = options.notes ?? createProbeNotes()
+  const counter = createProbeCounter(() => probe, notes)
   const probe = defineModule<ProbeLocation>({
     id: PROBE_ID,
     label: 'Sonda',
@@ -124,6 +137,11 @@ export function createProbeModule(
       },
     ],
     home: [{ id: 'sonda-resumo', label: 'Resumo da sonda', order: 35, load: loadHomeBlock }],
+    slots: [
+      contribute(noteAccessorySlot, PROBE_ID, ProbeAccessory),
+      contribute(fencedBlockSlot, PROBE_ID, ProbeFencedBlock),
+      contribute(typedNotesSlot, PROBE_ID, notes),
+    ],
   })
   return probe
 }

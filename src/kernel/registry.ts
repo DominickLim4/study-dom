@@ -10,6 +10,7 @@ import {
   type ScreenProps,
   type SettingsRowSpec,
 } from './module'
+import type { Slot } from './slots'
 
 // The module registry: the list of module definitions the app runs with, checked once, and the
 // lookups the shell needs (a module by id, by URL segment; the declared commands in order). The
@@ -24,6 +25,8 @@ export interface ReservedNames {
   areas: readonly string[]
   /** The ids of Início's own blocks (what the vault keeps in home.blocks); none when absent. */
   blocks?: readonly string[]
+  /** The keys the app fills itself, by slot id; none when absent. */
+  slotKeys?: Readonly<Record<string, readonly string[]>>
 }
 
 const NOTHING_RESERVED: ReservedNames = { slugs: [], areas: [] }
@@ -45,6 +48,8 @@ export interface ModuleRegistry {
   readonly home: readonly ModuleHomeBlock[]
   /** The modules' providers in list order: the first is mounted outermost. */
   readonly providers: readonly ModuleProviderEntry[]
+  /** What the modules put in a slot, by key, each with its module, in list order. */
+  slot<T>(slot: Slot<T>): ReadonlyMap<string, SlotEntry<T>>
   byId(id: string): AnyModule | undefined
   /** The module whose URLs start with this segment; only modules with a route have one. */
   bySlug(slug: string): AnyModule | undefined
@@ -134,6 +139,14 @@ function checkNeeds(
   }
 }
 
+/** A value a module put in a slot, with the module. */
+export interface SlotEntry<T> {
+  module: AnyModule
+  value: T
+}
+
+const NO_SLOT_ENTRIES: ReadonlyMap<string, SlotEntry<unknown>> = new Map()
+
 /** Checks the set and builds its lookups; throws, naming the module and the rule, when invalid. */
 export function createModuleRegistry(
   definitions: readonly AnyModule[],
@@ -146,6 +159,7 @@ export function createModuleRegistry(
   const commands: ModuleCommand[] = []
   const settings: ModuleSettingsRow[] = []
   const blockIds = new Set<string>()
+  const slots = new Map<string, Map<string, SlotEntry<unknown>>>()
   const home: ModuleHomeBlock[] = []
   const providers: ModuleProviderEntry[] = []
 
@@ -220,6 +234,20 @@ export function createModuleRegistry(
       home.push({ module: definition, block })
     }
 
+    for (const { slot, key, value } of definition.slots ?? []) {
+      const name = `the key "${key}" of the slot "${slot.id}"`
+      if (!NAME.test(key)) refuse(definition, `${name} must match ${NAME.source}`)
+      if (reserved.slotKeys?.[slot.id]?.includes(key) === true) {
+        refuse(definition, `${name} is the app’s own`)
+      }
+      const filled = slots.get(slot.id) ?? new Map<string, SlotEntry<unknown>>()
+      const holder = filled.get(key)?.module
+      if (holder === definition) refuse(definition, `${name} is declared twice`)
+      if (holder !== undefined) refuse(definition, `${name} is taken by "${holder.id}"`)
+      filled.set(key, { module: definition, value })
+      slots.set(slot.id, filled)
+    }
+
     if (definition.provider !== undefined) {
       checkNeeds(definition, definition.provider, definitions, providers)
       providers.push({ module: definition, provider: definition.provider })
@@ -232,6 +260,8 @@ export function createModuleRegistry(
     settings: Object.freeze(settings),
     home: Object.freeze(home),
     providers: Object.freeze(providers),
+    slot: <T>(slot: Slot<T>) =>
+      (slots.get(slot.id) ?? NO_SLOT_ENTRIES) as ReadonlyMap<string, SlotEntry<T>>,
     byId: (id) => byId.get(id),
     bySlug: (slug) => bySlug.get(slug),
   }

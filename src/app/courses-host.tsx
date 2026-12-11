@@ -25,7 +25,7 @@ import type {
 } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
-import { pathKey, type ActivityKind } from '@/vault'
+import { pathKey } from '@/vault'
 import { registerCommands } from '@/kernel'
 import { formatShortcut } from './commands/shortcuts'
 import { useEventsHost } from './events-host'
@@ -41,6 +41,7 @@ import type { PretestControls } from '@/features/courses/reader/pretest'
 import { settingsStrings } from '@/features/settings'
 import { Switch } from '@/ui/Switch'
 import { createCourseCatalog, type CourseCatalog } from './typed-notes'
+import { ACTIVITY_LANGUAGES } from './note-slots'
 
 // Courses for the whole app. The feature (screens, activities, import flows) loads on first use:
 // it reads YAML, which stays out of the first load. What must exist before it is here: the
@@ -65,13 +66,6 @@ const LazyActivity = lazy(() =>
 const LazyLessonBar = lazy(() =>
   loadCoursesModule().then((module) => ({ default: module.LessonBar })),
 )
-
-/**
- * The fence languages drawn as activities. Written out rather than taken from the vault's format
- * module, which would bring the problems module (and the YAML library behind it) into the first
- * load; the type keeps the list in step with ACTIVITY_KINDS.
- */
-const ACTIVITY_LANGUAGES = ['quiz', 'exercise', 'card'] as const satisfies readonly ActivityKind[]
 
 interface CoursesHost {
   ensure: () => Promise<CoursesModule>

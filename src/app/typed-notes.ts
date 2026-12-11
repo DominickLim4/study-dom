@@ -261,17 +261,32 @@ export function createPostCatalog(source: {
   }
 }
 
-/** Two sources of typed notes as one: `first` answers before `second`. */
-export function combineTypedNotes(first: TypedNotes, second: TypedNotes): TypedNotes {
+/** Sources of typed notes as one: each answers before the ones after it. */
+export function combineTypedNotes(sources: readonly TypedNotes[]): TypedNotes {
+  // A count of its own that goes up when any source's version differs from the last one read:
+  // the same between changes (as useSyncExternalStore needs), with any number of sources.
+  let seen: readonly number[] = []
+  let version = 0
   return {
-    get: (path) => first.get(path) ?? second.get(path),
-    version: () => first.version() * 1_000_003 + second.version(),
+    get(path) {
+      for (const source of sources) {
+        const note = source.get(path)
+        if (note !== null) return note
+      }
+      return null
+    },
+    version() {
+      const now = sources.map((source) => source.version())
+      if (now.some((each, at) => each !== seen[at])) {
+        seen = now
+        version++
+      }
+      return version
+    },
     subscribe(listener) {
-      const a = first.subscribe(listener)
-      const b = second.subscribe(listener)
+      const stops = sources.map((source) => source.subscribe(listener))
       return () => {
-        a()
-        b()
+        for (const stop of stops) stop()
       }
     },
   }

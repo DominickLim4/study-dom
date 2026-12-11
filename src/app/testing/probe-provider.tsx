@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { registerModuleCommands, type AnyModule, type ModuleProvider } from '@/kernel'
+import type { ProbeNotes } from './probe-notes'
 
 // The probe's provider: a count its screen shows, its declared command "Contar na sonda" adds to
 // (through the store the provider feeds) and "Zerar a sonda", which it registers while the count
@@ -20,12 +21,16 @@ export interface ProbeCounter {
   add(): void
 }
 
-/** A probe's provider and the store its declared command reaches it by; `probe` is its module. */
-export function createProbeCounter(probe: () => AnyModule): ProbeCounter {
+/**
+ * A probe's provider and the store its declared command reaches it by; `probe` is its module. With
+ * `notes`, the provider feeds the notes the probe types while it is mounted.
+ */
+export function createProbeCounter(probe: () => AnyModule, notes?: ProbeNotes): ProbeCounter {
   const store: { add: (() => void) | null } = { add: null }
 
   function ProbeProvider({ children }: { children: ReactNode }) {
     const [count, setCount] = useState(0)
+    useEffect(() => notes?.attach(), [])
     useEffect(() => {
       store.add = () => {
         setCount((current) => current + 1)
