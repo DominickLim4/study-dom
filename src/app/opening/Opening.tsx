@@ -34,7 +34,6 @@ const text = strings.opening
 const APP_OPENING: readonly { area: keyof typeof text.areas & AppAreaId; order: number }[] = [
   { area: 'notes', order: 10 },
   { area: 'courses', order: 20 },
-  { area: 'tracks', order: 30 },
   { area: 'decks', order: 40 },
   { area: 'tasks', order: 60 },
 ]

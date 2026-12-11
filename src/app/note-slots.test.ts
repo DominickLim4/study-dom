@@ -34,20 +34,14 @@ function appMaps() {
       accessories: { lesson: Accessory },
       blocks: Object.fromEntries(ACTIVITY_LANGUAGES.map((language) => [language, Block])),
     },
-    track: Accessory,
     course: Accessory,
     problem: Accessory,
   })
 }
 
 describe('the app’s pieces in the notes’ slots', () => {
-  it('fills the accessories of lessons, courses, tracks and problems (a post’s is the blog’s)', () => {
-    expect(Object.keys(appMaps().accessories).sort()).toEqual([
-      'course',
-      'lesson',
-      'problem',
-      'track',
-    ])
+  it('fills the accessories of lessons, courses and problems (a post’s is the blog’s, a roadmap’s is Roadmaps’)', () => {
+    expect(Object.keys(appMaps().accessories).sort()).toEqual(['course', 'lesson', 'problem'])
   })
 
   it('draws the fenced blocks of the courses’ activities', () => {
@@ -60,8 +54,9 @@ describe('the app’s pieces in the notes’ slots', () => {
     expect(APP_SLOT_KEYS).toEqual({
       'note-accessory': Object.keys(maps.accessories),
       'fenced-block': Object.keys(maps.blocks),
-      // A module speaks only for its own type: never for the types the app's catalogs know.
-      'typed-notes': Object.keys(maps.accessories),
+      // A module speaks only for its own type: never for the types the app's catalogs know, which
+      // include a roadmap's (its title stays in the app's catalog, which the focus timer reads).
+      'typed-notes': ['lesson', 'track', 'course', 'problem'],
     })
   })
 })
@@ -98,6 +93,22 @@ describe('the modules’ pieces in the notes’ slots', () => {
 
     expect(maps.accessories).toEqual(app.accessories)
     expect(maps.blocks).toEqual(app.blocks)
+  })
+
+  it('lets a module put the bar of a type whose titles the app still knows', () => {
+    const Bar: ComponentType<NoteAccessoryProps> = () => null
+    const registry = createModuleRegistry(
+      [
+        defineModule({
+          id: 'tracks',
+          label: 'Roadmaps',
+          slots: [contribute(noteAccessorySlot, 'track', Bar)],
+        }),
+      ],
+      { slugs: [], areas: [], slotKeys: APP_SLOT_KEYS },
+    )
+
+    expect(withModuleSlots(appMaps(), registry).accessories['track']).toBe(Bar)
   })
 
   it('refuses, at install, a module that takes a key the app fills', () => {
@@ -235,6 +246,10 @@ describe('the typed notes the modules know', () => {
   it('refuses, at install, a module that speaks for a type the app knows', () => {
     expect(() => registryOf({ problem: source() })).toThrow(
       'module "problem": the key "problem" of the slot "typed-notes" is the app’s own',
+    )
+    // A roadmap's bar may be a module's; its title is still the app's to say.
+    expect(() => registryOf({ track: source() })).toThrow(
+      'module "track": the key "track" of the slot "typed-notes" is the app’s own',
     )
   })
 })

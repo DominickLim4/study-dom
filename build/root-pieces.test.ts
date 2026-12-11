@@ -30,8 +30,8 @@ const ROUTES: Route[] = [
   { name: 'courses', category: '' },
   { name: 'courses', category: 'Backend/Python' },
   { name: 'course', dir: 'courses/rust', lesson: 'Aula 1', module: 'Básico', write: true },
-  { name: 'tracks' },
-  { name: 'track', path: 'tracks/Backend.md' },
+  { name: 'module', module: 'tracks-teste', path: [], query: '' },
+  { name: 'module', module: 'tracks-teste', path: ['Sub', 'Árvores & grafos.md'], query: '' },
   { name: 'review', start: false },
   { name: 'review', start: true },
   { name: 'study' },
@@ -115,9 +115,22 @@ const problemsStandIn = defineModule<{ path: readonly string[]; query: string }>
     texts: { loading: '', loadFailed: '' },
   },
 })
+const tracksStandIn = defineModule<{ path: readonly string[]; query: string }>({
+  id: 'tracks-teste',
+  label: 'Roadmaps',
+  route: {
+    location: {
+      slug: 'tracks',
+      parse: (path, query) => ({ path, query }),
+      format: (location) => location,
+    },
+    load: () => Promise.reject(new Error('not loaded here')),
+    texts: { loading: '', loadFailed: '' },
+  },
+})
 let stop: () => void = () => undefined
 beforeAll(() => {
-  stop = installModules([standIn, blogStandIn, problemsStandIn])
+  stop = installModules([standIn, blogStandIn, problemsStandIn, tracksStandIn])
 })
 afterAll(() => {
   stop()

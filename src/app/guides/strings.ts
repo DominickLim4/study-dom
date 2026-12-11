@@ -169,24 +169,6 @@ export const guidesStrings = {
         text: 'No fim de cada aula, Concluir aula marca o avanço; Anterior e Próxima levam às aulas vizinhas.',
       },
     ],
-    tracks: [
-      {
-        title: 'Mapas do que estudar',
-        text: 'Um roadmap mostra o caminho de um assunto: blocos principais em sequência, com tópicos ao lado. Cada cartão mostra quanto você já avançou e qual é o próximo bloco.',
-      },
-      {
-        title: 'Novo roadmap',
-        text: 'Comece em branco, a partir de um modelo pronto ou com a ajuda de uma IA. Antes de gravar, você vê como vai ficar.',
-      },
-      {
-        title: 'Organizar',
-        text: 'No menu ⋯ você cria categorias para agrupar seus roadmaps e importa um roadmap colando o texto dele.',
-      },
-      {
-        title: 'Marcar o progresso',
-        text: 'Dentro de um roadmap, clique num bloco para ver os detalhes e marque Feito, Estudando ou Pular. Arraste o fundo para andar pelo mapa; Ctrl e a roda do mouse aproximam.',
-      },
-    ],
     decks: [
       {
         title: 'Pacotes de cartões',

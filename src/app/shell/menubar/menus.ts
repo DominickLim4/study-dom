@@ -303,24 +303,6 @@ function coursesEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
   return capped(context, 'courses', entries, all)
 }
 
-function tracksEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
-  const tracks = data.tracks
-  if (tracks === null) return [quiet('tracks-loading', text.loading)]
-  if (tracks.length === 0) return [quiet('tracks-none', text.noTracks)]
-  return capped(
-    context,
-    'tracks',
-    tracks.map((track) =>
-      withMeta(
-        placeItem(context, `track:${track.path}`, track.title, { name: 'track', path: track.path }),
-        track.total === 0 ? undefined : text.progress(track.done, track.total),
-        text.progressSpoken(track.title, track.done, track.total),
-      ),
-    ),
-    { name: 'tracks' },
-  )
-}
-
 function deckFolderEntries(context: MenuContext, folder: DeckFolderSummary): MenuBarEntry[] {
   const route: Route = { name: 'decks', category: folder.path }
   const folders = folder.children
@@ -384,7 +366,6 @@ const ENTRIES: Readonly<Record<AreaId, (context: MenuContext, data: MenuData) =>
     review: reviewEntries,
     notes: notesEntries,
     courses: coursesEntries,
-    tracks: tracksEntries,
     decks: decksEntries,
     settings: settingsEntries,
   }

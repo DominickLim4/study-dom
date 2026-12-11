@@ -36,10 +36,6 @@ export type Route =
    * lesson in the editor, the topics as the course's structure); reading is the default.
    */
   | { name: 'course'; dir: VaultPath; module?: string; lesson?: string; write?: boolean }
-  /** Trilhas: the list of tracks. */
-  | { name: 'tracks' }
-  /** A track: its items; `path` is its note under tracks/. */
-  | { name: 'track'; path: VaultPath }
   /** Revisão; `start` begins a session at once (the "Começar revisão" command). */
   | { name: 'review'; start: boolean }
   /** Estudar agora: the guided session (reviews, a problem, the next lesson) and its summary. */
@@ -67,8 +63,6 @@ const DRAWINGS_PATH = '/desenhos'
 const TASKS_PATH = '/tasks'
 const COURSES_PATH = '/courses'
 const COURSES_DIR = 'courses'
-const TRACKS_PATH = '/tracks'
-const TRACKS_DIR = 'tracks'
 const REVIEW_PATH = '/review'
 const STUDY_PATH = '/estudar'
 const HEALTH_PATH = '/saude'
@@ -93,7 +87,6 @@ export const CORE_SLUGS: readonly string[] = [
   DRAWINGS_PATH,
   TASKS_PATH,
   COURSES_PATH,
-  TRACKS_PATH,
   REVIEW_PATH,
   STUDY_PATH,
   HEALTH_PATH,
@@ -221,11 +214,6 @@ export function parseHash(hash: string): Route {
     if (path === null) return { name: 'notes', resume: true }
     return routeForFile(path)
   }
-  if (raw === TRACKS_PATH || raw === `${TRACKS_PATH}/`) return { name: 'tracks' }
-  if (raw.startsWith(`${TRACKS_PATH}/`)) {
-    const path = notePath(`${TRACKS_DIR}/${raw.slice(TRACKS_PATH.length + 1)}`)
-    return path === null ? { name: 'tracks' } : { name: 'track', path }
-  }
   if (raw === DECKS_PATH || raw === `${DECKS_PATH}/`) {
     return { name: 'decks', category: DECKS_DIR }
   }
@@ -300,10 +288,6 @@ export function routeHref(route: Route): string {
       return `#${DRAWINGS_PATH}/${encodePath(route.path)}`
     case 'tasks':
       return route.view === null ? `#${TASKS_PATH}` : `#${TASKS_PATH}/${route.view}`
-    case 'tracks':
-      return `#${TRACKS_PATH}`
-    case 'track':
-      return `#${TRACKS_PATH}/${encodePath(route.path.slice(route.path.indexOf('/') + 1))}`
     case 'review':
       return route.start ? `#${REVIEW_PATH}${START_QUERY}` : `#${REVIEW_PATH}`
     case 'study':
@@ -363,6 +347,10 @@ export function routeOfPlace(place: Place): Route {
       return moduleRouteOf(place.module, place.path ?? [], place.query ?? '') ?? { name: 'home' }
     case 'lesson':
       return { name: 'course', dir: place.course, lesson: place.lesson }
+    case 'course':
+      return place.module === undefined
+        ? { name: 'course', dir: place.course }
+        : { name: 'course', dir: place.course, module: place.module }
     case 'item':
       return itemRoute(place.path)
   }

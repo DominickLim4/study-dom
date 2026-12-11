@@ -27,6 +27,14 @@ describe('where a finding of Saúde dos dados opens', () => {
     expect(place.reveal).toBeNull()
   })
 
+  it('a roadmap with a link that leads nowhere: its map, by its address', () => {
+    const place = placeOf({
+      finding: { kind: 'track-item', path: 'tracks/Sub/T 1.md', title: 'T', target: 'Y', line: 3 },
+    })
+    expect(routeHref(place.route)).toBe('#/tracks/Sub/T%201.md')
+    expect(place.reveal).toBeNull()
+  })
+
   it('a broken link: its note, at that mention of the link', () => {
     expect(
       placeOf({
@@ -87,7 +95,7 @@ describe('where a finding of Saúde dos dados opens', () => {
       placeOf({
         finding: { kind: 'track-item', path: 'tracks/T.md', title: 'T', target: 'Y', line: 3 },
       }).route,
-    ).toEqual({ name: 'track', path: 'tracks/T.md' })
+    ).toEqual({ name: 'module', module: 'tracks', path: ['T.md'], query: '' })
     expect(
       placeOf({ finding: { kind: 'reading', path: 'reading/r.md', title: 'r', issues: [] } }),
     ).toEqual({ route: { name: 'note', path: 'reading/r.md' }, reveal: null })

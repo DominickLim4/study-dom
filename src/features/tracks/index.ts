@@ -1,11 +1,5 @@
-// Roadmaps: the list, a roadmap on its canvas (with its editor, loaded with that screen), the bar
-// shown with a roadmap's note, and the guide that makes one. Loaded on first use.
-export {
-  TrackBar,
-  TrackScreen,
-  TracksScreen,
-  type TrackScreenProps,
-  type TracksScreenProps,
-  type TracksServices,
-} from './screens'
-export type { ItemTarget } from './data'
+// Roadmaps: a study path drawn as a map of blocks, each linking where to study it, with its
+// progress from the event log. The app knows it by its declaration, which is light; the screens
+// (./route), the area's code (./area), the "Novo roadmap" guide (./create) and the menu (./menu)
+// are loaded on first use.
+export { tracksModule, type TracksLocation } from './module'

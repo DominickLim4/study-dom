@@ -63,7 +63,12 @@ describe('routeOf', () => {
     expect(routeOf(course)).toEqual({ name: 'course', dir: 'courses/grafos' })
     expect(routeOf(lesson)).toEqual({ name: 'course', dir: 'courses/grafos', lesson: '01-Intro' })
     expect(routeOf(deck)).toEqual({ name: 'deck', dir: 'flashcards/Python' })
-    expect(routeOf(roadmap)).toEqual({ name: 'track', path: 'tracks/backend.md' })
+    expect(routeOf(roadmap)).toEqual({
+      name: 'module',
+      module: 'tracks',
+      path: ['backend.md'],
+      query: '',
+    })
     // A reading opens the queue at its row: its state and its link are there, the note one step on.
     expect(routeOf(reading)).toEqual({
       name: 'module',
@@ -81,6 +86,21 @@ describe('a problem found by the palette', () => {
     // Its workspace, opened from a link in another case, counts as the same problem.
     expect(recentKeyOfRoute(parseHash('#/problems/Two-Sum'))).toBe('problem:problems/two-sum')
     expect(recentKeyOfRoute(parseHash('#/problems?dificuldade=easy'))).toBeNull()
+  })
+})
+
+describe('a roadmap found by the palette', () => {
+  it('opens on its map, and is remembered by its note', () => {
+    expect(routeHref(routeOf(roadmap))).toBe('#/tracks/backend.md')
+    expect(recentKeyOf(roadmap)).toBe('roadmap:tracks/backend.md')
+    const deep: CatalogEntry = { kind: 'roadmap', path: 'tracks/Sub/Árvores.md', title: 'Árvores' }
+    expect(routeHref(routeOf(deep))).toBe('#/tracks/Sub/%C3%81rvores.md')
+    expect(recentKeyOf(deep)).toBe('roadmap:tracks/sub/árvores.md')
+    // Its map, opened from a link in another case, counts as the same roadmap; the list as none.
+    expect(recentKeyOfRoute(parseHash('#/tracks/Sub/%C3%81RVORES.md'))).toBe(
+      'roadmap:tracks/sub/árvores.md',
+    )
+    expect(recentKeyOfRoute(parseHash('#/tracks'))).toBeNull()
   })
 })
 

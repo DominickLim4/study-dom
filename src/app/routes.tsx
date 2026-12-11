@@ -37,7 +37,6 @@ import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
 import { useEventsHost, useLogVersion } from './events-host'
 import { loadReviewModule, useReviewMix, type ReviewModule } from './review-host'
 import { loadLooseQuizzes, type LooseQuiz } from './loose-practice'
-import { useTracksHost } from './tracks-host'
 import { StudyRoute } from './study-host'
 import { ModuleRoute } from './module-route'
 import { useModuleSettingsRows } from './module-settings'
@@ -150,10 +149,6 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <ReviewRoute start={route.start} headingRef={headingRef} />
     case 'study':
       return <StudyRoute headingRef={headingRef} />
-    case 'tracks':
-      return <TracksRoute headingRef={headingRef} />
-    case 'track':
-      return <TrackRoute path={route.path} headingRef={headingRef} />
     case 'decks':
       return <DecksRoute category={route.category} headingRef={headingRef} />
     case 'deck':
@@ -1069,175 +1064,6 @@ function CourseRoute({
       }}
     />
   )
-}
-
-/** The tracks feature, loaded on first use. */
-function useTracksLoaded(): {
-  module: ReturnType<typeof useTracksHost>['loaded']
-  failed: boolean
-  retry: () => void
-} {
-  const { ensure, loaded } = useTracksHost()
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let current = true
-    ensure().catch(() => {
-      if (current) setFailed(true)
-    })
-    return () => {
-      current = false
-    }
-  }, [ensure, attempt])
-  const retry = useCallback(() => {
-    setFailed(false)
-    setAttempt((value) => value + 1)
-  }, [])
-  return { module: loaded, failed, retry }
-}
-
-function TracksLoadingView({
-  title,
-  failed,
-  retry,
-  headingRef,
-}: {
-  title: string
-  failed: boolean
-  retry: () => void
-  headingRef: Ref<HTMLHeadingElement>
-}) {
-  return (
-    <div className="notes-loading" aria-busy={!failed}>
-      <div className="notes-loading-body">
-        <h1 ref={headingRef} tabIndex={-1}>
-          {title}
-        </h1>
-        {failed ? (
-          <div className="notes-loading-status" role="alert">
-            <p>{strings.tracks.loadFailed}</p>
-            <OfflineHint onOnline={retry} />
-            <Button size="sm" onClick={retry}>
-              {strings.notes.retry}
-            </Button>
-          </div>
-        ) : (
-          <p className="notes-loading-status" role="status">
-            <Spinner size={14} label={null} />
-            {strings.tracks.loading}
-          </p>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** Roadmaps: the list, with "Novo roadmap" and "Importar roadmap…" from the app's guide. */
-function TracksRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
-  const {
-    services,
-    openNew,
-    openImport,
-    local: device,
-    newCategoryPending,
-    newCategoryShown,
-  } = useTracksHost()
-  const { module, failed, retry } = useTracksLoaded()
-  const local = useLocalTrackServices(services)
-  if (module === null) {
-    return (
-      <TracksLoadingView
-        title={strings.nav.tracks}
-        failed={failed}
-        retry={retry}
-        headingRef={headingRef}
-      />
-    )
-  }
-  const { TracksScreen } = module
-  return (
-    <TracksScreen
-      headingRef={headingRef}
-      services={local}
-      onNew={openNew}
-      onImport={openImport}
-      local={device}
-      newCategoryPending={newCategoryPending}
-      onNewCategoryShown={newCategoryShown}
-    />
-  )
-}
-
-/** A track, with its items opening in this pane (or beside it with the modifier). */
-function TrackRoute({
-  path,
-  headingRef,
-}: {
-  path: VaultPath
-  headingRef: Ref<HTMLHeadingElement>
-}) {
-  const { services, local: device } = useTracksHost()
-  const { module, failed, retry } = useTracksLoaded()
-  const local = useLocalTrackServices(services)
-  const pane = usePaneScope()
-  if (module === null) {
-    return (
-      <TracksLoadingView
-        title={path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/iu, '')}
-        failed={failed}
-        retry={retry}
-        headingRef={headingRef}
-      />
-    )
-  }
-  const { TrackScreen } = module
-  return (
-    <TrackScreen
-      path={path}
-      headingRef={headingRef}
-      tracksHref={routeHref({ name: 'tracks' })}
-      onBack={() => {
-        pane.navigate({ name: 'tracks' })
-      }}
-      services={local}
-      local={device}
-    />
-  )
-}
-
-/** The tracks' services with navigation kept in the pane they are shown in. */
-function useLocalTrackServices(
-  services: ReturnType<typeof useTracksHost>['services'],
-): ReturnType<typeof useTracksHost>['services'] {
-  const pane = usePaneScope()
-  const panes = usePaneActions()
-  return useMemo(() => {
-    const go = (route: Route, beside: boolean) => {
-      if (beside) void panes.openBeside(route)
-      else pane.navigate(route)
-    }
-    return {
-      ...services,
-      openTrack: (path, beside) => {
-        go({ name: 'track', path }, beside)
-      },
-      editTrack: (path, beside) => {
-        go({ name: 'note', path }, beside)
-      },
-      openItem: (target, beside) => {
-        go(
-          target.kind === 'problem'
-            ? routeOfPlace({ name: 'item', path: `${target.dir}/problem.md` })
-            : target.kind === 'course'
-              ? target.module === undefined
-                ? { name: 'course', dir: target.dir }
-                : { name: 'course', dir: target.dir, module: target.module }
-              : routeForFile(target.path),
-          beside,
-        )
-      },
-    }
-  }, [pane, panes, services])
 }
 
 /** The loose quizzes of mixed sessions, by key: a session outlives its screen while the page lives. */

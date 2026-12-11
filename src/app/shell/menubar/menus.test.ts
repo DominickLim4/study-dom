@@ -207,7 +207,7 @@ describe('menu bar: the top items', () => {
   it('says it is reading while an area has not been read yet', () => {
     const { ctx } = context()
     const menus = buildMenus(NO_MENU_DATA, ctx)
-    for (const id of ['notes', 'courses', 'tracks', 'decks']) {
+    for (const id of ['notes', 'courses', 'decks']) {
       expect(
         items(menu(menus, id).entries()).map((entry) => [entry.label, entry.disabled]),
       ).toEqual([['Lendo…', true]])
@@ -837,6 +837,84 @@ describe('menu bar: Problemas, its items with the index read and before', () => 
   })
 })
 
+/** What the Roadmaps menu lists of each roadmap, as read from the index. */
+interface TrackLine {
+  path: string
+  title: string
+  done: number
+  total: number
+}
+
+/** The Roadmaps menu with these roadmaps read (null: not read yet), and where its items went. */
+async function tracksMenu(hash: string, tracks: TrackLine[] | null) {
+  const { ctx, went } = context(parseHash(hash))
+  const menus = buildMenus(NO_MENU_DATA, {
+    ...ctx,
+    moduleMenus: await installedMenus(),
+    ...(tracks === null ? {} : { moduleMenuData: new Map([['tracks', tracks]]) }),
+  })
+  return { tracks: menu(menus, 'tracks'), went }
+}
+
+describe('menu bar: Roadmaps, its items with the index read and before', () => {
+  it('says it is reading until the roadmaps are read, and when there are none', async () => {
+    const before = await tracksMenu('#/', null)
+    expect(before.tracks.label).toBe('Roadmaps')
+    expect(before.tracks.current).toBe(false)
+    expect(shape(before.tracks.entries())).toEqual([['item', 'tracks-loading', 'Lendo…']])
+    expect(items(before.tracks.entries())[0]?.disabled).toBe(true)
+    const none = await tracksMenu('#/tracks', [])
+    expect(none.tracks.current).toBe(true)
+    expect(shape(none.tracks.entries())).toEqual([['item', 'tracks-none', 'Nenhum roadmap ainda']])
+  })
+
+  it('lists each roadmap with its blocks done, going to its map', async () => {
+    const { tracks, went } = await tracksMenu('#/tracks/Sub/B%201.md', [
+      { path: 'tracks/A.md', title: 'Algoritmos', done: 1, total: 4 },
+      { path: 'tracks/Sub/B 1.md', title: 'Banco de dados', done: 0, total: 2 },
+      { path: 'tracks/Vazio.md', title: 'Vazio', done: 0, total: 0 },
+    ])
+    expect(tracks.current).toBe(true)
+    const entries = tracks.entries()
+    expect(shape(entries)).toEqual([
+      ['item', 'track:tracks/A.md', 'Algoritmos'],
+      ['item', 'track:tracks/Sub/B 1.md', 'Banco de dados'],
+      ['item', 'track:tracks/Vazio.md', 'Vazio'],
+    ])
+    expect(items(entries).map((entry) => [entry.meta, entry.name, entry.current])).toEqual([
+      ['1/4', 'Algoritmos, 1 de 4', false],
+      ['0/2', 'Banco de dados, 0 de 2', true],
+      // Without blocks, no count and no spoken count.
+      [undefined, undefined, false],
+    ])
+    for (const entry of items(entries)) entry.onActivate?.()
+    expect(went.map(routeHref)).toEqual([
+      '#/tracks/A.md',
+      '#/tracks/Sub/B%201.md',
+      '#/tracks/Vazio.md',
+    ])
+  })
+
+  it('cuts a long list with "Ver todos", which goes to the list', async () => {
+    const many = Array.from({ length: MENU_CAP + 3 }, (_, n) => ({
+      path: `tracks/r${String(n).padStart(2, '0')}.md`,
+      title: `R${String(n)}`,
+      done: 0,
+      total: 1,
+    }))
+    const { tracks, went } = await tracksMenu('#/', many)
+    const entries = tracks.entries()
+    expect(entries).toHaveLength(MENU_CAP + 2)
+    expect(shape(entries.slice(MENU_CAP))).toEqual([
+      ['separator', 'tracks-sep-all', ''],
+      ['item', 'tracks-all', `Ver todos (${String(MENU_CAP + 3)})…`],
+    ])
+    item(entries, `Ver todos (${String(MENU_CAP + 3)})…`).onActivate?.()
+    tracks.onActivate()
+    expect(went.map(routeHref)).toEqual(['#/tracks', '#/tracks'])
+  })
+})
+
 describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
   it('Problemas by topic, by difficulty and the recent ones', async () => {
     const { problems, went } = await problemsMenu('#/', [
@@ -920,12 +998,15 @@ describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
     ])
   })
 
-  it('Roadmaps and the sections of Configurações', () => {
+  it('Roadmaps and the sections of Configurações', async () => {
     const { ctx, went } = context({ name: 'settings', section: 'dados' })
-    const menus = buildMenus(
-      data({ tracks: [{ path: 'tracks/T.md', title: 'T', done: 1, total: 4 }] }),
-      ctx,
-    )
+    const menus = buildMenus(NO_MENU_DATA, {
+      ...ctx,
+      moduleMenus: await installedMenus(),
+      moduleMenuData: new Map([
+        ['tracks', [{ path: 'tracks/T.md', title: 'T', done: 1, total: 4 }]],
+      ]),
+    })
     item(menu(menus, 'tracks').entries(), 'T').onActivate?.()
     const settings = menu(menus, 'settings').entries()
     expect(items(settings).map((entry) => entry.label)).toEqual([
@@ -937,7 +1018,7 @@ describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
       'Sobre',
     ])
     expect(item(settings, 'Dados').current).toBe(true)
-    expect(went).toEqual([{ name: 'track', path: 'tracks/T.md' }])
+    expect(went.map(routeHref)).toEqual(['#/tracks/T.md'])
   })
 })
 
@@ -954,11 +1035,12 @@ describe('menu bar: reading', () => {
       'review',
       'tasks',
     ])
-    expect(areasTouched(['']).size).toBe(6)
-    expect(areasTouched([]).size).toBe(6)
-    // The blog's and Problemas' folders are their modules' menus' to read (see module-menus.ts).
+    expect(areasTouched(['']).size).toBe(5)
+    expect(areasTouched([]).size).toBe(5)
+    // The blog's, Problemas' and Roadmaps' folders are their modules' menus' to read (see module-menus.ts).
     expect([...areasTouched(['blog/Post.md'])].sort()).toEqual(['review', 'tasks'])
     expect([...areasTouched(['problems/x/problem.md'])].sort()).toEqual(['review', 'tasks'])
+    expect([...areasTouched(['tracks/T.md'])].sort()).toEqual(['review', 'tasks'])
   })
 
   it('builds and opens every menu of a large vault in a few milliseconds', () => {

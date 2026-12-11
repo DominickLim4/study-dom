@@ -17,7 +17,6 @@ import { appNoteSlots, withModuleSlots, withModuleTypedNotes } from './note-slot
 import { registerCommands, useModules } from '@/kernel'
 import { useCoursesHost } from './courses-host'
 import { useEventsHost } from './events-host'
-import { useTracksHost } from './tracks-host'
 import { useDrawingsHost } from './drawings-host'
 import { usePanes } from './panes/panes-host'
 import { navigate, useRoute } from './router'
@@ -72,7 +71,6 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const announce = useAnnounce()
   const { previews: drawingPreviews, create: createDrawing } = useDrawingsHost()
   const { slots, catalog } = useCoursesHost()
-  const { accessory: trackAccessory } = useTracksHost()
   const events = useEventsHost()
   const modules = useModules()
   // Read when "Guardar" runs, so a new events host never makes a new runtime.
@@ -109,7 +107,6 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
         ...withModuleSlots(
           appNoteSlots({
             courses: slots,
-            track: trackAccessory,
             course: CourseFileBar,
             problem: ProblemFileBar,
           }),
@@ -158,7 +155,6 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
     modules,
     session,
     slots,
-    trackAccessory,
     types,
     vault,
   ])

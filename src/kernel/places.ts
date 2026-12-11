@@ -19,6 +19,11 @@ export type Place =
   /** A lesson, shown in its course: the course's folder and the lesson's link target. */
   | { name: 'lesson'; course: VaultPath; lesson: string }
   /**
+   * A course, on its screen: the course's folder; with `module`, its presentation at that section
+   * of its outline (the title of a '## ' heading of its course.md).
+   */
+  | { name: 'course'; course: VaultPath; module?: string }
+  /**
    * What is at this path, shown by the module that keeps its top folder, as that module shows it
    * (its `route.location.ofPath`): a post on the blog. Any other file is shown as `file` is. Unlike
    * `file`, which always opens a note in the notes (to edit it).

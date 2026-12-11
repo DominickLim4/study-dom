@@ -30,7 +30,8 @@ export function placeOf(place: FindingPlace): { route: Route; reveal: RevealTarg
         reveal: null,
       }
     case 'track-item':
-      return { route: { name: 'track', path: finding.path }, reveal: null }
+      // Its map: what the area keeping tracks/ shows of the roadmap's note.
+      return { route: routeOfPlace({ name: 'item', path: finding.path }), reveal: null }
     case 'orphan':
     case 'reading':
       return { route: { name: 'note', path: finding.path }, reveal: null }

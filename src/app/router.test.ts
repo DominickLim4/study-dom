@@ -35,6 +35,14 @@ const problems = (path: readonly string[] = [], query = ''): Route => ({
   query,
 })
 
+/** Roadmaps' route (a module): the list, or a roadmap by its note's path below tracks/. */
+const tracks = (path: readonly string[] = []): Route => ({
+  name: 'module',
+  module: 'tracks',
+  path,
+  query: '',
+})
+
 describe('hash routes', () => {
   // The app as it starts: its modules installed (Leituras is one).
   let stop: () => void = () => undefined
@@ -165,9 +173,9 @@ describe('hash routes', () => {
       { name: 'course', dir: 'courses/Grafos em Python', lesson: '01-introdução' },
       { name: 'course', dir: 'courses/py', lesson: 'aulas/02 laços' },
       { name: 'review', start: false },
-      { name: 'tracks' },
-      { name: 'track', path: 'tracks/Grafos do zero.md' },
-      { name: 'track', path: 'tracks/sub/Árvores.md' },
+      tracks(),
+      tracks(['Grafos do zero.md']),
+      tracks(['sub', 'Árvores.md']),
       { name: 'review', start: true },
       { name: 'study' },
       readings(),
@@ -439,6 +447,53 @@ describe('Blog, at the addresses it has always had', () => {
   })
 })
 
+describe('Roadmaps, at the addresses it has always had', () => {
+  let stop: () => void = () => undefined
+  beforeEach(() => {
+    stop = startModules()
+  })
+  afterEach(() => {
+    stop()
+  })
+
+  it('reads each address as before and writes it back the same way', () => {
+    // An address someone saved, and the address the app shows for it.
+    const cases: readonly [string, string][] = [
+      ['#/tracks', '#/tracks'],
+      ['#/tracks/', '#/tracks'],
+      // A roadmap: its note below tracks/, in subfolders, each segment encoded.
+      ['#/tracks/Grafos%20do%20zero.md', '#/tracks/Grafos%20do%20zero.md'],
+      ['#/tracks/sub/%C3%81rvores.md', '#/tracks/sub/%C3%81rvores.md'],
+      ['#/tracks/sub%2F%C3%81rvores.md', '#/tracks/sub/%C3%81rvores.md'],
+      ['#/tracks/a/b/Redes%20%26%20IP%20(2).md', '#/tracks/a/b/Redes%20%26%20IP%20(2).md'],
+      ['#/tracks/Antiga.MD', '#/tracks/Antiga.MD'],
+      // Only a note below tracks/ is a roadmap: the list otherwise.
+      ['#/tracks/foto.png', '#/tracks'],
+      ['#/tracks/sub', '#/tracks'],
+      ['#/tracks/../notes/x.md', '#/tracks'],
+      ['#/tracks/..%2F..%2Fx.md', '#/tracks'],
+      ['#/tracks/a//b.md', '#/tracks'],
+      ['#/tracks/%E0%A4%A.md', '#/tracks'],
+    ]
+    for (const [saved, shown] of cases) {
+      const route = parseHash(saved)
+      expect(routeHref(route), saved).toBe(shown)
+      expect(areaOf(route), saved).toBe('tracks')
+      expect(parseHash(shown)).toEqual(route)
+    }
+    // A roadmap's note decomposed (NFD) is the same roadmap.
+    expect(routeHref(parseHash('#/tracks/A%CC%81rvores.md'))).toBe('#/tracks/%C3%81rvores.md')
+    expect(routeHref(parseHash('#/tracksx'))).toBe('#/')
+  })
+
+  it('reads the addresses it did not read before as the list or the roadmap they name', () => {
+    // The part after '?' and a slash at the end are set apart before the address is read.
+    expect(routeHref(parseHash('#/tracks?x'))).toBe('#/tracks')
+    expect(routeHref(parseHash('#/tracks/a.md/'))).toBe('#/tracks/a.md')
+    expect(routeHref(parseHash('#/tracks/a.md?x'))).toBe('#/tracks/a.md')
+  })
+})
+
 describe('module routes', () => {
   let undo: () => void = () => undefined
   beforeEach(() => {
@@ -603,6 +658,30 @@ describe('places', () => {
     )
     // A course without a lesson is not a place.
     expect(placeOfRoute({ name: 'course', dir: 'courses/Grafos em Python' })).toBeNull()
+  })
+
+  it('shows a course on its screen, at a section of its outline when one is named', () => {
+    const course: Place = { name: 'course', course: 'courses/Grafos em Python' }
+    const section: Place = {
+      name: 'course',
+      course: 'courses/Grafos em Python',
+      module: 'Funções & laços',
+    }
+    expect(routeOfPlace(course)).toEqual({ name: 'course', dir: 'courses/Grafos em Python' })
+    expect(routeOfPlace(section)).toEqual({
+      name: 'course',
+      dir: 'courses/Grafos em Python',
+      module: 'Funções & laços',
+    })
+    expect(appNavigation.href(course)).toBe('#/courses/Grafos%20em%20Python')
+    expect(appNavigation.href(section)).toBe(
+      '#/courses/Grafos%20em%20Python?modulo=Fun%C3%A7%C3%B5es+%26+la%C3%A7os',
+    )
+    // The address reads back as the same screen.
+    expect(parseHash(appNavigation.href(section))).toEqual(routeOfPlace(section))
+    // A course without a lesson is still not a place the focused pane is said to show.
+    expect(placeOfRoute(routeOfPlace(course))).toBeNull()
+    expect(placeOfRoute(routeOfPlace(section))).toBeNull()
   })
 
   it('gives each place the address of the route that shows it', () => {

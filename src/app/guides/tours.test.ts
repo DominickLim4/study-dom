@@ -18,8 +18,9 @@ describe('the guides of the areas', () => {
   it('cover every area of the navigation, Configurações and Perfil', () => {
     // The app's own guides are its own areas' (and the course screen's); a module's is its own.
     expect([...TOUR_IDS].sort()).toEqual([...CORE_AREAS, 'course'].sort())
-    expect(isTourId('tracks')).toBe(true)
+    expect(isTourId('courses')).toBe(true)
     expect(isTourId('readings')).toBe(false)
+    expect(isTourId('tracks')).toBe(false)
     expect(isTourId('music')).toBe(false)
     for (const area of navGroups().flatMap((group) => group.items)) {
       expect(tourOf(area).steps.length).toBeGreaterThanOrEqual(3)
@@ -181,6 +182,42 @@ describe('the guides of the areas', () => {
     expect(startingArea(parseHash('#/notes/problems/Two%20Sum/problem.md'))).toBeNull()
   })
 
+  it('keep the guide of Roadmaps, its steps and where it starts by itself', () => {
+    expect(tourOf('tracks')).toEqual({
+      id: 'tracks',
+      area: 'Roadmaps',
+      steps: [
+        {
+          title: 'Mapas do que estudar',
+          text: 'Um roadmap mostra o caminho de um assunto: blocos principais em sequência, com tópicos ao lado. Cada cartão mostra quanto você já avançou e qual é o próximo bloco.',
+          target: 'tracks-list',
+        },
+        {
+          title: 'Novo roadmap',
+          text: 'Comece em branco, a partir de um modelo pronto ou com a ajuda de uma IA. Antes de gravar, você vê como vai ficar.',
+          target: 'tracks-new',
+        },
+        {
+          title: 'Organizar',
+          text: 'No menu ⋯ você cria categorias para agrupar seus roadmaps e importa um roadmap colando o texto dele.',
+          target: 'tracks-more',
+        },
+        {
+          title: 'Marcar o progresso',
+          text: 'Dentro de um roadmap, clique num bloco para ver os detalhes e marque Feito, Estudando ou Pular. Arraste o fundo para andar pelo mapa; Ctrl e a roda do mouse aproximam.',
+          target: null,
+        },
+      ],
+    })
+    // It starts by itself on the list, never on a roadmap's map.
+    expect(startingArea(parseHash('#/tracks'))).toBe('tracks')
+    expect(startingArea(parseHash('#/tracks/Caminhos.md'))).toBeNull()
+    expect(tourIdFor(parseHash('#/tracks/Caminhos.md'))).toBe('tracks')
+    // A roadmap's note is the area's, and its guide does not start there.
+    expect(tourIdFor(parseHash('#/notes/tracks/Caminhos.md'))).toBe('tracks')
+    expect(startingArea(parseHash('#/notes/tracks/Caminhos.md'))).toBeNull()
+  })
+
   it('are named after their area', () => {
     expect(tourOf('tracks').area).toBe('Roadmaps')
     expect(tourOf('home').area).toBe('Início')
@@ -209,7 +246,7 @@ describe('the guides of the areas', () => {
     expect(tourIdFor({ name: 'course', dir: 'courses/python', lesson: '01' })).toBe('course')
     expect(tourIdFor({ name: 'note', path: 'courses/python/01.md' })).toBe('courses')
     expect(tourIdFor({ name: 'note', path: 'notes/a.md' })).toBe('notes')
-    expect(startingArea({ name: 'tracks' })).toBe('tracks')
+    expect(startingArea(parseHash('#/tracks'))).toBe('tracks')
     // Leituras, a module, keeps the app's guide (until it declares its own), also at a reading.
     const readings = (path: string[]): Route => ({
       name: 'module',

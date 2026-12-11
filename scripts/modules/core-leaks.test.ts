@@ -109,6 +109,41 @@ const EXCEPTIONS: readonly LeakException[] = [
     until: 'B2',
     why: 'Estudar agora reads its problem step’s attempts from the index',
   },
+  {
+    file: 'src/app/workers/index-protocol.ts',
+    token: 'tracks',
+    count: 3,
+    until: 'B2',
+    why: 'the index’s method for the roadmaps',
+  },
+  {
+    file: 'src/app/workers/index-host.ts',
+    token: 'tracks',
+    count: 3,
+    until: 'B2',
+    why: 'the index’s method for the roadmaps',
+  },
+  {
+    file: 'src/app/workers/index-client.ts',
+    token: 'tracks',
+    count: 2,
+    until: 'B2',
+    why: 'the index’s method for the roadmaps',
+  },
+  {
+    file: 'src/app/typed-notes.ts',
+    token: 'tracks',
+    count: 1,
+    until: 'B2',
+    why: 'the titles of the roadmaps’ notes, read from the index (the focus timer names them so)',
+  },
+  {
+    file: 'src/app/study-host.tsx',
+    token: 'tracks',
+    count: 2,
+    until: 'B2',
+    why: 'Estudar agora reads the roadmaps from the index for its plan',
+  },
   // The sample vault (development only) writes problems and the attempts of its history.
   {
     file: 'src/app/samples/history.ts',
@@ -151,6 +186,7 @@ describe('the core of the app and the modules of the registry', () => {
     expect(guarded.map((module) => module.id)).toContain('readings')
     expect(guarded.map((module) => module.id)).toContain('questions')
     expect(guarded.map((module) => module.id)).toContain('problems')
+    expect(guarded.map((module) => module.id)).toContain('tracks')
     const leaks = findCoreLeaks(ts.sys.getCurrentDirectory(), guarded)
     expect(checkLeaks(leaks, EXCEPTIONS)).toEqual({ unlisted: [], leftover: [] })
   })

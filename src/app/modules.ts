@@ -3,6 +3,7 @@ import { HOME_BLOCKS } from '@/features/home/blocks'
 import { problemsModule } from '@/features/problems'
 import { questionsModule } from '@/features/questions'
 import { readingsModule } from '@/features/readings'
+import { tracksModule } from '@/features/tracks'
 import { installModules, installNavigation, type AnyModule, type ReservedNames } from '@/kernel'
 import { TOUR_IDS } from './guides/tours'
 import { APP_SLOT_KEYS } from './note-slots'
@@ -14,6 +15,8 @@ import { CORE_AREAS, CORE_FOLDERS } from './shell/nav-model'
 // is the palette's: the modules' commands come in one block, module by module.
 
 export const APP_MODULES: readonly AnyModule[] = [
+  // First: its commands come right after Flashcards', near where they were before it moved.
+  tracksModule,
   questionsModule,
   readingsModule,
   blogModule,

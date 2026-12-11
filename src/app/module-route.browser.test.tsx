@@ -142,6 +142,26 @@ describe('a module’s route', () => {
     await expect.element(page.getByText('Nenhum item, aba resumo')).toBeVisible()
   })
 
+  it('goes to a course, and to a section of its outline beside it, by place', async () => {
+    await mount()
+    location.hash = '#/sonda'
+    await expect.element(heading()).toBeVisible()
+
+    await userEvent.click(page.getByRole('button', { name: 'Abrir a seção do curso ao lado' }))
+    await expect.poll(() => document.querySelectorAll('[data-pane-id]').length).toBe(2)
+    await expect.poll(() => location.hash).toBe('#/courses/Python?modulo=Fun%C3%A7%C3%B5es')
+
+    // The probe's own pane, from there, goes to the course itself. Focusing the button gives its
+    // pane the focus back (a click on a button in WebKit leaves the DOM focus on the pane itself,
+    // so focusing the pane would change nothing).
+    const toCourse = page.getByRole('button', { name: 'Ir ao curso' })
+    ;(toCourse.element() as HTMLElement).focus()
+    await expect.poll(() => location.hash).toBe('#/sonda')
+    await userEvent.click(toCourse)
+    await expect.poll(() => location.hash).toBe('#/courses/Python')
+    expect(document.querySelectorAll('[data-pane-id]')).toHaveLength(2)
+  })
+
   it('keeps a value on the device through the module host, and reads it back', async () => {
     const platform = await mount()
     location.hash = '#/sonda'

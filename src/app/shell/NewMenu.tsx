@@ -9,7 +9,6 @@ import {
   ListPlus,
   PenTool,
   Plus,
-  Route as RouteIcon,
 } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui'
@@ -52,7 +51,6 @@ const APP_ITEMS: readonly Omit<Placed, 'app'>[] = [
   { section: 0, order: 30, command: 'tasks.capture', label: text.task, icon: ListPlus },
   { section: 0, order: 50, command: 'drawings.new', label: text.drawing, icon: PenTool },
   { section: 1, order: 40, command: 'courses.new', label: text.course, icon: GraduationCap },
-  { section: 1, order: 50, command: 'tracks.new', label: text.track, icon: RouteIcon },
   { section: 1, order: 60, command: 'decks.new', label: text.deck, icon: GalleryVerticalEnd },
   { section: 1, order: 70, command: 'courses.import', label: text.importPackage, icon: FileUp },
 ]

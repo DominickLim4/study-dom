@@ -31,6 +31,14 @@
     "src/features/problems/list/ProblemsScreen.tsx",
     "src/features/problems/workspace/ProblemWorkspace.tsx",
     "src/features/problems/create/ProblemGuide.tsx",
-    "src/features/problems/runtime.ts"
+    "src/features/problems/runtime.ts",
+    "src/features/tracks/route.tsx",
+    "src/features/tracks/area.ts",
+    "src/features/tracks/menu.ts",
+    "src/features/tracks/screens.tsx",
+    "src/features/tracks/roadmap-list.tsx",
+    "src/features/tracks/roadmap-screen.tsx",
+    "src/features/tracks/category-dialogs.tsx",
+    "src/features/tracks/create/RoadmapGuide.tsx"
   ]
 }

@@ -27,12 +27,19 @@ export const ACTIVITY_LANGUAGES = [
   'card',
 ] as const satisfies readonly ActivityKind[]
 
-/** The note types the app knows itself (its catalogs and its bars); no module speaks for them. */
+/** The note types whose bar the app shows itself. */
+const APP_NOTE_BARS = ['lesson', 'course', 'problem'] as const
+
+/**
+ * The note types the app's catalogs know (which notes are of them, and their titles); no module
+ * speaks for them. A roadmap's note is one until the index is a module's (phase B2): the focus
+ * timer names a session on it by this title, though its bar is a module's.
+ */
 const APP_NOTE_TYPES = ['lesson', 'track', 'course', 'problem'] as const
 
 /** The keys the app fills itself in each slot of the notes; no module may take them. */
 export const APP_SLOT_KEYS: Readonly<Record<string, readonly string[]>> = {
-  [noteAccessorySlot.id]: APP_NOTE_TYPES,
+  [noteAccessorySlot.id]: APP_NOTE_BARS,
   [fencedBlockSlot.id]: ACTIVITY_LANGUAGES,
   [typedNotesSlot.id]: APP_NOTE_TYPES,
 }
@@ -42,10 +49,9 @@ export interface NoteSlotMaps {
   blocks: FencedBlockRenderers
 }
 
-/** The app's own pieces: the courses' (lessons, activities), then the other areas' accessories. */
+/** The app's own pieces: the courses' (lessons, activities), then the bars of a course and a problem. */
 export function appNoteSlots(parts: {
   courses: NoteSlotMaps
-  track: ComponentType<NoteAccessoryProps>
   course: ComponentType<NoteAccessoryProps>
   problem: ComponentType<NoteAccessoryProps>
 }): NoteSlotMaps {
@@ -53,7 +59,6 @@ export function appNoteSlots(parts: {
     blocks: parts.courses.blocks,
     accessories: {
       ...parts.courses.accessories,
-      track: parts.track,
       course: parts.course,
       problem: parts.problem,
     },

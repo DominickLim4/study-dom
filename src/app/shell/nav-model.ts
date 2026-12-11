@@ -6,7 +6,6 @@ import {
   NotebookPen,
   Puzzle,
   Repeat,
-  Route as RouteIcon,
   Settings,
 } from 'lucide-react'
 import {
@@ -40,7 +39,7 @@ import { strings } from '@/app/strings'
 export type AreaId = string
 
 /** The areas of the app itself, which are not modules. */
-export type AppAreaId = 'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks'
+export type AppAreaId = 'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'decks'
 
 /** The areas that can carry a count: a queue that asks for action today. */
 export type Counted = 'tasks' | 'review'
@@ -133,15 +132,6 @@ const APP_AREAS: readonly AppArea[] = [
     icon: GraduationCap,
     route: { name: 'courses' },
     commands: ['nav.courses', 'courses.new', 'courses.import'],
-  },
-  {
-    id: 'tracks',
-    group: 'library',
-    order: 30,
-    label: strings.nav.tracks,
-    icon: RouteIcon,
-    route: { name: 'tracks' },
-    commands: ['nav.tracks', 'tracks.new', 'tracks.import', 'tracks.newCategory'],
   },
   {
     id: 'decks',
@@ -245,21 +235,20 @@ export function areaRoute(id: AreaId): Route {
 /** The area a route belongs to: one of the app's, a module's, 'settings' or 'profile'. */
 export type RouteArea = AreaId
 
-/**
- * The area a route belongs to: a problem to Problemas, a course to Cursos, a track to Trilhas; a
- * note, a file or a drawing to Notas, unless it lives in a course, a problem or a track, which it
- * then belongs to (a lesson knows its course); a module's place to the module.
- */
 /** The top folders of the vault the app's own areas keep, and whose they are. */
 const APP_FOLDERS: ReadonlyMap<string, AppAreaId> = new Map([
   ['courses', 'courses'],
-  ['tracks', 'tracks'],
   ['flashcards', 'decks'],
 ])
 
 /** The top folders of the vault no module may declare (see src/app/modules.ts). */
 export const CORE_FOLDERS: readonly string[] = [...APP_FOLDERS.keys()]
 
+/**
+ * The area a route belongs to: a course to Cursos, a pack to Flashcards; a note, a file or a
+ * drawing to Notas, unless it lives in a folder a module or an area of the app keeps, which it
+ * then belongs to (a lesson knows its course); a module's place to the module.
+ */
 export function areaOf(route: Route): RouteArea {
   switch (route.name) {
     case 'module':
@@ -267,9 +256,6 @@ export function areaOf(route: Route): RouteArea {
     case 'course':
     case 'courses':
       return 'courses'
-    case 'track':
-    case 'tracks':
-      return 'tracks'
     case 'deck':
       return 'decks'
     case 'note':

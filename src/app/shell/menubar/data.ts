@@ -68,7 +68,6 @@ export interface MenuData {
   notes: NotesSummary | null
   courses: CourseSummary[] | null
   decks: DeckFolderSummary | null
-  tracks: { path: VaultPath; title: string; done: number; total: number }[] | null
   tasks: TasksSummary | null
   review: number | null
 }
@@ -77,14 +76,13 @@ export const NO_MENU_DATA: MenuData = {
   notes: null,
   courses: null,
   decks: null,
-  tracks: null,
   tasks: null,
   review: null,
 }
 
 export type MenuArea = Exclude<keyof MenuData, never>
 
-const AREAS: readonly MenuArea[] = ['tasks', 'review', 'notes', 'courses', 'tracks', 'decks']
+const AREAS: readonly MenuArea[] = ['tasks', 'review', 'notes', 'courses', 'decks']
 
 // ---- summaries (pure) --------------------------------------------------------------------------
 
@@ -168,15 +166,6 @@ const readers: Record<MenuArea, Read> = {
     const library = await index.decks(new Date().toISOString(), TIME_ZONE)
     return { decks: decksSummary(library.root, library.decks) }
   },
-  tracks: async (index) => ({
-    // A roadmap counts its blocks (see IndexedTrack.roadmap), not its items.
-    tracks: (await index.tracks()).map(({ path, title, roadmap }) => ({
-      path,
-      title,
-      done: roadmap.done,
-      total: roadmap.total,
-    })),
-  }),
   tasks: async (index) => {
     const tasks = await index.tasks()
     const facts = taskFacts(tasks, localToday())
@@ -202,7 +191,6 @@ export function areasTouched(paths: readonly VaultPath[]): Set<MenuArea> {
   for (const path of paths) {
     const top = pathKey(path.split('/')[0] ?? '')
     if (top === 'courses') areas.add('courses')
-    else if (top === 'tracks') areas.add('tracks')
     else if (top === 'flashcards') areas.add('decks')
     if (!isHiddenIn('notes', path)) areas.add('notes')
   }
@@ -210,7 +198,7 @@ export function areasTouched(paths: readonly VaultPath[]): Set<MenuArea> {
 }
 
 /** Areas the event log feeds: progress, due cards, attempts. */
-const LOG_AREAS: readonly MenuArea[] = ['courses', 'decks', 'tracks', 'review']
+const LOG_AREAS: readonly MenuArea[] = ['courses', 'decks', 'review']
 
 /**
  * The menus' data while the bar is shown: read in the background when it appears and again after

@@ -94,3 +94,27 @@ describe('the focus subject of a module’s place', () => {
     }
   })
 })
+
+describe('the focus subject of a roadmap', () => {
+  const ROADMAP = 'tracks/Sub/Caminhos.md'
+  /** An index that knows the id of the roadmap's note, and no problem. */
+  const index = {
+    problems: () => Promise.resolve([]),
+    note: (path: VaultPath) =>
+      Promise.resolve(pathKey(path) === pathKey(ROADMAP) ? { id: 't-caminhos' } : null),
+  } as unknown as VaultIndex
+
+  it('is its note, named by the title the typed notes give it', async () => {
+    const typed = catalogOf({ [pathKey(ROADMAP)]: { type: 'track', title: 'Caminhos do grafo' } })
+    expect(await topicOfRoute(parseHash('#/notes/tracks/Sub/Caminhos.md'), typed, index)).toEqual({
+      subject: { kind: 'note', id: 't-caminhos', path: ROADMAP },
+      label: 'Caminhos do grafo',
+    })
+  })
+
+  it('is nothing on its map or on the list', async () => {
+    const typed = catalogOf({ [pathKey(ROADMAP)]: { type: 'track', title: 'Caminhos do grafo' } })
+    expect(await topicOfRoute(parseHash('#/tracks/Sub/Caminhos.md'), typed, index)).toBeNull()
+    expect(await topicOfRoute(parseHash('#/tracks'), typed, index)).toBeNull()
+  })
+})

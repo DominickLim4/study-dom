@@ -8,7 +8,6 @@ export const strings = {
     notes: 'Notas',
     courses: 'Cursos',
     review: 'Revisão',
-    tracks: 'Roadmaps',
     decks: 'Flashcards',
     settings: 'Configurações',
     profile: 'Perfil',
@@ -71,7 +70,6 @@ export const strings = {
     task: 'Tarefa',
     drawing: 'Desenho',
     course: 'Curso',
-    track: 'Roadmap',
     deck: 'Pacote de flashcards',
     importPackage: 'Importar curso ou problema…',
     folder: 'Pasta',
@@ -141,7 +139,6 @@ export const strings = {
       study: 'Estudar agora',
       home: 'Início',
       focus: 'Foco',
-      tracks: 'Roadmaps',
       decks: 'Flashcards',
       attention: 'Atenção',
       help: 'Ajuda',
@@ -229,11 +226,6 @@ export const strings = {
     pauseFocus: 'Pausar foco',
     resumeFocus: 'Retomar foco',
     stopFocus: 'Encerrar foco',
-    goTracks: 'Ir para Roadmaps',
-    newTrack: 'Novo roadmap',
-    importTrack: 'Importar roadmap',
-    newTrackCategory: 'Nova categoria de roadmaps',
-    markStudied: 'Marcar nota como estudada',
     goDecks: 'Ir para Flashcards',
     newDeck: 'Novo pacote de flashcards',
     newDeckCategory: 'Nova categoria de flashcards',
@@ -263,18 +255,6 @@ export const strings = {
 
   focus: {
     started: (minutes: number) => `Sessão de foco de ${String(minutes)} min iniciada.`,
-  },
-
-  tracks: {
-    loading: 'Carregando os roadmaps…',
-    loadFailed: 'Não foi possível carregar os roadmaps.',
-    studied: (title: string) => `“${title}” marcada como estudada.`,
-    studiedQueued:
-      'Marcada como estudada. O registro ficou neste aparelho e vai para seus dados em seguida.',
-    noId: 'Esta nota não tem id no cabeçalho: não dá para marcá-la como estudada.',
-    notNote: 'O painel em foco não mostra uma nota.',
-    recordFailed: 'Não foi possível registrar. Tente de novo.',
-    created: (title: string) => `Roadmap “${title}” criado.`,
   },
 
   profile: {
@@ -426,7 +406,6 @@ export const strings = {
     areas: {
       notes: 'Escreva e organize o que você aprende.',
       courses: 'Siga aulas no seu ritmo, uma de cada vez.',
-      tracks: 'Desenhe o caminho do que quer aprender.',
       decks: 'Memorize com cartões de pergunta e resposta.',
       tasks: 'Anote o que precisa fazer e marque o que fez.',
     },
