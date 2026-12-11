@@ -28,6 +28,7 @@ export {
   type ModuleLocation,
   type ModuleMenu,
   type ModuleMenuContext,
+  type ModuleMenuSource,
   type ModuleProvider,
   type ModuleRoute,
   type NavGroupId,
@@ -85,6 +86,7 @@ export {
   type AnnouncementExtras,
   type AnnouncementTone,
   type EventLogApi,
+  type MarkdownNode,
   type ModuleHost,
   type ModulePane,
 } from './host'

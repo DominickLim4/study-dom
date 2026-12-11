@@ -1,4 +1,4 @@
-import { BookMarked, FlaskConical } from 'lucide-react'
+import { BookMarked, FlaskConical, Newspaper } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineModule, type AnyModule } from '@/kernel'
 import { APP_MODULES, startModules } from '@/app/modules'
@@ -43,6 +43,12 @@ describe('the items of "Novo"', () => {
         ['courses.import', 'Importar curso ou problema…'],
       ],
       [['blog.newPost', 'Post do blog']],
+    ])
+  })
+
+  it('keep "Post do blog" alone in the last section, with the blog’s icon', () => {
+    expect(newMenuGroups()[2]).toEqual([
+      { command: 'blog.newPost', label: 'Post do blog', icon: Newspaper },
     ])
   })
 

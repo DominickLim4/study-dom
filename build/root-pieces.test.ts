@@ -41,9 +41,9 @@ const ROUTES: Route[] = [
   { name: 'decks', category: 'flashcards' },
   { name: 'decks', category: 'flashcards/Idiomas/Inglês' },
   { name: 'deck', dir: 'flashcards/Idiomas/Verbos' },
-  { name: 'blog', label: null, month: null, page: 1 },
-  { name: 'blog', label: 'rust', month: '2026-12', page: 2 },
-  { name: 'post', path: 'blog/Primeiro post.md' },
+  { name: 'module', module: 'blog-teste', path: [], query: '' },
+  { name: 'module', module: 'blog-teste', path: [], query: 'marcador=rust&mes=2026-12&pagina=2' },
+  { name: 'module', module: 'blog-teste', path: ['post', 'Primeiro post.md'], query: '' },
   { name: 'profile' },
 ]
 
@@ -88,9 +88,23 @@ const standIn = defineModule<{ path: readonly string[]; query: string }>({
     texts: { loading: '', loadFailed: '' },
   },
 })
+// The blog's, the same way.
+const blogStandIn = defineModule<{ path: readonly string[]; query: string }>({
+  id: 'blog-teste',
+  label: 'Blog',
+  route: {
+    location: {
+      slug: 'blog',
+      parse: (path, query) => ({ path, query }),
+      format: (location) => location,
+    },
+    load: () => Promise.reject(new Error('not loaded here')),
+    texts: { loading: '', loadFailed: '' },
+  },
+})
 let stop: () => void = () => undefined
 beforeAll(() => {
-  stop = installModules([standIn])
+  stop = installModules([standIn, blogStandIn])
 })
 afterAll(() => {
   stop()

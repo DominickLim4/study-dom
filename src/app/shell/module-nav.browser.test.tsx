@@ -232,6 +232,9 @@ describe('a module’s menu in the menu bar', () => {
     )
   }
 
+  /** The text of the menu that is open. */
+  const menuText = () => page.getByRole('menu').element().textContent
+
   it('lists what the module declares, and an item goes to its place', async () => {
     await mount({ nav: 'menubar' })
     await expect
@@ -247,6 +250,52 @@ describe('a module’s menu in the menu bar', () => {
     await page.getByRole('menu').getByRole('menuitem', { name: 'Exemplo' }).click()
     await expect.element(page.getByText('Item exemplo, aba resumo')).toBeVisible()
     expect(location.hash).toBe('#/sonda/item/exemplo')
+  })
+
+  it('reads what its menu shows when the menu arrives, and again when its folder changes', async () => {
+    const session = await mount({ nav: 'menubar' })
+    await expect
+      .element(page.getByRole('menubar').getByRole('menuitem', { name: 'Sonda' }))
+      .toBeVisible()
+    await expect
+      .poll(() => openMenu('Sonda').then(() => menuText()))
+      .toContain('0 arquivos na sonda')
+    await userEvent.keyboard('{Escape}')
+
+    const fs = session.vaultFs()
+    if (fs === null) throw new Error('no vault')
+    await fs.write('sonda/Exemplo.md', 'Uma nota da sonda.\n')
+    // A change elsewhere does not concern it; one in its folder is read again (a few seconds later).
+    await expect
+      .poll(() => openMenu('Sonda').then(() => menuText()), { timeout: 10_000 })
+      .toContain('1 arquivo na sonda')
+  })
+
+  it('shows what does not need a read when reading fails, and the bar stays', async () => {
+    let reads = 0
+    await mount({
+      nav: 'menubar',
+      probe: createProbeModule({
+        menu: () =>
+          import('@/app/testing/probe-menu').then(({ menu }) => ({
+            menu: {
+              ...menu,
+              read: () => {
+                reads++
+                return Promise.reject(new Error('unreadable'))
+              },
+            },
+          })),
+      }),
+    })
+    await expect
+      .element(page.getByRole('menubar').getByRole('menuitem', { name: 'Sonda' }))
+      .toBeVisible()
+    await expect.poll(() => openMenu('Sonda').then(() => reads)).toBeGreaterThan(0)
+    expect(await openMenu('Sonda')).toEqual(['Todas as sondas', 'Exemplo'])
+    expect(menuText()).not.toContain('arquivo')
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Exemplo' }).click()
+    await expect.element(page.getByText('Item exemplo, aba resumo')).toBeVisible()
   })
 
   it('stays one item to the area when its code cannot be loaded', async () => {

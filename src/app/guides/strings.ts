@@ -231,24 +231,6 @@ export const guidesStrings = {
         text: 'Abra um problema, escreva a solução e clique em Executar para rodar os testes. No fim, Concluir tentativa guarda como foi, e o problema volta na Revisão para você refazer.',
       },
     ],
-    blog: [
-      {
-        title: 'Escreva um post',
-        text: 'Novo post abre um texto em branco. Ele começa como rascunho: só você vê.',
-      },
-      {
-        title: 'Seus posts',
-        text: 'Os posts publicados aparecem aqui, por dia, como num blog. Para publicar, marque Publicado no blog na barra do post.',
-      },
-      {
-        title: 'Rascunhos e arquivo',
-        text: 'Ao lado ficam os rascunhos, o Sobre, o arquivo por mês e os marcadores, para achar posts antigos.',
-      },
-      {
-        title: 'Configurar e exportar',
-        text: 'No menu ⋯ você dá um nome ao blog, escreve o Sobre e exporta tudo como um site.',
-      },
-    ],
     settings: [
       {
         title: 'As partes das configurações',

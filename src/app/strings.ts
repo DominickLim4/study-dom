@@ -11,7 +11,6 @@ export const strings = {
     review: 'Revisão',
     tracks: 'Roadmaps',
     decks: 'Flashcards',
-    blog: 'Blog',
     settings: 'Configurações',
     profile: 'Perfil',
     groups: { today: 'Hoje', library: 'Biblioteca', practice: 'Prática', writing: 'Escrita' },
@@ -76,7 +75,6 @@ export const strings = {
     course: 'Curso',
     track: 'Roadmap',
     deck: 'Pacote de flashcards',
-    post: 'Post do blog',
     importPackage: 'Importar curso ou problema…',
     folder: 'Pasta',
   },
@@ -148,7 +146,6 @@ export const strings = {
       focus: 'Foco',
       tracks: 'Roadmaps',
       decks: 'Flashcards',
-      blog: 'Blog',
       attention: 'Atenção',
       help: 'Ajuda',
     },
@@ -301,19 +298,6 @@ export const strings = {
     loadFailed: 'Não foi possível carregar o perfil.',
   },
 
-  blog: {
-    loading: 'Carregando o blog…',
-    loadFailed: 'Não foi possível carregar o blog.',
-    newPostTitle: 'Novo post',
-    created: 'Post criado como rascunho.',
-    createFailed: 'Não foi possível criar o post.',
-    goBlog: 'Ir para Blog',
-    newPost: 'Novo post do blog',
-    // Not 'Configurar…': typing 'configura' in the palette keeps leading to Configurações.
-    configure: 'Blog: nome, descrição, autor e sobre',
-    exportSite: 'Exportar blog como site',
-  },
-
   decks: {
     loading: 'Carregando os flashcards…',
     loadFailed: 'Não foi possível carregar os flashcards.',
@@ -462,7 +446,6 @@ export const strings = {
       decks: 'Memorize com cartões de pergunta e resposta.',
       problems: 'Pratique resolvendo exercícios de código.',
       tasks: 'Anote o que precisa fazer e marque o que fez.',
-      blog: 'Conte em posts o que você aprendeu.',
     },
   },
 

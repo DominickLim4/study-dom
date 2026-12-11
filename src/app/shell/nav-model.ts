@@ -5,7 +5,6 @@ import {
   House,
   ListChecks,
   NotebookPen,
-  Newspaper,
   Puzzle,
   Repeat,
   Route as RouteIcon,
@@ -43,7 +42,7 @@ export type AreaId = string
 
 /** The areas of the app itself, which are not modules. */
 export type AppAreaId =
-  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems' | 'blog'
+  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems'
 
 /** The areas that can carry a count: a queue that asks for action today. */
 export type Counted = 'tasks' | 'review'
@@ -164,15 +163,6 @@ const APP_AREAS: readonly AppArea[] = [
     route: { name: 'problems' },
     commands: ['nav.problems', 'problems.new'],
   },
-  {
-    id: 'blog',
-    group: 'writing',
-    order: 10,
-    label: strings.nav.blog,
-    icon: Newspaper,
-    route: { name: 'blog', label: null, month: null, page: 1 },
-    commands: ['nav.blog', 'blog.newPost'],
-  },
 ]
 
 const APP_AREA_BY_ID: ReadonlyMap<string, AppArea> = new Map(
@@ -277,7 +267,6 @@ const APP_FOLDERS: ReadonlyMap<string, AppAreaId> = new Map([
   ['problems', 'problems'],
   ['tracks', 'tracks'],
   ['flashcards', 'decks'],
-  ['blog', 'blog'],
 ])
 
 /** The top folders of the vault no module may declare (see src/app/modules.ts). */
@@ -298,8 +287,6 @@ export function areaOf(route: Route): RouteArea {
       return 'tracks'
     case 'deck':
       return 'decks'
-    case 'post':
-      return 'blog'
     case 'note':
     case 'file':
     case 'drawing': {

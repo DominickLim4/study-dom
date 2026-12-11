@@ -69,7 +69,6 @@ const TARGETS: Record<CoreTourId, Targets> = {
     { target: 'problems-more', optional: true },
     null,
   ],
-  blog: ['blog-new', 'blog-posts', 'blog-sidebar', 'blog-more'],
   settings: [
     'settings-tabs',
     'settings-tab-aparencia',
@@ -176,8 +175,6 @@ export function startingArea(route: Route): TourId | null {
     case 'note':
       // A note of the person's own, not a lesson, a statement or a post.
       return areaOf(route) === 'notes' ? 'notes' : null
-    case 'blog':
-      return 'blog'
     case 'course':
       return 'course'
     default:

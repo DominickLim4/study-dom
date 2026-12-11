@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getModules, loadModuleMenu, type ModuleMenu } from '@/kernel'
 import { APP_MODULES, startModules } from '@/app/modules'
-import { probeModule } from '@/app/testing/probe-module'
+import { probeModule, type ProbeLocation } from '@/app/testing/probe-module'
 import type { MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
 import type { IndexedCourse, IndexedProblem } from '@/vault'
 import { parseHash, routeHref, type Route } from '@/app/router'
@@ -207,7 +207,7 @@ describe('menu bar: the top items', () => {
   it('says it is reading while an area has not been read yet', () => {
     const { ctx } = context()
     const menus = buildMenus(NO_MENU_DATA, ctx)
-    for (const id of ['notes', 'courses', 'tracks', 'decks', 'problems', 'blog']) {
+    for (const id of ['notes', 'courses', 'tracks', 'decks', 'problems']) {
       expect(
         items(menu(menus, id).entries()).map((entry) => [entry.label, entry.disabled]),
       ).toEqual([['Lendo…', true]])
@@ -216,8 +216,10 @@ describe('menu bar: the top items', () => {
 })
 
 /** The menus of these modules, as the bar has them once their code arrived. */
-async function moduleMenus(...ids: string[]): Promise<ReadonlyMap<string, ModuleMenu<unknown>>> {
-  const loaded = new Map<string, ModuleMenu<unknown>>()
+async function moduleMenus(
+  ...ids: string[]
+): Promise<ReadonlyMap<string, ModuleMenu<unknown, unknown>>> {
+  const loaded = new Map<string, ModuleMenu<unknown, unknown>>()
   for (const id of ids) {
     const definition = getModules().byId(id)
     if (definition === undefined) throw new Error(`no module ${id}`)
@@ -258,7 +260,7 @@ describe('menu bar: Leituras', () => {
 })
 
 /** The menus of every installed module that has one, as the bar has them once they arrived. */
-async function installedMenus(): Promise<ReadonlyMap<string, ModuleMenu<unknown>>> {
+async function installedMenus(): Promise<ReadonlyMap<string, ModuleMenu<unknown, unknown>>> {
   const ids = getModules()
     .modules.filter((definition) => definition.menu !== undefined)
     .map((definition) => definition.id)
@@ -281,6 +283,102 @@ describe('menu bar: Questões', () => {
     const there = buildMenus(NO_MENU_DATA, { ...atTopic.ctx, moduleMenus: await installedMenus() })
     expect(menu(there, 'questions').current).toBe(true)
     expect(item(menu(there, 'questions').entries(), 'Todos os temas').current).toBe(false)
+  })
+})
+
+/** What the blog's menu lists: its labels with their counts, and its latest published posts. */
+interface BlogFacts {
+  labels: { label: string; count: number }[]
+  recent: { path: string; title: string }[]
+}
+
+/** The bar on `hash`, its blog's facts read (or, with null, not yet). */
+async function blogMenu(hash: string, facts: BlogFacts | null) {
+  const { ctx, went } = context(parseHash(hash))
+  const menus = buildMenus(NO_MENU_DATA, {
+    ...ctx,
+    moduleMenus: await installedMenus(),
+    ...(facts === null ? {} : { moduleMenuData: new Map([['blog', facts]]) }),
+  })
+  return { blog: menu(menus, 'blog'), went }
+}
+
+const shape = (entries: readonly MenuBarEntry[]) =>
+  entries.map((entry) => [entry.kind, entry.id, entry.kind === 'separator' ? '' : entry.label])
+
+describe('menu bar: Blog', () => {
+  it('says it is reading until the blog’s facts arrive', async () => {
+    const { blog } = await blogMenu('#/', null)
+    expect(blog.label).toBe('Blog')
+    expect(blog.current).toBe(false)
+    const entries = blog.entries()
+    expect(shape(entries)).toEqual([['item', 'blog-loading', 'Lendo…']])
+    expect(items(entries)[0]?.disabled).toBe(true)
+  })
+
+  it('says when there is no label and no published post yet', async () => {
+    const { blog, went } = await blogMenu('#/blog', { labels: [], recent: [] })
+    expect(blog.current).toBe(true)
+    const entries = blog.entries()
+    expect(shape(entries)).toEqual([
+      ['item', 'blog-labels', 'Marcadores'],
+      ['separator', 'blog-sep', ''],
+      ['heading', 'blog-recent', 'Recentes'],
+      ['item', 'blog-none', 'Nenhum post publicado ainda'],
+    ])
+    const labels = item(entries, 'Marcadores')
+    // A submenu, never the place on screen itself, though it leads to the blog's home.
+    expect(labels.current).toBe(false)
+    expect(shape(labels.children?.() ?? [])).toEqual([
+      ['item', 'blog-labels-none', 'Nenhum marcador ainda'],
+    ])
+    expect(item(entries, 'Nenhum post publicado ainda').disabled).toBe(true)
+    labels.onActivate?.()
+    expect(went.map(routeHref)).toEqual(['#/blog'])
+  })
+
+  it('lists the labels with their counts, cut with "Ver todos", and the latest posts', async () => {
+    const labels = Array.from({ length: MENU_CAP + 1 }, (_, n) => ({
+      label: `marcador ${String(n + 1).padStart(2, '0')}`,
+      count: n + 1,
+    }))
+    const { blog, went } = await blogMenu('#/blog/post/Rebase%20sem%20medo.md', {
+      labels,
+      recent: [
+        { path: 'blog/Rebase sem medo.md', title: 'Rebase sem medo' },
+        { path: 'blog/Antigos/2025-01-01.md', title: 'Um post antigo' },
+      ],
+    })
+    // A post is the blog's place too.
+    expect(blog.current).toBe(true)
+    const entries = blog.entries()
+    expect(shape(entries)).toEqual([
+      ['item', 'blog-labels', 'Marcadores'],
+      ['separator', 'blog-sep', ''],
+      ['heading', 'blog-recent', 'Recentes'],
+      ['item', 'post:blog/Rebase sem medo.md', 'Rebase sem medo'],
+      ['item', 'post:blog/Antigos/2025-01-01.md', 'Um post antigo'],
+    ])
+    expect(item(entries, 'Rebase sem medo').current).toBe(true)
+    expect(item(entries, 'Um post antigo').current).toBe(false)
+    const children = item(entries, 'Marcadores').children?.() ?? []
+    expect(shape(children)).toEqual([
+      ...labels
+        .slice(0, MENU_CAP)
+        .map(({ label }) => ['item', `label:${label}`, label] as (string | undefined)[]),
+      ['separator', 'blog-labels-sep-all', ''],
+      ['item', 'blog-labels-all', 'Ver todos (13)…'],
+    ])
+    const first = item(children, 'marcador 01')
+    expect([first.meta, first.name]).toEqual(['1', 'marcador 01, 1'])
+    first.onActivate?.()
+    item(children, 'Ver todos (13)…').onActivate?.()
+    item(entries, 'Um post antigo').onActivate?.()
+    expect(went.map(routeHref)).toEqual([
+      '#/blog?marcador=marcador+01',
+      '#/blog',
+      '#/blog/post/Antigos/2025-01-01.md',
+    ])
   })
 })
 
@@ -333,11 +431,63 @@ describe('menu bar: a module’s area', () => {
     expect(items(listed).map((entry) => entry.current)).toEqual([true, false])
   })
 
+  it('gives the module what it read last, null before, and cuts a long list with "Ver todos"', () => {
+    stopModules()
+    stopModules = startModules([...APP_MODULES, probeModule])
+    const seen: unknown[] = []
+    const listing: ModuleMenu<ProbeLocation, string[]> = {
+      entries: (context, names) => {
+        seen.push(names)
+        if (names === null) return [{ kind: 'heading', id: 'sonda-lendo', label: 'Lendo a sonda' }]
+        return context.capped(
+          'sonda-itens',
+          names.map((name) => context.item(`sonda:${name}`, name, { item: name, tab: 'resumo' })),
+          { item: null, tab: 'resumo' },
+        )
+      },
+    }
+    const sondaMenus = new Map<string, ModuleMenu<unknown, unknown>>([['sonda', listing]])
+    const { ctx, went } = context(sondaAt(['item', 'n1']))
+
+    const before = menu(
+      buildMenus(NO_MENU_DATA, { ...ctx, moduleMenus: sondaMenus }),
+      'sonda',
+    ).entries()
+    expect(before.map((entry) => entry.id)).toEqual(['sonda-lendo'])
+
+    const names = Array.from({ length: MENU_CAP + 2 }, (_, n) => `n${String(n + 1)}`)
+    const read = new Map<string, unknown>([['sonda', names]])
+    const entries = menu(
+      buildMenus(NO_MENU_DATA, { ...ctx, moduleMenus: sondaMenus, moduleMenuData: read }),
+      'sonda',
+    ).entries()
+    expect(seen).toEqual([null, names])
+    expect(entries.map((entry) => entry.id)).toEqual([
+      ...names.slice(0, MENU_CAP).map((name) => `sonda:${name}`),
+      'sonda-itens-sep-all',
+      'sonda-itens-all',
+    ])
+    expect(item(entries, 'n1').current).toBe(true)
+    item(entries, `Ver todos (${String(MENU_CAP + 2)})…`).onActivate?.()
+    expect(went).toEqual([sondaAt()])
+
+    // With few, the list as it is.
+    const few = menu(
+      buildMenus(NO_MENU_DATA, {
+        ...ctx,
+        moduleMenus: sondaMenus,
+        moduleMenuData: new Map([['sonda', ['n1', 'n2']]]),
+      }),
+      'sonda',
+    ).entries()
+    expect(few.map((entry) => entry.id)).toEqual(['sonda:n1', 'sonda:n2'])
+  })
+
   it('gives the module nothing of where it is when another area is on screen', () => {
     stopModules()
     stopModules = startModules([...APP_MODULES, probeModule])
     const seen: unknown[] = []
-    const watching: ModuleMenu<unknown> = {
+    const watching: ModuleMenu<unknown, unknown> = {
       entries: (context) => {
         seen.push(context.here)
         return []
@@ -577,7 +727,7 @@ describe('menu bar: Cursos', () => {
   })
 })
 
-describe('menu bar: Problemas, Flashcards, Roadmaps, Blog, Configurações', () => {
+describe('menu bar: Problemas, Flashcards, Roadmaps, Configurações', () => {
   it('Problemas by topic, by difficulty and the recent ones', () => {
     const problem = (dir: string, topics: string[], difficulty?: 'easy' | 'hard', at?: string) =>
       ({
@@ -677,22 +827,13 @@ describe('menu bar: Problemas, Flashcards, Roadmaps, Blog, Configurações', () 
     ])
   })
 
-  it('Roadmaps, the blog’s labels and posts, and the sections of Configurações', () => {
+  it('Roadmaps and the sections of Configurações', () => {
     const { ctx, went } = context({ name: 'settings', section: 'dados' })
     const menus = buildMenus(
-      data({
-        tracks: [{ path: 'tracks/T.md', title: 'T', done: 1, total: 4 }],
-        blog: {
-          labels: [{ label: 'estudo', count: 2 }],
-          recent: [{ path: 'blog/p.md', title: 'Post' }],
-        },
-      }),
+      data({ tracks: [{ path: 'tracks/T.md', title: 'T', done: 1, total: 4 }] }),
       ctx,
     )
     item(menu(menus, 'tracks').entries(), 'T').onActivate?.()
-    const blog = menu(menus, 'blog').entries()
-    item(item(blog, 'Marcadores').children?.() ?? [], 'estudo').onActivate?.()
-    item(blog, 'Post').onActivate?.()
     const settings = menu(menus, 'settings').entries()
     expect(items(settings).map((entry) => entry.label)).toEqual([
       'Aparência',
@@ -703,11 +844,7 @@ describe('menu bar: Problemas, Flashcards, Roadmaps, Blog, Configurações', () 
       'Sobre',
     ])
     expect(item(settings, 'Dados').current).toBe(true)
-    expect(went).toEqual([
-      { name: 'track', path: 'tracks/T.md' },
-      { name: 'blog', label: 'estudo', month: null, page: 1 },
-      { name: 'post', path: 'blog/p.md' },
-    ])
+    expect(went).toEqual([{ name: 'track', path: 'tracks/T.md' }])
   })
 })
 
@@ -724,8 +861,10 @@ describe('menu bar: reading', () => {
       'review',
       'tasks',
     ])
-    expect(areasTouched(['']).size).toBe(8)
-    expect(areasTouched([]).size).toBe(8)
+    expect(areasTouched(['']).size).toBe(7)
+    expect(areasTouched([]).size).toBe(7)
+    // The blog's folder is the blog module's menu's to read (see module-menus.ts).
+    expect([...areasTouched(['blog/Post.md'])].sort()).toEqual(['review', 'tasks'])
   })
 
   it('builds and opens every menu of a large vault in a few milliseconds', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildSite, siteStylesheet, siteZip } from '@/features/blog'
+import { buildSite, siteZip } from '@/features/blog/site'
+import { siteStylesheet } from '@/features/blog/site-style'
 import { parseMarkdown } from '@/features/notes/markdown/codec'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import type { VaultFS } from '@/platform/types'

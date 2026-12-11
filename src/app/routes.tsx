@@ -33,7 +33,6 @@ import { getCommands, isAvailable, useModules } from '@/kernel'
 import { findByShortcut, formatShortcut } from './commands/shortcuts'
 import { PretestSettingSlot, useCoursesHost } from './courses-host'
 import { DeckRoute, DecksRoute } from './decks-routes'
-import { BlogRoute } from './blog-routes'
 import { ProfileRoute } from './profile-host'
 import { useDrawingsHost, type LoadedDrawings } from './drawings-host'
 import { useEventsHost, useLogVersion } from './events-host'
@@ -175,15 +174,6 @@ export function RouteView({ route, headingRef, apple, paneChrome }: RouteViewPro
       return <DeckRoute dir={route.dir} headingRef={headingRef} />
     case 'health':
       return <HealthRoute headingRef={headingRef} />
-    case 'blog':
-      return (
-        <BlogRoute
-          view={{ kind: 'home', label: route.label, month: route.month, page: route.page }}
-          headingRef={headingRef}
-        />
-      )
-    case 'post':
-      return <BlogRoute view={{ kind: 'post', path: route.path }} headingRef={headingRef} />
     case 'profile':
       return <ProfileRoute headingRef={headingRef} />
     case 'module': {

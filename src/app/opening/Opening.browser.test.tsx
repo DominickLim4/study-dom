@@ -4,6 +4,8 @@ import { page, userEvent } from 'vitest/browser'
 import { createMemoryPlatform } from '@/platform/memory/memory'
 import { TooltipProvider } from '@/ui'
 import { GUIDES_KEY, isOpeningShown } from '@/app/guides/guides'
+import { APP_MODULES, startModules } from '@/app/modules'
+import { probeModule } from '@/app/testing/probe-module'
 import { Opening } from './Opening'
 import { OPENING_KEY } from './opening-state'
 
@@ -48,6 +50,71 @@ describe('Opening', () => {
     await expect.poll(() => isOpeningShown(), { timeout: 4000 }).toBe(false)
     await expect.element(dialog).not.toBeInTheDocument()
     await expect.poll(() => local.get(OPENING_KEY)).toBe('done')
+  })
+
+  it('offers the areas in their order, each with what it is for', async () => {
+    const { local } = createMemoryPlatform()
+    await local.set(OPENING_KEY, 'pending')
+    mount(local)
+
+    const dialog = page.getByRole('dialog', { name: 'Por onde quer começar?' })
+    await expect.element(dialog).toBeVisible()
+    const balloons = [...document.querySelectorAll<HTMLElement>('.opening-balloon')]
+    expect(
+      balloons.map((balloon) => [
+        balloon.dataset['area'],
+        balloon.querySelector('.opening-name')?.textContent,
+        balloon.querySelector('.opening-says')?.textContent,
+      ]),
+    ).toEqual([
+      ['notes', 'Notas', 'Escreva e organize o que você aprende.'],
+      ['courses', 'Cursos', 'Siga aulas no seu ritmo, uma de cada vez.'],
+      ['tracks', 'Roadmaps', 'Desenhe o caminho do que quer aprender.'],
+      ['decks', 'Flashcards', 'Memorize com cartões de pergunta e resposta.'],
+      ['problems', 'Problemas', 'Pratique resolvendo exercícios de código.'],
+      ['tasks', 'Tarefas', 'Anote o que precisa fazer e marque o que fez.'],
+      ['blog', 'Blog', 'Conte em posts o que você aprendeu.'],
+    ])
+    // Each balloon draws its area's icon.
+    expect(balloons.every((balloon) => balloon.querySelector('.opening-name svg') !== null)).toBe(
+      true,
+    )
+
+    await dialog.getByRole('button', { name: /^Blog/ }).click()
+    await expect.poll(() => location.hash).toBe('#/blog')
+    await expect.poll(() => isOpeningShown(), { timeout: 4000 }).toBe(false)
+  })
+
+  it('puts a module’s balloon at the order it declares, with its text', async () => {
+    const stop = startModules([...APP_MODULES, probeModule])
+    try {
+      const { local } = createMemoryPlatform()
+      await local.set(OPENING_KEY, 'pending')
+      mount(local)
+      const dialog = page.getByRole('dialog', { name: 'Por onde quer começar?' })
+      await expect.element(dialog.getByRole('button', { name: /^Sonda/ })).toBeVisible()
+      const balloons = [...document.querySelectorAll<HTMLElement>('.opening-balloon')]
+      expect(balloons.map((balloon) => balloon.dataset['area'])).toEqual([
+        'notes',
+        'courses',
+        'tracks',
+        'decks',
+        'problems',
+        'tasks',
+        'sonda',
+        'blog',
+      ])
+      await expect
+        .element(dialog.getByRole('button', { name: /^Sonda/ }))
+        .toHaveTextContent('SondaTeste cada parte do contrato.')
+      await dialog.getByRole('button', { name: /^Sonda/ }).click()
+      await expect.poll(() => location.hash).toBe('#/sonda')
+      await expect.poll(() => isOpeningShown(), { timeout: 4000 }).toBe(false)
+    } finally {
+      root?.unmount()
+      root = undefined
+      stop()
+    }
   })
 
   it('closes with Esc and stays where it is', async () => {

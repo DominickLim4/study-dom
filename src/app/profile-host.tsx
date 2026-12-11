@@ -23,7 +23,7 @@ import { OfflineHint } from './offline/OfflineContext'
 import { usePaneActions } from './panes/pane-actions'
 import { usePaneScope } from './panes/panes-host'
 import { useReadingState } from './ReadingContext'
-import { navigate, routeForFile, routeHref, type Route } from './router'
+import { navigate, routeForFile, routeHref, routeOfPlace, type Route } from './router'
 import { useAnnounce, useAnnouncementHold } from './shell/Announcer'
 import { strings } from './strings'
 
@@ -219,7 +219,8 @@ export function historyRoute(item: HistoryItem): Route | null {
     case 'deck':
       return { name: 'deck', dir: path }
     case 'post':
-      return { name: 'post', path }
+      // Shown by the area that keeps blog/, as it shows a post.
+      return routeOfPlace({ name: 'item', path })
     case 'card':
       return path.toLowerCase().endsWith('/deck.md')
         ? { name: 'deck', dir: path.slice(0, path.lastIndexOf('/')) }

@@ -8,7 +8,6 @@ import {
   GalleryVerticalEnd,
   GraduationCap,
   ListPlus,
-  Newspaper,
   PenTool,
   Plus,
   Route as RouteIcon,
@@ -58,7 +57,6 @@ const APP_ITEMS: readonly Omit<Placed, 'app'>[] = [
   { section: 1, order: 50, command: 'tracks.new', label: text.track, icon: RouteIcon },
   { section: 1, order: 60, command: 'decks.new', label: text.deck, icon: GalleryVerticalEnd },
   { section: 1, order: 70, command: 'courses.import', label: text.importPackage, icon: FileUp },
-  { section: 2, order: 10, command: 'blog.newPost', label: text.post, icon: Newspaper },
 ]
 
 const SECTIONS = [0, 1, 2] as const

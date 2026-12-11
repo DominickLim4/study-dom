@@ -28,7 +28,7 @@ export const ACTIVITY_LANGUAGES = [
 ] as const satisfies readonly ActivityKind[]
 
 /** The note types the app knows itself (its catalogs and its bars); no module speaks for them. */
-const APP_NOTE_TYPES = ['lesson', 'track', 'course', 'problem', 'post'] as const
+const APP_NOTE_TYPES = ['lesson', 'track', 'course', 'problem'] as const
 
 /** The keys the app fills itself in each slot of the notes; no module may take them. */
 export const APP_SLOT_KEYS: Readonly<Record<string, readonly string[]>> = {
@@ -48,7 +48,6 @@ export function appNoteSlots(parts: {
   track: ComponentType<NoteAccessoryProps>
   course: ComponentType<NoteAccessoryProps>
   problem: ComponentType<NoteAccessoryProps>
-  post: ComponentType<NoteAccessoryProps>
 }): NoteSlotMaps {
   return {
     blocks: parts.courses.blocks,
@@ -57,7 +56,6 @@ export function appNoteSlots(parts: {
       track: parts.track,
       course: parts.course,
       problem: parts.problem,
-      post: parts.post,
     },
   }
 }

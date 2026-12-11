@@ -1,5 +1,6 @@
 import { createContext, createElement, useContext, type ComponentType, type ReactNode } from 'react'
 import type { LocalStore } from '@/platform/types'
+import type { ThemeId } from '@/ui/themes'
 import type {
   LogEvent,
   RecordResult,
@@ -15,8 +16,9 @@ import type {
 import type { Place } from './places'
 
 // What a module's screen asks of the app without knowing it: the status line, the event log, the
-// notice shown while offline, and the pane the screen is drawn in. The shell provides them
-// (src/app/module-host.tsx and the panes' workspace); the module reaches them by these hooks.
+// notice shown while offline, the device, the notes' Markdown reader, the theme shown, and the pane
+// the screen is drawn in. The shell provides them (src/app/module-host.tsx and the panes'
+// workspace); the module reaches them by these hooks.
 
 export type AnnouncementTone = 'positive' | 'negative'
 
@@ -53,6 +55,18 @@ export interface EventLogApi {
   newStudiedEvent: typeof newStudiedEvent
 }
 
+/**
+ * A Markdown document as the notes read it: nodes with a type, attributes, children, text and
+ * marks (ProseMirror's JSON). Only its shape is promised here; the notes own what it holds.
+ */
+export interface MarkdownNode {
+  type?: string | undefined
+  attrs?: Record<string, unknown> | undefined
+  content?: MarkdownNode[] | undefined
+  text?: string | undefined
+  marks?: { type: string; attrs?: Record<string, unknown> | undefined }[] | undefined
+}
+
 export interface ModuleHost {
   announce: Announce
   /**
@@ -64,6 +78,13 @@ export interface ModuleHost {
   OfflineHint: ComponentType<{ onOnline?: () => void }>
   /** What this device keeps outside the vault. A module uses keys of its own ('<id>-…'). */
   local: LocalStore
+  /**
+   * The notes' Markdown reader (a note's text to its document), loaded on demand: the first call
+   * brings its code, the others reuse it. Rejects when the code cannot be loaded (offline).
+   */
+  markdown: () => Promise<(markdown: string) => MarkdownNode>
+  /** The built-in theme shown now; with a theme the person created, the built-in of its scheme. */
+  builtInTheme: () => ThemeId
 }
 
 /** The pane a screen is drawn in. */
@@ -71,8 +92,12 @@ export interface ModulePane {
   id: string
   /**
    * Shows the place in this pane (the address follows only when this pane has the focus);
-   * `beside`: in the pane beside this one, which is opened when there is none, and this pane stays
-   * as it is (`replace` does not apply then).
+   * `beside`: the panes' own "open beside", relative to the pane that has the focus. A new pane is
+   * opened beside it; with the most panes open, the other pane used last shows the place instead.
+   * A note that is a tab of another pane is shown there, and that pane takes the focus; a note
+   * that is a tab of the focused pane moves to the new pane, and the focused pane shows the tab
+   * now active there, or the recent notes. A drawing or problem a pane shows already is focused
+   * there. `replace` does not apply.
    */
   go(place: Place, options?: { replace?: boolean; beside?: boolean }): void
 }

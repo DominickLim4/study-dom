@@ -112,6 +112,14 @@ export function lookOf(key: ThemeKey, catalog: ThemeCatalog = EMPTY_CATALOG): Th
     : { scheme: entry.scheme, frame: entry.frame, fonts: entry.fonts }
 }
 
+/**
+ * The built-in theme for what is shown: the theme itself when it is one, else (a created theme)
+ * the built-in theme of its scheme. What leaves the app (an exported site) takes this one.
+ */
+export function builtInThemeOf(theme: ThemeKey, scheme: ColorScheme): ThemeId {
+  return isThemeId(theme) ? theme : DEFAULT_THEME_FOR[scheme]
+}
+
 function halfOf(value: unknown, scheme: ColorScheme): ThemeKey {
   if (isCustomThemeKey(value)) return value
   return isThemeId(value) && themeInfo(value).scheme === scheme ? value : DEFAULT_THEME_FOR[scheme]

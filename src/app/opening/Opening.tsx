@@ -13,7 +13,8 @@ import { decorativeMotion } from '@/ui/motion'
 import { isOpeningShown, setOpeningShown } from '@/app/guides/guides'
 import { navigate } from '@/app/router'
 import { strings } from '@/app/strings'
-import { areaIcon, areaLabel, areaRoute, type AppAreaId } from '@/app/shell/nav-model'
+import { getModules } from '@/kernel'
+import { areaIcon, areaLabel, areaRoute, type AppAreaId, type AreaId } from '@/app/shell/nav-model'
 import { useNavLayout } from '@/app/shell/nav-layout'
 import { finishOpening, loadOpening } from './opening-state'
 import './opening.css'
@@ -29,18 +30,51 @@ import './opening.css'
 
 const text = strings.opening
 
-/** The areas, in the order the balloons appear. */
-export const OPENING_AREAS = [
-  'notes',
-  'courses',
-  'tracks',
-  'decks',
-  'problems',
-  'tasks',
-  'blog',
-] as const satisfies readonly AppAreaId[]
+/** The app's own areas the opening offers, at 10, 20, … so a module's balloon can go between. */
+const APP_OPENING: readonly { area: keyof typeof text.areas & AppAreaId; order: number }[] = [
+  { area: 'notes', order: 10 },
+  { area: 'courses', order: 20 },
+  { area: 'tracks', order: 30 },
+  { area: 'decks', order: 40 },
+  { area: 'problems', order: 50 },
+  { area: 'tasks', order: 60 },
+]
 
-export type OpeningArea = (typeof OPENING_AREAS)[number]
+/** A balloon: its area and what the area is for. */
+export interface OpeningBalloon {
+  area: AreaId
+  text: string
+}
+
+/**
+ * The balloons in the order they appear: the app's areas and the modules in use that declare one
+ * (`nav.opening`), each at its order (a tie: the app's first, then by id). Read when called.
+ */
+export function openingBalloons(): readonly OpeningBalloon[] {
+  const placed: Placed[] = APP_OPENING.map(({ area, order }) => ({
+    area,
+    text: text.areas[area],
+    order,
+    app: true,
+  }))
+  for (const definition of getModules().modules) {
+    const opening = definition.nav?.opening
+    if (opening === undefined) continue
+    placed.push({ area: definition.id, text: opening.text, order: opening.order, app: false })
+  }
+  return placed.sort(byOrder).map(({ area, text: says }) => ({ area, text: says }))
+}
+
+interface Placed extends OpeningBalloon {
+  order: number
+  app: boolean
+}
+
+function byOrder(a: Placed, b: Placed): number {
+  if (a.order !== b.order) return a.order - b.order
+  if (a.app !== b.app) return a.app ? -1 : 1
+  return a.area < b.area ? -1 : a.area > b.area ? 1 : 0
+}
 
 /** When the last balloon is in place, in full motion and in the still version. */
 const SEQUENCE_MS = 4500
@@ -56,7 +90,8 @@ const TRAIL = [
 ] as const
 
 type Phase = 'waiting' | 'open' | 'closed'
-type Choice = OpeningArea | 'explore'
+/** A balloon's area, or 'explore' (Explorar sozinho, Pular, Esc): Início. */
+type Choice = { area: AreaId } | 'explore'
 
 const NO_AREAS: ReadonlySet<string> = new Set()
 
@@ -108,7 +143,7 @@ export function Opening({
     const content = layer.current
     if (content === null || !decorativeMotion()) {
       // Still: the area loads behind the layer while it fades away.
-      if (choice !== 'explore') navigate(areaRoute(choice))
+      if (choice !== 'explore') navigate(areaRoute(choice.area))
       setPhase('closed')
       return
     }
@@ -135,7 +170,10 @@ export function Opening({
             focusScreen()
           }}
         >
-          <OpeningScene areas={OPENING_AREAS.filter((area) => !hidden.has(area))} onEnd={end} />
+          <OpeningScene
+            balloons={openingBalloons().filter(({ area }) => !hidden.has(area))}
+            onEnd={end}
+          />
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
@@ -190,7 +228,7 @@ async function handOff(layer: HTMLElement, choice: Choice): Promise<void> {
   const balloon =
     choice === 'explore'
       ? null
-      : layer.querySelector<HTMLElement>(`.opening-balloon[data-area='${choice}']`)
+      : layer.querySelector<HTMLElement>(`.opening-balloon[data-area='${choice.area}']`)
   const chosen = balloon?.closest<HTMLElement>('.opening-slot') ?? null
   if (balloon !== null) balloon.dataset['chosen'] = ''
 
@@ -256,7 +294,7 @@ async function handOff(layer: HTMLElement, choice: Choice): Promise<void> {
   if (choice !== 'explore') {
     await wait(time.navigate)
     const before = screenTitle()
-    navigate(areaRoute(choice))
+    navigate(areaRoute(choice.area))
     const started = performance.now()
     await nextFrame()
     while (performance.now() - started < AREA_WAIT_MS) {
@@ -355,11 +393,11 @@ function placeTrails(safe: HTMLElement, list: HTMLElement): void {
 }
 
 function OpeningScene({
-  areas,
+  balloons: areas,
   onEnd,
 }: {
-  areas: readonly OpeningArea[]
-  onEnd: (choice: OpeningArea | 'explore') => void
+  balloons: readonly OpeningBalloon[]
+  onEnd: (choice: Choice) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   const safe = useRef<HTMLDivElement>(null)
@@ -497,7 +535,7 @@ function OpeningScene({
         </div>
 
         <ul ref={list} className="opening-balloons" aria-label={text.question} onKeyDown={onArrows}>
-          {areas.map((area, index) => {
+          {areas.map(({ area, text: says }, index) => {
             const Icon = areaIcon(area)
             return (
               <li key={area} className="opening-slot">
@@ -515,7 +553,7 @@ function OpeningScene({
                     delete event.currentTarget.dataset['hover']
                   }}
                   onClick={() => {
-                    onEnd(area)
+                    onEnd({ area })
                   }}
                 >
                   <span className="opening-drift">
@@ -529,7 +567,7 @@ function OpeningScene({
                             <Icon aria-hidden="true" />
                             {areaLabel(area)}
                           </span>
-                          <span className="opening-says">{text.areas[area]}</span>
+                          <span className="opening-says">{says}</span>
                         </span>
                       </span>
                     </span>

@@ -27,7 +27,6 @@ import { FocusSlot } from '@/app/focus-host'
 import { AttentionStripSlot, AttentionTopBarSlot, useAttention } from '@/app/attention-host'
 import { StudyStripSlot, useStudyCommands } from '@/app/study-host'
 import { useDecksCommands } from '@/app/decks-host'
-import { useBlogCommands } from '@/app/blog-host'
 import { useTracksCommands } from '@/app/tracks-host'
 import { useModuleCommands } from '@/app/module-commands'
 import { useHealthCommands } from '@/app/health-host'
@@ -250,7 +249,6 @@ export function Shell({ sidebar, apple }: ShellProps) {
   useHealthCommands()
   useHomeCommands()
   useDayCloseCommands()
-  useBlogCommands()
   const paletteVault = usePaletteVault()
   const { actions } = useFilesHost()
   const { today } = useTasksHost()

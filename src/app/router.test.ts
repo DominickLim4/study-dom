@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installModules, type Place } from '@/kernel'
-import { RESERVED_NAMES, startModules } from './modules'
+import { APP_MODULES, RESERVED_NAMES, startModules } from './modules'
 import {
   appNavigation,
   parseHash,
@@ -343,36 +343,9 @@ describe('hash routes', () => {
     expect(parseHash('#/perfil/')).toEqual({ name: 'profile' })
     expect(routeHref({ name: 'profile' })).toBe('#/perfil')
   })
-
-  it('reads blog routes: filters, pages and posts, falling back to the home', () => {
-    const home = { name: 'blog', label: null, month: null, page: 1 }
-    expect(parseHash('#/blog')).toEqual(home)
-    expect(parseHash('#/blog/')).toEqual(home)
-    expect(parseHash('#/blog?marcador=Rust%20%26%20C&pagina=2')).toEqual({
-      ...home,
-      label: 'Rust & C',
-      page: 2,
-    })
-    expect(parseHash('#/blog?mes=2026-12')).toEqual({ ...home, month: '2026-12' })
-    expect(parseHash('#/blog?mes=2026-13&pagina=0')).toEqual(home)
-    expect(parseHash('#/blog?pagina=abc')).toEqual(home)
-    expect(parseHash('#/blog/post/2026-12-02%202.md')).toEqual({
-      name: 'post',
-      path: 'blog/2026-12-02 2.md',
-    })
-    expect(parseHash('#/blog/post/../notes/x.md')).toEqual(home)
-    expect(parseHash('#/blog/post/x.png')).toEqual(home)
-    for (const route of [
-      { name: 'blog', label: 'Rust & C', month: '2026-12', page: 3 },
-      { name: 'post', path: 'blog/Antigos/2025-01-01.md' },
-    ] as const) {
-      expect(parseHash(routeHref(route))).toEqual(route)
-    }
-    expect(routeHref(home as Route)).toBe('#/blog')
-  })
 })
 
-describe('Questões, at the addresses it has always had', () => {
+describe('Blog, at the addresses it has always had', () => {
   let stop: () => void = () => undefined
   beforeEach(() => {
     stop = startModules()
@@ -382,32 +355,44 @@ describe('Questões, at the addresses it has always had', () => {
   })
 
   it('reads each address as before and writes it back the same way', () => {
+    const long = 'x'.repeat(61)
     // An address someone saved, and the address the app shows for it.
     const cases: readonly [string, string][] = [
-      ['#/questions', '#/questions'],
-      ['#/questions/', '#/questions'],
+      ['#/blog', '#/blog'],
+      ['#/blog/', '#/blog'],
+      ['#/blog?marcador=Rust%20%26%20C&pagina=2', '#/blog?marcador=Rust+%26+C&pagina=2'],
+      ['#/blog?mes=2026-12', '#/blog?mes=2026-12'],
+      // Always in this order, the first page left out.
       [
-        '#/questions/tema/questions/Direito%20Penal.md',
-        '#/questions/tema/questions/Direito%20Penal.md',
+        '#/blog?pagina=3&mes=2026-12&marcador=estudo',
+        '#/blog?marcador=estudo&mes=2026-12&pagina=3',
       ],
+      ['#/blog?pagina=1', '#/blog'],
+      ['#/blog?marcador=%20estudo%20', '#/blog?marcador=estudo'],
+      // What is not a label, a month or a page is left out.
+      [`#/blog?marcador=${long}`, '#/blog'],
+      ['#/blog?mes=2026-13&pagina=0', '#/blog'],
+      ['#/blog?pagina=abc', '#/blog'],
+      ['#/blog?pagina=10001', '#/blog'],
+      // A post: its note below blog/.
+      ['#/blog/post/2026-12-02%202.md', '#/blog/post/2026-12-02%202.md'],
+      ['#/blog/post/Antigos/2025-01-01.md', '#/blog/post/Antigos/2025-01-01.md'],
+      ['#/blog/post/Antigos%2F2025-01-01.md', '#/blog/post/Antigos/2025-01-01.md'],
       [
-        '#/questions/tema/questions/Inform%C3%A1tica/Redes%20%26%20IP%20(2).md',
-        '#/questions/tema/questions/Inform%C3%A1tica/Redes%20%26%20IP%20(2).md',
+        '#/blog/post/Inform%C3%A1tica%20%26%20C%20(2).md',
+        '#/blog/post/Inform%C3%A1tica%20%26%20C%20(2).md',
       ],
-      ['#/questions/tema/questions%2FA%20b.md', '#/questions/tema/questions/A%20b.md'],
-      // A lesson of a course with questions is a topic too.
-      ['#/questions/tema/courses/Go/m1/aula.md', '#/questions/tema/courses/Go/m1/aula.md'],
-      // Only a note can be a topic, and never a path out of the vault: the bank.
-      ['#/questions/tema/', '#/questions'],
-      ['#/questions/tema/questions/foto.png', '#/questions'],
-      ['#/questions/tema/..%2Fx.md', '#/questions'],
-      ['#/questions/tema/questions/../../x.md', '#/questions'],
-      ['#/questions/tema/%E0%A4%A.md', '#/questions'],
+      // Only a note of blog/ is a post: the home otherwise.
+      ['#/blog/post/', '#/blog'],
+      ['#/blog/post/x.png', '#/blog'],
+      ['#/blog/post/../notes/x.md', '#/blog'],
+      ['#/blog/post/..%2F..%2Fx.md', '#/blog'],
+      ['#/blog/post/%E0%A4%A.md', '#/blog'],
     ]
     for (const [saved, shown] of cases) {
       const route = parseHash(saved)
       expect(routeHref(route), saved).toBe(shown)
-      expect(areaOf(route), saved).toBe('questions')
+      expect(areaOf(route), saved).toBe('blog')
       expect(parseHash(shown)).toEqual(route)
     }
   })
@@ -590,5 +575,46 @@ describe('places', () => {
     expect(
       appNavigation.href({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' }),
     ).toBe('#/sonda/item/B')
+  })
+})
+
+describe('the place of an item of the vault', () => {
+  // The app's modules (Questões keeps questions/ without saying how it shows a file of it) and the
+  // probe, which keeps sonda/ and shows a note there as one of its items.
+  let stop: () => void = () => undefined
+  beforeEach(() => {
+    stop = startModules([...APP_MODULES, probeModule])
+  })
+  afterEach(() => {
+    stop()
+  })
+
+  const item = (path: string): Place => ({ name: 'item', path })
+
+  it('is the place of the module that keeps its top folder, as the module shows it', () => {
+    expect(routeOfPlace(item('sonda/Exemplo.md'))).toEqual({
+      name: 'module',
+      module: 'sonda',
+      path: ['item', 'Exemplo'],
+      query: '',
+    })
+    expect(appNavigation.href(item('Sonda/Exemplo.md'))).toBe('#/sonda/item/Exemplo')
+  })
+
+  it('is the file as the app shows its kind when the module does not show it', () => {
+    // The module says it does not show this file.
+    expect(routeOfPlace(item('sonda/foto.png'))).toEqual(routeForFile('sonda/foto.png'))
+    expect(routeOfPlace(item('sonda/a/b.md'))).toEqual({ name: 'note', path: 'sonda/a/b.md' })
+    // The module keeps the folder but does not say how it shows a file.
+    expect(routeOfPlace(item('questions/Redes.md'))).toEqual({
+      name: 'note',
+      path: 'questions/Redes.md',
+    })
+    // No module keeps the folder; or the file is at the top.
+    expect(routeOfPlace(item('notes/Grafos.md'))).toEqual({ name: 'note', path: 'notes/Grafos.md' })
+    expect(routeOfPlace(item('Desenho.excalidraw'))).toEqual({
+      name: 'drawing',
+      path: 'Desenho.excalidraw',
+    })
   })
 })

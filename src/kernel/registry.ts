@@ -239,6 +239,14 @@ export function createModuleRegistry(
         )
       }
       navOrders.set(key, definition)
+      const opening = definition.nav.opening
+      if (opening !== undefined) {
+        const name = 'its balloon in the opening'
+        if (typeof opening.order !== 'number' || !Number.isFinite(opening.order)) {
+          refuse(definition, `${name} needs a finite order`)
+        }
+        if (opening.text.trim() === '') refuse(definition, `${name} needs a text`)
+      }
     }
 
     const rowIds = new Set<string>()
@@ -410,10 +418,10 @@ export function loadHomeBlock(entry: ModuleHomeBlock): Promise<LoadedHomeBlock> 
   return keptLoad(blockLoads, block, () => block.load())
 }
 
-const menus = new WeakMap<AnyModule, Promise<ModuleMenu<unknown>>>()
+const menus = new WeakMap<AnyModule, Promise<ModuleMenu<unknown, unknown>>>()
 
 /** Keeps the promise; forgets it when the load fails, so the next try loads again. */
-export function loadModuleMenu(definition: AnyModule): Promise<ModuleMenu<unknown>> {
+export function loadModuleMenu(definition: AnyModule): Promise<ModuleMenu<unknown, unknown>> {
   const kept = menus.get(definition)
   if (kept !== undefined) return kept
   const load = definition.menu
@@ -421,7 +429,7 @@ export function loadModuleMenu(definition: AnyModule): Promise<ModuleMenu<unknow
     return Promise.reject(new Error(`module "${definition.id}": it has no menu to load`))
   }
   // A load that throws instead of rejecting is a failure like any other.
-  const loading = new Promise<{ menu: ModuleMenu<unknown> }>((resolve) => {
+  const loading = new Promise<{ menu: ModuleMenu<unknown, unknown> }>((resolve) => {
     resolve(load())
   }).then(
     (loaded) => loaded.menu,

@@ -13,7 +13,6 @@ import type { NotesRuntime, TypedNotes } from '@/features/notes'
 import type { LocalStore, VaultPath } from '@/platform/types'
 import { useOpenVault, useSession } from '@/session'
 import { CourseFileBar, ProblemFileBar } from './area-bars'
-import { PostAccessory, useBlogHost } from './blog-host'
 import { appNoteSlots, withModuleSlots, withModuleTypedNotes } from './note-slots'
 import { registerCommands, useModules } from '@/kernel'
 import { useCoursesHost } from './courses-host'
@@ -74,7 +73,6 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
   const { previews: drawingPreviews, create: createDrawing } = useDrawingsHost()
   const { slots, catalog } = useCoursesHost()
   const { accessory: trackAccessory } = useTracksHost()
-  const { postTitles } = useBlogHost()
   const events = useEventsHost()
   const modules = useModules()
   // Read when "Guardar" runs, so a new events host never makes a new runtime.
@@ -83,10 +81,7 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
     latestEvents.current = events
   })
   // The app's catalogs, then what the modules know: the one source of every typed title shown.
-  const types = useMemo(
-    () => withModuleTypedNotes([catalog, postTitles], modules),
-    [catalog, modules, postTitles],
-  )
+  const types = useMemo(() => withModuleTypedNotes([catalog], modules), [catalog, modules])
   const deviceFaces = useNoteFacesState()
   const themeController = useThemeController()
   const defaultFaces = useMemo(
@@ -117,7 +112,6 @@ export function NotesHostProvider({ local, children }: { local: LocalStore; chil
             track: trackAccessory,
             course: CourseFileBar,
             problem: ProblemFileBar,
-            post: PostAccessory,
           }),
           modules,
         ),

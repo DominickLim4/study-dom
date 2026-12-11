@@ -73,13 +73,23 @@ export function createProbeModule(
           path: location.item === null ? [] : [ITEM, location.item],
           query: location.tab === 'detalhe' ? `${TAB_PARAM}=detalhe` : '',
         }),
+        // A note right inside sonda/ is shown as the item of its name.
+        ofPath: (path) => {
+          const match = /^sonda\/([^/]+)\.md$/iu.exec(path)
+          return match?.[1] === undefined ? null : { item: match[1], tab: 'resumo' }
+        },
         recentKey: (location) => (location.item === null ? null : `sonda:${location.item}`),
         startsTour: (location) => location.item === null,
       },
       load: options.load ?? loadScreen,
       texts: { loading: 'Carregando a sonda…', loadFailed: 'A sonda não carregou.' },
     },
-    nav: { group: 'practice', order: 90, icon: FlaskConical },
+    nav: {
+      group: 'practice',
+      order: 90,
+      icon: FlaskConical,
+      opening: { order: 65, text: 'Teste cada parte do contrato.' },
+    },
     menu: options.menu ?? (() => import('./probe-menu')),
     commands: [
       {

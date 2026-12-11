@@ -4,6 +4,7 @@ import { settingsStrings } from '@/features/settings/strings'
 import { TASK_VIEWS } from '@/features/tasks/views'
 import type { VaultPath } from '@/platform/types'
 import type { MenuBarContextItem, MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
+import { heading, quiet, separator, withMeta } from '@/ui/menu-bar-entries'
 import { categoryTree, formatCourseCategory, shownNoteTitle, type CategoryNode } from '@/vault'
 import { getModules, type ModuleMenu } from '@/kernel'
 import { routeHref, routeOfPlace, type Route } from '@/app/router'
@@ -50,14 +51,12 @@ export interface MenuContext {
   /** What a right click on a top item offers; without it, nothing. */
   areaActions?: AreaActions
   /** The menus of the modules whose code has arrived; a module without one has one item. */
-  moduleMenus?: ReadonlyMap<string, ModuleMenu<unknown>>
+  moduleMenus?: ReadonlyMap<string, ModuleMenu<unknown, unknown>>
+  /** What each module's menu read last (see module-menus.ts), by module; absent: not read yet. */
+  moduleMenuData?: ReadonlyMap<string, unknown>
 }
 
 type Item = MenuBarItem
-
-const separator = (id: string): MenuBarEntry => ({ kind: 'separator', id })
-const heading = (id: string, label: string): MenuBarEntry => ({ kind: 'heading', id, label })
-const quiet = (id: string, label: string): Item => ({ kind: 'item', id, label, disabled: true })
 
 function placeItem(context: MenuContext, id: string, label: string, route: Route): Item {
   return {
@@ -84,11 +83,6 @@ function capped(
     separator(`${id}-sep-all`),
     placeItem(context, `${id}-all`, text.seeAll(items.length), all),
   ]
-}
-
-function withMeta(item: Item, meta: string | undefined, name?: string): Item {
-  if (meta === undefined) return item
-  return name === undefined ? { ...item, meta } : { ...item, meta, name }
 }
 
 // ---- Hoje -------------------------------------------------------------------------------------
@@ -431,50 +425,6 @@ function problemsEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
   return entries
 }
 
-function blogEntries(context: MenuContext, data: MenuData): MenuBarEntry[] {
-  const blog = data.blog
-  if (blog === null) return [quiet('blog-loading', text.loading)]
-  const home: Route = { name: 'blog', label: null, month: null, page: 1 }
-  const labels: Item = {
-    ...placeItem(context, 'blog-labels', text.labels, home),
-    current: false,
-    children: () =>
-      blog.labels.length === 0
-        ? [quiet('blog-labels-none', text.noLabels)]
-        : capped(
-            context,
-            'blog-labels',
-            blog.labels.map((label) =>
-              withMeta(
-                placeItem(context, `label:${label.label}`, label.label, {
-                  name: 'blog',
-                  label: label.label,
-                  month: null,
-                  page: 1,
-                }),
-                label.count.toLocaleString('pt-BR'),
-                text.countSpoken(label.label, label.count),
-              ),
-            ),
-            home,
-          ),
-  }
-  const entries: MenuBarEntry[] = [
-    labels,
-    separator('blog-sep'),
-    heading('blog-recent', text.recent),
-  ]
-  if (blog.recent.length === 0) entries.push(quiet('blog-none', text.noPosts))
-  else {
-    entries.push(
-      ...blog.recent.map((post) =>
-        placeItem(context, `post:${post.path}`, post.title, { name: 'post', path: post.path }),
-      ),
-    )
-  }
-  return entries
-}
-
 function settingsEntries(context: MenuContext): MenuBarEntry[] {
   return SETTINGS_SECTIONS.map((section) =>
     placeItem(context, `settings-${section}`, settingsStrings.sections[section], {
@@ -495,7 +445,6 @@ const ENTRIES: Readonly<Record<AreaId, (context: MenuContext, data: MenuData) =>
     tracks: tracksEntries,
     decks: decksEntries,
     problems: problemsEntries,
-    blog: blogEntries,
     settings: settingsEntries,
   }
 
@@ -514,19 +463,19 @@ function moduleEntries(context: MenuContext, name: AreaId, label: string): MenuB
     route.name === 'module' && route.module === name
       ? location.parse(route.path, route.query)
       : null
+  const routeOf = (place: unknown): Route => {
+    const { path, query } = location.format(place)
+    return routeOfPlace({ name: 'module', module: name, path, query })
+  }
   return [
-    ...own.entries({
-      here,
-      item: (id, itemLabel, place) => {
-        const { path, query } = location.format(place)
-        return placeItem(
-          context,
-          id,
-          itemLabel,
-          routeOfPlace({ name: 'module', module: name, path, query }),
-        )
+    ...own.entries(
+      {
+        here,
+        item: (id, itemLabel, place) => placeItem(context, id, itemLabel, routeOf(place)),
+        capped: (id, items, all) => capped(context, id, items, routeOf(all)),
       },
-    }),
+      context.moduleMenuData?.get(name) ?? null,
+    ),
   ]
 }
 

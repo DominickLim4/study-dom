@@ -167,6 +167,16 @@ describe('a module’s route', () => {
     })
   })
 
+  it('gives the screen the notes’ Markdown reader, on demand, and the built-in theme shown', async () => {
+    await mount()
+    location.hash = '#/sonda'
+    await expect.element(heading()).toBeVisible()
+    await expect.element(page.getByText('Tema embutido: light')).toBeVisible()
+
+    await userEvent.click(page.getByRole('button', { name: 'Ler Markdown' }))
+    await expect.element(page.getByText('Markdown lido: heading, paragraph')).toBeVisible()
+  })
+
   it('lets the screen speak on the app’s status line', async () => {
     await mount()
     location.hash = '#/sonda'

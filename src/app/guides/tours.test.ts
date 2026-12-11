@@ -100,6 +100,43 @@ describe('the guides of the areas', () => {
     expect(startingArea(parseHash('#/questions/tema/questions/Redes.md'))).toBeNull()
   })
 
+  it('give Blog its guide as it has always been: same id, steps, texts and targets', () => {
+    expect(tourOf('blog')).toEqual({
+      id: 'blog',
+      area: 'Blog',
+      steps: [
+        {
+          title: 'Escreva um post',
+          text: 'Novo post abre um texto em branco. Ele começa como rascunho: só você vê.',
+          target: 'blog-new',
+        },
+        {
+          title: 'Seus posts',
+          text: 'Os posts publicados aparecem aqui, por dia, como num blog. Para publicar, marque Publicado no blog na barra do post.',
+          target: 'blog-posts',
+        },
+        {
+          title: 'Rascunhos e arquivo',
+          text: 'Ao lado ficam os rascunhos, o Sobre, o arquivo por mês e os marcadores, para achar posts antigos.',
+          target: 'blog-sidebar',
+        },
+        {
+          title: 'Configurar e exportar',
+          text: 'No menu ⋯ você dá um nome ao blog, escreve o Sobre e exporta tudo como um site.',
+          target: 'blog-more',
+        },
+      ],
+    })
+    // It starts by itself on the blog's home, filtered or not, never on a post.
+    expect(startingArea(parseHash('#/blog'))).toBe('blog')
+    expect(startingArea(parseHash('#/blog?marcador=estudo&pagina=2'))).toBe('blog')
+    expect(startingArea(parseHash('#/blog/post/Rebase.md'))).toBeNull()
+    expect(tourIdFor(parseHash('#/blog/post/Rebase.md'))).toBe('blog')
+    // A post opened as a note is the blog's, and its guide does not start there.
+    expect(tourIdFor(parseHash('#/notes/blog/Rebase.md'))).toBe('blog')
+    expect(startingArea(parseHash('#/notes/blog/Rebase.md'))).toBeNull()
+  })
+
   it('are named after their area', () => {
     expect(tourOf('tracks').area).toBe('Roadmaps')
     expect(tourOf('home').area).toBe('Início')
@@ -150,7 +187,7 @@ describe('the guides of the areas', () => {
     expect(startingArea({ name: 'health' })).toBeNull()
     expect(startingArea({ name: 'home' })).toBe('home')
     expect(startingArea({ name: 'settings', section: 'dados' })).toBe('settings')
-    expect(startingArea({ name: 'blog', label: null, month: null, page: 1 })).toBe('blog')
+    expect(startingArea(parseHash('#/blog'))).toBe('blog')
     expect(startingArea({ name: 'notes', resume: true })).toBe('notes')
     expect(startingArea({ name: 'note', path: 'notes/a.md' })).toBe('notes')
     expect(startingArea({ name: 'note', path: 'courses/python/01.md' })).toBeNull()

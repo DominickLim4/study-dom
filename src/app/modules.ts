@@ -1,3 +1,4 @@
+import { blogModule } from '@/features/blog'
 import { HOME_BLOCKS } from '@/features/home/blocks'
 import { questionsModule } from '@/features/questions'
 import { readingsModule } from '@/features/readings'
@@ -9,9 +10,9 @@ import { CORE_AREAS, CORE_FOLDERS } from './shell/nav-model'
 
 // The modules the app runs with: a module enters the app with one line here (its `module.ts`,
 // which never imports its screen). The shell reads their declarations from the registry. The order
-// is the palette's: Questões' commands came before Leituras' when both were the app's.
+// is the palette's: the modules' commands come in one block, module by module.
 
-export const APP_MODULES: readonly AnyModule[] = [questionsModule, readingsModule]
+export const APP_MODULES: readonly AnyModule[] = [questionsModule, readingsModule, blogModule]
 
 /**
  * What the app keeps for itself: the first segments of its own URLs, the ids of its own areas and

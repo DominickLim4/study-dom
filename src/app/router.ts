@@ -60,10 +60,6 @@ export type Route =
   | { name: 'decks'; category: VaultPath }
   /** A flashcard pack; `dir` is 'flashcards/<categories>/<pack>'. */
   | { name: 'deck'; dir: VaultPath }
-  /** The blog: its posts, or a label's or a month's ('AAAA-MM'), a page of them (from 1). */
-  | { name: 'blog'; label: string | null; month: string | null; page: number }
-  /** A post of the blog, in the blog's layout; `path` is its note under blog/. */
-  | { name: 'post'; path: VaultPath }
   /** Perfil: who, the numbers, the year of study, badges, points and history. */
   | { name: 'profile' }
   /**
@@ -94,12 +90,6 @@ const DECKS_DIR = 'flashcards'
 const CATEGORY_SEGMENT = '/c/'
 const PACK_SEGMENT = '/p/'
 const START_QUERY = '?comecar'
-const BLOG_PATH = '/blog'
-const BLOG_DIR = 'blog'
-const POST_SEGMENT = '/post/'
-const LABEL_PARAM = 'marcador'
-const MONTH_PARAM = 'mes'
-const PAGE_PARAM = 'pagina'
 const CATEGORY_PARAM = 'categoria'
 const NO_CATEGORY_PARAM = 'sem-categoria'
 const MODULE_PARAM = 'modulo'
@@ -109,8 +99,6 @@ const MAX_LESSON_LENGTH = 300
 const TOPIC_PARAM = 'topico'
 const DIFFICULTY_PARAM = 'dificuldade'
 const MAX_TOPIC_LENGTH = 100
-const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u
-const MAX_LABEL_LENGTH = 60
 
 /** The first segments of the app's own routes: no module may take one (see src/app/modules.ts). */
 export const CORE_SLUGS: readonly string[] = [
@@ -127,22 +115,7 @@ export const CORE_SLUGS: readonly string[] = [
   HEALTH_PATH,
   PROFILE_PATH,
   DECKS_PATH,
-  BLOG_PATH,
 ].map((path) => path.slice(1))
-
-/** The blog's home from the query after '/blog' ('?marcador=…&mes=…&pagina=…'). */
-function blogRoute(query: string): Route {
-  const params = new URLSearchParams(query)
-  const label = params.get(LABEL_PARAM)?.trim() ?? ''
-  const month = params.get(MONTH_PARAM) ?? ''
-  const page = Number(params.get(PAGE_PARAM) ?? '1')
-  return {
-    name: 'blog',
-    label: label === '' || label.length > MAX_LABEL_LENGTH ? null : label,
-    month: MONTH.test(month) ? month : null,
-    page: Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1,
-  }
-}
 
 /** Cursos from the query after '/courses' ('?categoria=Backend%2FPython' or '?sem-categoria'). */
 function coursesRoute(query: string): Route {
@@ -297,14 +270,6 @@ export function parseHash(hash: string): Route {
     const dir = decksPath(raw.slice(DECKS_PATH.length + PACK_SEGMENT.length), 1)
     return dir === null ? { name: 'decks', category: DECKS_DIR } : { name: 'deck', dir }
   }
-  if (raw.startsWith(BLOG_PATH + POST_SEGMENT)) {
-    const path = notePath(`${BLOG_DIR}/${raw.slice(BLOG_PATH.length + POST_SEGMENT.length)}`)
-    return path?.split('/')[0] === BLOG_DIR ? { name: 'post', path } : blogRoute('')
-  }
-  if (raw === BLOG_PATH || raw === `${BLOG_PATH}/` || raw.startsWith(`${BLOG_PATH}?`)) {
-    const query = raw.indexOf('?')
-    return blogRoute(query === -1 ? '' : raw.slice(query + 1))
-  }
   if (raw === REVIEW_PATH || raw === `${REVIEW_PATH}/`) return { name: 'review', start: false }
   if (raw === REVIEW_PATH + START_QUERY) return { name: 'review', start: true }
   if (raw === STUDY_PATH || raw === `${STUDY_PATH}/`) return { name: 'study' }
@@ -395,16 +360,6 @@ export function routeHref(route: Route): string {
     }
     case 'deck':
       return `#${DECKS_PATH}${PACK_SEGMENT}${encodePath(route.dir.split('/').slice(1).join('/'))}`
-    case 'blog': {
-      const params = new URLSearchParams()
-      if (route.label !== null) params.set(LABEL_PARAM, route.label)
-      if (route.month !== null) params.set(MONTH_PARAM, route.month)
-      if (route.page > 1) params.set(PAGE_PARAM, String(route.page))
-      const query = params.toString()
-      return query === '' ? `#${BLOG_PATH}` : `#${BLOG_PATH}?${query}`
-    }
-    case 'post':
-      return `#${BLOG_PATH}${POST_SEGMENT}${encodePath(route.path.slice(route.path.indexOf('/') + 1))}`
     case 'profile':
       return `#${PROFILE_PATH}`
     case 'courses':
@@ -450,7 +405,23 @@ export function routeOfPlace(place: Place): Route {
       return moduleRouteOf(place.module, place.path ?? [], place.query ?? '') ?? { name: 'home' }
     case 'lesson':
       return { name: 'course', dir: place.course, lesson: place.lesson }
+    case 'item':
+      return itemRoute(place.path)
   }
+}
+
+/**
+ * The route that shows what is at `path`: the place the module keeping its top folder gives it,
+ * when that module shows it; otherwise the file, as its kind is shown.
+ */
+function itemRoute(path: VaultPath): Route {
+  const slash = path.indexOf('/')
+  const owner = slash === -1 ? undefined : getModules().byFolder(path.slice(0, slash))
+  const location = owner?.route?.location
+  const shown = location?.ofPath?.(path) ?? null
+  if (owner === undefined || location === undefined || shown === null) return routeForFile(path)
+  const { path: segments, query } = location.format(shown)
+  return { name: 'module', module: owner.id, path: [...segments], query }
 }
 
 /** The place a route shows; null for the app's screens that are not places. */

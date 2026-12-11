@@ -5,14 +5,15 @@ import { useProbeCount } from './probe-provider'
 
 // The probe's screen, loaded on demand as a module's screen is: it shows its place and uses each
 // port a module's screen has (its pane and the one beside, the status line, the offline notice, the
-// device), and the count its provider holds.
+// device, the notes' Markdown reader and the built-in theme), and the count its provider holds.
 
 /** The probe's key on the device: a module keeps its own keys ('<id>-…'). */
 const DEVICE_KEY = 'sonda-nota'
 
 export function ProbeScreen({ location, headingRef }: ScreenProps<ProbeLocation>) {
   const pane = usePane()
-  const { announce, OfflineHint, local } = useModuleHost()
+  const { announce, OfflineHint, local, markdown, builtInTheme } = useModuleHost()
+  const [read, setRead] = useState<string | null>(null)
   const count = useProbeCount()
   const [kept, setKept] = useState<string | null>(null)
   const [saved, setSaved] = useState(0)
@@ -37,6 +38,8 @@ export function ProbeScreen({ location, headingRef }: ScreenProps<ProbeLocation>
       </p>
       {count === null ? null : <p>{`Contagem ${String(count)}`}</p>}
       {kept === null ? null : <p>{`No aparelho: ${kept}`}</p>}
+      <p>{`Tema embutido: ${builtInTheme()}`}</p>
+      {read === null ? null : <p>{`Markdown lido: ${read}`}</p>}
       <OfflineHint />
       <button
         type="button"
@@ -63,6 +66,17 @@ export function ProbeScreen({ location, headingRef }: ScreenProps<ProbeLocation>
         }}
       >
         Guardar no aparelho
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          void markdown().then((parse) => {
+            const doc = parse('# Olá\n\nUm *texto*.')
+            setRead((doc.content ?? []).map((node) => node.type ?? '?').join(', '))
+          })
+        }}
+      >
+        Ler Markdown
       </button>
       <button
         type="button"

@@ -81,7 +81,7 @@ describe('the app’s modules', () => {
 
   it('cannot take an area of the app, nor the id of one of its guides', () => {
     for (const area of CORE_AREAS) expect(RESERVED_NAMES.areas).toContain(area)
-    expect(CORE_AREAS).toEqual(expect.arrayContaining(['home', 'blog', 'settings', 'profile']))
+    expect(CORE_AREAS).toEqual(expect.arrayContaining(['home', 'settings', 'profile']))
     expect(RESERVED_NAMES.areas).toContain('course')
     expect(() => createModuleRegistry([routed('courses', 'outra')], RESERVED_NAMES)).toThrow(/area/)
     expect(() => createModuleRegistry([routed('course', 'outra')], RESERVED_NAMES)).toThrow(/area/)

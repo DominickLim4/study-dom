@@ -46,7 +46,4 @@ export const menubarStrings = {
   noTopics: 'Nenhum problema com tópico',
   difficulty: { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' },
   countSpoken: (label: string, n: number) => `${label}, ${n.toLocaleString('pt-BR')}`,
-  labels: 'Marcadores',
-  noLabels: 'Nenhum marcador ainda',
-  noPosts: 'Nenhum post publicado ainda',
 } as const

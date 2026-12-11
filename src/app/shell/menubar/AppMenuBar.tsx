@@ -10,7 +10,7 @@ import { areaIcon, type AreaActions, type NavLayout } from '@/app/shell/nav-mode
 import type { NavCounts } from '@/app/shell/NavList'
 import { useMenuData } from './data'
 import { buildMenus } from './menus'
-import { useModuleMenus } from './module-menus'
+import { useModuleMenuData, useModuleMenus } from './module-menus'
 
 /** The icon of each area the bar shows, and of Configurações. */
 function iconsOf(layout: NavLayout): Readonly<Record<string, ReactNode>> {
@@ -55,6 +55,7 @@ export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: 
 
   const icons = useMemo(() => iconsOf(layout), [layout])
   const moduleMenus = useModuleMenus(layout)
+  const moduleMenuData = useModuleMenuData(moduleMenus)
   const menus = useMemo(
     () =>
       buildMenus(data, {
@@ -65,6 +66,7 @@ export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: 
         layout,
         areaActions,
         moduleMenus,
+        moduleMenuData,
         go: (next) => {
           navigate(next)
         },
@@ -73,7 +75,19 @@ export function AppMenuBar({ route, counts, layout, areaActions, showSidebar }: 
         },
         revealFolder,
       }),
-    [actions, areaActions, counts, data, icons, layout, moduleMenus, revealFolder, route, today],
+    [
+      actions,
+      areaActions,
+      counts,
+      data,
+      icons,
+      layout,
+      moduleMenuData,
+      moduleMenus,
+      revealFolder,
+      route,
+      today,
+    ],
   )
 
   return (

@@ -4,7 +4,7 @@ import { defineModule, type AnyModule } from '@/kernel'
 import { createMemoryVaultFS } from '@/platform/memory/memory'
 import { readNavigationLayout, writeNavigation } from '@/vault'
 import { APP_MODULES, startModules } from '@/app/modules'
-import { routeHref, type Route } from '@/app/router'
+import { parseHash, routeHref, type Route } from '@/app/router'
 import { probeModule } from '@/app/testing/probe-module'
 import {
   areaCommands,
@@ -110,8 +110,8 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'decks', category: 'flashcards/Idiomas' })).toBe('decks')
     expect(areaOf({ name: 'deck', dir: 'flashcards/Idiomas/Verbos' })).toBe('decks')
     expect(areaOf({ name: 'note', path: 'flashcards/Idiomas/Verbos/deck.md' })).toBe('decks')
-    expect(areaOf({ name: 'blog', label: 'Rust', month: null, page: 2 })).toBe('blog')
-    expect(areaOf({ name: 'post', path: 'blog/2026-12-02.md' })).toBe('blog')
+    expect(areaOf(parseHash('#/blog?marcador=Rust&pagina=2'))).toBe('blog')
+    expect(areaOf(parseHash('#/blog/post/2026-12-02.md'))).toBe('blog')
     expect(areaOf({ name: 'note', path: 'blog/2026-12-02.md' })).toBe('blog')
     expect(areaOf({ name: 'review', start: true })).toBe('review')
     expect(areaOf({ name: 'tasks', view: 'hoje' })).toBe('tasks')

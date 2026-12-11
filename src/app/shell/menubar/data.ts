@@ -19,12 +19,11 @@ import {
 // then again for the areas a change touches, at most every few seconds.
 
 /** Changes reach the menus at most this often: typing in a note does not reread everything. */
-const EVERY_MS = 2000
+export const EVERY_MS = 2000
 /** What a menu shows of a list it lists in full elsewhere, before "Ver todos…". */
 export const MENU_CAP = 12
 const RECENT_NOTES = 8
 const RECENT_PROBLEMS = 6
-const RECENT_POSTS = 6
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export interface FolderSummary {
@@ -69,11 +68,6 @@ export interface ProblemsSummary {
   recent: { dir: VaultPath; title: string }[]
 }
 
-export interface BlogSummary {
-  labels: { label: string; count: number }[]
-  recent: { path: VaultPath; title: string }[]
-}
-
 export interface TasksSummary {
   today: number
   upcoming: number
@@ -87,7 +81,6 @@ export interface MenuData {
   decks: DeckFolderSummary | null
   problems: ProblemsSummary | null
   tracks: { path: VaultPath; title: string; done: number; total: number }[] | null
-  blog: BlogSummary | null
   tasks: TasksSummary | null
   review: number | null
 }
@@ -98,7 +91,6 @@ export const NO_MENU_DATA: MenuData = {
   decks: null,
   problems: null,
   tracks: null,
-  blog: null,
   tasks: null,
   review: null,
 }
@@ -113,7 +105,6 @@ const AREAS: readonly MenuArea[] = [
   'tracks',
   'decks',
   'problems',
-  'blog',
 ]
 
 // ---- summaries (pure) --------------------------------------------------------------------------
@@ -229,17 +220,6 @@ const readers: Record<MenuArea, Read> = {
       total: roadmap.total,
     })),
   }),
-  blog: async (_index, fs) => {
-    // The blog's reader parses YAML: it loads apart, and only for this menu.
-    const { readBlog, publishedPosts, labelCounts } = await import('@/vault/lazy')
-    const posts = publishedPosts((await readBlog(fs)).posts)
-    return {
-      blog: {
-        labels: labelCounts(posts),
-        recent: posts.slice(0, RECENT_POSTS).map(({ path, title }) => ({ path, title })),
-      },
-    }
-  },
   tasks: async (index) => {
     const tasks = await index.tasks()
     const facts = taskFacts(tasks, localToday())
@@ -268,7 +248,6 @@ export function areasTouched(paths: readonly VaultPath[]): Set<MenuArea> {
     else if (top === 'problems') areas.add('problems')
     else if (top === 'tracks') areas.add('tracks')
     else if (top === 'flashcards') areas.add('decks')
-    else if (top === 'blog') areas.add('blog')
     if (!isHiddenIn('notes', path)) areas.add('notes')
   }
   return areas

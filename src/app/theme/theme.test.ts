@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMemoryPlatform } from '@/platform/memory/memory'
 import { VaultFsError, type LocalStore } from '@/platform/types'
 import {
+  builtInThemeOf,
   CUSTOM_THEMES_KEY,
   DEFAULT_THEME_SETTING,
   THEME_KEY,
@@ -140,6 +141,18 @@ describe('theme rules', () => {
     )
     expect(parseThemeSetting(null)).toEqual(DEFAULT_THEME_SETTING)
     expect(parseThemeSetting(42)).toEqual(DEFAULT_THEME_SETTING)
+  })
+})
+
+describe('builtInThemeOf', () => {
+  it('is the theme shown when it is a built-in one', () => {
+    expect(builtInThemeOf('light', 'light')).toBe('light')
+    expect(builtInThemeOf('madrugada', 'dark')).toBe('madrugada')
+  })
+
+  it('is the built-in theme of the same scheme for a created theme', () => {
+    expect(builtInThemeOf(customThemeKey('a1'), 'light')).toBe('light')
+    expect(builtInThemeOf(customThemeKey('a1'), 'dark')).toBe('ardosia')
   })
 })
 

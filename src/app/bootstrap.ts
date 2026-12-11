@@ -1,7 +1,7 @@
 import type { Platform } from '@/platform/types'
 import { createFolderBackup, createSession, type SessionOptions } from '@/session'
 import { isApplePlatform } from './commands/shortcuts'
-import { downloadFile } from './download'
+import { downloadFile } from '@/ui/download'
 import type { LoginReturn } from '@/features/music'
 import { loadAttention } from './attention-loader'
 import { createAttentionState } from './attention-state'

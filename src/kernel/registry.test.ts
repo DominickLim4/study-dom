@@ -653,3 +653,30 @@ describe('folders in the registry', () => {
     ).toThrow('module "questions": the folder "courses" is the app’s')
   })
 })
+
+describe('the opening’s balloon of a module', () => {
+  function opening(id: string, order: number, text: string): AnyModule {
+    return moduleOf({
+      id,
+      label: id,
+      nav: { group: 'writing', order: 10, icon: () => null, opening: { order, text } },
+    })
+  }
+
+  it('is kept as declared', () => {
+    const blog = opening('blog', 70, 'Conte em posts o que você aprendeu.')
+    expect(createModuleRegistry([blog], NONE).byId('blog')?.nav?.opening).toEqual({
+      order: 70,
+      text: 'Conte em posts o que você aprendeu.',
+    })
+  })
+
+  it('refuses an order that is not a finite number, or an empty text', () => {
+    expect(() => createModuleRegistry([opening('blog', Number.NaN, 'Escreva.')], NONE)).toThrow(
+      'module "blog": its balloon in the opening needs a finite order',
+    )
+    expect(() => createModuleRegistry([opening('blog', 70, '  ')], NONE)).toThrow(
+      'module "blog": its balloon in the opening needs a text',
+    )
+  })
+})

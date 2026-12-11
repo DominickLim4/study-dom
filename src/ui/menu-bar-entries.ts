@@ -33,3 +33,27 @@ export interface MenuBarSeparator {
 }
 
 export type MenuBarEntry = MenuBarItem | MenuBarHeading | MenuBarSeparator
+
+// ---- making entries ----------------------------------------------------------------------------
+
+export const separator = (id: string): MenuBarSeparator => ({ kind: 'separator', id })
+
+export const heading = (id: string, label: string): MenuBarHeading => ({
+  kind: 'heading',
+  id,
+  label,
+})
+
+/** An item that says something and leads nowhere ("Lendo…", "Nenhum post ainda"). */
+export const quiet = (id: string, label: string): MenuBarItem => ({
+  kind: 'item',
+  id,
+  label,
+  disabled: true,
+})
+
+/** The item with a quiet fact after its label (a count) and, when given, its spoken name. */
+export function withMeta(item: MenuBarItem, meta: string | undefined, name?: string): MenuBarItem {
+  if (meta === undefined) return item
+  return name === undefined ? { ...item, meta } : { ...item, meta, name }
+}

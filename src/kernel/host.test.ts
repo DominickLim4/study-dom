@@ -19,6 +19,8 @@ const host: ModuleHost = {
     set: () => Promise.resolve(),
     delete: () => Promise.resolve(),
   },
+  markdown: () => Promise.resolve(() => ({ type: 'doc' })),
+  builtInTheme: () => 'light',
 }
 const pane: ModulePane = { id: 'p1', go: () => undefined }
 

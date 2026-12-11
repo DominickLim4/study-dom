@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode, Ref } from 'react'
+import type { VaultFS, VaultPath } from '@/platform/types'
 import type { MenuBarEntry, MenuBarItem } from '@/ui/menu-bar-entries'
 import type { Command } from './commands'
 import type { SlotContribution } from './slots'
@@ -28,6 +29,11 @@ export interface ModuleLocation<L> {
   recentKey?(location: L): string | null
   /** Whether the module's guide may start by itself here; the default is the empty path. */
   startsTour?(location: L): boolean
+  /**
+   * The module's location that shows this file of one of its `folders`; null (or absent) when the
+   * module does not show it, and the app shows the file as its kind (a note in the notes).
+   */
+  ofPath?(path: VaultPath): L | null
 }
 
 export interface ScreenProps<L> {
@@ -73,12 +79,34 @@ export interface ModuleMenuContext<L> {
   here: L | null
   /** An item that goes to `location`, marked current when that is the place on screen. */
   item(id: string, label: string, location: L): MenuBarItem
+  /**
+   * `items` cut to what a menu shows of a long list, then a separator ('<id>-sep-all') and "Ver
+   * todos (N)…" ('<id>-all'), which goes to `all`; `items` as they are when they fit.
+   */
+  capped(id: string, items: readonly MenuBarEntry[], all: L): readonly MenuBarEntry[]
 }
 
-/** A module's menu in the menu bar: its code comes when the bar is shown, never with the module. */
-export interface ModuleMenu<L> {
-  /** What the menu lists, made each time it opens; nothing is read here. */
-  entries(context: ModuleMenuContext<L>): readonly MenuBarEntry[]
+/** Where a module's menu reads its facts from, in the background (the index comes with B2). */
+export interface ModuleMenuSource {
+  /** The open vault's files. */
+  fs: VaultFS
+}
+
+/**
+ * A module's menu in the menu bar: its code comes when the bar is shown, never with the module.
+ * `D` is what it reads in the background to list (labels, the latest items), if anything.
+ */
+export interface ModuleMenu<L, D = undefined> {
+  /**
+   * Read in the background once the menu's code arrives while the bar is shown, and again (a few
+   * seconds later) when something changes in one of the module's `folders`; never when it opens.
+   */
+  read?(source: ModuleMenuSource): Promise<D>
+  /**
+   * What the menu lists, made each time it opens; nothing is read here. `data`: what `read` gave
+   * last; null until a read succeeds, and without `read`.
+   */
+  entries(context: ModuleMenuContext<L>, data: D | null): readonly MenuBarEntry[]
 }
 
 /**
@@ -106,9 +134,18 @@ export interface ModuleDefinition<L = unknown> {
   route?: ModuleRoute<L>
   /** Mounted around the shell, in list order (the first outermost). */
   provider?: ModuleProvider
-  nav?: { group: NavGroupId; order: number; icon: ModuleIcon }
+  nav?: {
+    group: NavGroupId
+    order: number
+    icon: ModuleIcon
+    /**
+     * Its balloon in the opening shown once after a vault is created: at `order` among the app's
+     * (10, 20, …), saying in a line what the area is for. Without it, the opening leaves it out.
+     */
+    opening?: { order: number; text: string }
+  }
   /** Its menu in the menu bar, loaded when the bar is shown; without it, one item to the area. */
-  menu?: () => Promise<{ menu: ModuleMenu<L> }>
+  menu?: () => Promise<{ menu: ModuleMenu<L, unknown> }>
   commands?: readonly CommandSpec<L>[]
   create?: readonly CreateEntry[]
   tour?: { steps: readonly TourStep[] }

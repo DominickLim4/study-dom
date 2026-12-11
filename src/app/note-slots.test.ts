@@ -37,16 +37,14 @@ function appMaps() {
     track: Accessory,
     course: Accessory,
     problem: Accessory,
-    post: Accessory,
   })
 }
 
 describe('the app’s pieces in the notes’ slots', () => {
-  it('fills the accessories of lessons, courses, tracks, problems and posts', () => {
+  it('fills the accessories of lessons, courses, tracks and problems (a post’s is the blog’s)', () => {
     expect(Object.keys(appMaps().accessories).sort()).toEqual([
       'course',
       'lesson',
-      'post',
       'problem',
       'track',
     ])
@@ -235,8 +233,8 @@ describe('the typed notes the modules know', () => {
   })
 
   it('refuses, at install, a module that speaks for a type the app knows', () => {
-    expect(() => registryOf({ post: source() })).toThrow(
-      'module "post": the key "post" of the slot "typed-notes" is the app’s own',
+    expect(() => registryOf({ problem: source() })).toThrow(
+      'module "problem": the key "problem" of the slot "typed-notes" is the app’s own',
     )
   })
 })
