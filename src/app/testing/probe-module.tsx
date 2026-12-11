@@ -33,6 +33,10 @@ const loadScreen: ProbeLoad = () =>
 const loadSettingRow = () =>
   import('./probe-settings').then((module) => ({ Row: module.ProbeSettingRow }))
 
+/** The content of the probe's block on Início, loaded as a module's block is. */
+const loadHomeBlock = () =>
+  import('./probe-home').then((module) => ({ Block: module.ProbeHomeBlock }))
+
 /**
  * The probe; `load` replaces how its screen arrives (a test that makes the first try fail), and
  * `menu` how its menu in the menu bar arrives.
@@ -107,6 +111,7 @@ export function createProbeModule(
         load: loadSettingRow,
       },
     ],
+    home: [{ id: 'sonda-resumo', label: 'Resumo da sonda', order: 35, load: loadHomeBlock }],
   })
 }
 

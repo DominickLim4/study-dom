@@ -100,6 +100,8 @@ export interface ModuleDefinition<L = unknown> {
   tour?: { steps: readonly TourStep[] }
   /** Rows the module adds to sections of Configurações that already exist. */
   settings?: readonly SettingsRowSpec[]
+  /** Blocks the module adds to Início. */
+  home?: readonly HomeBlockSpec[]
 }
 
 /**
@@ -150,4 +152,16 @@ export interface SettingsRowSpec {
   text: string
   /** The control inside the row's panel. Loaded when the section shows, never with the definition. */
   load(): Promise<{ Row: ComponentType }>
+}
+
+/** A block a module adds to Início, which "Organizar Início" shows, hides and orders. */
+export interface HomeBlockSpec {
+  /** What the vault keeps in home.blocks: '<module>' or '<module>-<name>'. Never changes once released. */
+  id: string
+  /** Its name in "Organizar Início". */
+  label: string
+  /** Its place among Início's blocks by default; the app's own are at 10, 20, … */
+  order: number
+  /** Loaded when Início shows it, never with the definition. */
+  load(): Promise<{ Block: ComponentType }>
 }

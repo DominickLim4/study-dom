@@ -433,9 +433,15 @@ export const strings = {
     retry: 'Tentar de novo',
   },
 
-  /** A module's row in Configurações whose control could not be fetched (offline, say). */
-  moduleSettings: {
-    loadFailed: 'Não foi possível carregar esta configuração. Confira a conexão e tente de novo.',
+  /** A module's piece (a row of Configurações, a block of Início) that could not be fetched. */
+  moduleParts: {
+    settingFailed:
+      'Não foi possível carregar esta configuração. Confira a conexão e tente de novo.',
+    blockFailed: 'Não foi possível carregar este bloco. Confira a conexão e tente de novo.',
+    /** A module's block in "Organizar Início": where it comes from. */
+    blockFrom: (module: string) => `Vem de ${module}.`,
+    blockFromArea: (module: string) =>
+      `Vem de ${module}. Sai do Início enquanto a área ${module} estiver oculta na navegação.`,
     retry: 'Tentar de novo',
   },
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   HOME_BLOCKS,
   closeDayEmphasis,
+  defaultBlockOrder,
   homeRows,
   moveBlock,
   visibleBlocks,
@@ -75,5 +76,92 @@ describe('blocks of hidden areas', () => {
     expect(withoutHiddenAreas(all, new Set(['notes', 'review']))).toEqual(
       all.filter((id) => id !== 'retention' && id !== 'continue'),
     )
+  })
+})
+
+describe('defaultBlockOrder', () => {
+  it('is Início’s order of today when no module adds a block', () => {
+    expect(defaultBlockOrder([])).toEqual([...HOME_BLOCKS])
+  })
+
+  it('puts a block at 35 between "retention" (30) and "today" (40)', () => {
+    expect(defaultBlockOrder([{ id: 'sonda-resumo', order: 35 }])).toEqual([
+      'study-now',
+      'first-steps',
+      'retention',
+      'sonda-resumo',
+      'today',
+      'continue',
+      'close-day',
+    ])
+  })
+
+  it('puts the app’s block first on a tie, then the extra ones by id', () => {
+    expect(
+      defaultBlockOrder([
+        { id: 'sonda-b', order: 40 },
+        { id: 'blog', order: 40 },
+        { id: 'decks', order: 5 },
+        { id: 'sonda-a', order: 70 },
+      ]),
+    ).toEqual([
+      'decks',
+      'study-now',
+      'first-steps',
+      'retention',
+      'today',
+      'blog',
+      'sonda-b',
+      'continue',
+      'close-day',
+      'sonda-a',
+    ])
+  })
+})
+
+describe('blocks of modules', () => {
+  it('gives a module’s block a row of its own', () => {
+    expect(homeRows(['retention', 'sonda-resumo', 'today', 'continue'])).toEqual([
+      ['retention'],
+      ['sonda-resumo'],
+      ['today', 'continue'],
+    ])
+  })
+
+  it('keeps "Para hoje" and "Continuar" apart when a module’s block comes between them', () => {
+    expect(homeRows(['today', 'sonda-resumo', 'continue'])).toEqual([
+      ['today'],
+      ['sonda-resumo'],
+      ['continue'],
+    ])
+  })
+
+  it('leaves out the block whose module’s area is hidden, and keeps one with no area', () => {
+    const visible = ['retention', 'sonda-resumo', 'quiet', 'today']
+    const extra = [
+      { id: 'sonda-resumo', area: 'sonda' },
+      { id: 'quiet', area: null },
+    ]
+
+    expect(withoutHiddenAreas(visible, new Set(), extra)).toEqual(visible)
+    expect(withoutHiddenAreas(visible, new Set(['sonda']), extra)).toEqual([
+      'retention',
+      'quiet',
+      'today',
+    ])
+    expect(withoutHiddenAreas(visible, new Set(['sonda', 'tasks', 'quiet']), extra)).toEqual([
+      'retention',
+      'quiet',
+    ])
+  })
+
+  it('shows every block that is arranged and not hidden, a module’s too', () => {
+    expect(
+      visibleBlocks([
+        { id: 'sonda-resumo', hidden: false },
+        { id: 'today', hidden: true },
+        { id: 'continue', hidden: false },
+      ]),
+    ).toEqual(['sonda-resumo', 'continue'])
   })
 })

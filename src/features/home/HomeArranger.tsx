@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button } from '@/ui'
 import { ReorderList } from '@/ui/ReorderList'
 import { Switch } from '@/ui/Switch'
 import type { ArrangedBlock } from '@/vault'
-import { HOME_BLOCKS, isHomeBlock, moveBlock } from './blocks'
+import { defaultBlockOrder, isHomeBlock, moveBlock } from './blocks'
 import { homeStrings } from './strings'
 
 const text = homeStrings.arrange
@@ -15,27 +15,39 @@ export interface HomeArrangerProps {
   unreadable: boolean
   onArrange: (blocks: ArrangedBlock[]) => void
   onDone: () => void
+  /** The modules' blocks: their names, and their places by default. */
+  extraBlocks?: readonly { id: string; label: string; description?: string; order: number }[]
 }
 
-const DEFAULT: ArrangedBlock[] = HOME_BLOCKS.map((id) => ({ id, hidden: false }))
-
-function nameOf(block: ArrangedBlock): string {
-  return isHomeBlock(block.id) ? homeStrings.blocks[block.id].name : block.id
-}
+const NO_EXTRA_BLOCKS: NonNullable<HomeArrangerProps['extraBlocks']> = []
 
 /**
  * "Organizar Início": each block with a switch (on: shown) in a list put in order by its handle (drag,
  * or ↑ ↓ on the focused handle, or the move buttons), then "Restaurar o padrão" and "Pronto". Every
  * change is saved at once. Loaded apart: the first page never carries the reorder list.
  */
-export function HomeArranger({ blocks, unreadable, onArrange, onDone }: HomeArrangerProps) {
+export function HomeArranger({
+  blocks,
+  unreadable,
+  onArrange,
+  onDone,
+  extraBlocks = NO_EXTRA_BLOCKS,
+}: HomeArrangerProps) {
   const titleId = useId()
+  const defaults = useMemo<ArrangedBlock[]>(
+    () => defaultBlockOrder(extraBlocks).map((id) => ({ id, hidden: false })),
+    [extraBlocks],
+  )
+  const nameOf = (block: ArrangedBlock): string =>
+    isHomeBlock(block.id)
+      ? homeStrings.blocks[block.id].name
+      : (extraBlocks.find((extra) => extra.id === block.id)?.label ?? block.id)
   const heading = useRef<HTMLHeadingElement>(null)
   const done = useRef<HTMLButtonElement>(null)
   const [message, setMessage] = useState('')
   const isDefault =
-    blocks.length === DEFAULT.length &&
-    blocks.every((block, at) => block.id === DEFAULT[at]?.id && !block.hidden)
+    blocks.length === defaults.length &&
+    blocks.every((block, at) => block.id === defaults[at]?.id && !block.hidden)
 
   // The keyboard comes here with the panel, so it is read from its title on.
   useEffect(() => {
@@ -79,7 +91,9 @@ export function HomeArranger({ blocks, unreadable, onArrange, onDone }: HomeArra
               checked={!block.hidden}
               label={nameOf(block)}
               description={
-                isHomeBlock(block.id) ? homeStrings.blocks[block.id].description : undefined
+                isHomeBlock(block.id)
+                  ? homeStrings.blocks[block.id].description
+                  : extraBlocks.find((extra) => extra.id === block.id)?.description
               }
               onCheckedChange={(shown) => {
                 onArrange(
@@ -96,7 +110,7 @@ export function HomeArranger({ blocks, unreadable, onArrange, onDone }: HomeArra
           variant="ghost"
           disabled={unreadable || isDefault}
           onClick={() => {
-            onArrange(DEFAULT.map((block) => ({ ...block })))
+            onArrange(defaults.map((block) => ({ ...block })))
             setMessage(text.restored)
             // The button goes quiet once all is back to the default: the keyboard moves on to
             // "Pronto" instead of falling to the page.

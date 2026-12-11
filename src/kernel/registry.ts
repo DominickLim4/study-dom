@@ -4,6 +4,7 @@ import {
   SETTINGS_SECTION_IDS,
   type AnyModule,
   type CommandSpec,
+  type HomeBlockSpec,
   type ModuleMenu,
   type ScreenProps,
   type SettingsRowSpec,
@@ -20,6 +21,8 @@ const NAME = /^[a-z][a-z0-9-]{0,39}$/
 export interface ReservedNames {
   slugs: readonly string[]
   areas: readonly string[]
+  /** The ids of Início's own blocks (what the vault keeps in home.blocks); none when absent. */
+  blocks?: readonly string[]
 }
 
 const NOTHING_RESERVED: ReservedNames = { slugs: [], areas: [] }
@@ -37,6 +40,8 @@ export interface ModuleRegistry {
   readonly commands: readonly ModuleCommand[]
   /** Every module's rows in Configurações, module by module in list order, as declared. */
   readonly settings: readonly ModuleSettingsRow[]
+  /** Every module's blocks of Início, module by module in list order, as declared. */
+  readonly home: readonly ModuleHomeBlock[]
   byId(id: string): AnyModule | undefined
   /** The module whose URLs start with this segment; only modules with a route have one. */
   bySlug(slug: string): AnyModule | undefined
@@ -72,6 +77,35 @@ function checkSettingsRow(
   }
 }
 
+/** A declared block of Início with the module that declared it. */
+export interface ModuleHomeBlock {
+  module: AnyModule
+  block: HomeBlockSpec
+}
+
+/** The rule the vault keeps for an id in home.blocks (see '@/vault/home-layout'). */
+const BLOCK_ID = /^[a-z0-9][a-z0-9-]{0,39}$/
+
+function checkHomeBlock(
+  definition: AnyModule,
+  block: HomeBlockSpec,
+  taken: ReadonlySet<string>,
+  reserved: readonly string[],
+): void {
+  const { id } = definition
+  const name = `the block "${block.id}"`
+  if (!BLOCK_ID.test(block.id)) refuse(definition, `${name} must match ${BLOCK_ID.source}`)
+  const owned =
+    block.id === id || (block.id.startsWith(`${id}-`) && block.id.length > id.length + 1)
+  if (!owned) refuse(definition, `${name} must be "${id}" or "${id}-<name>"`)
+  if (reserved.includes(block.id)) refuse(definition, `${name} is one of Início’s own`)
+  if (taken.has(block.id)) refuse(definition, `${name} is declared twice`)
+  if (typeof block.order !== 'number' || !Number.isFinite(block.order)) {
+    refuse(definition, `${name} needs a finite order`)
+  }
+  if (block.label.trim() === '') refuse(definition, `${name} needs a label`)
+}
+
 /** Checks the set and builds its lookups; throws, naming the module and the rule, when invalid. */
 export function createModuleRegistry(
   definitions: readonly AnyModule[],
@@ -83,6 +117,8 @@ export function createModuleRegistry(
   const navOrders = new Map<string, AnyModule>()
   const commands: ModuleCommand[] = []
   const settings: ModuleSettingsRow[] = []
+  const blockIds = new Set<string>()
+  const home: ModuleHomeBlock[] = []
 
   for (const definition of definitions) {
     const { id } = definition
@@ -148,12 +184,19 @@ export function createModuleRegistry(
       rowIds.add(row.id)
       settings.push({ module: definition, row })
     }
+
+    for (const block of definition.home ?? []) {
+      checkHomeBlock(definition, block, blockIds, reserved.blocks ?? [])
+      blockIds.add(block.id)
+      home.push({ module: definition, block })
+    }
   }
 
   return {
     modules: Object.freeze([...definitions]),
     commands: Object.freeze(commands),
     settings: Object.freeze(settings),
+    home: Object.freeze(home),
     byId: (id) => byId.get(id),
     bySlug: (slug) => bySlug.get(slug),
   }
@@ -231,6 +274,27 @@ export function loadModuleRoute(definition: AnyModule): Promise<LoadedRoute> {
   return loading
 }
 
+/**
+ * The promise kept for `key`, or a new one from `load`; a failed load is forgotten, so the next try
+ * loads again. A load that throws instead of rejecting is a failure like any other.
+ */
+function keptLoad<K extends object, T>(
+  loads: WeakMap<K, Promise<T>>,
+  key: K,
+  load: () => Promise<T>,
+): Promise<T> {
+  const kept = loads.get(key)
+  if (kept !== undefined) return kept
+  const loading = new Promise<T>((resolve) => {
+    resolve(load())
+  }).catch((error: unknown) => {
+    if (loads.get(key) === loading) loads.delete(key)
+    throw error
+  })
+  loads.set(key, loading)
+  return loading
+}
+
 interface LoadedSettingsRow {
   Row: ComponentType
 }
@@ -240,17 +304,19 @@ const rowLoads = new WeakMap<SettingsRowSpec, Promise<LoadedSettingsRow>>()
 /** Keeps the promise per row; forgets it when the load fails, so the next try loads again. */
 export function loadSettingsRow(entry: ModuleSettingsRow): Promise<LoadedSettingsRow> {
   const { row } = entry
-  const kept = rowLoads.get(row)
-  if (kept !== undefined) return kept
-  // A load that throws instead of rejecting is a failure like any other.
-  const loading = new Promise<LoadedSettingsRow>((resolve) => {
-    resolve(row.load())
-  }).catch((error: unknown) => {
-    if (rowLoads.get(row) === loading) rowLoads.delete(row)
-    throw error
-  })
-  rowLoads.set(row, loading)
-  return loading
+  return keptLoad(rowLoads, row, () => row.load())
+}
+
+interface LoadedHomeBlock {
+  Block: ComponentType
+}
+
+const blockLoads = new WeakMap<HomeBlockSpec, Promise<LoadedHomeBlock>>()
+
+/** Keeps the promise per block; forgets it when the load fails, so the next try loads again. */
+export function loadHomeBlock(entry: ModuleHomeBlock): Promise<LoadedHomeBlock> {
+  const { block } = entry
+  return keptLoad(blockLoads, block, () => block.load())
 }
 
 const menus = new WeakMap<AnyModule, Promise<ModuleMenu<unknown>>>()

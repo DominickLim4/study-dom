@@ -44,6 +44,7 @@ import { useTracksHost } from './tracks-host'
 import { StudyRoute } from './study-host'
 import { ModuleRoute } from './module-route'
 import { useModuleSettingsRows } from './module-settings'
+import { useModuleHomeBlocks } from './module-home'
 import { HealthRoute } from './health-host'
 import { setHomeEditing, useHomeEditing, useHomeLayout } from './home-host'
 import { openDayClose, useDayClosed } from './day-close-host'
@@ -296,6 +297,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const logVersion = useLogVersion()
   const { layout, arrange } = useHomeLayout()
   const hiddenAreas = useNavLayout().hidden
+  const moduleBlocks = useModuleHomeBlocks()
   const editing = useHomeEditing()
   const dayClosed = useDayClosed(today)
   const announce = useAnnounce()
@@ -330,6 +332,7 @@ function HomeRoute({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
       dayClosed={dayClosed}
       announce={announce}
       hiddenAreas={hiddenAreas}
+      extraBlocks={moduleBlocks}
     />
   )
 }

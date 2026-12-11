@@ -29,12 +29,14 @@ import {
 import { RetentionLine } from './RetentionLine'
 import { FolderCopyNotice } from './FolderCopyNotice'
 import {
-  HOME_BLOCKS,
   closeDayEmphasis,
+  defaultBlockOrder,
   homeRows,
+  isHomeBlock,
   visibleBlocks,
   withoutHiddenAreas,
   type HomeBlockId,
+  type HomeExtraBlock,
 } from './blocks'
 import { backupReminder, greetingFact, salutation, type TaskCounts } from './greeting'
 import { homeStrings as text } from './strings'
@@ -142,9 +144,15 @@ export interface HomeScreenProps {
    * their part of "Continuar" and their count in the greeting are left out. Their data stays.
    */
   hiddenAreas?: ReadonlySet<string>
+  /**
+   * Blocks from outside this feature (the modules'), each in a panel with its name, at its order
+   * among Início's own (10, 20, …) unless the arrangement says otherwise.
+   */
+  extraBlocks?: readonly HomeExtraBlock[]
 }
 
 const NO_AREAS: ReadonlySet<string> = new Set()
+const NO_EXTRA_BLOCKS: readonly HomeExtraBlock[] = []
 
 /** Início: the greeting states today's fact from the tasks; nothing here is invented. */
 export function HomeScreen({
@@ -170,6 +178,7 @@ export function HomeScreen({
   dayClosed = null,
   announce,
   hiddenAreas = NO_AREAS,
+  extraBlocks = NO_EXTRA_BLOCKS,
 }: HomeScreenProps) {
   const tasksShown = !hiddenAreas.has('tasks')
   const reviewShown = !hiddenAreas.has('review')
@@ -229,8 +238,11 @@ export function HomeScreen({
 
   const [latest, ...earlier] = recent
 
-  const arranged = useMemo(() => arrangeHomeBlocks(layout?.blocks ?? null, HOME_BLOCKS), [layout])
-  const rows = homeRows(withoutHiddenAreas(visibleBlocks(arranged), hiddenAreas))
+  const arranged = useMemo(
+    () => arrangeHomeBlocks(layout?.blocks ?? null, defaultBlockOrder(extraBlocks)),
+    [layout, extraBlocks],
+  )
+  const rows = homeRows(withoutHiddenAreas(visibleBlocks(arranged), hiddenAreas, extraBlocks))
   // After "Organizar Início" was used, the blocks come back sliding in, not dealt again.
   const [arrangedOnce, setArrangedOnce] = useState(false)
   if (editing && !arrangedOnce) setArrangedOnce(true)
@@ -381,6 +393,7 @@ export function HomeScreen({
         >
           <HomeArranger
             blocks={arranged}
+            extraBlocks={extraBlocks}
             unreadable={layout?.unreadable === true}
             onArrange={onArrange}
             onDone={() => {
@@ -403,7 +416,13 @@ export function HomeScreen({
                 data-pair={row.length === 2 ? '' : undefined}
               >
                 {row.map((id) => (
-                  <Fragment key={id}>{blocks[id]()}</Fragment>
+                  <Fragment key={id}>
+                    {isHomeBlock(id) ? (
+                      blocks[id]()
+                    ) : (
+                      <ExtraBlock block={extraBlocks.find((block) => block.id === id)} />
+                    )}
+                  </Fragment>
                 ))}
               </div>
             ))}
@@ -427,6 +446,16 @@ export function HomeScreen({
         </>
       )}
     </div>
+  )
+}
+
+/** A module's block: a panel with its name, like Início's own, holding what the module draws. */
+function ExtraBlock({ block }: { block: HomeExtraBlock | undefined }) {
+  if (block === undefined) return null
+  return (
+    <Panel title={block.label} className="home-module">
+      {block.content}
+    </Panel>
   )
 }
 
