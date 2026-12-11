@@ -14,6 +14,11 @@ const host: ModuleHost = {
   announce: () => undefined,
   record: () => Promise.resolve({ status: 'written', path: 'log/a.jsonl' }),
   OfflineHint: () => null,
+  local: {
+    get: () => Promise.resolve(undefined),
+    set: () => Promise.resolve(),
+    delete: () => Promise.resolve(),
+  },
 }
 const pane: ModulePane = { id: 'p1', go: () => undefined }
 

@@ -27,6 +27,8 @@ export interface ReservedNames {
   blocks?: readonly string[]
   /** The keys the app fills itself, by slot id; none when absent. */
   slotKeys?: Readonly<Record<string, readonly string[]>>
+  /** The top folders of the vault the app's own areas keep; none when absent. */
+  folders?: readonly string[]
 }
 
 const NOTHING_RESERVED: ReservedNames = { slugs: [], areas: [] }
@@ -53,6 +55,8 @@ export interface ModuleRegistry {
   byId(id: string): AnyModule | undefined
   /** The module whose URLs start with this segment; only modules with a route have one. */
   bySlug(slug: string): AnyModule | undefined
+  /** The module that owns this top folder of the vault (compared in lower case). */
+  byFolder(top: string): AnyModule | undefined
 }
 
 /** A module's provider with the module that declared it. */
@@ -147,6 +151,21 @@ export interface SlotEntry<T> {
 
 const NO_SLOT_ENTRIES: ReadonlyMap<string, SlotEntry<unknown>> = new Map()
 
+/** A top folder of the vault a module declares: one name of the rule, no one else's. */
+function checkFolder(
+  definition: AnyModule,
+  folder: string,
+  taken: ReadonlyMap<string, AnyModule>,
+  reserved: readonly string[],
+): void {
+  const name = `the folder "${folder}"`
+  if (!NAME.test(folder)) refuse(definition, `${name} must match ${NAME.source}`)
+  if (reserved.includes(folder)) refuse(definition, `${name} is the app’s`)
+  const holder = taken.get(folder)
+  if (holder === definition) refuse(definition, `${name} is declared twice`)
+  if (holder !== undefined) refuse(definition, `${name} belongs to "${holder.id}"`)
+}
+
 /** Checks the set and builds its lookups; throws, naming the module and the rule, when invalid. */
 export function createModuleRegistry(
   definitions: readonly AnyModule[],
@@ -162,6 +181,7 @@ export function createModuleRegistry(
   const slots = new Map<string, Map<string, SlotEntry<unknown>>>()
   const home: ModuleHomeBlock[] = []
   const providers: ModuleProviderEntry[] = []
+  const byFolder = new Map<string, AnyModule>()
 
   for (const definition of definitions) {
     const { id } = definition
@@ -252,6 +272,11 @@ export function createModuleRegistry(
       checkNeeds(definition, definition.provider, definitions, providers)
       providers.push({ module: definition, provider: definition.provider })
     }
+
+    for (const folder of definition.folders ?? []) {
+      checkFolder(definition, folder, byFolder, reserved.folders ?? [])
+      byFolder.set(folder, definition)
+    }
   }
 
   return {
@@ -264,6 +289,7 @@ export function createModuleRegistry(
       (slots.get(slot.id) ?? NO_SLOT_ENTRIES) as ReadonlyMap<string, SlotEntry<T>>,
     byId: (id) => byId.get(id),
     bySlug: (slug) => bySlug.get(slug),
+    byFolder: (top) => byFolder.get(top.toLowerCase()),
   }
 }
 

@@ -231,24 +231,6 @@ export const guidesStrings = {
         text: 'Abra um problema, escreva a solução e clique em Executar para rodar os testes. No fim, Concluir tentativa guarda como foi, e o problema volta na Revisão para você refazer.',
       },
     ],
-    questions: [
-      {
-        title: 'Temas de questões',
-        text: 'Cada tema é um arquivo de questões, de múltipla escolha ou de certo ou errado. As questões das aulas aparecem sozinhas em Dos cursos. Ao lado de cada tema: quantas há, quantas você respondeu e o acerto.',
-      },
-      {
-        title: 'Praticar',
-        text: 'Marque um ou mais temas e monte a prática: quantas questões, quais delas e quando ver a correção.',
-      },
-      {
-        title: 'Escrever e importar',
-        text: 'No menu ⋯ ficam Novo tema, Importar questões e Gerar com IA, que prepara um pedido para você colar numa IA de sua escolha.',
-      },
-      {
-        title: 'Responder',
-        text: 'Na prática, o número ou a letra de uma alternativa a marca e Enter responde. Se sair no meio, a prática fica guardada neste aparelho para você continuar.',
-      },
-    ],
     blog: [
       {
         title: 'Escreva um post',

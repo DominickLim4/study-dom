@@ -4,7 +4,7 @@ import { APP_MODULES, startModules } from '@/app/modules'
 import { probeModule } from '@/app/testing/probe-module'
 import type { MenuBarEntry, MenuBarItem, MenuBarMenu } from '@/ui/MenuBar'
 import type { IndexedCourse, IndexedProblem } from '@/vault'
-import type { Route } from '@/app/router'
+import { parseHash, routeHref, type Route } from '@/app/router'
 import {
   MENU_CAP,
   NO_MENU_DATA,
@@ -254,6 +254,33 @@ describe('menu bar: Leituras', () => {
     expect(only.map((entry) => entry.label)).toEqual(['Leituras'])
     only[0]?.onActivate?.()
     expect(went).toEqual([{ name: 'module', module: 'readings', path: [], query: '' }])
+  })
+})
+
+/** The menus of every installed module that has one, as the bar has them once they arrived. */
+async function installedMenus(): Promise<ReadonlyMap<string, ModuleMenu<unknown>>> {
+  const ids = getModules()
+    .modules.filter((definition) => definition.menu !== undefined)
+    .map((definition) => definition.id)
+  return moduleMenus(...ids)
+}
+
+describe('menu bar: Questões', () => {
+  it('leads to the bank, the current place while the bank or a topic is shown', async () => {
+    const { ctx, went } = context(parseHash('#/questions'))
+    const menus = buildMenus(NO_MENU_DATA, { ...ctx, moduleMenus: await installedMenus() })
+    expect(menu(menus, 'questions').current).toBe(true)
+    const entries = menu(menus, 'questions').entries()
+    expect(entries.map((entry) => [entry.kind, entry.id])).toEqual([['item', 'questions']])
+    const bank = item(entries, 'Todos os temas')
+    expect(bank.current).toBe(true)
+    bank.onActivate?.()
+    expect(went.map(routeHref)).toEqual(['#/questions'])
+    // In a topic, Questões is still where the person is; the bank's item is not the place.
+    const atTopic = context(parseHash('#/questions/tema/questions/Redes.md'))
+    const there = buildMenus(NO_MENU_DATA, { ...atTopic.ctx, moduleMenus: await installedMenus() })
+    expect(menu(there, 'questions').current).toBe(true)
+    expect(item(menu(there, 'questions').entries(), 'Todos os temas').current).toBe(false)
   })
 })
 

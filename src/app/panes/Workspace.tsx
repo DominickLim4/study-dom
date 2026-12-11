@@ -306,6 +306,7 @@ function PaneChrome({
 
 function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }: PaneViewProps) {
   const panes = usePanes()
+  const actions = usePaneActions()
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const href = screenOf(pane.route)
@@ -340,15 +341,17 @@ function PaneView({ pane, index, count, focused, maximized, canMaximize, apple }
     }),
     [id, panes],
   )
-  // The same pane as a module's screen sees it (src/kernel/host.ts): it moves by place.
+  // The same pane as a module's screen sees it (src/kernel/host.ts): it moves by place, or opens
+  // one beside with the panes' own "open beside".
   const modulePane = useMemo<ModulePane>(
     () => ({
       id,
       go: (place, options) => {
-        panes.navigateIn(id, routeOfPlace(place), options)
+        if (options?.beside === true) void actions.openBeside(routeOfPlace(place))
+        else panes.navigateIn(id, routeOfPlace(place), options)
       },
     }),
-    [id, panes],
+    [actions, id, panes],
   )
   const take = () => {
     if (!isFocused.current && !restoring) panes.focus(id)

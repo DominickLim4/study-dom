@@ -32,6 +32,7 @@ import {
   type QuestionKind,
 } from './form'
 import { letter, questionsStrings } from './strings'
+import './questions.css'
 
 const f = questionsStrings.form
 const t = questionsStrings.topicDialog

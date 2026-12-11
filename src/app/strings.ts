@@ -7,7 +7,6 @@ export const strings = {
     tasks: 'Tarefas',
     notes: 'Notas',
     problems: 'Problemas',
-    questions: 'Questões',
     courses: 'Cursos',
     review: 'Revisão',
     tracks: 'Roadmaps',
@@ -74,8 +73,6 @@ export const strings = {
     task: 'Tarefa',
     drawing: 'Desenho',
     problem: 'Problema',
-    question: 'Questão',
-    questionTopic: 'Tema de questões',
     course: 'Curso',
     track: 'Roadmap',
     deck: 'Pacote de flashcards',
@@ -144,7 +141,6 @@ export const strings = {
       tasks: 'Tarefas',
       panes: 'Painéis',
       problems: 'Problemas',
-      questions: 'Questões',
       courses: 'Cursos',
       review: 'Revisão',
       study: 'Estudar agora',
@@ -220,11 +216,6 @@ export const strings = {
     newProblem: 'Novo problema',
     runTests: 'Executar testes',
     concludeAttempt: 'Concluir tentativa',
-    goQuestions: 'Ir para Questões',
-    newQuestion: 'Nova questão',
-    newQuestionTopic: 'Novo tema de questões',
-    importQuestions: 'Importar questões…',
-    generateQuestions: 'Gerar questões com IA',
     goCourses: 'Ir para Cursos',
     newCourse: 'Novo curso',
     importPackage: 'Importar curso ou problema',
@@ -321,12 +312,6 @@ export const strings = {
     // Not 'Configurar…': typing 'configura' in the palette keeps leading to Configurações.
     configure: 'Blog: nome, descrição, autor e sobre',
     exportSite: 'Exportar blog como site',
-  },
-
-  questions: {
-    openTopic: 'Abrir o tema',
-    loading: 'Lendo as questões…',
-    loadFailed: 'Não foi possível carregar as questões.',
   },
 
   decks: {

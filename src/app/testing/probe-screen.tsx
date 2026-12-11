@@ -1,15 +1,30 @@
+import { useEffect, useState } from 'react'
 import { useModuleHost, usePane, type ScreenProps } from '@/kernel'
 import type { ProbeLocation } from './probe-module'
 import { useProbeCount } from './probe-provider'
 
 // The probe's screen, loaded on demand as a module's screen is: it shows its place and uses each
-// port a module's screen has (its pane, the status line, the offline notice), and the count its
-// provider holds.
+// port a module's screen has (its pane and the one beside, the status line, the offline notice, the
+// device), and the count its provider holds.
+
+/** The probe's key on the device: a module keeps its own keys ('<id>-…'). */
+const DEVICE_KEY = 'sonda-nota'
 
 export function ProbeScreen({ location, headingRef }: ScreenProps<ProbeLocation>) {
   const pane = usePane()
-  const { announce, OfflineHint } = useModuleHost()
+  const { announce, OfflineHint, local } = useModuleHost()
   const count = useProbeCount()
+  const [kept, setKept] = useState<string | null>(null)
+  const [saved, setSaved] = useState(0)
+  useEffect(() => {
+    let current = true
+    void local.get<string>(DEVICE_KEY).then((value) => {
+      if (current) setKept(value ?? null)
+    })
+    return () => {
+      current = false
+    }
+  }, [local, saved])
   return (
     <div className="probe">
       <h1 ref={headingRef} tabIndex={-1} data-tour="probe-heading">
@@ -21,6 +36,7 @@ export function ProbeScreen({ location, headingRef }: ScreenProps<ProbeLocation>
           : `Item ${location.item}, aba ${location.tab}`}
       </p>
       {count === null ? null : <p>{`Contagem ${String(count)}`}</p>}
+      {kept === null ? null : <p>{`No aparelho: ${kept}`}</p>}
       <OfflineHint />
       <button
         type="button"
@@ -29,6 +45,24 @@ export function ProbeScreen({ location, headingRef }: ScreenProps<ProbeLocation>
         }}
       >
         Abrir o item B
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          pane.go({ name: 'module', module: 'sonda', path: ['item', 'C'] }, { beside: true })
+        }}
+      >
+        Abrir o item C ao lado
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          void local.set(DEVICE_KEY, 'guardado').then(() => {
+            setSaved((value) => value + 1)
+          })
+        }}
+      >
+        Guardar no aparelho
       </button>
       <button
         type="button"

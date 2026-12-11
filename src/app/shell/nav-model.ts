@@ -1,6 +1,5 @@
 import {
   Braces,
-  ClipboardCheck,
   GalleryVerticalEnd,
   GraduationCap,
   House,
@@ -44,16 +43,7 @@ export type AreaId = string
 
 /** The areas of the app itself, which are not modules. */
 export type AppAreaId =
-  | 'home'
-  | 'tasks'
-  | 'review'
-  | 'notes'
-  | 'courses'
-  | 'tracks'
-  | 'decks'
-  | 'problems'
-  | 'questions'
-  | 'blog'
+  'home' | 'tasks' | 'review' | 'notes' | 'courses' | 'tracks' | 'decks' | 'problems' | 'blog'
 
 /** The areas that can carry a count: a queue that asks for action today. */
 export type Counted = 'tasks' | 'review'
@@ -175,21 +165,6 @@ const APP_AREAS: readonly AppArea[] = [
     commands: ['nav.problems', 'problems.new'],
   },
   {
-    id: 'questions',
-    group: 'practice',
-    order: 20,
-    label: strings.nav.questions,
-    icon: ClipboardCheck,
-    route: { name: 'questions' },
-    commands: [
-      'nav.questions',
-      'questions.new',
-      'questions.newTopic',
-      'questions.import',
-      'questions.generate',
-    ],
-  },
-  {
     id: 'blog',
     group: 'writing',
     order: 10,
@@ -296,6 +271,18 @@ export type RouteArea = AreaId
  * note, a file or a drawing to Notas, unless it lives in a course, a problem or a track, which it
  * then belongs to (a lesson knows its course); a module's place to the module.
  */
+/** The top folders of the vault the app's own areas keep, and whose they are. */
+const APP_FOLDERS: ReadonlyMap<string, AppAreaId> = new Map([
+  ['courses', 'courses'],
+  ['problems', 'problems'],
+  ['tracks', 'tracks'],
+  ['flashcards', 'decks'],
+  ['blog', 'blog'],
+])
+
+/** The top folders of the vault no module may declare (see src/app/modules.ts). */
+export const CORE_FOLDERS: readonly string[] = [...APP_FOLDERS.keys()]
+
 export function areaOf(route: Route): RouteArea {
   switch (route.name) {
     case 'module':
@@ -316,14 +303,10 @@ export function areaOf(route: Route): RouteArea {
     case 'note':
     case 'file':
     case 'drawing': {
-      const top = route.path.slice(0, route.path.indexOf('/')).toLowerCase()
-      if (top === 'courses') return 'courses'
-      if (top === 'problems') return 'problems'
-      if (top === 'questions') return 'questions'
-      if (top === 'tracks') return 'tracks'
-      if (top === 'flashcards') return 'decks'
-      if (top === 'blog') return 'blog'
-      return 'notes'
+      const slash = route.path.indexOf('/')
+      const top = slash === -1 ? '' : route.path.slice(0, slash).toLowerCase()
+      if (top === '') return 'notes'
+      return getModules().byFolder(top)?.id ?? APP_FOLDERS.get(top) ?? 'notes'
     }
     case 'trash':
       return 'notes'

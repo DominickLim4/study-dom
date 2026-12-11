@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startModules } from '@/app/modules'
-import type { Route } from '@/app/router'
+import { parseHash, type Route } from '@/app/router'
 import { CORE_AREAS, navGroups } from '@/app/shell/nav-model'
 import { guidesStrings } from './strings'
 import { TOUR_IDS, isTourId, startingArea, tourIdFor, tourOf } from './tours'
@@ -66,6 +66,40 @@ describe('the guides of the areas', () => {
     })
   })
 
+  it('give Questões its guide as it has always been: same id, steps, texts and targets', () => {
+    expect(tourOf('questions')).toEqual({
+      id: 'questions',
+      area: 'Questões',
+      steps: [
+        {
+          title: 'Temas de questões',
+          text: 'Cada tema é um arquivo de questões, de múltipla escolha ou de certo ou errado. As questões das aulas aparecem sozinhas em Dos cursos. Ao lado de cada tema: quantas há, quantas você respondeu e o acerto.',
+          target: 'questions-tree',
+        },
+        {
+          title: 'Praticar',
+          text: 'Marque um ou mais temas e monte a prática: quantas questões, quais delas e quando ver a correção.',
+          target: 'questions-practice',
+        },
+        {
+          title: 'Escrever e importar',
+          text: 'No menu ⋯ ficam Novo tema, Importar questões e Gerar com IA, que prepara um pedido para você colar numa IA de sua escolha.',
+          target: 'questions-more',
+          optional: true,
+        },
+        {
+          title: 'Responder',
+          text: 'Na prática, o número ou a letra de uma alternativa a marca e Enter responde. Se sair no meio, a prática fica guardada neste aparelho para você continuar.',
+          target: null,
+        },
+      ],
+    })
+    // It starts by itself on the bank, never on one topic's page.
+    expect(startingArea(parseHash('#/questions'))).toBe('questions')
+    expect(tourIdFor(parseHash('#/questions'))).toBe('questions')
+    expect(startingArea(parseHash('#/questions/tema/questions/Redes.md'))).toBeNull()
+  })
+
   it('are named after their area', () => {
     expect(tourOf('tracks').area).toBe('Roadmaps')
     expect(tourOf('home').area).toBe('Início')
@@ -105,8 +139,14 @@ describe('the guides of the areas', () => {
     expect(startingArea(readings([]))).toBe('readings')
     expect(startingArea(readings(['reading', 'Redes.md']))).toBe('readings')
     expect(tourIdFor(readings(['reading', 'Redes.md']))).toBe('readings')
-    expect(startingArea({ name: 'questions' })).toBe('questions')
-    expect(startingArea({ name: 'questions', topic: 'questions/Redes.md' })).toBeNull()
+    const questions = (path: string[]): Route => ({
+      name: 'module',
+      module: 'questions',
+      path,
+      query: '',
+    })
+    expect(startingArea(questions([]))).toBe('questions')
+    expect(startingArea(questions(['tema', 'questions', 'Redes.md']))).toBeNull()
     expect(startingArea({ name: 'health' })).toBeNull()
     expect(startingArea({ name: 'home' })).toBe('home')
     expect(startingArea({ name: 'settings', section: 'dados' })).toBe('settings')

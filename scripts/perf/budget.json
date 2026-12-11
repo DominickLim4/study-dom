@@ -5,6 +5,10 @@
   "shell-total": { "max": 513024 },
   "forbiddenInitial": [
     "src/features/readings/route.tsx",
-    "src/features/readings/ReadingsScreen.tsx"
+    "src/features/readings/ReadingsScreen.tsx",
+    "src/features/questions/route.tsx",
+    "src/features/questions/QuestionsScreen.tsx",
+    "src/features/questions/TopicScreen.tsx",
+    "src/features/questions/dialogs.tsx"
   ]
 }

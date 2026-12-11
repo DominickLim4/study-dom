@@ -609,3 +609,47 @@ describe('providers in the registry', () => {
     )
   })
 })
+
+describe('folders in the registry', () => {
+  function foldered(id: string, folders: readonly string[]): AnyModule {
+    return moduleOf({ id, label: id, folders })
+  }
+
+  it('finds the module that owns a top folder of the vault, in any case', () => {
+    const registry = createModuleRegistry(
+      [foldered('questions', ['questions']), foldered('quiet', [])],
+      NONE,
+    )
+
+    expect(registry.byFolder('questions')?.id).toBe('questions')
+    expect(registry.byFolder('Questions')?.id).toBe('questions')
+    expect(registry.byFolder('quiet')).toBeUndefined()
+    expect(registry.byFolder('notes')).toBeUndefined()
+  })
+
+  it('refuses a folder outside the rule', () => {
+    for (const folder of ['Questions', 'q/a', '', '1questions', 'questões']) {
+      expect(() => createModuleRegistry([foldered('questions', [folder])], NONE)).toThrow(
+        `module "questions": the folder "${folder}" must match`,
+      )
+    }
+  })
+
+  it('refuses a folder two modules declare, or one module twice', () => {
+    expect(() =>
+      createModuleRegistry([foldered('questions', ['bank']), foldered('decks', ['bank'])], NONE),
+    ).toThrow('module "decks": the folder "bank" belongs to "questions"')
+    expect(() => createModuleRegistry([foldered('questions', ['bank', 'bank'])], NONE)).toThrow(
+      'module "questions": the folder "bank" is declared twice',
+    )
+  })
+
+  it('refuses a folder the app keeps for itself', () => {
+    expect(() =>
+      createModuleRegistry([foldered('questions', ['courses'])], {
+        ...NONE,
+        folders: ['courses'],
+      }),
+    ).toThrow('module "questions": the folder "courses" is the app’s')
+  })
+})

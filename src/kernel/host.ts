@@ -1,4 +1,5 @@
 import { createContext, createElement, useContext, type ComponentType, type ReactNode } from 'react'
+import type { LocalStore } from '@/platform/types'
 import type {
   LogEvent,
   RecordResult,
@@ -61,13 +62,19 @@ export interface ModuleHost {
   record(make: (log: EventLogApi, device: string) => LogEvent): Promise<RecordResult>
   /** The line that says a part of the app is not downloaded while offline; calls back when online. */
   OfflineHint: ComponentType<{ onOnline?: () => void }>
+  /** What this device keeps outside the vault. A module uses keys of its own ('<id>-…'). */
+  local: LocalStore
 }
 
 /** The pane a screen is drawn in. */
 export interface ModulePane {
   id: string
-  /** Shows the place in this pane (the address follows only when this pane has the focus). */
-  go(place: Place, options?: { replace?: boolean }): void
+  /**
+   * Shows the place in this pane (the address follows only when this pane has the focus);
+   * `beside`: in the pane beside this one, which is opened when there is none, and this pane stays
+   * as it is (`replace` does not apply then).
+   */
+  go(place: Place, options?: { replace?: boolean; beside?: boolean }): void
 }
 
 const ModuleHostContext = createContext<ModuleHost | null>(null)

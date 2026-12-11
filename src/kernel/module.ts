@@ -118,6 +118,8 @@ export interface ModuleDefinition<L = unknown> {
   home?: readonly HomeBlockSpec[]
   /** What the module puts in the app's slots (a note accessory, a fenced block…), by key. */
   slots?: readonly SlotContribution[]
+  /** Top folders of the vault that are this module's: a file inside one is shown under its area. */
+  folders?: readonly string[]
 }
 
 /**

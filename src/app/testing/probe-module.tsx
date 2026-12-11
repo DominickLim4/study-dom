@@ -142,6 +142,7 @@ export function createProbeModule(
       contribute(fencedBlockSlot, PROBE_ID, ProbeFencedBlock),
       contribute(typedNotesSlot, PROBE_ID, notes),
     ],
+    folders: ['sonda'],
   })
   return probe
 }

@@ -41,7 +41,6 @@ export const menubarStrings = {
   dueSpoken: (label: string, n: number) =>
     `${label}, ${n.toLocaleString('pt-BR')} ${n === 1 ? 'cartão para hoje' : 'cartões para hoje'}`,
   noProblems: 'Nenhum problema ainda',
-  questionBank: 'Todos os temas',
   byTopic: 'Por tópico',
   byDifficulty: 'Por dificuldade',
   noTopics: 'Nenhum problema com tópico',

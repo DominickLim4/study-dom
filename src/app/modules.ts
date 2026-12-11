@@ -1,15 +1,17 @@
 import { HOME_BLOCKS } from '@/features/home/blocks'
+import { questionsModule } from '@/features/questions'
 import { readingsModule } from '@/features/readings'
 import { installModules, installNavigation, type AnyModule, type ReservedNames } from '@/kernel'
 import { TOUR_IDS } from './guides/tours'
 import { APP_SLOT_KEYS } from './note-slots'
 import { CORE_SLUGS, appNavigation } from './router'
-import { CORE_AREAS } from './shell/nav-model'
+import { CORE_AREAS, CORE_FOLDERS } from './shell/nav-model'
 
 // The modules the app runs with: a module enters the app with one line here (its `module.ts`,
-// which never imports its screen). The shell reads their declarations from the registry.
+// which never imports its screen). The shell reads their declarations from the registry. The order
+// is the palette's: Questões' commands came before Leituras' when both were the app's.
 
-export const APP_MODULES: readonly AnyModule[] = [readingsModule]
+export const APP_MODULES: readonly AnyModule[] = [questionsModule, readingsModule]
 
 /**
  * What the app keeps for itself: the first segments of its own URLs, the ids of its own areas and
@@ -21,6 +23,7 @@ export const RESERVED_NAMES: ReservedNames = {
   areas: [...new Set<string>([...CORE_AREAS, ...TOUR_IDS])],
   blocks: HOME_BLOCKS,
   slotKeys: APP_SLOT_KEYS,
+  folders: CORE_FOLDERS,
 }
 
 /**

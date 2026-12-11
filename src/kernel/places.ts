@@ -16,6 +16,8 @@ export type Place =
    * by the module's `parse`; anything it does not understand is its default place.
    */
   | { name: 'module'; module: string; path?: readonly string[]; query?: string }
+  /** A lesson, shown in its course: the course's folder and the lesson's link target. */
+  | { name: 'lesson'; course: VaultPath; lesson: string }
 
 export interface Navigation {
   /** The address of the place, for a link. */

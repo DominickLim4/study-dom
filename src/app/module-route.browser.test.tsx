@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { focusedPlace, go, runCommand, type AnyModule } from '@/kernel'
 import { createMemoryPlatform } from '@/platform/memory/memory'
+import type { Platform } from '@/platform/types'
 import { createSession } from '@/session'
 import { createIndex, createMemoryIndexCache } from '@/vault'
 import { App } from './App'
@@ -32,7 +33,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mount(probe: AnyModule = createProbeModule()) {
+async function mount(probe: AnyModule = createProbeModule()): Promise<Platform> {
   stop = startModules([probe])
   const platform = createMemoryPlatform()
   await platform.local.set(GUIDES_KEY, 'off')
@@ -63,6 +64,7 @@ async function mount(probe: AnyModule = createProbeModule()) {
   )
   await userEvent.click(page.getByRole('button', { name: 'Começar' }))
   await expect.element(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()
+  return platform
 }
 
 const heading = () => page.getByRole('heading', { level: 1, name: 'Sonda' })
@@ -126,6 +128,29 @@ describe('a module’s route', () => {
 
     await expect.element(page.getByText('Item B, aba detalhe')).toBeVisible()
     expect(location.hash).toBe('#/notes?recentes')
+  })
+
+  it('opens a place beside with usePane().go(…, { beside }), leaving its own pane as it is', async () => {
+    await mount()
+    location.hash = '#/sonda'
+    await expect.element(heading()).toBeVisible()
+
+    await userEvent.click(page.getByRole('button', { name: 'Abrir o item C ao lado' }))
+
+    await expect.poll(() => document.querySelectorAll('[data-pane-id]').length).toBe(2)
+    await expect.element(page.getByText('Item C, aba resumo')).toBeVisible()
+    await expect.element(page.getByText('Nenhum item, aba resumo')).toBeVisible()
+  })
+
+  it('keeps a value on the device through the module host, and reads it back', async () => {
+    const platform = await mount()
+    location.hash = '#/sonda'
+    await expect.element(heading()).toBeVisible()
+
+    await userEvent.click(page.getByRole('button', { name: 'Guardar no aparelho' }))
+
+    await expect.element(page.getByText('No aparelho: guardado')).toBeVisible()
+    expect(await platform.local.get('sonda-nota')).toBe('guardado')
   })
 
   it('moves the focused pane with go, and tells which place it shows', async () => {

@@ -46,6 +46,27 @@ const EXCEPTIONS: readonly LeakException[] = [
     until: 'B2',
     why: 'the index’s method for the reading queue',
   },
+  {
+    file: 'src/app/workers/index-protocol.ts',
+    token: 'questions',
+    count: 4,
+    until: 'B2',
+    why: 'the index’s method for the bank of questions',
+  },
+  {
+    file: 'src/app/workers/index-host.ts',
+    token: 'questions',
+    count: 3,
+    until: 'B2',
+    why: 'the index’s method for the bank of questions',
+  },
+  {
+    file: 'src/app/workers/index-client.ts',
+    token: 'questions',
+    count: 2,
+    until: 'B2',
+    why: 'the index’s method for the bank of questions',
+  },
 ]
 
 const guarded: GuardedModule[] = APP_MODULES.map((definition) => ({
@@ -71,6 +92,7 @@ describe('the core of the app and the modules of the registry', () => {
 
   it('names a module of the registry only in the list of modules and the listed exceptions', () => {
     expect(guarded.map((module) => module.id)).toContain('readings')
+    expect(guarded.map((module) => module.id)).toContain('questions')
     const leaks = findCoreLeaks(ts.sys.getCurrentDirectory(), guarded)
     expect(checkLeaks(leaks, EXCEPTIONS)).toEqual({ unlisted: [], leftover: [] })
   })

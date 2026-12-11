@@ -95,8 +95,15 @@ describe('the sidebar groups', () => {
     expect(areaOf({ name: 'course', dir: 'courses/grafos' })).toBe('courses')
     expect(areaOf({ name: 'note', path: 'problems/Ilhas/problem.md' })).toBe('problems')
     expect(areaOf({ name: 'problem', dir: 'problems/Ilhas' })).toBe('problems')
-    expect(areaOf({ name: 'questions' })).toBe('questions')
-    expect(areaOf({ name: 'questions', topic: 'courses/Go/aula.md' })).toBe('questions')
+    expect(areaOf({ name: 'module', module: 'questions', path: [], query: '' })).toBe('questions')
+    expect(
+      areaOf({
+        name: 'module',
+        module: 'questions',
+        path: ['tema', 'courses', 'Go', 'aula.md'],
+        query: '',
+      }),
+    ).toBe('questions')
     expect(areaOf({ name: 'note', path: 'questions/Redes.md' })).toBe('questions')
     expect(areaOf({ name: 'note', path: 'tracks/Grafos do zero.md' })).toBe('tracks')
     expect(areaOf({ name: 'track', path: 'tracks/Grafos do zero.md' })).toBe('tracks')
@@ -251,6 +258,22 @@ describe('the areas of the modules', () => {
     ])
     expect(areaLabel('readings')).toBe('Leituras')
     expect(routeHref(areaRoute('readings'))).toBe('#/leituras')
+  })
+
+  it('give a file inside a module’s folder to the module’s area', () => {
+    const inProbe: Route[] = [
+      { name: 'note', path: 'sonda/Ensaio.md' },
+      { name: 'note', path: 'Sonda/sub/Ensaio.md' },
+      { name: 'drawing', path: 'sonda/Fluxo.excalidraw' },
+      { name: 'file', path: 'sonda/foto.png' },
+    ]
+    for (const route of inProbe) expect(areaOf(route)).toBe('notes')
+
+    withModules(probeModule)
+
+    for (const route of inProbe) expect(areaOf(route)).toBe('sonda')
+    expect(areaOf({ name: 'note', path: 'sondas/Ensaio.md' })).toBe('notes')
+    expect(areaOf({ name: 'note', path: 'sonda.md' })).toBe('notes')
   })
 
   it('put an installed module where it declares, with its name, icon and address', () => {

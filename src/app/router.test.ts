@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { installModules } from '@/kernel'
+import { installModules, type Place } from '@/kernel'
 import { RESERVED_NAMES, startModules } from './modules'
 import {
   appNavigation,
@@ -10,11 +10,19 @@ import {
   routeOfPlace,
   type Route,
 } from './router'
+import { areaOf } from './shell/nav-model'
 import { probeModule } from './testing/probe-module'
 
 const readings = (path: readonly string[] = []): Route => ({
   name: 'module',
   module: 'readings',
+  path,
+  query: '',
+})
+
+const questions = (path: readonly string[] = []): Route => ({
+  name: 'module',
+  module: 'questions',
   path,
   query: '',
 })
@@ -138,9 +146,9 @@ describe('hash routes', () => {
       { name: 'problems', topic: 'heap', difficulty: 'easy' },
       { name: 'problem', dir: 'problems/Two Sum' },
       { name: 'problem', dir: 'problems/Árvore & grafo (2)' },
-      { name: 'questions' },
-      { name: 'questions', topic: 'questions/Informática/Redes & IP (2).md' },
-      { name: 'questions', topic: 'courses/Go/m1/aula.md' },
+      questions(),
+      questions(['tema', 'questions', 'Informática', 'Redes & IP (2).md']),
+      questions(['tema', 'courses', 'Go', 'm1', 'aula.md']),
       { name: 'courses' },
       { name: 'courses', category: 'Backend/Python' },
       { name: 'courses', category: 'Ciência de dados' },
@@ -197,14 +205,14 @@ describe('hash routes', () => {
   })
 
   it('reads question routes, falling back to the bank', () => {
-    expect(parseHash('#/questions/')).toEqual({ name: 'questions' })
-    expect(routeHref({ name: 'questions', topic: 'questions/A b.md' })).toBe(
+    expect(parseHash('#/questions/')).toEqual(questions())
+    expect(routeHref(questions(['tema', 'questions', 'A b.md']))).toBe(
       '#/questions/tema/questions/A%20b.md',
     )
     // Only a note can be a topic, and never a path out of the vault.
-    expect(parseHash('#/questions/tema/questions/foto.png')).toEqual({ name: 'questions' })
-    expect(parseHash('#/questions/tema/..%2Fx.md')).toEqual({ name: 'questions' })
-    expect(parseHash('#/questions/tema/questions/../x.md')).toEqual({ name: 'questions' })
+    expect(parseHash('#/questions/tema/questions/foto.png')).toEqual(questions())
+    expect(parseHash('#/questions/tema/..%2Fx.md')).toEqual(questions())
+    expect(parseHash('#/questions/tema/questions/../x.md')).toEqual(questions())
   })
 
   it('reads course routes, falling back to the list', () => {
@@ -364,6 +372,47 @@ describe('hash routes', () => {
   })
 })
 
+describe('Questões, at the addresses it has always had', () => {
+  let stop: () => void = () => undefined
+  beforeEach(() => {
+    stop = startModules()
+  })
+  afterEach(() => {
+    stop()
+  })
+
+  it('reads each address as before and writes it back the same way', () => {
+    // An address someone saved, and the address the app shows for it.
+    const cases: readonly [string, string][] = [
+      ['#/questions', '#/questions'],
+      ['#/questions/', '#/questions'],
+      [
+        '#/questions/tema/questions/Direito%20Penal.md',
+        '#/questions/tema/questions/Direito%20Penal.md',
+      ],
+      [
+        '#/questions/tema/questions/Inform%C3%A1tica/Redes%20%26%20IP%20(2).md',
+        '#/questions/tema/questions/Inform%C3%A1tica/Redes%20%26%20IP%20(2).md',
+      ],
+      ['#/questions/tema/questions%2FA%20b.md', '#/questions/tema/questions/A%20b.md'],
+      // A lesson of a course with questions is a topic too.
+      ['#/questions/tema/courses/Go/m1/aula.md', '#/questions/tema/courses/Go/m1/aula.md'],
+      // Only a note can be a topic, and never a path out of the vault: the bank.
+      ['#/questions/tema/', '#/questions'],
+      ['#/questions/tema/questions/foto.png', '#/questions'],
+      ['#/questions/tema/..%2Fx.md', '#/questions'],
+      ['#/questions/tema/questions/../../x.md', '#/questions'],
+      ['#/questions/tema/%E0%A4%A.md', '#/questions'],
+    ]
+    for (const [saved, shown] of cases) {
+      const route = parseHash(saved)
+      expect(routeHref(route), saved).toBe(shown)
+      expect(areaOf(route), saved).toBe('questions')
+      expect(parseHash(shown)).toEqual(route)
+    }
+  })
+})
+
 describe('module routes', () => {
   let undo: () => void = () => undefined
   beforeEach(() => {
@@ -505,6 +554,29 @@ describe('places', () => {
     ).toEqual({ name: 'module', module: 'sonda', path: ['item', 'B'], query: '' })
     expect(placeOfRoute({ name: 'study' })).toBeNull()
     expect(placeOfRoute({ name: 'settings', section: 'dados' })).toBeNull()
+  })
+
+  it('shows a lesson in its course, and gives the lesson of a course route that has one', () => {
+    const lesson: Place = {
+      name: 'lesson',
+      course: 'courses/Grafos em Python',
+      lesson: '01 introdução',
+    }
+    const route: Route = {
+      name: 'course',
+      dir: 'courses/Grafos em Python',
+      lesson: '01 introdução',
+    }
+    expect(routeOfPlace(lesson)).toEqual(route)
+    expect(placeOfRoute(route)).toEqual(lesson)
+    // Both ways, and through the address.
+    expect(placeOfRoute(routeOfPlace(lesson))).toEqual(lesson)
+    expect(placeOfRoute(parseHash(appNavigation.href(lesson)))).toEqual(lesson)
+    expect(appNavigation.href(lesson)).toBe(
+      '#/courses/Grafos%20em%20Python/01%20introdu%C3%A7%C3%A3o',
+    )
+    // A course without a lesson is not a place.
+    expect(placeOfRoute({ name: 'course', dir: 'courses/Grafos em Python' })).toBeNull()
   })
 
   it('gives each place the address of the route that shows it', () => {
