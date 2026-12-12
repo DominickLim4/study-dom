@@ -114,6 +114,21 @@ interface Fitted {
 const MORE = '\u0000more'
 
 /**
+ * Where an item's right edge is in the bar's layout. An item sliding to a new place (useLayoutShift)
+ * is drawn shifted by a transform for a moment; what fits is about where it is, not where it is
+ * drawn on its way (measured as drawn, a bar asked to fit mid-slide would put every area in "Mais").
+ */
+function laidOutRight(item: HTMLElement): number {
+  const box = item.getBoundingClientRect()
+  const transform = getComputedStyle(item).transform
+  if (transform === 'none') return box.right
+  const { a, d, e } = new DOMMatrixReadOnly(transform)
+  if (a === 1 && d === 1) return box.right - e
+  // Growing in as it appears, about its centre.
+  return box.left + box.width / 2 - e + item.offsetWidth / 2
+}
+
+/**
  * Finds how the bar's items fit in its own width, by trying each way on the bar and measuring it
  * (synchronously: the person never sees the tries). The way found is left on the bar, as rendered
  * for it, and returned.
@@ -133,7 +148,7 @@ function fitBar(bar: HTMLElement): Fitted {
     for (const trigger of bar.querySelectorAll<HTMLElement>(
       '.ui-menubar-trigger:not([data-overflow])',
     )) {
-      if (trigger.getBoundingClientRect().right > edge) return false
+      if (laidOutRight(trigger) > edge) return false
     }
     return true
   }
@@ -368,7 +383,9 @@ export function MenuBar({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const root = useRef<HTMLDivElement>(null)
   // The bar never draws an item over another or past its edge: it measures how its items fit
-  // whenever its width, its items, the text's size or spacing (on <html>) or the fonts change.
+  // whenever its width, its items, what sits beside it in its row, the text's size or spacing (on
+  // <html>) or the fonts change. The fit is written to the bar's elements at once (fitBar), so
+  // it is there before the frame is drawn; the state below only follows.
   const [fitted, setFitted] = useState<Fitted>({ fit: 'full', hidden: 0 })
   const refit = useCallback(() => {
     const bar = root.current
@@ -399,10 +416,32 @@ export function MenuBar({
     resized.observe(bar)
     const restyled = new MutationObserver(refit)
     restyled.observe(document.documentElement, { attributes: true })
+    // What sits beside the bar in its row (a profile chip whose level arrives) grows in a render of
+    // its own. The resize observer would fit the bar only at the next frame, and until then
+    // anything that runs (a click, a measure) finds the bar's last items under it: the bar fits
+    // again in the same task instead. Its own changes (the fit's, a menu opening) are not these,
+    // nor are the row's own attributes (hidden from screen readers while a dialog is open).
+    const row = bar.parentElement
+    const besides = new MutationObserver((records) => {
+      const changed = records.some(
+        (record) =>
+          !bar.contains(record.target) && (record.target !== row || record.type === 'childList'),
+      )
+      if (changed) refit()
+    })
+    if (row !== null) {
+      besides.observe(row, {
+        attributes: true,
+        childList: true,
+        characterData: true,
+        subtree: true,
+      })
+    }
     document.fonts.addEventListener('loadingdone', refit)
     return () => {
       resized.disconnect()
       restyled.disconnect()
+      besides.disconnect()
       document.fonts.removeEventListener('loadingdone', refit)
     }
   }, [refit])
