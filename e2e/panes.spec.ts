@@ -141,6 +141,45 @@ test.describe('panes side by side', () => {
     await expect(page).toHaveURL(/#\/notes\/notes\/Heaps\.md$/)
   })
 
+  // While a press lasts the panes keep their places (src/app/panes/press.ts). A drag ends the
+  // press: WebKit sends no release and no click after one, and a pane opened next by the keyboard
+  // still takes its place.
+  test('a pane opened by the keyboard right after a drag in the tree takes its place', async ({
+    app,
+  }) => {
+    const { page } = app
+    await app.open()
+    await vaultWith(page, {
+      'notes/Avulsa.md': 'Avulsa.\n',
+      'notes/Pasta/Dentro.md': 'Dentro.\n',
+      'notes/Grafos.md': 'Vértices.\n',
+    })
+    await go(page, noteHash('notes/Grafos.md'))
+    await expect(editorIn(page)).toBeVisible()
+
+    const tree = page.getByRole('tree', { name: 'Minhas notas' })
+    const from = await tree.getByRole('treeitem', { name: 'Avulsa', exact: true }).boundingBox()
+    const to = await tree.getByRole('treeitem', { name: 'Pasta', exact: true }).boundingBox()
+    if (from === null || to === null) throw new Error('drag: a row is not on screen')
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 8, { steps: 4 })
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
+    await page.mouse.up()
+    await waitForFile(page, 'notes/Pasta/Avulsa.md', 'Avulsa.')
+
+    await press(page, 'Mod+k')
+    const palette = page.getByRole('dialog', { name: 'Paleta de comandos' })
+    await page.keyboard.type('>Novo painel')
+    await expect(palette.getByRole('option', { name: 'Novo painel', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await page.keyboard.press('Enter')
+    await expect(palette).toBeHidden()
+    await expect(pane(page, 2, 2)).toBeVisible()
+  })
+
   test('a task ticked in Tarefas beside its note updates the open note', async ({ app }) => {
     const { page } = app
     await app.open()

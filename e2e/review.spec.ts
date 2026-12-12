@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
 
@@ -75,6 +77,54 @@ async function writeCard(page: Page, after: string, front: string, back: string)
 
 function session(page: Page): Locator {
   return page.getByRole('region', { name: 'Sessão de revisão' })
+}
+
+/**
+ * A problem with one case and a log saying it was solved forty days ago; after a reload, a review
+ * session that shows it, due.
+ */
+async function startProblemReview(page: Page): Promise<void> {
+  const solvedAt = new Date(Date.now() - 40 * 86_400_000).toISOString()
+  await writeVaultFile(
+    page,
+    'problems/Ilhas/problem.md',
+    '---\ntype: problem\nid: p-ilhas\ncreated: 2026-10-01T10:00:00.000Z\ntitle: Ilhas\n---\n## Enunciado\n\nContar as ilhas.\n',
+  )
+  await writeVaultFile(
+    page,
+    'problems/Ilhas/tests.json',
+    JSON.stringify({
+      v: 1,
+      entry: 'ilhas',
+      cases: [{ id: 'c1', args: [[1, 0, 1]], expected: 2 }],
+    }),
+  )
+  const event = {
+    v: 1,
+    id: '01JC0000000000000000000000',
+    at: solvedAt,
+    device: 'web-aaaaaaaaaaaa',
+    type: 'attempt',
+    problem: 'p-ilhas',
+    solution: 'solucao.js',
+    lang: 'js',
+    passed: 1,
+    total: 1,
+    durationMs: 600_000,
+  }
+  await writeVaultFile(
+    page,
+    `.studydom/log/web-aaaaaaaaaaaa/${solvedAt.slice(0, 7)}.jsonl`,
+    `${JSON.stringify(event)}\n`,
+  )
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+  await goToReview(page)
+  await expect(count(page, 'Vencidos')).toHaveText('1')
+  await page.getByRole('button', { name: 'Começar revisão' }).click()
+  await expect(session(page).getByText('Problema para refazer')).toBeVisible()
+  await expect(session(page).locator('.rev-front')).toHaveText('Ilhas')
 }
 
 test.describe('review', () => {
@@ -199,49 +249,7 @@ test.describe('review', () => {
     const outside = outsideRequests(app)
     const { page } = app
     await createVault(app)
-
-    // A problem with one case, and a log saying it was solved forty days ago.
-    const solvedAt = new Date(Date.now() - 40 * 86_400_000).toISOString()
-    await writeVaultFile(
-      page,
-      'problems/Ilhas/problem.md',
-      '---\ntype: problem\nid: p-ilhas\ncreated: 2026-10-01T10:00:00.000Z\ntitle: Ilhas\n---\n## Enunciado\n\nContar as ilhas.\n',
-    )
-    await writeVaultFile(
-      page,
-      'problems/Ilhas/tests.json',
-      JSON.stringify({
-        v: 1,
-        entry: 'ilhas',
-        cases: [{ id: 'c1', args: [[1, 0, 1]], expected: 2 }],
-      }),
-    )
-    const event = {
-      v: 1,
-      id: '01JC0000000000000000000000',
-      at: solvedAt,
-      device: 'web-aaaaaaaaaaaa',
-      type: 'attempt',
-      problem: 'p-ilhas',
-      solution: 'solucao.js',
-      lang: 'js',
-      passed: 1,
-      total: 1,
-      durationMs: 600_000,
-    }
-    await writeVaultFile(
-      page,
-      `.studydom/log/web-aaaaaaaaaaaa/${solvedAt.slice(0, 7)}.jsonl`,
-      `${JSON.stringify(event)}\n`,
-    )
-    await page.reload()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-
-    await goToReview(page)
-    await expect(count(page, 'Vencidos')).toHaveText('1')
-    await page.getByRole('button', { name: 'Começar revisão' }).click()
-    await expect(session(page).getByText('Problema para refazer')).toBeVisible()
-    await expect(session(page).locator('.rev-front')).toHaveText('Ilhas')
+    await startProblemReview(page)
     await page.keyboard.press('Enter')
 
     // Redo it in the workspace beside, and conclude the attempt: that is its review.
@@ -270,5 +278,74 @@ test.describe('review', () => {
     await expect(page.locator('.rev-summary-list')).toContainText('Problemas refeitos')
 
     expect(outside).toEqual([])
+  })
+
+  // Its statement opens in a third pane below once the notes' code is here: the panes are
+  // arranged anew and the workspace gets shorter. A language pressed just then is still a language
+  // chosen (the browser drops a click whose pressed element leaves the page, and moving a pane to
+  // its new place takes it out for an instant), and its buttons are whole in the shorter pane.
+  test('a language pressed while the statement opens below is chosen', async ({ app }) => {
+    test.setTimeout(120_000)
+    const { page, server } = app
+    const notes = readdirSync(join('dist', 'assets')).find((name) => /^notes-.+\.js$/u.test(name))
+    if (notes === undefined) throw new Error('no notes chunk in dist/assets')
+    await createVault(app)
+    await startProblemReview(page)
+    const statement = server.hold(`${new URL(server.url).pathname}assets/${notes}`)
+    await page.keyboard.press('Enter')
+
+    const workspace = page.locator('.prob-ws').filter({
+      has: page.getByRole('heading', { name: 'Ilhas' }),
+    })
+    const javascript = workspace.getByRole('button', { name: 'JavaScript' })
+    await expect(javascript).toBeVisible()
+    await expect(workspace.getByText('1 caso')).toBeVisible()
+    await statement.arrived
+    const panes = page.locator('section.app-pane')
+    await expect(panes).toHaveCount(2)
+    const box = await javascript.boundingBox()
+    if (box === null) throw new Error('JavaScript has no box')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    statement.release()
+    // The third pane is open (the switcher counts it); it takes its place after the release.
+    await expect(page.locator('.app-pane-switcher')).toHaveAttribute(
+      'aria-label',
+      'Painéis: 2 de 3',
+    )
+    await page.mouse.up()
+    await expect(workspace.locator('.cm-content')).toBeVisible()
+    await expect
+      .poll(async () => Object.keys(await vaultFiles(page)))
+      .toContain('problems/Ilhas/solutions/solucao.js')
+    await expect(panes).toHaveCount(3)
+  })
+
+  test('with the statement below, the languages of a problem without a solution are whole', async ({
+    app,
+  }) => {
+    test.setTimeout(120_000)
+    const { page } = app
+    await createVault(app)
+    await startProblemReview(page)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('region', { name: /^Painel 3 de 3/ })).toBeVisible()
+    const workspace = page.locator('.prob-ws').filter({
+      has: page.getByRole('heading', { name: 'Ilhas' }),
+    })
+    await expect(workspace.getByText('1 caso')).toBeVisible()
+    // Each language button inside the code area, which did not scroll to show it.
+    const cut = await workspace.evaluate((root) => {
+      const area = root.querySelector('.prob-code')?.closest('.prob-ws-panel')
+      if (area === null || area === undefined) return ['no code area']
+      const bottom = area.getBoundingClientRect().bottom
+      return [...root.querySelectorAll('.prob-banner-actions button')]
+        .filter((button) => button.getBoundingClientRect().bottom > bottom + 0.5)
+        .map((button) => button.textContent)
+        .concat(area.scrollTop === 0 ? [] : ['scrolled'])
+    })
+    expect(cut).toEqual([])
+    await workspace.getByRole('button', { name: 'Python' }).click()
+    await expect(workspace.locator('.cm-content')).toBeVisible()
   })
 })

@@ -3,6 +3,7 @@ import {
   Suspense,
   lazy,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -38,6 +39,7 @@ import {
   companionOf,
   companionShown,
   focusPane,
+  paneById,
   sameRoute,
   visiblePanes,
   type Companion,
@@ -46,6 +48,7 @@ import {
 import { focusInto, lastFocus } from './focus'
 import { usePaneActions } from './pane-actions'
 import { PaneScopeContext, usePaneLayout, usePanes, type PaneScope } from './panes-host'
+import { windowPresses } from './press'
 import './panes.css'
 
 // The sheet as a workspace: the visible panes in their arrangement, with dividers. Each pane's
@@ -474,9 +477,31 @@ export function Workspace({ apple }: { apple: boolean }) {
     if (!layout.panes.some((pane) => pane.id === id)) nodes.delete(id)
   }
 
-  const visible = visiblePanes(layout, capacity)
+  // While a press is in progress the panes stay where they were (see ./press): a pane that
+  // arrives then takes its place once the press has ended and its click was handled. A pane that
+  // closes meanwhile is not held back.
+  const presses = windowPresses()
+  const [placed, setPlaced] = useState(layout)
+  const [, setReleased] = useState(0)
+  const holding =
+    placed !== layout &&
+    presses.pressed() &&
+    placed.panes.every((pane) => paneById(layout, pane.id) !== undefined)
+  if (!holding && placed !== layout) setPlaced(layout)
+  useEffect(() => {
+    if (!holding) return
+    const release = () => {
+      setReleased((value) => value + 1)
+    }
+    const stop = presses.onRelease(release)
+    // Ended between this render and now: nobody would hear of it.
+    if (!presses.pressed()) release()
+    return stop
+  }, [holding, presses])
+  const arranged = holding ? placed : layout
+  const visible = visiblePanes(arranged, capacity)
   const count = layout.panes.length
-  const companion = companionShown(layout, capacity) ? companionOf(layout) : null
+  const companion = companionShown(arranged, capacity) ? companionOf(arranged) : null
   const slot = (pane: Pane) => <PaneSlot key={pane.id} node={nodeOf(pane.id)} parking={parking} />
   return (
     <div

@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test, vaultFiles, writeVaultFile, type AppFixture } from './app/fixtures'
 
@@ -233,5 +235,48 @@ test.describe('problems', () => {
       path.endsWith('Casos quebrados/tests.json'),
     )
     expect(tests?.[1].slice(tests[1].indexOf(' ') + 1)).toBe(broken)
+  })
+
+  // Opened from the list in the only pane, a problem's statement follows into a pane beside once
+  // the notes' code is here: the workspace becomes half as wide and stacks its areas. A language
+  // pressed just then is still a language chosen (a click whose pressed element leaves the page is
+  // dropped by the browser): the panes keep their places until the press ends.
+  test('a language pressed while the statement opens beside is chosen', async ({ app }) => {
+    test.setTimeout(90_000)
+    const { page, server } = app
+    const notes = readdirSync(join('dist', 'assets')).find((name) => /^notes-.+\.js$/u.test(name))
+    if (notes === undefined) throw new Error('no notes chunk in dist/assets')
+    await createVault(app)
+    await writeVaultFile(
+      page,
+      'problems/Ilhas/problem.md',
+      '---\ntype: problem\nid: p-ilhas\ncreated: 2026-10-01T10:00:00.000Z\ntitle: Ilhas\n---\n## Enunciado\n\nContar as ilhas.\n',
+    )
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await goToProblems(page)
+    const statement = server.hold(`${new URL(server.url).pathname}assets/${notes}`)
+    await page.getByRole('link', { name: /Ilhas/ }).first().click()
+
+    const pane = workspace(page, 'Ilhas')
+    const javascript = pane.getByRole('button', { name: 'JavaScript' })
+    await expect(javascript).toBeVisible()
+    await statement.arrived
+    const box = await javascript.boundingBox()
+    if (box === null) throw new Error('JavaScript has no box')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    statement.release()
+    await expect(page.locator('.app-pane-switcher')).toHaveAttribute(
+      'aria-label',
+      'Painéis: 1 de 2',
+    )
+    await page.mouse.up()
+    await expect(pane.locator('.cm-content')).toBeVisible()
+    await expect(page.locator('section.app-pane')).toHaveCount(2)
+    await expect(pane).toHaveAttribute('data-mode', 'stacked')
+    await expect
+      .poll(async () => Object.keys(await vaultFiles(page)))
+      .toContain('problems/Ilhas/solutions/solucao.js')
   })
 })

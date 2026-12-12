@@ -315,6 +315,15 @@ export function ProblemWorkspace(props: ProblemWorkspaceProps) {
 
 type Tab = 'code' | 'cases' | 'output'
 
+/**
+ * The least heights of the areas when they are stacked, in rem so they grow with the text: the
+ * code keeps its header and, below it, the language buttons of a problem without a solution (or a
+ * few lines of code) whole; the cases and the output keep at least their headers. A pane that gets
+ * shorter (its statement opening below it) no longer puts the buttons under the cases.
+ */
+const STACKED_CODE_MIN = '10rem'
+const STACKED_AREA_MIN = '3rem'
+
 interface LastRun {
   path: VaultPath
   lang: SolutionLang
@@ -875,7 +884,7 @@ function OpenWorkspace({
             })
           }}
         >
-          <Panel id="code" className="prob-ws-panel" minSize="15%">
+          <Panel id="code" className="prob-ws-panel" minSize={STACKED_CODE_MIN}>
             {codeArea}
           </Panel>
           <Separator
@@ -883,7 +892,7 @@ function OpenWorkspace({
             data-orientation="vertical"
             aria-label={text.workspace.resize}
           />
-          <Panel id="cases" className="prob-ws-panel" minSize="10%">
+          <Panel id="cases" className="prob-ws-panel" minSize={STACKED_AREA_MIN}>
             {casesArea}
           </Panel>
           <Separator
@@ -891,7 +900,7 @@ function OpenWorkspace({
             data-orientation="vertical"
             aria-label={text.workspace.resize}
           />
-          <Panel id="output" className="prob-ws-panel" minSize="10%">
+          <Panel id="output" className="prob-ws-panel" minSize={STACKED_AREA_MIN}>
             {outputArea}
           </Panel>
         </Group>
